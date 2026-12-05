@@ -146,6 +146,31 @@ void lcd_wait_dma(void) {
 
 void lcd_end_write(void) { lcd_wait_dma(); }
 
+static void spi_set_prescaler(uint32_t br) {
+    spi_wait_idle();
+    SPI6->CR1 &= ~SPI_CR1_SPE;
+    SPI6->CR1 = (SPI6->CR1 & ~SPI_CR1_BR) | br;
+    SPI6->CR1 |= SPI_CR1_SPE;
+}
+
+void lcd_select(void) {
+    lcd_wait_dma();                    // until the last bit is out
+    pin_clr(SEL_PORT, SEL_PIN);        // the display, not the LED chain
+    spi_set_prescaler(0);              // fPCLK/2 = 42 MHz
+}
+
+// The status LEDs under the display listen to MOSI while the display is deselected (leds.c).
+// The order of Prusa's GuiLedsWriter::write: 10.5 MHz, NOP (so MOSI is low), deselect the
+// display, send, select it again, back to full speed.
+void lcd_write_leds(const uint8_t *data, unsigned len) {
+    lcd_wait_dma();                    // the frame is out
+    spi_set_prescaler(SPI_CR1_BR_1);   // fPCLK/8 = 10.5 MHz
+    lcd_cmd(0x00, 0, 0);               // NOP: the last byte before the switch, MOSI ends low
+    pin_set(SEL_PORT, SEL_PIN);        // display deselected: MOSI drives the LED chain
+    lcd_write_bytes_dma(data, len);    // DMA: interrupts can't stretch the pulses
+    lcd_select();                      // after the last (low) bit
+}
+
 // Pixel bytes go out as B, G, R (what Prusa's Color struct sends); top 6 bits used.
 static inline void put_rgb(uint8_t *p, uint32_t rgb) {
     p[0] = rgb & 0xFC;

@@ -7,7 +7,7 @@ na externí flash ani na bootloader. Kde to v kódu je a jak si to ověřit, pop
 Neoficiální komunitní projekt, nesouvisí s Prusa Research ani s id Software.
 
 > **Stav:** starší verze běžela na skutečné tiskárně. Nové části (ventilátory, zvuky zbraní,
-> jeden výstřel na klik, nová menu, druhá mapa) jsou zatím otestované jen na PC.
+> jeden výstřel na klik, nová menu, druhá mapa, obličej, LED) jsou zatím otestované jen na PC.
 
 ## Tiskárny
 
@@ -40,6 +40,33 @@ Bez dotyku přepíná dvojklik chůzi vpřed.
 Jako u oficiálního firmwaru v klidu: ventilátor tisku je vypnutý a ventilátor hotendu běží
 jen když je tryska horká, třeba hned po tisku (od 45 °C, dokud nevychladne pod 40 °C):
 1 s naplno a pak na 50 %. Studená tiskárna je potichu. Teplotu trysky Doom jen čte.
+
+## Obličej ve stavovém řádku
+
+Obličej ve stavovém řádku je pocta Josefu Průšovi: šedá kšiltovka, brýle a krátké tmavé vousy.
+`tools/prusa_face.py` mění jen barvy původních 42 obrázků, takže styl i všechny animace
+zůstávají z Doomu:
+
+| Obličej | Brýle |
+|---|---|
+| rozhlíží se, otáčí se k útočníkovi | bílá skla, zorničky sledují pohled |
+| zdraví pod 60 % | růžové, podlité krví |
+| velký zásah („ouch“) | vytřeštěné oči |
+| dlouhá střelba | naštvané oči |
+| god mód | zlaté |
+| mrtvý | zavřené oči |
+
+- Náhled všech obličejů před a po: `make IWAD=doom1.wad face-preview` → `build/face-preview.png`.
+- Původní mariňák: `make IWAD=doom1.wad FACE=doomguy bbf`.
+- Fanouškovská pocta, nesouvisí s Josefem Průšou ani s Prusa Research.
+
+## LED pod displejem
+
+Tři RGB LED pod displejem bliknou červeně, když tě zasáhne nepřítel. Čím větší zásah, tím
+jasněji, a zhasínají spolu s červeným zabarvením obrazovky. Mimo hru a po QUIT GAME jsou zhaslé.
+Podsvícení displeje je na stejném řetězci a zůstává na 100 %, stejně jako u oficiálního
+firmwaru. Barvy se nikam neukládají: po vypnutí nebo s oficiálním firmwarem je všechno jako
+dřív. Zatím neotestované na tiskárně; verze bez LED: `make IWAD=doom1.wad CFLAGS_EXTRA=-DLEDS=0 bbf`.
 
 ## Nahrání
 
@@ -75,7 +102,7 @@ data shareware Doomu.
 
 Do flash se vedle enginu vejdou dvě mapy: **E1M1** a **E1M9** („Military Base“, tajná mapa
 první epizody, přidat ji stojí nejmíň místa). Hrají se za sebou a po E1M9 přijde konec
-epizody. Jiná dvojice se nevejde (E1M1 + E1M2 je o 174 KB větší) a celá první epizoda
+epizody. Jiná dvojice se nevejde (E1M1 + E1M2 je o 175 KB větší) a celá první epizoda
 potřebuje dvakrát víc místa, než je. Epizody 2 a 3 („The Shores of Hell“ a „Inferno“) jsou
 jen v plné verzi `doom.wad`, ne v shareware `doom1.wad`. S plnou verzí jde zkusit jejich
 mapy, třeba `MAPS=E2M1` (zatím neotestované; když se nevejde, sestavení skončí chybou).

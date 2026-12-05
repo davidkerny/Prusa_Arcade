@@ -14,6 +14,7 @@
 #include "fans.h"
 #include "input.h"
 #include "lcd.h"
+#include "leds.h"
 #include "touch.h"
 
 #include "doomdef.h"
@@ -140,6 +141,7 @@ void I_XBuddyQuit(void) { quit_requested = true; } // after this frame, see hand
 static void handle_quit(void) {
     if (quit_requested) {
         audio_silence();
+        leds_damage(0);
         lcd_fill(0, 0, LCD_W, LCD_H, 0x000000);
         lcd_text(16, 150, "Restarting into the bootloader...", 0xFFFFFF, 0x000000, 2);
         board_delay_ms(500);
@@ -161,6 +163,8 @@ void I_FinishUpdate_e32(const byte *srcBuffer, const unsigned short *pallete, co
         lcd_write_bytes_dma(buf, sizeof(line_buf[0]));
     }
     lcd_end_write();
+    // The SPI is free until the next frame: the status LEDs flash red when the player is hit.
+    leds_damage(_g->gamestate == GS_LEVEL ? _g->player.damagecount : 0);
 
     fps_frames++;
     if (g_ms - fps_t0 >= 1000) {
@@ -197,6 +201,7 @@ static void error_screen(const char *title, const char *msg) {
     audio_silence();
     fans_fault();
 
+    lcd_select(); // the display, even if the crash came during an LED write
     lcd_fill(0, 0, LCD_W, LCD_H, 0x400000);
     lcd_text(8, 8, title, 0xFFFF00, 0x400000, 2);
     lcd_text(8, 32, msg, 0xFFFFFF, 0x400000, 2);
@@ -244,6 +249,7 @@ int main(void) {
     audio_init();
     lcd_init();
     lcd_fill(0, 0, LCD_W, LCD_H, 0x000000);
+    leds_init(); // status LEDs off, backlight 100 %, as the official firmware starts
 
     const bool has_touch = touch_init();
     lprintf("touch: %s, fans: %s", has_touch ? "GT911" : "none", fans_describe());

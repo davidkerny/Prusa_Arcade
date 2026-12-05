@@ -3,7 +3,9 @@
 //            hold 10 s = quit question, double click = walk without touch),
 //   fans.c:  BOM id from the OTP block, fan polarity, hotend fan only while the nozzle
 //            is hot (with hysteresis; 1 s full, then 50 % whatever the polarity), print
-//            fan off.
+//            fan off,
+//   leds.c:  the bit stream for the status LEDs, decoded the way a WS2811 reads it
+//            (colours, backlight always 100 %, pulse lengths, latch gap), red per hit.
 // The sources are compiled unchanged against fake registers (tools/unit_test/fake).
 //   make unit-test
 #include <stdio.h>
@@ -13,6 +15,8 @@
 #include "board.h"
 #include "fans.h"
 #include "input.h"
+#include "lcd.h"
+#include "leds.h"
 #include "i_xbuddy.h"
 
 GPIO_TypeDef fake_gpiod, fake_gpioe, fake_gpiog;
@@ -185,6 +189,91 @@ static void fan_case(const char *name, const uint8_t *otp, int otp_len, int want
            name, board_bom_id(), inv ? "inverted" : "normal", delay);
 }
 
+// ---------------------------------------------------------------------------
+// Status LEDs
+// ---------------------------------------------------------------------------
+
+static uint8_t led_bytes[LEDS_BUF_SIZE];
+static unsigned led_len, led_writes;
+
+void lcd_write_leds(const uint8_t *data, unsigned len) {
+    CHECK(len <= sizeof(led_bytes), "LED data %u bytes, buffer %zu", len, sizeof(led_bytes));
+    memcpy(led_bytes, data, len < sizeof(led_bytes) ? len : sizeof(led_bytes));
+    led_len = len;
+    led_writes++;
+}
+
+// Read the SPI bits as a WS2811 does at 10.5 MHz (95.2 ns a bit): a high pulse of 3 bits
+// (286 ns) then 9 low is a 0, 7 high (667 ns) then 6 low a 1; after the last bit the line
+// must stay low for >= 51 us (536 bits) so the colours latch. Fills grb[driver][0..2] =
+// green, red, blue and the gap in *gap_bits; false if any pulse is out of spec.
+static bool led_decode(uint8_t grb[LEDS_DRIVERS][3], unsigned *gap_bits) {
+    const unsigned nbits = led_len * 8;
+    unsigned pos = 0;
+    memset(grb, 0, LEDS_DRIVERS * 3);
+    #define SPI_BIT(i) ((led_bytes[(i) / 8] >> (7 - (i) % 8)) & 1)
+    for (unsigned bit = 0; bit < LEDS_DRIVERS * 24; bit++) {
+        unsigned high = 0, low = 0;
+        while (pos < nbits && SPI_BIT(pos)) { high++; pos++; }
+        while (pos < nbits && !SPI_BIT(pos)) { low++; pos++; }
+        if (high != 7 && high != 3) { printf("    bit %u: high for %u SPI bits\n", bit, high); return false; }
+        const unsigned want_low = high == 7 ? 6 : 9;
+        if (bit + 1 < LEDS_DRIVERS * 24) {
+            if (low != want_low) { printf("    bit %u: low for %u SPI bits\n", bit, low); return false; }
+        } else {
+            if (low < want_low) return false;
+            *gap_bits = low - want_low; // the latch gap after the last bit
+        }
+        if (high == 7) grb[bit / 24][bit % 24 / 8] |= (uint8_t)(0x80 >> (bit % 8));
+    }
+    #undef SPI_BIT
+    return pos == nbits && *gap_bits >= 536;
+}
+
+static unsigned led_gap;
+
+static void led_expect(const char *what, uint8_t red) {
+    uint8_t grb[LEDS_DRIVERS][3];
+    const bool ok = led_decode(grb, &led_gap);
+    CHECK(ok, "%s: LED bit stream out of spec", what);
+    if (!ok) return;
+    for (int d = 0; d < 3; d++)
+        CHECK(grb[d][0] == 0 && grb[d][1] == red && grb[d][2] == 0,
+              "%s: LED %d is G%u R%u B%u, want R%u", what, d + 1, grb[d][0], grb[d][1], grb[d][2], red);
+    CHECK(grb[3][0] == 255 && grb[3][1] == 0 && grb[3][2] == 0,
+          "%s: backlight driver is G%u R%u B%u, want G255 (100 %%)", what, grb[3][0], grb[3][1], grb[3][2]);
+}
+
+static void test_leds(void) {
+    leds_init();
+    CHECK(led_writes == 1, "leds_init wrote %u times", led_writes);
+    led_expect("start", 0);
+
+    leds_damage(0);
+    CHECK(led_writes == 1, "no hit, LEDs written again (%u writes)", led_writes);
+    leds_damage(10);
+    CHECK(led_writes == 2, "a hit didn't write the LEDs");
+    led_expect("hit 10", leds_damage_red(10));
+    leds_damage(10);
+    CHECK(led_writes == 2, "same level written again");
+    leds_damage(200);
+    led_expect("big hit", 255);
+    leds_damage(0);
+    led_expect("after the hit", 0);
+
+    int prev = 0;
+    for (int c = 1; c <= 100; c++) {
+        const int r = leds_damage_red(c);
+        CHECK(r >= prev && r >= 96, "damage %d: red %d", c, r);
+        prev = r;
+    }
+    CHECK(leds_damage_red(0) == 0 && leds_damage_red(-5) == 0, "no damage, red not off");
+    CHECK(leds_damage_red(40) == 255, "damage 40: red %d, want full", leds_damage_red(40));
+    printf("leds: 4 drivers, %u bytes at 10.5 MHz, 1 = 667/571 ns, 0 = 286/857 ns, latch %u us; "
+           "hit 1 = red %d, hit 10 = %d, >= 40 = 255; backlight 100 %% in every write\n",
+           led_len, led_gap * 1000 / 10500, leds_damage_red(1), leds_damage_red(10));
+}
+
 static void test_fans(void) {
     static const uint8_t blank[1] = { 0xFF };
     static const uint8_t v0[4] = { 0x00, 0x01, 0x02, 0x00 }; // board revision, no BOM id
@@ -201,7 +290,8 @@ static void test_fans(void) {
 int main(void) {
     test_knob();
     test_fans();
+    test_leds();
     if (failures) { printf("%d check(s) failed\n", failures); return 1; }
-    printf("OK: knob and fan logic\n");
+    printf("OK: knob, fan and LED logic\n");
     return 0;
 }

@@ -10,8 +10,9 @@ An unofficial community project, not affiliated with Prusa Research or id Softwa
 Česky: [README.cs.md](README.cs.md).
 
 > **Status:** an earlier build ran on a real printer. The parts added since (fan control,
-> weapon sounds, one shot per click, the new menus, the second map) are tested on a PC
-> only (`make unit-test`, `make host-test`, `make audio-preview`).
+> weapon sounds, one shot per click, the new menus, the second map, the status bar face,
+> the red LED flash) are tested on a PC only (`make unit-test`, `make host-test`,
+> `make audio-preview`).
 
 ## Printers
 
@@ -102,24 +103,60 @@ area (read only), the official firmware's rule. Were that guess wrong, both fans
 at full speed when cold (loud, harmless, easy to notice), and the hotend fan would still
 run while the nozzle is hot: 50 % on is 50 % on with either polarity. `fans.c`.
 
+## Status bar face
+
+The face in the status bar is a homage to Josef Prusa: grey cap, glasses, short dark beard.
+`tools/prusa_face.py` changes only the colours of Doom's 42 face pictures, pixel by pixel
+(sizes, offsets and transparency stay), so the style and every animation are Doom's own:
+
+| Face | Glasses |
+|---|---|
+| looking around, turning towards an attacker | white, the pupils follow the look |
+| health below 60 % (pain faces 2 to 4) | pink, bloodshot |
+| big hit ("ouch") | wide open eyes |
+| holding fire for a while (rampage) | angry eyes |
+| god mode | gold |
+| dead | closed eyes |
+
+- Before/after picture of all faces: `make IWAD=doom1.wad face-preview` writes
+  `build/face-preview.png`.
+- `make IWAD=doom1.wad FACE=doomguy bbf` keeps the marine.
+- Only the faces it was drawn for are changed: those of DOOM 1.9 (`doom1.wad`), checked by
+  a SHA-256 of the 42 pictures. Other data (Freedoom, mods) keeps its faces, with a warning.
+- A fan homage: not made or endorsed by Josef Prusa or Prusa Research.
+
+## Status LEDs
+
+The three RGB LEDs under the display flash red when you are hit: the bigger the hit, the
+brighter, and they fade out together with Doom's red screen tint (red = 96 + 4 × damage
+counter, at most 255). Outside a level and after QUIT GAME they are off.
+
+They are a chain of four WS2811-type drivers on the display's SPI, listening while the
+display's chip select (PD11) is high. The fourth driver is the display backlight: every
+write sets it to 100 %, as the official firmware does at start. A write takes 0.2 ms
+between two frames and happens only when the colour changes. The drivers keep nothing at
+power off; the bootloader and the official firmware set them again. `leds.c`. Not tested
+on a printer yet; `make IWAD=doom1.wad CFLAGS_EXTRA=-DLEDS=0 bbf` builds without any LED
+write (the backlight then stays as the bootloader set it).
+
 ## Memory: why only two maps
 
 | | available | used |
 |---|---|---|
-| Flash for the application | 1919 KB | engine 236 KB, game data 1633 KB (E1M1 + E1M9), 50 KB free |
+| Flash for the application | 1919 KB | engine 237 KB, game data 1633 KB (E1M1 + E1M9), 50 KB free |
 | RAM | 192 KB + 64 KB CCM | frame buffer 38 KB (CCM), static data 34 KB, Doom's heap 158 KB |
 
 The external flash holds the official firmware's data, so it can't be used. `tools/strip_wad.py`
 keeps only the chosen maps and what they need: their textures and music, the sprites of
 the monsters and weapons in them. Data size after conversion, shareware `doom1.wad`,
-engine 236 KB:
+engine 237 KB:
 
 | Maps | Data | Fits? |
 |---|---|---|
-| E1M1 alone | 1257 KB | yes, 426 KB free |
+| E1M1 alone | 1257 KB | yes, 425 KB free |
 | **E1M1 + E1M9** (default) | 1633 KB | yes, 50 KB free |
 | E1M1 + one of E1M2 ... E1M8 | 1767 to 1957 KB | no, 84 to 274 KB too big |
-| E1M1 + E1M2 + E1M3 | 2337 KB | no, 654 KB too big |
+| E1M1 + E1M2 + E1M3 | 2337 KB | no, 655 KB too big |
 | all of episode 1 (9 maps) | 3367 KB | no, twice the space |
 
 E1M9 ("Military Base", the episode's secret map) costs the least to add. The maps in the
@@ -147,6 +184,7 @@ make IWAD=doom1.wad bbf
 | Step | Tool | What it does |
 |---|---|---|
 | shrink | `tools/strip_wad.py` | keeps the maps in `MAPS` (default `E1M1,E1M9`), their music, the sprites of the monsters and weapons in them and the PC speaker weapon sounds; drops the other sounds, the demos and names of missing maps, the player sprite (but the dead marines), the Load/Save and episode menu graphics, `CREDIT` |
+| face | `tools/prusa_face.py` | recolours the 42 status bar faces (cap, glasses, beard); skipped with `FACE=doomguy` |
 | convert | `tools/gba_wad.py` | GBADoom's GbaWadUtil in Python: maps, textures, palette, pictures and music in the format the engine reads straight from flash |
 | attach | `tools/attach_wad.py` | appends the data to the engine; refuses an image over 1919 KB |
 | pack | `tools/pack_bbf.py` | one `.bbf` per printer type |
@@ -205,17 +243,19 @@ A crash shows a red screen with the error and the last log lines (among them
 - printer model,
 - does the knob turn the right way, does touch work (top left = forward),
 - music and weapon sounds audible, fans as described above,
-- does a click at a door open it and fire elsewhere.
+- does a click at a door open it and fire elsewhere,
+- do the LEDs under the display flash red when you're hit, does the backlight stay on.
 
 ## Repository
 
 ```
 engine/            GBADoom (a PrBoom port, GPL v2+) with the changes for the printer
-platform/xbuddy/   startup, clocks, safe state, ILI9488 (SPI6 + DMA), GT911, knob, fans, sound
+platform/xbuddy/   startup, clocks, safe state, ILI9488 (SPI6 + DMA), GT911, knob, fans, sound,
+                   status LEDs
 third_party/cmsis/ CMSIS headers for the STM32F427 (Arm, STMicroelectronics, Apache 2.0)
-tools/             strip_wad.py, gba_wad.py (+ gbawad/: the engine's tables), attach_wad.py,
-                   pack_bbf.py, host_test/ (engine on a PC), unit_test/ (knob and fans on a PC),
-                   audio_preview/ (speaker output to WAV)
+tools/             strip_wad.py, prusa_face.py, gba_wad.py (+ gbawad/: the engine's tables),
+                   attach_wad.py, pack_bbf.py, host_test/ (engine on a PC), unit_test/ (knob,
+                   fans and LEDs on a PC), audio_preview/ (speaker output to WAV)
 ```
 
 `engine/` is [doomhack/GBADoom](https://github.com/doomhack/GBADoom) at commit `7763f5f`.
