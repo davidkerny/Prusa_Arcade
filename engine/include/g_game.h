@@ -55,6 +55,12 @@ void G_SaveGame(int slot); // Called by M_Responder.
 void G_ExitLevel(void);
 void G_SecretExitLevel(void);
 void G_WorldDone(void);
+#ifdef XBUDDY
+// The printer's flash holds only some maps (tools/strip_wad.py). Doom 1 maps, 1-based.
+bool G_MapInWad(int episode, int map);
+int G_FirstMapInWad(int episode);          // 0 = none of the episode's maps
+int G_NextMapInWad(int episode, int map);  // 0 = no map left: the episode ends
+#endif
 void G_EndGame(void); /* cph - make m_menu.c call a G_* function for this */
 void G_Ticker(void);
 void G_ReloadDefaults(void);     // killough 3/1/98: loads game defaults

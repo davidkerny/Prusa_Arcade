@@ -7,7 +7,7 @@
 #                                -> plays the firmware's engine + WAD on the PC (smoke test)
 #   make WAD=processed.wad bbf   -> same with a WAD already converted by tools/gba_wad.py
 #
-# MAPS=E1M1 by default: one map is what fits next to the engine (see README.md).
+# MAPS=E1M1,E1M9 by default: two maps are what fits next to the engine (see README.md).
 
 CROSS   ?= arm-none-eabi-
 CC      := $(CROSS)gcc
@@ -51,7 +51,7 @@ $(TARGET).bin: $(TARGET).elf
 	$(OBJCOPY) -O binary $< $@
 
 # --- WAD: original IWAD -> the maps that fit -> GBADoom's processed format --------
-MAPS        ?= E1M1
+MAPS        ?= E1M1,E1M9
 STRIP_FLAGS ?=
 GBAWAD      := $(BUILD)/gbawad
 GBAWAD_CFLAGS := $(CPU) $(DEFS) -Iengine/include -Itools/gbawad -O2 -fdata-sections

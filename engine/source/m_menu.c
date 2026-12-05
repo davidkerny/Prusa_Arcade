@@ -142,12 +142,14 @@ void M_Setup(int choice);
 enum
 {
     newgame = 0,
+#ifdef XBUDDY
+    options,  // no Load/Save Game: the printer keeps no saved games
+    readthis, // controls page, where vanilla Doom had its help screens
+    quitdoom, // reboot into the bootloader
+#else
     loadgame,
     savegame,
     options,
-#ifdef XBUDDY
-    readthis, // controls page, where vanilla Doom had its help screens
-    quitdoom, // reboot into the bootloader
 #endif
     main_end
 };
@@ -164,11 +166,12 @@ static const menuitem_t MainMenu[]=
 {
     {1,"M_NGAME", M_NewGame},
     {1,"M_OPTION",M_Options},
-    {1,"M_LOADG", M_LoadGame},
-    {1,"M_SAVEG", M_SaveGame},
 #ifdef XBUDDY
     {1,"M_RDTHIS",M_ReadThis},
     {1,"M_QUITG", M_QuitDOOM},
+#else
+    {1,"M_LOADG", M_LoadGame},
+    {1,"M_SAVEG", M_SaveGame},
 #endif
 };
 
@@ -298,15 +301,13 @@ void M_XBuddyQuitPrompt(void)
 // Returns 0 when the WAD has none of the episode's maps.
 static int M_FirstMap(int episode)
 {
-    char name[9];
-    const int last = _g->gamemode == commercial ? 32 : 9;
+    if (_g->gamemode != commercial)
+        return G_FirstMapInWad(episode); // in the order G_DoCompleted plays them
 
-    for (int m = 1; m <= last; m++)
+    char name[9];
+    for (int m = 1; m <= 32; m++)
     {
-        if (_g->gamemode == commercial)
-            lsnprintf(name, sizeof(name), "MAP%.2d", m);
-        else
-            lsnprintf(name, sizeof(name), "E%dM%d", episode, m);
+        lsnprintf(name, sizeof(name), "MAP%.2d", m);
         if (W_CheckNumForName(name) >= 0)
             return m;
     }
@@ -519,6 +520,7 @@ void M_ChooseSkill(int choice)
     }
 }
 
+#ifndef XBUDDY // no saved games on the printer: no Load/Save Game menus (and their graphics)
 /////////////////////////////
 //
 // LOAD GAME MENU
@@ -725,6 +727,7 @@ void M_SaveGame (int)
     M_SetupNextMenu(&SaveDef);
     M_ReadSaveStrings();
 }
+#endif // !XBUDDY
 
 /////////////////////////////
 //

@@ -6,7 +6,15 @@ Run this on the original IWAD (e.g. shareware doom1.wad) BEFORE tools/gba_wad.py
     flats that only the removed maps used),
   - drops the demos whose map is gone (the engine skips missing demos),
   - drops the sprites of monsters that none of the kept maps contains, with their
-    projectiles (e.g. barons and their fireballs when E1M8 is not kept),
+    projectiles (e.g. barons and their fireballs when E1M8 is not kept), the sprites of
+    weapons the player cannot get there (on screen, flash, pickup, projectile; there
+    are no cheats on the printer) and the player sprite PLAY (single player: you never
+    see yourself) except the dead and gibbed marines lying around in the maps (all of
+    PLAY stays when a map has a second player 1 start, a "voodoo doll"),
+  - drops the "E1M2: Containment Area"-style level names of the maps not kept (the
+    intermission shows only the kept ones), the Load/Save Game and episode menu
+    graphics (the printer has no saved games; with one episode there is no episode
+    menu) and the M_DOOM logo (the printer's main menu doesn't show it),
   - drops CREDIT (only the Ultimate Doom finale shows it) and HELP1 (unused),
   - drops the sound effects except the PC speaker versions of the player's weapon
     sounds (DPPISTOL etc., ~0.3 KB: the printer plays them over the music) and keeps
@@ -15,8 +23,11 @@ Run this on the original IWAD (e.g. shareware doom1.wad) BEFORE tools/gba_wad.py
   - with --drop-pics also HELP2, the "order DOOM" page at the end of the shareware
     episode (the engine then shows a black screen there), ~37 KB.
 
+Only for the xBuddy engine (engine/source, XBUDDY): it plays the kept maps in the vanilla
+order and never asks for the dropped graphics.
+
 Example:
-  python3 tools/strip_wad.py doom1.wad doom1-small.wad --maps E1M1,E1M2
+  python3 tools/strip_wad.py doom1.wad doom1-small.wad --maps E1M1,E1M9
 """
 import argparse
 import struct
@@ -54,7 +65,41 @@ MONSTER_SPRITES = {
     72:   ("KEEN",),                  # commander keen
     88:   ("BBRN",),                  # boss brain
     89:   ("BOSF", "FIRE"),           # boss shooter (spawn cubes)
+    16:   ("CYBR", "MISL"),           # cyberdemon fires the rocket launcher's rockets
+    # corpses lying around use the monster's sprite (tools/gbawad/infotables.cpp)
+    18:   ("POSS",),                  # dead zombieman
+    19:   ("SPOS",),                  # dead shotgun guy
+    20:   ("TROO",),                  # dead imp
+    21:   ("SARG",),                  # dead demon
+    22:   ("HEAD",),                  # dead cacodemon
+    23:   ("SKUL",),                  # dead lost soul
 }
+
+# The player sprite in a single player game: you never see yourself, only the dead
+# (frame N) and gibbed (frame W) marines lying around. The engine needs every frame of
+# a sprite, so the others become an empty 1x1 picture (stored once).
+PLAYER_CORPSE_FRAMES = {15: "N", 10: "W", 12: "W"}
+EMPTY_PATCH = struct.pack("<hhhhi", 1, 1, 0, 0, 12) + b"\xff"  # 1 column, no posts
+
+# Sprites of each weapon the player can pick up (doomednum): on screen, muzzle flash,
+# pickup and what only that weapon fires. Fist and pistol are always there.
+WEAPON_SPRITES = {
+    2001: ("SHTG", "SHTF", "SHOT"),                          # shotgun
+    82:   ("SHT2", "SGN2"),                                  # super shotgun (Doom 2)
+    2002: ("CHGG", "CHGF", "MGUN"),                          # chaingun
+    2003: ("MISG", "MISF", "LAUN", "MISL"),                  # rocket launcher, rocket
+    2004: ("PLSG", "PLSF", "PLAS", "PLSS", "PLSE"),          # plasma rifle, its shots
+    2005: ("SAWG", "CSAW"),                                  # chainsaw
+    2006: ("BFGG", "BFGF", "BFUG", "BFS1", "BFE1", "BFE2"),  # BFG 9000, its ball
+}
+# Monsters that drop a weapon when killed.
+WEAPON_DROPS = {9: 2001, 65: 2002}  # shotgun guy: shotgun, heavy weapon dude: chaingun
+
+# Graphics the xBuddy engine never draws: no saved games (engine/source/m_menu.c has no
+# Load/Save Game menus with XBUDDY), no M_DOOM logo on the main menu.
+UNUSED_MENU = {"M_DOOM", "M_LOADG", "M_SAVEG", "M_LSLEFT", "M_LSCNTR", "M_LSRGHT"}
+# The episode menu, skipped when the WAD has the maps of one episode only.
+EPISODE_MENU = {"M_EPISOD", "M_EPI1", "M_EPI2", "M_EPI3", "M_EPI4"}
 
 
 def read_wad(path):
@@ -84,7 +129,30 @@ def demo_map(data, commercial):
 
 
 def thing_types(things):
-    return {struct.unpack_from("<h", things, i + 6)[0] for i in range(0, len(things) - 9, 10)}
+    """Thing types a single player game spawns, at any skill (p_mobj.c P_SpawnMapThing)."""
+    types = set()
+    for i in range(0, len(things) - 9, 10):
+        kind, flags = struct.unpack_from("<hh", things, i + 6)
+        if kind == 1 or (not flags & 16 and flags & 7):  # 16: multiplayer only, 1-4: skills
+            types.add(kind)
+    return types
+
+
+def player_starts(things):
+    """Player 1 starts: every one spawns a player, all but the last stay as voodoo dolls."""
+    return sum(1 for i in range(0, len(things) - 9, 10) if struct.unpack_from("<h", things, i + 6)[0] == 1)
+
+
+def level_name(mapname):
+    """Intermission graphic with the map's name (engine/source/wi_stuff.c WI_levelNameLump)."""
+    if mapname.startswith("MAP"):
+        return f"CWILV{int(mapname[3:]) - 1:02d}"
+    return f"WILV{int(mapname[1]) - 1}{int(mapname[3]) - 1}"
+
+
+def is_level_name(name):
+    return (len(name) == 6 and name.startswith("WILV") and name[4:].isdigit()) or \
+           (len(name) == 7 and name.startswith("CWILV") and name[5:].isdigit())
 
 
 def main():
@@ -95,7 +163,7 @@ def main():
     ap.add_argument("--drop-pics", action="store_true", help="also drop HELP2 (black screen at the episode end)")
     ap.add_argument("--keep-audio", action="store_true", help="keep all sounds and music")
     ap.add_argument("--no-music", action="store_true", help="drop the music too (saves ~60-150 KB)")
-    ap.add_argument("--keep-sprites", action="store_true", help="keep the sprites of monsters absent from the maps")
+    ap.add_argument("--keep-sprites", action="store_true", help="keep all sprites (also monsters and weapons absent from the maps, the player)")
     ap.add_argument("--drop-sprites", default="", help="extra sprite prefixes to drop, e.g. SKUL. "
                     "Only drop what none of the kept maps uses!")
     args = ap.parse_args()
@@ -106,22 +174,38 @@ def main():
     retail = any(m.startswith("E4") for m in keep_maps)
     ident, lumps = read_wad(args.inwad)
 
-    # Which monsters the kept maps contain (all skills, single and multiplayer).
+    # What the kept maps contain in a single player game (all skills).
     present = set()
+    voodoo = False
     for i, (name, _) in enumerate(lumps):
         if is_map_marker(name) and name in keep_maps and i + 1 < len(lumps) and lumps[i + 1][0] == "THINGS":
             present |= thing_types(lumps[i + 1][1])
+            voodoo |= player_starts(lumps[i + 1][1]) > 1
+    present |= {WEAPON_DROPS[t] for t in present if t in WEAPON_DROPS}
     drop_spr = {p.strip().upper() for p in args.drop_sprites.split(",") if p.strip()}
     if not args.keep_sprites and not commercial:  # Doom 2's cast finale shows every monster
-        needed = {s for t in present if t in MONSTER_SPRITES for s in MONSTER_SPRITES[t]}
-        drop_spr |= {s for sprites in MONSTER_SPRITES.values() for s in sprites} - needed
+        optional = {**MONSTER_SPRITES, **WEAPON_SPRITES}
+        needed = {s for t in present if t in optional for s in optional[t]}
+        drop_spr |= {s for sprites in optional.values() for s in sprites} - needed
+    # None: keep the player sprite as it is; else the frames to keep (empty: drop it).
+    play_frames = None
+    if not args.keep_sprites and not commercial and not voodoo:  # Doom 2's cast shows the player
+        play_frames = {PLAYER_CORPSE_FRAMES[t] for t in present if t in PLAYER_CORPSE_FRAMES}
+        if not play_frames:
+            drop_spr.add("PLAY")
     drop_pages = {"HELP1"} | (set() if retail else {"CREDIT"}) | ({"HELP2"} if args.drop_pics else set())
+    drop_menu = set(UNUSED_MENU)
+    if not commercial and len({m[:2] for m in keep_maps}) == 1:
+        drop_menu |= EPISODE_MENU
+    keep_names = {level_name(m) for m in keep_maps}
 
     out = []
     i = 0
     found = set()
     dropped = {}
     in_sprites = False
+
+    sprite_names = set()
 
     def drop(kind, name, size):
         n, s = dropped.get(kind, (0, 0))
@@ -134,7 +218,13 @@ def main():
         elif name in ("S_END", "SS_END"):
             in_sprites = False
         elif in_sprites and name[:4] in drop_spr:
-            drop("sprites " + name[:4], name, len(data))
+            drop("sprites", name, len(data))
+            sprite_names.add(name[:4])
+            i += 1
+            continue
+        elif in_sprites and name[:4] == "PLAY" and play_frames and not ({name[4], name[6:7]} & play_frames):
+            drop("player frames (made empty)", name, len(data) - len(EMPTY_PATCH))
+            out.append([name, EMPTY_PATCH])
             i += 1
             continue
         if is_map_marker(name):
@@ -150,6 +240,14 @@ def main():
             continue
         if name in drop_pages:
             drop("pages", name, len(data))
+            i += 1
+            continue
+        if name in drop_menu:
+            drop("menu graphics", name, len(data))
+            i += 1
+            continue
+        if is_level_name(name) and name not in keep_names:
+            drop("level names", name, len(data))
             i += 1
             continue
         if not args.keep_audio:
@@ -180,7 +278,8 @@ def main():
     total = pos + len(directory)
     print(f"{args.outwad}: {len(out)} lumps, {total / 1024:.0f} KB, maps: {', '.join(sorted(found))}")
     for kind, (n, size) in sorted(dropped.items()):
-        print(f"  dropped {kind}: {n} lumps, {size / 1024:.1f} KB")
+        detail = f" ({' '.join(sorted(sprite_names))})" if kind == "sprites" else ""
+        print(f"  dropped {kind}: {n} lumps, {size / 1024:.1f} KB{detail}")
 
 
 if __name__ == "__main__":

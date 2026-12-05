@@ -782,6 +782,18 @@ void G_DoCompleted (void)
                 _g->wminfo.next = _g->gamemap;          // go to next level
     }
 
+#ifdef XBUDDY
+    // Not every map fits into the printer's flash: go on with the next one that is
+    // there. With none left, next stays a missing map and G_WorldDone ends the episode.
+    if (_g->gamemode != commercial && !G_MapInWad(_g->gameepisode, _g->wminfo.next + 1))
+    {
+        const int next = G_NextMapInWad(_g->gameepisode, _g->gamemap);
+
+        if (next)
+            _g->wminfo.next = next - 1;
+    }
+#endif
+
     _g->wminfo.maxkills = _g->totalkills;
     _g->wminfo.maxitems = _g->totalitems;
     _g->wminfo.maxsecret = _g->totalsecret;
@@ -844,17 +856,56 @@ void G_WorldDone (void)
     else if (_g->gamemap == 8)
         _g->gameaction = ga_victory; // cph - after ExM8 summary screen, show victory stuff
 #ifdef XBUDDY
-    else
+    else if (!G_MapInWad(_g->gameepisode, _g->wminfo.next + 1))
     {
-        // The flash only holds some of the maps: when the next one isn't in the
-        // WAD, finish the episode instead of dying in W_GetNumForName.
-        char name[9];
-        lsnprintf(name, sizeof(name), "E%dM%d", _g->gameepisode, _g->wminfo.next + 1);
-        if (W_CheckNumForName(name) == -1)
-            _g->gameaction = ga_victory;
+        // No map left in the WAD (G_DoCompleted looked for one): finish the episode
+        // instead of dying in W_GetNumForName.
+        _g->gameaction = ga_victory;
     }
 #endif
 }
+
+#ifdef XBUDDY
+// Order of play: the vanilla one, with the secret map where its secret exit leads
+// (E1: after M3, then back to M4), so that every map in the WAD can be reached.
+
+bool G_MapInWad(int episode, int map)
+{
+    char name[9];
+    lsnprintf(name, sizeof(name), "E%dM%d", episode, map);
+    return W_CheckNumForName(name) != -1;
+}
+
+// The map after `map` in the order of play, 0 after the last one.
+static int G_MapAfter(int episode, int map)
+{
+    // the map whose secret exit leads to ExM9, per episode (the vanilla data)
+    static const byte secret_exit_map[5] = {8, 3, 5, 6, 2};
+    const int before_secret = secret_exit_map[(episode >= 1 && episode <= 4) ? episode : 0];
+
+    if (map == 9)
+        return before_secret < 8 ? before_secret + 1 : 0;
+    if (map == before_secret)
+        return 9;
+    return map < 8 ? map + 1 : 0;
+}
+
+int G_FirstMapInWad(int episode)
+{
+    for (int map = 1; map; map = G_MapAfter(episode, map))
+        if (G_MapInWad(episode, map))
+            return map;
+    return 0;
+}
+
+int G_NextMapInWad(int episode, int map)
+{
+    while ((map = G_MapAfter(episode, map)) != 0)
+        if (G_MapInWad(episode, map))
+            return map;
+    return 0;
+}
+#endif
 
 void G_DoWorldDone (void)
 {

@@ -1,7 +1,9 @@
 // PC unit test of the printer-only logic that the engine test can't reach:
 //   input.c: the knob (click = one action on release, hold 1 s = menu / back,
 //            hold 10 s = quit question, double click = walk without touch),
-//   fans.c:  BOM id from the OTP block, fan polarity, heatbreak PWM, print fan off.
+//   fans.c:  BOM id from the OTP block, fan polarity, hotend fan only while the nozzle
+//            is hot (with hysteresis; 1 s full, then 50 % whatever the polarity), print
+//            fan off.
 // The sources are compiled unchanged against fake registers (tools/unit_test/fake).
 //   make unit-test
 #include <stdio.h>
@@ -114,32 +116,73 @@ static void test_knob(void) {
 // Fans
 // ---------------------------------------------------------------------------
 
+uint16_t fake_nozzle_raw = 4095;
+int fake_adc_inits;
+
+// Run the fan logic for ms milliseconds at a nozzle ADC value; returns how many of
+// those milliseconds the hotend fan was driven (and the print fan in *pf_ms). The pin
+// itself (high = driven on a normal board) is counted in hb_high.
+static long hb_high;
+
+static long fan_run(int ms, uint16_t raw, bool inv, long *pf_ms) {
+    long hb_on = 0;
+    fake_nozzle_raw = raw;
+    hb_high = 0;
+    for (int i = 0; i < ms; i++) {
+        g_ms++;
+        fans_tick_1ms();
+        hb_on += ((fake_gpioe.ODR >> 9) & 1) != inv; // logical: true = fan driven
+        hb_high += (fake_gpioe.ODR >> 9) & 1;
+        if (pf_ms) *pf_ms += ((fake_gpioe.ODR >> 11) & 1) != inv;
+    }
+    return hb_on;
+}
+
+// ADC values from Prusa's thermistor tables 55 / 2005 (10-bit x4): 25 C = 4052,
+// 40 C = 4012, 45 C ~ 3992, 50 C = 3972, 60 C = 3916.
 static void fan_case(const char *name, const uint8_t *otp, int otp_len, int want_bom, bool want_inverted) {
     memset(fake_otp, 0xFF, sizeof(fake_otp));
     memcpy(fake_otp, otp, otp_len);
     memset(&fake_gpioe, 0, sizeof(fake_gpioe));
     g_ms = 0;
+    fake_adc_inits = 0;
+    fake_nozzle_raw = 4052;
     fans_init();
+    const bool inv = want_inverted;
     CHECK(board_bom_id() == want_bom, "%s: BOM %d, want %d", name, board_bom_id(), want_bom);
     CHECK((fake_gpioe.MODER & (1u << 9)) && (fake_gpioe.MODER & (1u << 11)), "%s: fan pins are outputs", name);
-    const bool inv = want_inverted;
-    long hb_on = 0, pf_on = 0, kick_on = 0;
-    for (int ms = 0; ms < 11500; ms++) {
-        g_ms = (uint32_t)ms;
-        fans_tick_1ms();
-        const bool hb = ((fake_gpioe.ODR >> 9) & 1) != inv;   // logical: true = fan driven
-        const bool pf = ((fake_gpioe.ODR >> 11) & 1) != inv;
-        if (ms < 1450) kick_on += hb;
-        if (ms >= 1500 && ms < 11500) { hb_on += hb; pf_on += pf; }
-    }
-    CHECK(kick_on == 1450, "%s: full speed during the start kick (%ld of 1450 ms)", name, kick_on);
-    CHECK(hb_on >= 3900 && hb_on <= 4100, "%s: heatbreak fan %ld.%ld %% (want 40 %%)", name, hb_on / 100, hb_on % 100);
-    CHECK(pf_on == 0, "%s: print fan on for %ld ms (want off)", name, pf_on);
+    CHECK(fake_adc_inits == 1, "%s: nozzle ADC set up", name);
+    CHECK(((fake_gpioe.ODR >> 9) & 1) == inv && ((fake_gpioe.ODR >> 11) & 1) == inv, "%s: both fans off at start", name);
+
+    long pf = 0;
+    long cold = fan_run(10000, 4052, inv, &pf);         // 25 C for 10 s
+    CHECK(cold == 0, "%s: cold nozzle, hotend fan on for %ld ms (want off)", name, cold);
+    long start = fan_run(200, 3916, inv, &pf);          // 60 C: noticed within 0.2 s
+    CHECK(start > 0, "%s: hot nozzle, hotend fan still off after 200 ms", name);
+    long delay = 200 - start;
+    long kicked = fan_run(1000 - start, 3916, inv, &pf); // then 1 s at full speed
+    CHECK(kicked == 1000 - start, "%s: hot nozzle, full speed for only %ld ms of the first second", name, start + kicked);
+    long hot = fan_run(1000, 3916, inv, &pf);           // then 50 %: the pin is high half
+    CHECK(hot == 500 && hb_high == 500, "%s: hot nozzle, hotend fan %ld ms on, pin %ld ms high (want 500, 500)", name, hot, hb_high);
+    long warm = fan_run(3000, 4004, inv, &pf);          // 42 C: still on (hysteresis)
+    CHECK(warm == 1500, "%s: 42 C after hot, hotend fan on for %ld of 3000 ms (want 1500)", name, warm);
+    fan_run(250, 4020, inv, &pf);                        // 38 C: switches off
+    long cooled = fan_run(3000, 4020, inv, &pf);
+    CHECK(cooled == 0, "%s: 38 C, hotend fan on for %ld ms (want off)", name, cooled);
+    long warm2 = fan_run(3000, 4004, inv, &pf);         // 42 C from cold: stays off
+    CHECK(warm2 == 0, "%s: 42 C from cold, hotend fan on for %ld ms (want off)", name, warm2);
+    long open = fan_run(3000, 4095, inv, &pf);          // thermistor unplugged
+    CHECK(open == 0, "%s: unplugged thermistor, hotend fan on for %ld ms", name, open);
+    long shorted = fan_run(2000, 0, inv, &pf);          // shorted: reads very hot
+    CHECK(shorted >= 1300, "%s: shorted thermistor, hotend fan on for only %ld of 2000 ms", name, shorted);
+    CHECK(pf == 0, "%s: print fan on for %ld ms (want off)", name, pf);
     fans_fault();
-    const bool hb = ((fake_gpioe.ODR >> 9) & 1) != inv, pf = ((fake_gpioe.ODR >> 11) & 1) != inv;
-    CHECK(hb && !pf, "%s: fault state = heatbreak on, print fan off", name);
-    printf("fans %-28s BOM %3d %-8s heatbreak %ld.%02ld %%, print fan off\n", name, board_bom_id(),
-           inv ? "inverted" : "normal", hb_on / 100, hb_on % 100);
+    const bool hb = ((fake_gpioe.ODR >> 9) & 1) != inv, pfn = ((fake_gpioe.ODR >> 11) & 1) != inv;
+    CHECK(hb && !pfn, "%s: fault state = hotend fan on, print fan off", name);
+    long after = fan_run(1000, 4052, inv, NULL);
+    CHECK(after == 1000, "%s: after a fault the hotend fan stays on (%ld of 1000 ms)", name, after);
+    printf("fans %-28s BOM %3d %-8s cold: off, hot: on in %ld ms, 1 s full, then 50 %%; print fan off\n",
+           name, board_bom_id(), inv ? "inverted" : "normal", delay);
 }
 
 static void test_fans(void) {

@@ -7,7 +7,7 @@ na externí flash ani na bootloader. Kde to v kódu je a jak si to ověřit, pop
 Neoficiální komunitní projekt, nesouvisí s Prusa Research ani s id Software.
 
 > **Stav:** starší verze běžela na skutečné tiskárně. Nové části (ventilátory, zvuky zbraní,
-> jeden výstřel na klik, nová menu) jsou zatím otestované jen na PC.
+> jeden výstřel na klik, nová menu, druhá mapa) jsou zatím otestované jen na PC.
 
 ## Tiskárny
 
@@ -34,6 +34,12 @@ Stejný seznam je ve hře: **hlavní menu > READ THIS!**
 | konec | hlavní menu > QUIT GAME, nebo podržet knoflík 10 s; klik = ano, podržet = ne |
 
 Bez dotyku přepíná dvojklik chůzi vpřed.
+
+## Ventilátory
+
+Jako u oficiálního firmwaru v klidu: ventilátor tisku je vypnutý a ventilátor hotendu běží
+jen když je tryska horká, třeba hned po tisku (od 45 °C, dokud nevychladne pod 40 °C):
+1 s naplno a pak na 50 %. Studená tiskárna je potichu. Teplotu trysky Doom jen čte.
 
 ## Nahrání
 
@@ -65,9 +71,11 @@ Výsledek je v `build/`. Testy na PC: `make unit-test`, `make IWAD=doom1.wad hos
 `make IWAD=doom1.wad audio-preview`. Hotové `.bbf` nezveřejňuj, protože obsahují upravená
 data shareware Doomu.
 
-## Proč jen jedna mapa
+## Proč jen dvě mapy
 
-Do flash se vedle enginu vejde jen asi jedna mapa (E1M1, E1M8 nebo E1M9). Epizody 2 a 3
-(„The Shores of Hell“ a „Inferno“) jsou jen v plné verzi `doom.wad`, ne v shareware
-`doom1.wad`. S plnou verzí jde zkusit jednu jejich mapu, třeba `MAPS=E2M1` (zatím
-neotestované; když se nevejde, sestavení skončí chybou).
+Do flash se vedle enginu vejdou dvě mapy: **E1M1** a **E1M9** („Military Base“, tajná mapa
+první epizody, přidat ji stojí nejmíň místa). Hrají se za sebou a po E1M9 přijde konec
+epizody. Jiná dvojice se nevejde (E1M1 + E1M2 je o 174 KB větší) a celá první epizoda
+potřebuje dvakrát víc místa, než je. Epizody 2 a 3 („The Shores of Hell“ a „Inferno“) jsou
+jen v plné verzi `doom.wad`, ne v shareware `doom1.wad`. S plnou verzí jde zkusit jejich
+mapy, třeba `MAPS=E2M1` (zatím neotestované; když se nevejde, sestavení skončí chybou).

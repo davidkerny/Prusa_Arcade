@@ -10,8 +10,8 @@ An unofficial community project, not affiliated with Prusa Research or id Softwa
 Česky: [README.cs.md](README.cs.md).
 
 > **Status:** an earlier build ran on a real printer. The parts added since (fan control,
-> weapon sounds, one shot per click, the new menus) are tested on a PC only
-> (`make unit-test`, `make host-test`, `make audio-preview`).
+> weapon sounds, one shot per click, the new menus, the second map) are tested on a PC
+> only (`make unit-test`, `make host-test`, `make audio-preview`).
 
 ## Printers
 
@@ -90,39 +90,49 @@ The display's speaker (PA0 = TIM2_CH1, the pin the official firmware beeps with)
 
 ## Fans
 
-The hotend (heatbreak) fan turns slowly, the print fan is off: what an idle printer sounds
-like. Software PWM as in the official firmware (1 kHz tick, 50 steps, 1.5 s at full speed
-to start, then 40 %). xBuddy boards before BOM 37 invert the fan signals; the BOM id is read
-from the MCU's OTP area (read only), the official firmware's rule. `fans.c`.
+As on an idle printer with the official firmware: the print fan is off, and the hotend
+(heatbreak) fan runs only while the nozzle is hot, e.g. right after a print: from 45 °C
+(the official firmware never stops it above that) until the nozzle has cooled below 40 °C.
+Then it runs 1 s at full speed to start and then at 50 % (software PWM, 20 Hz, like the
+official firmware). A cold printer is silent. The nozzle thermistor (PC0, ADC) is only
+read, averaged over 16 samples; unplugged, it reads cold.
 
-## Memory: why only one map
+xBuddy boards before BOM 37 invert the fan signals; the BOM id is read from the MCU's OTP
+area (read only), the official firmware's rule. Were that guess wrong, both fans would run
+at full speed when cold (loud, harmless, easy to notice), and the hotend fan would still
+run while the nozzle is hot: 50 % on is 50 % on with either polarity. `fans.c`.
+
+## Memory: why only two maps
 
 | | available | used |
 |---|---|---|
-| Flash for the application | 1919 KB | engine 236 KB, game data 1523 KB (E1M1), 160 KB free |
+| Flash for the application | 1919 KB | engine 236 KB, game data 1633 KB (E1M1 + E1M9), 50 KB free |
 | RAM | 192 KB + 64 KB CCM | frame buffer 38 KB (CCM), static data 34 KB, Doom's heap 158 KB |
 
 The external flash holds the official firmware's data, so it can't be used. `tools/strip_wad.py`
-keeps only the chosen maps and what they need (textures, the sprites of the monsters in
-them, their music). Data size after conversion, shareware `doom1.wad`, engine 236 KB:
+keeps only the chosen maps and what they need: their textures and music, the sprites of
+the monsters and weapons in them. Data size after conversion, shareware `doom1.wad`,
+engine 236 KB:
 
 | Maps | Data | Fits? |
 |---|---|---|
-| **E1M1** (default) | 1523 KB | yes, 160 KB free |
-| E1M8 | 1592 KB | yes, 90 KB free |
-| E1M9 | 1448 KB | yes, 235 KB free |
-| E1M2 ... E1M7, each alone | 1726 to 1951 KB | no, 44 to 269 KB too big |
-| E1M1 + E1M9 | 1800 KB | no, 117 KB too big |
-| E1M1 + E1M2 | 2068 KB | no, 386 KB too big |
+| E1M1 alone | 1257 KB | yes, 426 KB free |
+| **E1M1 + E1M9** (default) | 1633 KB | yes, 50 KB free |
+| E1M1 + one of E1M2 ... E1M8 | 1767 to 1957 KB | no, 84 to 274 KB too big |
+| E1M1 + E1M2 + E1M3 | 2337 KB | no, 654 KB too big |
+| all of episode 1 (9 maps) | 3367 KB | no, twice the space |
 
-After the last map in the data the game ends like the end of an episode.
+E1M9 ("Military Base", the episode's secret map) costs the least to add. The maps in the
+data are played in the vanilla order, with the secret map where E1M3's secret exit leads
+(after E1M3): by default E1M1, then E1M9, then the end of the episode (finale text and the
+"order DOOM" page). With one episode in the data, New Game skips the episode menu.
+
 Episodes 2 and 3 ("The Shores of Hell", "Inferno") are only in the full version's
-`doom.wad`, not in the shareware `doom1.wad`. With a full `doom.wad` you can try one of
-their maps instead, e.g. `MAPS=E2M1` (not tested yet; the build refuses an image that
-doesn't fit). With one episode in the data, New Game skips the episode menu.
+`doom.wad`, not in the shareware `doom1.wad`. With a full `doom.wad` you can try their maps
+instead, e.g. `MAPS=E2M1` (not tested yet; the build refuses an image that doesn't fit).
 
-In the PC test (heap capped a little below the board's), E1M1 leaves at least 99 KB of the
-heap free.
+In the PC test (heap capped a little below the board's), E1M1 and E1M9 leave at least
+87 KB of the heap free.
 
 ## Building
 
@@ -136,14 +146,14 @@ make IWAD=doom1.wad bbf
 
 | Step | Tool | What it does |
 |---|---|---|
-| shrink | `tools/strip_wad.py` | keeps the maps in `MAPS` (default `E1M1`), their music, the sprites of the monsters in them and the PC speaker weapon sounds; drops the other sounds, the demos of missing maps, `CREDIT` |
+| shrink | `tools/strip_wad.py` | keeps the maps in `MAPS` (default `E1M1,E1M9`), their music, the sprites of the monsters and weapons in them and the PC speaker weapon sounds; drops the other sounds, the demos and names of missing maps, the player sprite (but the dead marines), the Load/Save and episode menu graphics, `CREDIT` |
 | convert | `tools/gba_wad.py` | GBADoom's GbaWadUtil in Python: maps, textures, palette, pictures and music in the format the engine reads straight from flash |
 | attach | `tools/attach_wad.py` | appends the data to the engine; refuses an image over 1919 KB |
 | pack | `tools/pack_bbf.py` | one `.bbf` per printer type |
 
 Result: `build/doom-mk4.bbf`, `doom-mk3.5.bbf`, `doom-coreone.bbf`, `doom-coreonel.bbf`.
-Other maps: `make IWAD=doom1.wad MAPS=E1M9 bbf`. `STRIP_FLAGS=--drop-pics` also drops the
-"order DOOM" page shown at the end (38 KB).
+Other maps: `make IWAD=doom1.wad MAPS=E1M8 bbf` (comma separated). `STRIP_FLAGS=--drop-pics`
+also drops the "order DOOM" page shown at the end (38 KB).
 
 Tests (all on a PC):
 
@@ -210,7 +220,7 @@ tools/             strip_wad.py, gba_wad.py (+ gbawad/: the engine's tables), at
 
 `engine/` is [doomhack/GBADoom](https://github.com/doomhack/GBADoom) at commit `7763f5f`.
 Every changed line is inside `#ifdef XBUDDY` or marked `XBUDDY:`, so a `diff -r` against that
-commit shows all of them: 17 changed files and the new `include/i_xbuddy.h`, about 610 lines
+commit shows all of them: 18 changed files and the new `include/i_xbuddy.h`, about 640 lines
 added and 17 changed, half of it in `m_menu.c` and `p_map.c`.
 Not copied: the GBA and Windows platform files (`i_system_gba.cpp`, `i_system_e32.cpp`,
 `i_audio.c`, `i_audio_win.c`), the sound mixer (`s_mix.c`, `s_mix_ref.c`, `s_mix_gba.s`,
@@ -224,13 +234,15 @@ What the changes do:
   the "use" trace without triggering anything);
 - `S_StartSoundAtVolume` (`s_sound.c`) passes only the player's weapon sounds to the
   speaker, no mixer;
-- menus (`m_menu.c`): no logo over the title picture, READ THIS! (controls) and QUIT GAME,
-  no episode menu with one episode, episodes start at their first map in the data;
+- menus (`m_menu.c`): no logo over the title picture, READ THIS! (controls) and QUIT GAME
+  instead of Load/Save Game (no saved games), no episode menu with one episode;
 - the game type is recognised from an incomplete set of maps, demos of missing maps are
-  skipped, a missing full-screen picture is drawn black, the episode ends after the last
-  map in the data;
-- save functions do nothing; "always run" is on; the 1 MB reciprocal table is replaced by
-  hardware division; one frame buffer, so no screen "melt".
+  skipped, a missing full-screen picture is drawn black;
+- the maps in the data are played in the vanilla order (`G_NextMapInWad`, `g_game.c`), the
+  episode ends after the last one; the intermission shows only the names of maps in the
+  data (`wi_stuff.c`);
+- save functions do nothing; "always run" and high detail are on; the 1 MB reciprocal
+  table is replaced by hardware division; one frame buffer, so no screen "melt".
 
 ## Licence
 

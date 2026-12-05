@@ -91,6 +91,42 @@ static void clock_init(void) {
     while ((RCC->CFGR & RCC_CFGR_SWS) != RCC_CFGR_SWS_PLL) {}
 }
 
+// ---------------------------------------------------------------------------
+// Nozzle thermistor: PC0 = ADC1 channel 10, only read (fans.c runs the hotend fan
+// while the nozzle is still hot). One conversion at a time, no interrupt, no DMA.
+// ---------------------------------------------------------------------------
+
+static bool adc_busy;
+
+void nozzle_adc_init(void) {
+    RCC->APB2ENR |= RCC_APB2ENR_ADC1EN;
+    __DSB();
+    GPIOC->PUPDR &= ~(3u << 0);  // PC0: no pull resistor
+    GPIOC->MODER |= 3u << 0;     // analog mode, as in the official firmware
+    ADC->CCR = ADC_CCR_ADCPRE_0; // ADC clock = PCLK2 / 4 = 21 MHz
+    ADC1->CR1 = 0;               // 12 bit, one channel
+    ADC1->CR2 = 0;
+    ADC1->SMPR1 = 7u << ADC_SMPR1_SMP10_Pos; // longest sample time (480 cycles)
+    ADC1->SQR1 = 0;              // one conversion per start
+    ADC1->SQR3 = 10;             // channel 10 = PC0
+    ADC1->CR2 = ADC_CR2_ADON;
+    adc_busy = false;
+}
+
+bool nozzle_adc_read(uint16_t *raw) {
+    bool got = false;
+    if (adc_busy && (ADC1->SR & ADC_SR_EOC)) {
+        *raw = (uint16_t)ADC1->DR; // reading DR clears EOC
+        adc_busy = false;
+        got = true;
+    }
+    if (!adc_busy) {
+        ADC1->CR2 |= ADC_CR2_SWSTART;
+        adc_busy = true;
+    }
+    return got;
+}
+
 // The bootloader can leave peripherals (USB, DMA, SPI, timers) running.
 // Prusa's SystemInit force-resets them all; so do we. Backup domain is NOT reset.
 static void reset_peripherals(void) {
@@ -122,7 +158,7 @@ void board_init(void) {
     board_safe_state();
 
     clock_init();
-    fans_init(); // heatbreak fan slow, print fan off
+    fans_init(); // print fan off, hotend fan only while the nozzle is hot
 
     SysTick->LOAD = SYSCLK_HZ / 1000 - 1;
     SysTick->VAL = 0;

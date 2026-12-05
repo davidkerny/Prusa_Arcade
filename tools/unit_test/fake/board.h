@@ -27,3 +27,9 @@ void input_tick_1ms(void);
 
 // fans.c reads the OTP block from here (-DOTP_BASE=fake_otp)
 extern uint8_t fake_otp[64];
+
+// Nozzle thermistor: the test sets fake_nozzle_raw (12-bit ADC, lower = hotter).
+extern uint16_t fake_nozzle_raw;
+extern int fake_adc_inits;
+static inline void nozzle_adc_init(void) { fake_adc_inits++; }
+static inline bool nozzle_adc_read(uint16_t *raw) { *raw = fake_nozzle_raw; return true; }

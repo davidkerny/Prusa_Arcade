@@ -5,9 +5,10 @@
 // in flash (iwad.S) and the zone heap capped at what the board has left (XB_ZONE).
 // Instead of the knob, touch and display, a script drives the game:
 //   title (demos of missing maps skipped) -> menu (READ THIS!, back) -> New Game (no
-//   episode menu with one episode) -> every map in the WAD: walk, turn, 3 clicks = exactly
-//   3 shots with sound, a click at a door opens it without a shot -> exit -> intermission
-//   -> ... -> end of the episode (finale) -> QUIT GAME: "no", then "yes".
+//   episode menu with one episode) -> every map in the WAD, in the vanilla order with the
+//   secret map after E1M3: walk, turn, 3 clicks = exactly 3 shots with sound, a click at
+//   a door opens it without a shot -> exit -> intermission ("Entering" the next map in
+//   the WAD) -> ... -> end of the episode (finale) -> QUIT GAME: "no", then "yes".
 // Screenshots (240x160, PPM) go to the output directory; I_Error or a hang fails the run.
 #include <stdarg.h>
 #include <stdbool.h>
@@ -46,6 +47,30 @@ static int frame;      // frames shown (one game tic each)
 static int fake_time;  // I_GetTime: advances with the frames
 static int music_starts, effects;
 static bool quit_called;
+
+// Main menu on the printer (m_menu.c with XBUDDY): New Game, Options, READ THIS!, QUIT GAME.
+#define MENU_READTHIS 2
+#define MENU_QUIT     3
+
+// The maps the game must play, in this order: the episode's maps in the WAD, in the
+// vanilla order with the secret map where its secret exit leads (written independently
+// of g_game.c, as a check of it).
+static int expected_maps[9], expected_count;
+
+static void expect_maps(int episode) {
+    static const int secret_exit_map[5] = {0, 3, 5, 6, 2};
+    char name[9];
+    expected_count = 0;
+    for (int m = 1; m <= 8; m++) {
+        snprintf(name, sizeof(name), "E%dM%d", episode, m);
+        if (W_CheckNumForName(name) != -1) expected_maps[expected_count++] = m;
+        snprintf(name, sizeof(name), "E%dM9", episode);
+        if (m == secret_exit_map[episode] && W_CheckNumForName(name) != -1) expected_maps[expected_count++] = 9;
+    }
+    printf("maps in the WAD, in the order of play:");
+    for (int i = 0; i < expected_count; i++) printf(" E%dM%d", episode, expected_maps[i]);
+    printf("\n");
+}
 
 // ---------------------------------------------------------------------------
 // Zone heap: the board's malloc arena (RAM after .data/.bss). z_zone.c is compiled
@@ -264,18 +289,19 @@ static void script(void) {
         if (t == 35 * 46) { tap(KEYD_START); enter(ST_MENU); menu_step = 0; }
         break;
     case ST_MENU:
-        // START opened the main menu (no logo): READ THIS! (4 down), back with B (what
-        // holding the knob sends), up to New Game; one episode = straight to the skill.
+        // START opened the main menu (no logo, no Load/Save Game): READ THIS! (2 down),
+        // back with B (what holding the knob sends), up to New Game; one episode =
+        // straight to the skill.
         if (t == 10) pending_snap = "menu";
-        if (t == 20 || t == 24 || t == 28 || t == 32) tap(KEYD_DOWN);
+        if (t == 20 || t == 24) tap(KEYD_DOWN);
         if (t == 40) tap(KEYD_A);
         if (t == 50) pending_snap = "readthis";
         if (t == 60) tap(KEYD_B);
         if (t == 70) {
             pending_snap = "menu-back";
-            if (!_g->menuactive || _g->itemOn != 4) { printf("*** B did not go back to the main menu\n"); exit(1); }
+            if (!_g->menuactive || _g->itemOn != MENU_READTHIS) { printf("*** B did not go back to the main menu\n"); exit(1); }
         }
-        if (t == 80 || t == 84 || t == 88 || t == 92) tap(KEYD_UP);
+        if (t == 80 || t == 84) tap(KEYD_UP);
         if (t == 100) tap(KEYD_A);
         if (t == 110) pending_snap = "menu-skill";
         if (t == 120) tap(KEYD_A);
@@ -289,6 +315,12 @@ static void script(void) {
         }
         if (_g->gamemap != last_map) {
             last_map = _g->gamemap;
+            if (!maps_played) expect_maps(_g->gameepisode);
+            if (maps_played >= expected_count || _g->gamemap != expected_maps[maps_played]) {
+                printf("*** E%dM%d started, expected %s\n", _g->gameepisode, _g->gamemap,
+                       maps_played >= expected_count ? "the end of the episode" : "another map");
+                exit(1);
+            }
             maps_played++;
             state_frame = frame;
             _g->player.cheats |= CF_GODMODE;  // the script walks blind
@@ -332,15 +364,17 @@ static void script(void) {
         if (t > 560) { printf("*** G_ExitLevel did not leave the level\n"); exit(1); }
         break;
     }
-    case ST_INTER:
+    case ST_INTER: {
+        static char name[32];
         if (t == 1) inter_count++;
-        if (t == 20) pending_snap = "intermission";
-        if (t >= 60 && t % 30 == 0) click();  // a click speeds the counters up
-        if (t == 200) pending_snap = "intermission-end";
+        if (t == 20) { snprintf(name, sizeof(name), "intermission%d", inter_count); pending_snap = name; }
+        if (t >= 60 && t % 30 == 0) click();  // a click speeds the counters up, then goes on
+        if (t == 105) { snprintf(name, sizeof(name), "intermission%d-next", inter_count); pending_snap = name; }
         if (_g->gamestate == GS_LEVEL) enter(ST_LEVEL);
         else if (_g->gamestate == GS_FINALE) enter(ST_FINALE);
         if (t > 1500) { printf("*** stuck in the intermission\n"); exit(1); }
         break;
+    }
     case ST_FINALE:
         if (t == 30) pending_snap = "finale-text";
         if (_g->finalestage && t > 30) {
@@ -352,7 +386,7 @@ static void script(void) {
             static bool said_no;
             if (q == 0 || q == 40) tap(KEYD_START);
             if (q > 0 && q < 80 && q % 6 == 3 && _g->menuactive && !_g->messageToPrint) {
-                if (_g->itemOn != 5) tap(KEYD_UP);
+                if (_g->itemOn != MENU_QUIT) tap(KEYD_UP);
                 else tap(KEYD_A);
             }
             static int asked_at = -1;
@@ -368,6 +402,10 @@ static void script(void) {
             }
             if (q == 36 && (quit_called || !said_no)) { printf("*** quit prompt: B did not cancel\n"); exit(1); }
             if (quit_called) {
+                if (maps_played != expected_count) {
+                    printf("*** %d of the %d maps played\n", maps_played, expected_count);
+                    exit(1);
+                }
                 printf("OK: %d map(s) played, %d door(s) opened by a click, %d intermission(s), "
                        "finale at frame %d, %d music start(s), %d weapon sound(s), quit confirmed, "
                        "zone min free %u of %u B\n",

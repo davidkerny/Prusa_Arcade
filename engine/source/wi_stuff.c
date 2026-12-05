@@ -293,6 +293,11 @@ void WI_drawLF(void)
     // draw <LevelName>
     /* cph - get the graphic lump name and use it */
     WI_levelNameLump(_g->wbs->epsd, _g->wbs->last, lname);
+#ifdef XBUDDY
+    // tools/strip_wad.py keeps only the names of the maps in the WAD
+    if (W_CheckNumForName(lname) == -1)
+        return;
+#endif
     // CPhipps - patch drawing updated
     V_DrawNamePatch((320 - V_NamePatchWidth(lname))/2, y,
                     FB, lname);
@@ -319,6 +324,12 @@ void WI_drawEL(void)
 
     /* cph - get the graphic lump name */
     WI_levelNameLump(_g->wbs->epsd, _g->wbs->next, lname);
+#ifdef XBUDDY
+    // At the end of the episode in a cut-down WAD there is no next map, and
+    // tools/strip_wad.py keeps only the names of the maps in the WAD.
+    if (W_CheckNumForName(lname) == -1)
+        return;
+#endif
 
     // draw "Entering"
     // CPhipps - patch drawing updated
@@ -689,6 +700,9 @@ void WI_drawShowNextLoc(void)
 
         // draw a splat on taken cities.
         for (i=0 ; i<=last ; i++)
+#ifdef XBUDDY
+            if (G_MapInWad(_g->wbs->epsd + 1, i + 1)) // only maps the cut-down WAD has
+#endif
             WI_drawOnLnode(i, &splat);
 
         // splat the secret level?
@@ -696,7 +710,11 @@ void WI_drawShowNextLoc(void)
             WI_drawOnLnode(8, &splat);
 
         // draw flashing ptr
+#ifdef XBUDDY
+        if (_g->snl_pointeron && G_MapInWad(_g->wbs->epsd + 1, _g->wbs->next + 1))
+#else
         if (_g->snl_pointeron)
+#endif
             WI_drawOnLnode(_g->wbs->next, yah);
     }
 
@@ -851,12 +869,9 @@ void WI_updateStats(void)
             S_StartSound(0, sfx_sgcock);
 
 #ifdef XBUDDY
-            // The cut-down WAD may not hold the next map (G_WorldDone then ends
+            // The cut-down WAD may not hold another map (G_WorldDone then ends
             // the episode): no "Entering <map that isn't there>" screen.
-            char nextmap[9];
-            lsnprintf(nextmap, sizeof(nextmap), "E%dM%d", _g->wbs->epsd + 1, _g->wbs->next + 1);
-
-            if (_g->gamemode == commercial || W_CheckNumForName(nextmap) == -1)
+            if (_g->gamemode == commercial || !G_MapInWad(_g->wbs->epsd + 1, _g->wbs->next + 1))
 #else
             if (_g->gamemode == commercial)
 #endif

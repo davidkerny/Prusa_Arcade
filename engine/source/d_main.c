@@ -826,7 +826,13 @@ static void D_DoomMainSetup(void)
 
     _g->fps_show = false;
 
+#ifdef XBUDDY
+    // High detail by default: on the printer most of a frame's time is the display
+    // transfer, so rendering every column costs little.
+    _g->highDetail = true;
+#else
     _g->highDetail = false;
+#endif
 
     I_InitGraphics();
 

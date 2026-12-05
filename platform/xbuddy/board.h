@@ -8,7 +8,8 @@
 //   - never writes backup SRAM or the bootloader's DXRAM (except the update flag on "quit"),
 //   - never erases or writes internal flash (the bootloader does all flashing),
 //   - keeps heaters off and stepper drivers disabled for the whole session,
-//   - only reads the OTP area (board BOM id, for the fan polarity).
+//   - only reads the OTP area (board BOM id, for the fan polarity) and the nozzle
+//     thermistor (ADC, so the hotend fan runs while the nozzle is still hot).
 #pragma once
 
 #include <stdbool.h>
@@ -50,3 +51,9 @@ static inline bool pin_read(GPIO_TypeDef *port, unsigned pin) { return (port->ID
 
 // Called from SysTick every millisecond (input sampling).
 void input_tick_1ms(void);
+
+// Nozzle thermistor, PC0 = ADC1 channel 10, read only (fans.c uses it).
+void nozzle_adc_init(void);
+// Non-blocking: true when a new 12-bit sample is in *raw (lower = hotter, 4095 = cold or
+// unplugged); each call also starts the next conversion.
+bool nozzle_adc_read(uint16_t *raw);
