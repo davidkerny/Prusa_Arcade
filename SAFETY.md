@@ -1,0 +1,65 @@
+# Safety and review guide
+
+A replacement firmware for a 3D printer controls heaters, motors and memories that hold the
+printer's settings. This page lists what could go wrong, what this firmware does about it,
+**where in the code that happens**, and how to check it yourself. Paths and line numbers
+refer to this repository.
+
+## What has to survive
+
+| What | Where it lives | What could break it |
+|---|---|---|
+| Settings, calibration, Wi-Fi, Prusa Connect, statistics | ST25DV64K EEPROM on I2C2 | any write on I2C2 |
+| Languages, resources, crash dumps | external W25X flash on SPI5 | any SPI5 traffic |
+| Power-panic data | backup SRAM (0x40024000) | writing it, resetting the backup domain |
+| Touch screen configuration | GT911 registers 0x8047-0x8100 (non-volatile in the chip) | writing them |
+| Bootloader | internal flash 0x08000000-0x0801FFFF | any flash erase/program |
+| Board ID data | OTP area 0x1FFF7800 | programming OTP |
+| The hardware itself | heaters, motors, fans | driving them |
+
+## The claims, one by one
+
+| # | Claim | Where | Check it |
+|---|---|---|---|
+| 1 | **I2C2 (EEPROM) is never used.** No driver, no register access. | (no code) | `grep -rnE "I2C2\|0x40005800" platform engine` finds only comments |
+| 2 | **SPI5 (external flash) is never used.** | (no code) | `grep -rnE "SPI5\|0x40015000" platform engine` finds only comments |
+| 3 | **Internal flash is never erased or programmed.** The only flash register written is `FLASH->ACR` (wait states). The bootloader does all flashing. | `platform/xbuddy/board.c` `clock_init()` | `grep -rnE "FLASH->(KEYR\|CR\|OPTKEYR\|OPTCR)\|FLASH_CR_PG" platform engine` finds nothing |
+| 4 | **OTP is only read** (the board's BOM id, for the fan polarity). Programming OTP needs the flash programming sequence from claim 3, which does not exist here. | `platform/xbuddy/fans.c` `board_bom_id()` | read the function: one `const volatile` read |
+| 5 | **GT911 configuration is never written.** The only register written is the status register 0x814E (writing 0 acknowledges a touch report, nothing is stored). The write function refuses every other address. | `platform/xbuddy/touch.c` `touch_write_reg()` | `grep -n "touch_write_reg\|GT911_REG_STATUS" platform/xbuddy/touch.c` |
+| 6 | **Backup SRAM is never touched.** Its clock is never enabled, it is outside the linker script's memory map, the backup domain is never reset. | `platform/xbuddy/xbuddy.ld`, `board.c` `reset_peripherals()` | `grep -rnE "BKPSRAM\|BDRST\|0x40024000" platform engine` finds only comments |
+| 7 | **The bootloader's shared RAM (DXRAM, 0x20000000-0x200000FF) is not used for data.** The linker's RAM starts at 0x20000100. The one write is the "update" flag when you quit, the same thing the official firmware's `M997` does. | `xbuddy.ld` line 18, `board.c` `board_reboot_to_bootloader()` | `grep -rn "DX_FW_UPDATE_FLAG" platform` |
+| 8 | **No saved games, no saved settings.** The engine's save functions do nothing and loads return zeros. | `engine/include/gba_functions.h` `SaveSRAM()` / `LoadSRAM()` | read the two functions |
+| 9 | **Heaters stay off and stepper drivers stay disabled** for the whole session. Set as the very first thing after reset, before the clocks: hotend heater PB1 = 0, bed heater PB0 = 0, HEATER_ENABLE PG10 = 0, stepper enables PB9/PB8/PD10 = 1 (disabled), TMC chip selects inactive, CORE One extension power PG2 = 0. Nothing ever changes these pins again, and the error screen sets the heaters to 0 once more. | `board.c` `board_safe_state()`, `system_glue.c` `error_screen()` | `grep -rnE "TIM3\|GPIOB, (0\|1)\b" platform` finds only the two lines of `board_safe_state()`: no PWM, no other use of the heater pins |
+| 10 | **Fans: hotend (heatbreak) fan slow, print fan off.** Software PWM like the official firmware (1 kHz tick, 50 steps, 40 % after a 1.5 s start at full speed). Polarity from the BOM id, the official firmware's rule: BOM < 37 inverts. A wrong guess only means louder fans (print fan full, heatbreak 60 %). On a crash: heatbreak fan full on, print fan off. | `platform/xbuddy/fans.c` | `make unit-test` checks BOM parsing, polarity and duty cycles |
+| 11 | **Nothing else is driven.** Peripherals the bootloader may leave running are reset at start (like Prusa's own `SystemInit`); this resets the MCU's registers, not the chips on the board, and starts no bus traffic. Used: SPI6 + DMA2 (display), bit-banged I2C3 (touch, read only), TIM2 (speaker), GPIO for the knob and the pins above. | `board.c` `board_init()`, `lcd.c`, `touch.c`, `audio.c` | `grep -rn "RCC->A[HP]B[12]ENR" platform` lists every clock that gets turned on |
+
+## Getting back to the official firmware
+
+Nothing above changes the bootloader, so the normal Prusa procedure always works: put the
+official `.bbf` on a USB stick and flash it. **Main menu > QUIT GAME** (or holding the knob
+for 10 s) reboots straight into the bootloader's update mode. The settings come back with
+the official firmware because they were never touched.
+
+The one permanent change is not made by this firmware: the bootloader only accepts
+unsigned firmware after the "appendix" on the xBuddy board has been broken off, which voids
+the warranty.
+
+## Not trusting the binary
+
+Build it yourself (see README): the `.bbf` files are the engine binary plus the game data
+from your own `doom1.wad`. `build/doom-xbuddy.bin` is the code; the rest is data.
+
+The build is reproducible: a fresh copy of this repository built with the same toolchain
+(arm-none-eabi-gcc 13.2.1, Ubuntu 24.04 packages) and the same `doom1.wad` (shareware v1.9,
+4196020 bytes, MD5 `f0cefca49926d00903cf57551d901abe`) gives byte-identical `.bbf` files, so
+you can compare the SHA-256 of a `.bbf` you were given with your own build.
+
+## Tests
+
+| Command | What it runs |
+|---|---|
+| `make unit-test` | knob logic (click, hold 1 s, hold 10 s, double click) and fan logic (BOM parsing, polarity, PWM) on a PC, compiled from the unchanged sources |
+| `make IWAD=doom1.wad host-test` | the engine with the real game data on a PC, RAM capped at the board's: title, menus, a map, clicks = shots, a door opened by a click, intermission, finale, QUIT GAME |
+| `make IWAD=doom1.wad audio-preview` | renders the speaker output to WAV, checks the music keeps looping |
+
+What a PC cannot test: the display, touch and speaker hardware, the bootloader hand-over.

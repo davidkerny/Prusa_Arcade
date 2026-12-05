@@ -1,0 +1,73 @@
+# DOOM pro tiskárny Prusa s deskou xBuddy
+
+Samostatný firmware, který se nahraje **místo** oficiálního, stejně jako aktualizace od Prusy.
+Návrat: nahraješ oficiální `.bbf` a všechno je jako dřív. Doom nesahá na EEPROM s nastavením,
+na externí flash ani na bootloader. Kde to v kódu je a jak si to ověřit, popisuje
+[SAFETY.md](SAFETY.md) (anglicky). Podrobnosti najdeš v [README.md](README.md) (anglicky).
+Neoficiální komunitní projekt, nesouvisí s Prusa Research ani s id Software.
+
+> **Stav:** starší verze běžela na skutečné tiskárně. Nové části (ventilátory, zvuky zbraní,
+> jeden výstřel na klik, nová menu) jsou zatím otestované jen na PC.
+
+## Tiskárny
+
+| Tiskárna | Soubor |
+|---|---|
+| MK4, MK4S, MK3.9, MK3.9S | `doom-mk4.bbf` |
+| MK3.5, MK3.5S | `doom-mk3.5.bbf` |
+| CORE One | `doom-coreone.bbf` |
+| CORE One L | `doom-coreonel.bbf` |
+
+## Ovládání
+
+Stejný seznam je ve hře: **hlavní menu > READ THIS!**
+
+| Akce | Ovládání |
+|---|---|
+| otočení | knoflík (rychlé točení otáčí až 3× víc) |
+| střelba | klik: jeden klik = jeden výstřel, držení nestřílí |
+| dveře, spínač | klik, když jsou zavřené dveře nebo spínač přímo před tebou |
+| chůze vpřed / vzad | levá půlka displeje: držet nahoře / dole |
+| další zbraň | ťuknout na pravou půlku displeje |
+| menu | podržet knoflík 1 s (na úvodní obrazovce stačí klik) |
+| v menu | otočit = výběr, klik = potvrdit, podržet 1 s = zpět |
+| konec | hlavní menu > QUIT GAME, nebo podržet knoflík 10 s; klik = ano, podržet = ne |
+
+Bez dotyku přepíná dvojklik chůzi vpřed.
+
+## Nahrání
+
+1. Na desce xBuddy musí být **ulomený „appendix“**, jinak bootloader nepodepsaný firmware
+   nepřijme. **Ulomením přijdeš o záruku a nejde to vrátit.**
+2. Stáhni si **oficiální `.bbf`** pro svoji tiskárnu (help.prusa3d.com), ať máš návrat
+   připravený. Na USB disk zkopíruj `doom-<tiskárna>.bbf`.
+3. Na tiskárně vyber v seznamu souborů `doom-….bbf` a potvrď. Doom má záměrně verzi 0.0.1,
+   takže se bootloader může zeptat na nahrání starší verze. To potvrď.
+
+## Návrat na oficiální firmware
+
+1. Na USB disku nech **jen oficiální `.bbf`**.
+2. **Hlavní menu > QUIT GAME** a klik (nebo podržet knoflík 10 s a pak klik). Tiskárna se
+   restartuje do bootloaderu a nahraje oficiální firmware.
+3. Když displej nic neukazuje: zapnout, počkat 30 s, podržet knoflík 10 s, pustit, kliknout.
+
+Nastavení, kalibrace, Wi-Fi a Prusa Connect zůstanou, protože jsou v EEPROM a tam Doom nesahá.
+
+## Sestavení
+
+Data hry nejsou součástí repozitáře, použij vlastní `doom1.wad`.
+
+```bash
+make IWAD=doom1.wad bbf
+```
+
+Výsledek je v `build/`. Testy na PC: `make unit-test`, `make IWAD=doom1.wad host-test`,
+`make IWAD=doom1.wad audio-preview`. Hotové `.bbf` nezveřejňuj, protože obsahují upravená
+data shareware Doomu.
+
+## Proč jen jedna mapa
+
+Do flash se vedle enginu vejde jen asi jedna mapa (E1M1, E1M8 nebo E1M9). Epizody 2 a 3
+(„The Shores of Hell“ a „Inferno“) jsou jen v plné verzi `doom.wad`, ne v shareware
+`doom1.wad`. S plnou verzí jde zkusit jednu jejich mapu, třeba `MAPS=E2M1` (zatím
+neotestované; když se nevejde, sestavení skončí chybou).

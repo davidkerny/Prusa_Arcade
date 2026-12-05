@@ -1,0 +1,9 @@
+build/
+*.wad
+*.WAD
+!tools/gbawad/gbadoom.wad
+*.bbf
+*.lmp
+*.mid
+*.wav
+__pycache__/
