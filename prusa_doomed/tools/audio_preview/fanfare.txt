@@ -1,0 +1,16 @@
+tone     0-  240 ms   740 Hz
+tone   249-  490 ms   740 Hz
+tone   499-  740 ms   698 Hz
+tone   749-  990 ms   740 Hz
+tone   999- 1240 ms   831 Hz
+tone  1249- 1490 ms   988 Hz
+tone  1499- 1740 ms   932 Hz
+tone  1749- 1990 ms   831 Hz
+tone  1999- 2240 ms   740 Hz
+tone  2249- 2490 ms   698 Hz
+tone  2499- 2740 ms   554 Hz
+tone  2749- 2990 ms   554 Hz
+tone  2999- 3240 ms   740 Hz
+tone  3249- 3490 ms   740 Hz
+tone  3499- 3740 ms   740 Hz
+tone  3999- 4240 ms   554 Hz

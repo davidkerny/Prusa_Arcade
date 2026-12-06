@@ -247,6 +247,8 @@ static void G_BuildTiccmd(void)
         else
         {
             bool xb_use = false;
+            if (xb.god_mode)
+                C_XBuddyGodMode(); // the touch test cheat
             if (xb_shots_owed && xb_shots_fired != xb_fired_seen)
             {
                 xb_shots_owed--; // the shot went off

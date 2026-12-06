@@ -4,6 +4,9 @@
 #include "p_inter.h"
 #include "g_game.h"
 #include "global_data.h"
+#ifdef XBUDDY
+#include "i_xbuddy.h"
+#endif
 
 
 static void cheat_god(void);
@@ -113,6 +116,14 @@ static void cheat_god()
 
     }
 }
+
+#ifdef XBUDDY
+// The touch test cheat (platform/xbuddy/input.c): IDDQD.
+void C_XBuddyGodMode(void)
+{
+    cheat_god();
+}
+#endif
 
 static void cheat_choppers()
 {

@@ -1,6 +1,8 @@
 // PC unit test of the printer-only logic that the engine test can't reach:
 //   input.c: the knob (click = one action on release, hold 1 s = menu / back,
-//            hold 10 s = quit question, double click = walk without touch),
+//            hold 10 s = quit question, double click = walk without touch); touch: a tap
+//            on the right half = next weapon, the test cheat (the halves tapped by turns,
+//            20 times each, quickly = god mode on/off, never in a menu),
 //   fans.c:  BOM id from the OTP block, fan polarity, hotend fan only while the nozzle
 //            is hot (with hysteresis; 1 s full, then 50 % whatever the polarity), print
 //            fan off,
@@ -22,11 +24,14 @@
 #include "input.h"
 #include "lcd.h"
 #include "leds.h"
+#include "touch.h"
 #include "i_xbuddy.h"
 
 GPIO_TypeDef fake_gpioa, fake_gpiob, fake_gpioc, fake_gpiod, fake_gpioe, fake_gpiof, fake_gpiog;
 volatile uint32_t g_ms;
 uint8_t fake_otp[64];
+touch_point_t fake_touch;
+bool fake_touching;
 
 static int failures;
 #define CHECK(cond, ...) do { if (!(cond)) { printf("FAIL %s:%d: ", __FILE__, __LINE__); printf(__VA_ARGS__); printf("\n"); failures++; } } while (0)
@@ -37,7 +42,7 @@ static int failures;
 
 static bool button_down;
 static uint32_t keys_seen;  // every key bit input_update returned
-static int clicks_seen, starts, as, bs, quits;
+static int clicks_seen, starts, as, bs, quits, weapons_seen, gods_seen;
 static uint32_t prev_keys;
 
 static void run_ms(uint32_t ms, bool menu, bool attract) {
@@ -59,11 +64,16 @@ static void run_ms(uint32_t ms, bool menu, bool attract) {
             xb_ticcmd_extra_t x;
             I_XBuddyTiccmd(&x);
             clicks_seen += x.clicks;
+            weapons_seen += x.weapon_next;
+            gods_seen += x.god_mode;
         }
     }
 }
 
-static void reset_counts(void) { clicks_seen = starts = as = bs = quits = 0; keys_seen = 0; }
+static void reset_counts(void) {
+    clicks_seen = starts = as = bs = quits = weapons_seen = gods_seen = 0;
+    keys_seen = 0;
+}
 
 static void press(uint32_t hold_ms, bool menu) {
     button_down = true;
@@ -494,12 +504,90 @@ static void test_safe_state(void) {
            xb_pins, xl_min, xl_max, sizeof xl_never / sizeof xl_never[0]);
 }
 
+// ---------------------------------------------------------------------------
+// Touch
+// ---------------------------------------------------------------------------
+
+// A 0.1 s tap on the right (x 380) or the left half (x 100, top: walks forward), then
+// gap_ms without a finger.
+static void tap_half(bool right, uint32_t gap_ms, bool menu) {
+    fake_touch = (touch_point_t){right ? 380 : 100, 80, 0};
+    fake_touching = true;
+    run_ms(100, menu, false);
+    fake_touching = false;
+    run_ms(gap_ms, menu, false);
+}
+
+static void taps(int n, bool right_first, uint32_t gap_ms, bool menu) {
+    for (int i = 0; i < n; i++) tap_half((i % 2 == 0) == right_first, gap_ms, menu);
+}
+
+static void test_touch(void) {
+    input_init(true);
+    run_ms(1000, false, false);
+
+    // a tap on the right half = next weapon; the left half walks
+    reset_counts();
+    tap_half(true, 400, false);
+    CHECK(weapons_seen == 1 && !gods_seen, "right tap: %d weapon change(s)", weapons_seen);
+    tap_half(false, 400, false);
+    CHECK(weapons_seen == 1 && (keys_seen & VK_UP), "left tap (top) does not walk forward");
+    run_ms(1000, false, false);
+
+    // the cheat: 40 taps by turns, 0.3 s apart (0.1 s finger + 0.2 s gap)
+    reset_counts();
+    taps(39, true, 200, false);
+    CHECK(gods_seen == 0, "39 taps: god mode toggled already");
+    taps(1, false, 200, false);
+    CHECK(gods_seen == 1, "40 taps by turns: god mode toggled %d times", gods_seen);
+    CHECK(weapons_seen == 20, "40 taps: %d weapon changes, want 20", weapons_seen);
+    taps(40, true, 200, false); // the next 40 taps: off again (the engine toggles)
+    CHECK(gods_seen == 2, "80 taps by turns: god mode toggled %d times", gods_seen);
+    run_ms(1000, false, false);
+
+    // the left half first works too
+    reset_counts();
+    taps(40, false, 200, false);
+    CHECK(gods_seen == 1, "40 taps starting on the left: %d toggles", gods_seen);
+    run_ms(1000, false, false);
+
+    // too slow: 0.55 s from tap to tap
+    reset_counts();
+    taps(60, true, 450, false);
+    CHECK(gods_seen == 0, "slow taps toggled god mode");
+    run_ms(1000, false, false);
+
+    // the same half twice starts again: 20, then 2 on the right, then 38 by turns
+    reset_counts();
+    taps(20, true, 200, false);   // R L ... L
+    tap_half(true, 200, false);   // R: 21
+    tap_half(true, 200, false);   // R again: starts again at 1
+    taps(38, false, 200, false);  // L R ...: 39
+    CHECK(gods_seen == 0, "the same half twice did not start the count again");
+    tap_half(false, 200, false);  // 40
+    CHECK(gods_seen == 1, "40 taps after the restart: %d toggles", gods_seen);
+    run_ms(1000, false, false);
+
+    // in a menu nothing counts, and a menu in between starts the count again
+    reset_counts();
+    taps(40, true, 200, true);
+    CHECK(gods_seen == 0 && weapons_seen == 0, "taps in a menu: %d toggles, %d weapons", gods_seen,
+          weapons_seen);
+    taps(30, true, 200, false);
+    taps(2, true, 200, true);
+    taps(10, true, 200, false);
+    CHECK(gods_seen == 0, "a menu in between did not start the count again");
+    run_ms(1000, false, false);
+    fake_touching = false;
+}
+
 int main(void) {
     test_knob();
+    test_touch();
     test_fans();
     test_leds();
     test_safe_state();
     if (failures) { printf("%d check(s) failed\n", failures); return 1; }
-    printf("OK: knob, fan, LED and safe state logic\n");
+    printf("OK: knob, touch, fan, LED and safe state logic\n");
     return 0;
 }

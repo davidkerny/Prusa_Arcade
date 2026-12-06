@@ -104,7 +104,16 @@ static uint32_t pulse_last;
 static touch_point_t tpts[2];
 static int tcount;
 static uint32_t t_last_report;
-static bool right_prev;
+static bool right_prev, left_prev;
+
+// Test cheat (not on the controls page): the right and left halves tapped by turns, 20
+// times each, every tap at most 0.5 s after the one before: god mode on/off, like IDDQD.
+#define CHEAT_TAPS   40
+#define CHEAT_GAP_MS 500
+static int8_t tap_side;   // half of the last tap: 1 = right, -1 = left
+static uint8_t tap_count; // taps by turns so far
+static uint32_t tap_ms;
+static bool god_pending;
 
 void input_init(bool touch) {
     has_touch = touch;
@@ -147,6 +156,8 @@ void I_XBuddyTiccmd(xb_ticcmd_extra_t *x) {
     clicks_pending = 0;
     x->weapon_next = weapon_next_pending;
     weapon_next_pending = false;
+    x->god_mode = god_pending;
+    god_pending = false;
 }
 
 static void pulse(uint32_t vk) {
@@ -233,6 +244,17 @@ static void knob_button(bool menu, bool attract) {
 // Touch: left half = walk (top forward, bottom back), right half tap = next weapon
 // ---------------------------------------------------------------------------
 
+static void cheat_tap(int8_t side) {
+    if (tap_count && side != tap_side && g_ms - tap_ms <= CHEAT_GAP_MS) tap_count++;
+    else tap_count = 1;
+    tap_side = side;
+    tap_ms = g_ms;
+    if (tap_count == CHEAT_TAPS) {
+        tap_count = 0;
+        god_pending = true;
+    }
+}
+
 static uint32_t touch_keys(bool menu) {
     const int n = touch_poll(tpts, 2);
     if (n >= 0) {
@@ -243,17 +265,23 @@ static uint32_t touch_keys(bool menu) {
     }
 
     uint32_t keys = 0;
-    bool right = false;
+    bool right = false, left = false;
     for (int i = 0; i < tcount; i++) {
         if (tpts[i].x < 240) {
             keys |= tpts[i].y < 160 ? VK_UP : VK_DOWN;
+            left = true;
         } else {
             right = true;
         }
     }
-    if (right && !right_prev && !menu)
+    if (right && !right_prev && !menu) {
         weapon_next_pending = true;
+        cheat_tap(1);
+    }
+    if (left && !left_prev && !menu) cheat_tap(-1);
+    if (menu) tap_count = 0;
     right_prev = right;
+    left_prev = left;
 
     if (menu) return 0; // menus are driven by the knob
     if ((keys & VK_UP) && (keys & VK_DOWN)) keys = 0;

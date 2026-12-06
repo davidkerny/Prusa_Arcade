@@ -11,6 +11,8 @@
 //   the WAD) -> ... -> end of the episode (finale text) -> the easter egg: the first map
 //   again with the Prusament spool ahead (never before the finale), walk into it = god mode,
 //   every weapon the WAD has, full ammo, armour, keys -> QUIT GAME: "no", then "yes".
+// The touch test cheat (input.c) toggles god mode in the first map, and does nothing in
+// the first intermission.
 // Screenshots (240x160, PPM) go to the output directory; I_Error or a hang fails the run.
 #include <stdarg.h>
 #include <stdbool.h>
@@ -50,6 +52,7 @@ static uint8_t rgb[256][3];
 static int frame;      // frames shown (one game tic each)
 static int fake_time;  // I_GetTime: advances with the frames
 static int music_starts, effects;
+static int fanfares, fanfare_frame = -1, fanfare_volume = -1;
 static bool quit_called;
 
 // Main menu on the printer (m_menu.c with XBUDDY): New Game, Options, READ THIS!, QUIT GAME.
@@ -150,6 +153,13 @@ void music_stop(void) {}
 void music_pause(bool paused) { (void)paused; }
 void music_set_volume(int volume) { (void)volume; }
 
+// The fanfare: the real sound_glue.c picks the volume.
+void fanfare_play(int volume) {
+    fanfares++;
+    fanfare_frame = frame;
+    fanfare_volume = volume;
+}
+
 // Weapon sounds: the real sound_glue.c finds the DP* lump, this checks its format.
 void sfx_play(const uint8_t *dp, uint32_t len, int volume) {
     const unsigned n = len >= 4 ? dp[2] | dp[3] << 8 : 0;
@@ -215,6 +225,7 @@ enum { ST_TITLE, ST_MENU, ST_LEVEL, ST_INTER, ST_FINALE, ST_BONUS };
 static int state = ST_TITLE, state_frame, last_map = -1, maps_played, inter_count, finale_frame;
 static bool hold_up;
 static int clicks; // knob clicks for the next ticcmd
+static bool god_request; // the touch test cheat for the next ticcmd
 static short turn;
 static const char *pending_snap;  // taken in I_FinishUpdate, after the frame is drawn
 static int menu_step;
@@ -365,8 +376,8 @@ static void script(void) {
             }
             maps_played++;
             state_frame = frame;
-            if (spools(NULL) || _g->prusament) {
-                printf("*** a Prusament spool before the game was finished\n");
+            if (spools(NULL) || _g->prusament || fanfares) {
+                printf("*** a Prusament spool or its fanfare before the game was finished\n");
                 exit(1);
             }
             _g->player.cheats |= CF_GODMODE;  // the script walks blind
@@ -376,6 +387,13 @@ static void script(void) {
         }
         static char name[32];
         if (t == 5) { snprintf(name, sizeof(name), "E%dM%d-start", _g->gameepisode, _g->gamemap); pending_snap = name; }
+        // the touch test cheat: god mode off, then on again (the script's own)
+        if (maps_played == 1 && (t == 6 || t == 8)) god_request = true;
+        if (maps_played == 1 && (t == 7 || t == 9)) {
+            const bool god = _g->player.cheats & CF_GODMODE;
+            if (t == 9) printf("cheat test: god mode off, then on again\n");
+            if (god != (t == 9)) { printf("*** the touch cheat did not toggle god mode\n"); exit(1); }
+        }
         if (t > 10 && t < 150) { hold_up = true; turn = (t / 40) & 1 ? 300 : -300; }
         if (t == 150) { snprintf(name, sizeof(name), "E%dM%d-walked", _g->gameepisode, _g->gamemap); pending_snap = name; }
         // three clicks = exactly three shots, nothing more afterwards (no autofire)
@@ -413,6 +431,12 @@ static void script(void) {
     case ST_INTER: {
         static char name[32];
         if (t == 1) inter_count++;
+        static int god_before;
+        if (t == 2) { god_before = _g->player.cheats & CF_GODMODE; god_request = inter_count == 1; }
+        if (t == 3 && (_g->player.cheats & CF_GODMODE) != god_before) {
+            printf("*** the touch cheat acted outside a level\n");
+            exit(1);
+        }
         if (t == 20) { snprintf(name, sizeof(name), "intermission%d", inter_count); pending_snap = name; }
         if (t >= 60 && t % 30 == 0) click();  // a click speeds the counters up, then goes on
         if (t == 105) { snprintf(name, sizeof(name), "intermission%d-next", inter_count); pending_snap = name; }
@@ -424,6 +448,7 @@ static void script(void) {
     case ST_FINALE:
         if (t == 30) pending_snap = "finale-text";
         if (_g->finalestage) { printf("*** the end picture instead of the easter egg\n"); exit(1); }
+        if (fanfares) { printf("*** a fanfare before the spool was picked up\n"); exit(1); }
         if (_g->gamestate == GS_LEVEL) { finale_frame = frame; enter(ST_BONUS); }
         if (t > 3000) { printf("*** the finale never started the easter egg\n"); exit(1); }
         break;
@@ -476,6 +501,13 @@ static void script(void) {
                     pl->ammo[am_misl] == pl->maxammo[am_misl] && pl->maxammo[am_misl] == 100 &&
                     pl->ammo[am_cell] == 0 && pl->pendingweapon == wp_missile && spools(NULL) == 0;
                 if (!ok) { printf("*** the spool did not give IDDQD + IDKFA\n"); exit(1); }
+                // The fanfare: once, in the tic of the pickup, at the full default volume.
+                printf("easter egg: fanfare %d time(s), %d tic(s) before the check, volume %d\n",
+                       fanfares, frame - fanfare_frame, fanfare_volume);
+                if (fanfares != 1 || frame - fanfare_frame > 1 || fanfare_volume != 15) {
+                    printf("*** no fanfare at the pickup\n");
+                    exit(1);
+                }
             }
             if (t > 300) { printf("*** the spool was never picked up\n"); exit(1); }
         }
@@ -491,9 +523,11 @@ static void script(void) {
                     printf("*** %d of the %d maps played\n", maps_played, expected_count);
                     exit(1);
                 }
+                if (fanfares != 1) { printf("*** %d fanfares\n", fanfares); exit(1); }
                 printf("OK: %d map(s) played, %d door(s) opened by a click, %d intermission(s), "
-                       "finale at frame %d, easter egg spool picked up, %d music start(s), "
-                       "%d weapon sound(s), quit confirmed, zone min free %u of %u B\n",
+                       "finale at frame %d, easter egg spool picked up with its fanfare, "
+                       "%d music start(s), %d weapon sound(s), quit confirmed, "
+                       "zone min free %u of %u B\n",
                        maps_played, doors_tested, inter_count, finale_frame, music_starts, effects,
                        zone_min_free, zone_limit);
                 if (!effects) { printf("*** no weapon sounds\n"); exit(1); }
@@ -510,6 +544,8 @@ void I_XBuddyTiccmd(xb_ticcmd_extra_t *extra) {
     extra->clicks = (unsigned char)clicks;
     clicks = 0;
     extra->weapon_next = false;
+    extra->god_mode = god_request;
+    god_request = false;
 }
 
 void I_ProcessKeyEvents(void) {

@@ -9,6 +9,9 @@
 //
 // Effects: Doom's own PC speaker sounds (DP* lumps, one tone per 1/140 s). While one
 // plays, the music keeps its time silently and comes back when the effect ends.
+//
+// Fanfare: a fixed tune (audio.c) played once over everything: the music waits and goes
+// on where it was, effects are skipped until it is over.
 #pragma once
 
 #include <stdbool.h>
@@ -26,3 +29,5 @@ bool music_is_playing(void);
 
 // dp = a DP* lump: u16 format (0), u16 sample count, then one tone index per sample.
 void sfx_play(const uint8_t *dp, uint32_t len, int volume); // volume 0..15
+
+void fanfare_play(int volume); // volume 0..15, about 4 s

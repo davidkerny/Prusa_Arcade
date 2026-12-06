@@ -50,6 +50,12 @@ void I_XBuddyPlayEffect(int sfx_id) {
     sfx_play((const uint8_t *)W_CacheLumpNum(lump_of[sfx_id]), W_LumpLength(lump_of[sfx_id]), _g->snd_SfxVolume);
 }
 
+void I_XBuddyPlayFanfare(void) {
+    // It is music and a pickup sound at once: either volume is enough, so muting only one
+    // of them keeps it.
+    fanfare_play(_g->snd_MusicVolume > _g->snd_SfxVolume ? _g->snd_MusicVolume : _g->snd_SfxVolume);
+}
+
 void I_PlaySong(int handle, int looping) {
     (void)looping; // every song loops: on the printer the music should never stop
     if (handle <= mus_None || handle >= NUMMUSIC)

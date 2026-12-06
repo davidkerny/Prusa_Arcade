@@ -44,6 +44,10 @@ static uint8_t tone_gap;
 
 static bool silenced; // audio_silence(): nothing plays any more
 
+static int8_t fanfare_step = -1; // tone of the fanfare playing now, -1 = no fanfare
+static uint16_t fanfare_ms;      // ms into that tone's quarter second
+static uint8_t fanfare_vol;      // 0..15
+
 // ---------------------------------------------------------------------------
 // Hardware: TIM2 CH1 PWM, period = 84 MHz / f, duty = volume.
 // xBuddy, and XL boards from BOM 9 (and BOM 4): the PWM goes out on PA0 (AF1).
@@ -134,10 +138,7 @@ static void all_notes_off(void) {
     }
 }
 
-static void note_on(uint8_t ch, uint8_t note, uint8_t vel) {
-    note &= 0x7F;
-    if (ch == DRUM_CH || !vel) return;
-    const uint32_t lvl = (uint32_t)vel * ch_volume[ch] * 380u / (127u * 127u);
+static void voice_start(uint8_t ch, uint8_t note, uint32_t lvl) {
     int slot = -1;
     uint32_t oldest = 0xFFFFFFFFu;
     for (int i = 0; i < NVOICES; i++) {
@@ -154,6 +155,12 @@ static void note_on(uint8_t ch, uint8_t note, uint8_t vel) {
     v->held = true;
     v->age = ++voice_clock;
     v->amp = (uint16_t)(lvl ? lvl : 1);
+}
+
+static void note_on(uint8_t ch, uint8_t note, uint8_t vel) {
+    note &= 0x7F;
+    if (ch == DRUM_CH || !vel) return;
+    voice_start(ch, note, (uint32_t)vel * ch_volume[ch] * 380u / (127u * 127u));
 }
 
 static void note_off(uint8_t ch, uint8_t note) {
@@ -179,6 +186,7 @@ static void envelopes_1ms(void) {
 }
 
 static void tone_update_1ms(void) {
+    const uint8_t vol = fanfare_step >= 0 ? fanfare_vol : master;
     // The highest sounding note wins (melody / lead line in most Doom tracks).
     int best = -1;
     for (int i = 0; i < NVOICES; i++) {
@@ -187,7 +195,7 @@ static void tone_update_1ms(void) {
         if (best < 0 || v->arr < voices[best].arr || (v->arr == voices[best].arr && v->age > voices[best].age))
             best = i;
     }
-    if (best < 0 || !master) {
+    if (best < 0 || !vol) {
         speaker_off();
         tone_arr_now = 0;
         tone_age_now = 0;
@@ -205,7 +213,7 @@ static void tone_update_1ms(void) {
         return;
     }
     tone_arr_now = v->arr;
-    speaker_tone(v->arr, master);
+    speaker_tone(v->arr, vol);
 }
 
 // ---------------------------------------------------------------------------
@@ -301,6 +309,7 @@ static uint32_t be32(const uint8_t *p) { return ((uint32_t)p[0] << 24) | (p[1] <
 void music_start(const uint8_t *midi, uint32_t len) {
     __disable_irq();
     m_playing = false;
+    fanfare_step = -1;
     all_notes_off();
     for (int c = 0; c < 16; c++) ch_volume[c] = 100;
     if (midi && len >= 26 && !memcmp(midi, "MThd", 4) && !memcmp(midi + 14, "MTrk", 4)) {
@@ -323,6 +332,7 @@ void music_start(const uint8_t *midi, uint32_t len) {
 void music_stop(void) {
     __disable_irq();
     m_playing = false;
+    fanfare_step = -1;
     all_notes_off();
     __enable_irq();
 }
@@ -362,6 +372,7 @@ static void sfx_sample(void) {
 
 void sfx_play(const uint8_t *dp, uint32_t len, int volume) {
     if (!dp || len < 5 || dp[0] != 0 || dp[1] != 0) return; // format 0 only
+    if (fanfare_step >= 0) return; // the fanfare has the speaker
     uint32_t n = (uint32_t)dp[2] | ((uint32_t)dp[3] << 8);
     if (n > len - 4) n = len - 4;
     if (!n) return;
@@ -391,8 +402,60 @@ static bool sfx_tick_1ms(void) {
     return true;
 }
 
+// ---------------------------------------------------------------------------
+// Fanfare: a tune played once, over everything else. The music waits (its time stands
+// still) and goes on where it was; weapon sounds are skipped meanwhile. The tones go
+// through the music's voices, so it sounds like a song played by the MIDI player.
+// ---------------------------------------------------------------------------
+
+// Every tone a quarter of a second, 0 = a rest. MIDI note numbers as written; like the
+// music they sound 2 octaves higher (F#3 = 54 plays as F#5, 740 Hz).
+static const uint8_t fanfare_notes[] = {
+    54, 54, 53, 54, 56, 59, 58, 56, // F#3 F#3 F3 F#3 G#3 B3 A#3 G#3
+    54, 53, 49, 49, 54, 54, 54, 0,  // F#3 F3 C#3 C#3 F#3 F#3 F#3, rest
+    49,                             // C#3
+};
+#define FANFARE_SLOT_MS 250
+#define FANFARE_HELD_MS 225 // then released: repeated tones stay apart
+#define FANFARE_LEVEL   (112u * 100u * 380u / (127u * 127u)) // note_on() at velocity 112
+#define FANFARE_CH      0
+
+void fanfare_play(int volume) {
+    __disable_irq();
+    sfx_pos = 0;     // an effect playing now stops
+    all_notes_off(); // the music's notes; its time stands still until the end
+    tone_arr_now = 0;
+    tone_age_now = 0;
+    fanfare_vol = (uint8_t)(volume < 0 ? 0 : volume > 15 ? 15 : volume);
+    fanfare_step = 0;
+    fanfare_ms = 0;
+    if (fanfare_notes[0]) voice_start(FANFARE_CH, fanfare_notes[0], FANFARE_LEVEL); // sounds from the next tick
+    __enable_irq();
+}
+
+// Timed like the MIDI player: a tick first moves the time on by 1 ms, then plays what
+// is due. So the tones come out exactly as in the approved preview, which the MIDI
+// player played (the first quarter second is 1 ms shorter, as there).
+static void fanfare_tick_1ms(void) {
+    if (m_paused) return; // the menu is open: the fanfare waits too
+    if (++fanfare_ms == FANFARE_SLOT_MS) {
+        fanfare_ms = 0;
+        if (++fanfare_step == (int)sizeof(fanfare_notes)) {
+            fanfare_step = -1; // done: the music goes on with its next note
+            all_notes_off();
+            tone_arr_now = 0;
+            tone_age_now = 0;
+            return;
+        }
+    }
+    const uint8_t note = fanfare_notes[fanfare_step];
+    if (note && fanfare_ms == 0) voice_start(FANFARE_CH, note, FANFARE_LEVEL);
+    if (note && fanfare_ms == FANFARE_HELD_MS) note_off(FANFARE_CH, note);
+}
+
 void audio_tick_1ms(void) {
-    midi_tick_1ms(); // the music keeps time even under an effect
+    if (fanfare_step >= 0) fanfare_tick_1ms();
+    else midi_tick_1ms(); // the music keeps time even under an effect
     envelopes_1ms();
     if (silenced) return;
     if (sfx_tick_1ms()) return;

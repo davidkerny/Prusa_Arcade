@@ -17,6 +17,9 @@
 //
 // No touch screen found: double click toggles walking forward.
 //
+// Test cheat, on purpose not on the controls page: tap the right and left halves by
+// turns, 20 times each, every tap at most 0.5 s after the one before = god mode on/off.
+//
 // "Always run" is on by default (Options menu can turn it off).
 // Main menu > READ THIS! shows these controls on the printer.
 #pragma once

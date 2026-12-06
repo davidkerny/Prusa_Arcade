@@ -8,7 +8,7 @@
 #   make IWAD=doom1.wad face-preview
 #                                -> build/face-preview.png, the status bar faces before/after
 #   make IWAD=doom1.wad spool-preview
-#                                -> build/spool-preview.png, the easter egg's spool frames
+#                                -> build/spool-preview.png, the frames of a story sprite (spoilers)
 #   make IWAD=doom1.wad host-test
 #                                -> plays the firmware's engine + WAD on the PC (smoke test)
 #   make WAD=processed.wad bbf   -> same with a WAD already converted by tools/gba_wad.py
@@ -141,8 +141,10 @@ bbf: $(BUILD)/doom-xbuddy-wad.bin $(BUILD)/doom-xl-wad.bin
 	$(PYTHON) tools/pack_bbf.py $(BUILD)/doom-xl-wad.bin $(BUILD) $(VERSION) xl
 
 # Hear the music player on a PC: renders what the speaker would get into WAV files,
-# the song alone and with a pistol shot every second. Prints the sound per 10 s window
-# (the song loops, so no window may drop to 0 %).
+# the song alone, with a pistol shot every second, and with the fanfare at 8 s (also
+# alone: fanfare.wav). Prints the sound per 10 s window (the song loops, so no window
+# may drop to 0 %), and fails if the fanfare's tones are no longer the approved ones
+# (tools/audio_preview/fanfare.txt).
 #   make IWAD=doom1.wad SONG=D_E1M1 audio-preview
 HOSTCC  ?= gcc
 SONG    ?= D_E1M1
@@ -156,6 +158,10 @@ audio-preview:
 	$(PYTHON) tools/audio_preview/extract_lump.py $(IWAD) DPPISTOL $(BUILD)/preview/DPPISTOL.lmp
 	$(BUILD)/preview/preview $(BUILD)/preview/$(SONG).mid $(BUILD)/preview/$(SONG).wav $(SECONDS)
 	$(BUILD)/preview/preview $(BUILD)/preview/$(SONG).mid $(BUILD)/preview/$(SONG)-pistol.wav 30 $(BUILD)/preview/DPPISTOL.lmp 1000
+	$(BUILD)/preview/preview - $(BUILD)/preview/fanfare.wav 6 fanfare 0 > $(BUILD)/preview/fanfare.log
+	grep '^tone' $(BUILD)/preview/fanfare.log | diff tools/audio_preview/fanfare.txt - \
+	    || { echo "*** the fanfare's tones differ from the approved ones"; exit 1; }
+	$(BUILD)/preview/preview $(BUILD)/preview/$(SONG).mid $(BUILD)/preview/$(SONG)-fanfare.wav 20 fanfare 8000
 
 # --- PC smoke test (needs gcc-multilib) --------------------------------------------
 # The same -DXBUDDY engine sources built for 32-bit x86, the WAD linked in like in
@@ -192,7 +198,7 @@ host-test: $(HOST)/doom-host
 	rm -rf $(HOST)/shots && mkdir -p $(HOST)/shots
 	(cd $(HOST) && ./doom-host shots > run.log 2>&1); s=$$?; \
 	    $(PYTHON) tools/host_test/ppm2png.py $(HOST)/shots; \
-	    grep -E "^(level|exit|door|music|snap|easter|OK|\*\*\*)" $(HOST)/run.log; exit $$s
+	    grep -E "^(level|exit|door|cheat|music|snap|easter|OK|\*\*\*)" $(HOST)/run.log; exit $$s
 
 clean:
 	rm -rf $(BUILD)

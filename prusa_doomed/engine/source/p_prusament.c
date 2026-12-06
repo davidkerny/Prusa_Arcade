@@ -11,6 +11,7 @@
 
 #include "doomstat.h"
 #include "g_game.h"
+#include "i_xbuddy.h"
 #include "info.h"
 #include "m_fixed.h"
 #include "p_inter.h"
@@ -155,4 +156,5 @@ void P_GivePrusament(player_t* player)
         }
 
     player->message = "PRUSAMENT! IDDQD + IDKFA";
+    I_XBuddyPlayFanfare();
 }

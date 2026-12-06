@@ -10,13 +10,14 @@
 #define XB_VERSION "?"
 #endif
 
-// Extra per-tic input (knob turning, knob clicks, touch weapon change),
+// Extra per-tic input (knob turning, knob clicks, touch weapon change, the test cheat),
 // merged into the ticcmd by G_BuildTiccmd.
 typedef struct
 {
     short angleturn;      // added to cmd->angleturn (65536 = 360 degrees, + = left)
     unsigned char clicks; // knob clicks since the last tic: each fires one shot, or uses
     bool weapon_next;
+    bool god_mode;        // the touch test cheat (input.c): god mode on/off, in a level only
 } xb_ticcmd_extra_t;
 
 void I_XBuddyTiccmd(xb_ticcmd_extra_t* extra);
@@ -29,6 +30,12 @@ void I_XBuddyQuit(void);
 
 // Play the PC speaker version (DP* lump) of a sound effect on the display speaker.
 void I_XBuddyPlayEffect(int sfx_id);
+
+// p_prusament.c: the fanfare (the music waits for it, then goes on).
+void I_XBuddyPlayFanfare(void);
+
+// m_cheat.c: god mode on/off with Doom's message, the IDDQD cheat (for the touch test cheat).
+void C_XBuddyGodMode(void);
 
 // p_pspr.c: number of shots fired so far (P_FireWeapon calls).
 extern unsigned int xb_shots_fired;
