@@ -2,7 +2,7 @@
 # CORE One L) or an XLBuddy board (XL).
 #
 #   make                         -> build/doom-xbuddy.elf and build/doom-xl.elf (no WAD)
-#   make IWAD=doom1.wad bbf      -> build/doom-<printer>-<version>.bbf for every printer:
+#   make IWAD=doom1.wad bbf      -> build/prusa_doomed-<printer>-<version>.bbf for every printer:
 #                                   strip_wad.py (MAPS) -> prusa_face.py -> gba_wad.py
 #                                   -> attach -> pack
 #   make IWAD=doom1.wad face-preview
@@ -125,7 +125,7 @@ $(BUILD)/%-wad.bin: $(BUILD)/%.bin $(WAD)
 	$(PYTHON) tools/attach_wad.py $< $(WAD) $@
 
 bbf: $(BUILD)/doom-xbuddy-wad.bin $(BUILD)/doom-xl-wad.bin
-	rm -f $(BUILD)/doom-*.bbf
+	rm -f $(BUILD)/*.bbf
 	$(PYTHON) tools/pack_bbf.py $(BUILD)/doom-xbuddy-wad.bin $(BUILD) $(VERSION) mk4 mk3.5 coreone coreonel
 	$(PYTHON) tools/pack_bbf.py $(BUILD)/doom-xl-wad.bin $(BUILD) $(VERSION) xl
 

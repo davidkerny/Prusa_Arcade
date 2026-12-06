@@ -12,7 +12,7 @@ official firmware counts as newer: going back is then an ordinary upgrade in the
 
   python3 tools/pack_bbf.py doom-xbuddy-wad.bin outdir 0.5.0 mk4 mk3.5 coreone coreonel
   python3 tools/pack_bbf.py doom-xl-wad.bin outdir 0.5.0 xl
-      -> outdir/doom-<printer>-0.5.0.bbf
+      -> outdir/prusa_doomed-<printer>-0.5.0.bbf
 """
 import hashlib
 import sys
@@ -64,7 +64,7 @@ def main():
     out.mkdir(parents=True, exist_ok=True)
     for name in names:
         t, v, s = PRINTERS[name]
-        p = out / f"doom-{name}-{vtext}.bbf"
+        p = out / f"prusa_doomed-{name}-{vtext}.bbf"
         p.write_bytes(pack(image, t, v, s, version))
         print(f"{p}  (firmware {vtext}; printer type {t}, version {v}, subversion {s})")
 

@@ -227,11 +227,11 @@ void I_Error(const char *error, ...) {
     va_end(v);
     xb_log_write("\n", 1);
     log_tail(msg, 3, sizeof(msg));
-    error_screen("DOOM " XB_VERSION ": error", msg);
+    error_screen("prusa_doomed " XB_VERSION ": error", msg);
 }
 
 void fatal_fault(const char *what) {
-    error_screen("DOOM " XB_VERSION ": crash", what);
+    error_screen("prusa_doomed " XB_VERSION ": crash", what);
 }
 
 // ---------------------------------------------------------------------------
@@ -252,7 +252,7 @@ int main(void) {
     leds_init(); // status LEDs off, backlight 100 %, as the official firmware starts
 
     const bool has_touch = touch_init();
-    lprintf("prusa-doom %s, %s, touch: %s, fans: %s", XB_VERSION, board_describe(),
+    lprintf("prusa_doomed %s, %s, touch: %s, fans: %s", XB_VERSION, board_describe(),
             has_touch ? "GT911" : "none", fans_describe());
     input_init(has_touch);
 

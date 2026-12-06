@@ -272,7 +272,7 @@ static void M_DrawReadThis(void)
         M_ReadThisLine(62, " DOUBLE CLICK", "WALK ON / OFF");
     M_ReadThisCentered(124, "QUIT GAME: BOOTLOADER");
     M_ReadThisCentered(134, "TO FLASH FIRMWARE FROM USB");
-    M_ReadThisCentered(148, "PRUSA DOOM " XB_VERSION);
+    M_ReadThisCentered(148, "PRUSA DOOMED " XB_VERSION);
 }
 
 /////////////////////////////

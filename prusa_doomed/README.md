@@ -1,4 +1,6 @@
-# DOOM for Prusa printers with the xBuddy board
+# prusa_doomed: DOOM for Prusa printers
+
+Part of [prusa_arcade](../README.md), games for Prusa printers.
 
 A standalone firmware that you flash **instead of** the official firmware, the same way
 as a Prusa firmware update. To go back, flash the official `.bbf`: the printer's
@@ -20,10 +22,10 @@ All have the xBuddy board (STM32F427ZI, ILI9488 480x320 display, knob, GT911 tou
 
 | Printer | File |
 |---|---|
-| MK4, MK4S, MK3.9, MK3.9S | `doom-mk4-<version>.bbf` |
-| MK3.5, MK3.5S | `doom-mk3.5-<version>.bbf` |
-| CORE One | `doom-coreone-<version>.bbf` |
-| CORE One L | `doom-coreonel-<version>.bbf` |
+| MK4, MK4S, MK3.9, MK3.9S | `prusa_doomed-mk4-<version>.bbf` |
+| MK3.5, MK3.5S | `prusa_doomed-mk3.5-<version>.bbf` |
+| CORE One | `prusa_doomed-coreone-<version>.bbf` |
+| CORE One L | `prusa_doomed-coreonel-<version>.bbf` |
 
 The version is 0.4.0 at the moment (file `VERSION`). You also see it in the top right
 corner of the main menu and at the bottom of READ THIS!. What changed in each version:
@@ -202,8 +204,8 @@ make IWAD=doom1.wad bbf
 | attach | `tools/attach_wad.py` | appends the data to the engine; refuses an image over 1919 KB |
 | pack | `tools/pack_bbf.py` | one `.bbf` per printer type, named and marked with the version from `VERSION` |
 
-Result: `build/doom-mk4-0.4.0.bbf`, `doom-mk3.5-0.4.0.bbf`, `doom-coreone-0.4.0.bbf`,
-`doom-coreonel-0.4.0.bbf` (older `.bbf` files in `build/` are deleted first). For a new
+Result: `build/prusa_doomed-mk4-0.4.0.bbf`, `prusa_doomed-mk3.5-0.4.0.bbf`, `prusa_doomed-coreone-0.4.0.bbf`,
+`prusa_doomed-coreonel-0.4.0.bbf` (older `.bbf` files in `build/` are deleted first). For a new
 version, change `VERSION` and add it to `CHANGELOG.md`.
 Other maps: `make IWAD=doom1.wad MAPS=E1M8 bbf` (comma separated). `STRIP_FLAGS=--drop-pics`
 also drops the "order DOOM" page shown at the end (38 KB).
@@ -231,7 +233,7 @@ make IWAD=doom1.wad audio-preview
 1. **The "appendix" on the xBuddy board must be broken off**, or the bootloader refuses
    unsigned firmware. **This voids the warranty and can't be undone.**
 2. Note your current firmware version and download its **official `.bbf`**
-   (help.prusa3d.com), so the way back is ready. Copy `doom-<printer>-<version>.bbf` to a
+   (help.prusa3d.com), so the way back is ready. Copy `prusa_doomed-<printer>-<version>.bbf` to a
    USB stick.
    Let the hotend cool below 50 °C first.
 3. Select `doom-….bbf` in the printer's file list and confirm. Doom's version is below 1.0

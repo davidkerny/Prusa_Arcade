@@ -1,4 +1,6 @@
-# DOOM pro tiskárny Prusa s deskou xBuddy
+# prusa_doomed: DOOM pro tiskárny Prusa
+
+Součást [prusa_arcade](../README.cs.md), her pro tiskárny Prusa.
 
 Samostatný firmware, který se nahraje **místo** oficiálního, stejně jako aktualizace od Prusy.
 Návrat: nahraješ oficiální `.bbf` a všechno je jako dřív. Doom nesahá na EEPROM s nastavením,
@@ -14,16 +16,16 @@ Neoficiální komunitní projekt, nesouvisí s Prusa Research ani s id Software.
 
 | Tiskárna | Soubor |
 |---|---|
-| MK4, MK4S, MK3.9, MK3.9S | `doom-mk4-<verze>.bbf` |
-| MK3.5, MK3.5S | `doom-mk3.5-<verze>.bbf` |
-| CORE One | `doom-coreone-<verze>.bbf` |
-| CORE One L | `doom-coreonel-<verze>.bbf` |
+| MK4, MK4S, MK3.9, MK3.9S | `prusa_doomed-mk4-<verze>.bbf` |
+| MK3.5, MK3.5S | `prusa_doomed-mk3.5-<verze>.bbf` |
+| CORE One | `prusa_doomed-coreone-<verze>.bbf` |
+| CORE One L | `prusa_doomed-coreonel-<verze>.bbf` |
 
 ## Verze
 
 Teď je verze **0.4.0** (soubor `VERSION`). Uvidíš ji:
 
-- v názvu souboru, např. `doom-mk4-0.4.0.bbf`,
+- v názvu souboru, např. `prusa_doomed-mk4-0.4.0.bbf`,
 - v pravém horním rohu hlavního menu,
 - dole na stránce READ THIS!,
 - na chybové obrazovce.
@@ -93,7 +95,7 @@ dřív. Zatím neotestované na tiskárně; verze bez LED: `make IWAD=doom1.wad 
 1. Na desce xBuddy musí být **ulomený „appendix“**, jinak bootloader nepodepsaný firmware
    nepřijme. **Ulomením přijdeš o záruku a nejde to vrátit.**
 2. Stáhni si **oficiální `.bbf`** pro svoji tiskárnu (help.prusa3d.com), ať máš návrat
-   připravený. Na USB disk zkopíruj `doom-<tiskárna>-<verze>.bbf`.
+   připravený. Na USB disk zkopíruj `prusa_doomed-<tiskárna>-<verze>.bbf`.
 3. Na tiskárně vyber v seznamu souborů `doom-….bbf` a potvrď. Doom má záměrně verzi pod 1.0,
    takže se bootloader může zeptat na nahrání starší verze. To potvrď.
 
