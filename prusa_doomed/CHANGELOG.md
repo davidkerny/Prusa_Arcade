@@ -2,7 +2,7 @@
 
 You can see the version in four places:
 
-- in the file names, e.g. `prusa_doomed-mk4-0.5.0.bbf` (up to 0.4.0 `doom-mk4-0.4.0.bbf`),
+- in the file names, e.g. `prusa_doomed-mk4-0.6.0.bbf` (up to 0.4.0 `doom-mk4-0.4.0.bbf`),
 - in the top right corner of the main menu,
 - at the bottom of READ THIS!,
 - on the error screen.
@@ -11,17 +11,26 @@ It comes from the file `VERSION` and stays below 1.0, so the bootloader always s
 official firmware as newer. Builds up to 0.3.0 show no number; their `.bbf` header says 0.0.1.
 Git tags `v0.1.0` and later mark each version.
 
+## 0.6.0 (2026-12-06)
+
+- A fanfare at one moment of the story (no spoilers here). The music waits for it, then
+  goes on where it was. `make audio-preview` renders it (`fanfare.wav`) and fails if its
+  tones are no longer the approved ones.
+- A test cheat for god mode on the touch screen, described under Building in the README.
+  It is on purpose not on the controls page.
+- No spoilers in the documentation any more: the ending is a surprise again.
+- README: the count of changed engine lines was wrong; it is right now.
+- 68 KB of flash stay free (0.5.0: 69 KB).
+
 ## 0.5.0 (2026-12-06)
 
 - XL: a second image for the XLBuddy board, `prusa_doomed-xl-0.5.0.bbf`. The same game,
   knob, touch, music and LEDs. The safe state follows the board's revision (BOM). The
   heaters and fans are on the toolheads and the bed, and Doom leaves them alone. Not tested
   on an XL yet.
-- Easter egg: finish the episode and the first map starts again with a Prusament spool in
-  front of you. Picking it up gives god mode and every weapon in the data with full ammo,
-  like the IDDQD and IDKFA cheats.
-- The "order DOOM" page is no longer in the data: the easter egg took its place at the end
-  of the episode. 69 KB of flash stay free (0.4.0: 49 KB).
+- A surprise at the end of the episode (no spoilers here).
+- The "order DOOM" page is no longer in the data: the end of the episode doesn't show it
+  any more. 69 KB of flash stay free (0.4.0: 49 KB).
 - New name: prusa_doomed, part of the prusa_arcade repository. The files are now
   `prusa_doomed-<printer>-<version>.bbf`. The log on the error screen names the board, e.g.
   `prusa_doomed 0.5.0, xBuddy, BOM 37, touch: GT911, fans: normal signals`.

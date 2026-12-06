@@ -26,8 +26,8 @@ An unofficial community project, not affiliated with Prusa Research or id Softwa
 
 > **Status:** an earlier build ran on a real printer. The parts added since (fan control,
 > weapon sounds, one shot per click, the new menus, the second map, the status bar face,
-> the LEDs, the XL image, the easter egg) are tested on a PC only (`make unit-test`,
-> `make host-test`, `make audio-preview`). Version 0.5.0, changes in
+> the LEDs, the XL image, the ending) are tested on a PC only (`make unit-test`,
+> `make host-test`, `make audio-preview`). Version 0.6.0, changes in
 > [CHANGELOG.md](CHANGELOG.md).
 
 ## Printers
@@ -46,7 +46,7 @@ the `.bbf` header (printer type, checked by the bootloader) differs. The XL has 
 binary: the same engine, with the board layer built for the XLBuddy (`XB_XL=1`). MINI
 (Buddy board) is not supported.
 
-The version is 0.5.0 at the moment (file `VERSION`). You also see it in the top right
+The version is 0.6.0 at the moment (file `VERSION`). You also see it in the top right
 corner of the main menu and at the bottom of READ THIS!. What changed in each version:
 [CHANGELOG.md](CHANGELOG.md).
 
@@ -110,8 +110,13 @@ boards use PD5, see [XL](#xl)).
 - **Weapon sounds:** Doom's own PC speaker effects (`DP*` lumps, one tone per 1/140 s).
   They interrupt the music briefly; the music keeps time underneath and comes back on beat.
   Only the player's weapons, not monsters or doors. Volume: Sound Volume > Sfx.
+- **A fanfare** at one moment of the story (no spoilers here), about 4 s long. The music
+  waits for it, then goes on where it was; weapon sounds are skipped meanwhile. Volume: the
+  louder of Music and Sfx.
 - Listen on a PC: `make IWAD=doom1.wad SONG=D_E1M1 audio-preview` writes
-  `build/preview/D_E1M1.wav` and `D_E1M1-pistol.wav` (the same `audio.c`, built with `gcc`).
+  `build/preview/D_E1M1.wav`, `D_E1M1-pistol.wav` and `fanfare.wav` (the same `audio.c`,
+  built with `gcc`), and fails if the fanfare's tones are no longer the approved ones
+  (`tools/audio_preview/fanfare.txt`).
 
 ## Fans
 
@@ -189,55 +194,30 @@ firmware set them again. `leds.c`. Not tested on a printer yet;
 `make IWAD=doom1.wad CFLAGS_EXTRA=-DLEDS=0 bbf` builds without any LED write (the backlight
 then stays as the bootloader set it).
 
-## Easter egg
-
-Finish the episode and, instead of the "order DOOM" page, the first map starts again as a
-new game. A Prusament spool waits a few steps ahead: Prusa orange filament, the spool's
-hexagonal flanges, turning. Walk into it:
-
-| You get | Like the cheat |
-|---|---|
-| god mode (gold glasses on the status bar face) | IDDQD |
-| every weapon in the data, the best one in hand, with full ammo | IDKFA |
-| a backpack, armour 200 %, all six keys | IDKFA |
-
-- With the default maps that is the shotgun, the chaingun, the rocket launcher and the
-  chainsaw. The plasma gun and the BFG are not in the shareware data, so no cells either.
-- The cheats can't be typed on the printer, so this is the only way to get them.
-- The spool stands straight ahead if there is room, else 45° or 90° to a side or behind
-  you: never in a wall, on a step or across a ledge.
-- Until the printer is switched off (or QUIT GAME), every new game on the first map gets
-  a spool. The unlock is kept in RAM only, nothing is saved.
-- `tools/prusament.py` draws the spool (8 frames, a small ray tracer) and adds it to the
-  data as a new sprite, `PSPL`. Picture of the frames: `make IWAD=doom1.wad spool-preview`
-  writes `build/spool-preview.png`.
-- A fan homage too: not made or endorsed by Prusa Research.
-
 ## Memory: why only two maps
 
 | | available | used |
 |---|---|---|
-| Flash for the application | 1919 KB | engine 238 KB, game data 1612 KB (E1M1 + E1M9 + the spool), 69 KB free |
+| Flash for the application | 1919 KB | engine 238 KB, game data 1612 KB (E1M1 + E1M9), 68 KB free |
 | RAM | 192 KB + 64 KB CCM | frame buffer 38 KB (CCM), static data 34 KB, Doom's heap 158 KB |
 
 The external flash holds the official firmware's data, so it can't be used. `tools/strip_wad.py`
 keeps only the chosen maps and what they need: their textures and music, the sprites of
-the monsters and weapons in them. Data size after conversion (shareware `doom1.wad`, with
-the spool), next to the 238 KB engine:
+the monsters and weapons in them. Data size after conversion (shareware `doom1.wad`), next
+to the 238 KB engine:
 
 | Maps | Data | Fits? |
 |---|---|---|
 | E1M1 alone | 1237 KB | yes, 444 KB free |
-| **E1M1 + E1M9** (default) | 1612 KB | yes, 69 KB free |
-| E1M1 + one of E1M2 ... E1M8 | 1746 to 1937 KB | no, 65 to 255 KB too big |
-| E1M1 + E1M2 + E1M3 | 2317 KB | no, 636 KB too big |
+| **E1M1 + E1M9** (default) | 1612 KB | yes, 68 KB free |
+| E1M1 + one of E1M2 ... E1M8 | 1746 to 1937 KB | no, 66 to 256 KB too big |
+| E1M1 + E1M2 + E1M3 | 2317 KB | no, 637 KB too big |
 | all of episode 1 (9 maps) | 3346 KB | no, nearly twice the space |
 
 E1M9 ("Military Base", the episode's secret map) costs the least to add. The maps in the
 data are played in the vanilla order, with the secret map where E1M3's secret exit leads
-(after E1M3): by default E1M1, then E1M9, then the end of the episode: the finale text,
-then the [easter egg](#easter-egg). With one episode in the data, New Game skips the
-episode menu.
+(after E1M3): by default E1M1, then E1M9, then the end of the episode. With one episode
+in the data, New Game skips the episode menu.
 
 Episodes 2 and 3 ("The Shores of Hell", "Inferno") are only in the full version's
 `doom.wad`, not in the shareware `doom1.wad`. With a full `doom.wad` you can try their maps
@@ -258,15 +238,15 @@ make IWAD=doom1.wad bbf
 
 | Step | Tool | What it does |
 |---|---|---|
-| shrink | `tools/strip_wad.py` | keeps the maps in `MAPS` (default `E1M1,E1M9`), their music, the sprites of the monsters and weapons in them and the PC speaker weapon sounds; drops the other sounds, the demos and names of missing maps, the player sprite (but the dead marines), the Load/Save and episode menu graphics, `HELP1` and the end pictures the easter egg replaces (`HELP2`, `CREDIT`) |
+| shrink | `tools/strip_wad.py` | keeps the maps in `MAPS` (default `E1M1,E1M9`), their music, the sprites of the monsters and weapons in them and the PC speaker weapon sounds; drops the other sounds, the demos and names of missing maps, the player sprite (but the dead marines), the Load/Save and episode menu graphics, `HELP1` and the end pictures (`HELP2`, `CREDIT`), which the game never shows |
 | face | `tools/prusa_face.py` | recolours the 42 status bar faces (cap, glasses, beard); skipped with `FACE=doomguy` |
-| spool | `tools/prusament.py` | draws the easter egg's Prusament spool and adds it as the sprite `PSPL` |
+| story | `tools/prusament.py` | draws a new sprite for the story, `PSPL` (spoilers inside) |
 | convert | `tools/gba_wad.py` | GBADoom's GbaWadUtil in Python: maps, textures, palette, pictures and music in the format the engine reads straight from flash |
 | attach | `tools/attach_wad.py` | appends the data to each engine (xBuddy, XL); refuses an image over 1919 KB |
 | pack | `tools/pack_bbf.py` | one `.bbf` per printer type, named and marked with the version from `VERSION` |
 
-Result: `build/prusa_doomed-mk4-0.5.0.bbf`, `prusa_doomed-mk3.5-0.5.0.bbf`,
-`prusa_doomed-coreone-0.5.0.bbf`, `prusa_doomed-coreonel-0.5.0.bbf`, `prusa_doomed-xl-0.5.0.bbf`
+Result: `build/prusa_doomed-mk4-0.6.0.bbf`, `prusa_doomed-mk3.5-0.6.0.bbf`,
+`prusa_doomed-coreone-0.6.0.bbf`, `prusa_doomed-coreonel-0.6.0.bbf`, `prusa_doomed-xl-0.6.0.bbf`
 (older `.bbf` files in `build/` are deleted first). For a new version, change `VERSION` and
 add it to `CHANGELOG.md`.
 Other maps: `make IWAD=doom1.wad MAPS=E1M8 bbf` (comma separated).
@@ -284,6 +264,11 @@ make IWAD=doom1.wad host-test
 ```bash
 make IWAD=doom1.wad audio-preview
 ```
+
+On a printer a test cheat helps: tap the right and left halves of the screen by turns, 20
+times each, every tap at most 0.5 s after the one before. God mode goes on (the same again:
+off), with Doom's "Degreelessness Mode" message. It works only in a level and is on purpose
+not on the controls page.
 
 > A `.bbf` contains modified shareware Doom data, which may only be redistributed
 > unmodified. Don't publish built `.bbf` files. Freedoom (`freedoom1.wad`, BSD licence)
@@ -317,7 +302,7 @@ which this firmware never touches.
 ## Reporting problems
 
 A crash shows a red screen with the version, the error and the last log lines (among
-them e.g. `prusa_doomed 0.5.0, xBuddy, BOM 37, touch: GT911, fans: normal signals` and
+them e.g. `prusa_doomed 0.6.0, xBuddy, BOM 37, touch: GT911, fans: normal signals` and
 `fps N`). A photo of it helps, plus:
 
 - printer model and the version (main menu, top right),
@@ -332,7 +317,7 @@ them e.g. `prusa_doomed 0.5.0, xBuddy, BOM 37, touch: GT911, fans: normal signal
 
 ```
 engine/            GBADoom (a PrBoom port, GPL v2+) with the changes for the printer and
-                   the easter egg (p_prusament.c)
+                   the story (p_prusament.c, spoilers)
 platform/xbuddy/   startup, clocks, safe state (xBuddy and XLBuddy), ILI9488 (SPI6 + DMA),
                    GT911, knob, fans, sound, status LEDs
 third_party/cmsis/ CMSIS headers for the STM32F427 (Arm, STMicroelectronics, Apache 2.0)
@@ -345,10 +330,10 @@ tools/             strip_wad.py, prusa_face.py, prusament.py, gba_wad.py (+ gbaw
 
 `engine/` is [doomhack/GBADoom](https://github.com/doomhack/GBADoom) at commit `7763f5f`.
 Every change is inside `#if … XBUDDY` or marked with an `XBUDDY:` or `prusa_doomed:`
-comment, so a `diff -r` against that commit shows all of them: 25 changed files (637 lines
-added, 18 replaced, most of it in `m_menu.c`, `g_game.c` and `p_map.c`) and three new ones
-(`include/i_xbuddy.h`, `include/p_prusament.h`, `source/p_prusament.c`, 222 lines). The
-spool's entries in the `info.h` tables are not inside `#ifdef`: `tools/gbawad` builds the
+comment, so a `diff -r` against that commit shows all of them: 26 changed files (688 lines
+added, 20 replaced by 35, most of it in `m_menu.c`, `g_game.c` and `p_map.c`) and three new
+ones (`include/i_xbuddy.h`, `include/p_prusament.h`, `source/p_prusament.c`, 231 lines). The
+new sprite's entries in the `info.h` tables are not inside `#ifdef`: `tools/gbawad` builds the
 game data's tables from the same header.
 Not copied: the GBA and Windows platform files (`i_system_gba.cpp`, `i_system_e32.cpp`,
 `i_audio.c`, `i_audio_win.c`), the sound mixer (`s_mix.c`, `s_mix_ref.c`, `s_mix_gba.s`,
@@ -359,7 +344,7 @@ What the changes do:
 
 - knob and touch enter `G_BuildTiccmd` (`g_game.c`): one click = one shot (held until the
   weapon has fired, counted in `P_FireWeapon`), smart click in `P_XBuddyClickUses` (`p_map.c`,
-  the "use" trace without triggering anything);
+  the "use" trace without triggering anything), the test cheat runs IDDQD's code (`m_cheat.c`);
 - `S_StartSoundAtVolume` (`s_sound.c`) passes only the player's weapon sounds to the
   speaker, no mixer;
 - menus (`m_menu.c`): no logo over the title picture but the version in the corner, READ
@@ -372,10 +357,8 @@ What the changes do:
   data (`wi_stuff.c`);
 - save functions do nothing; "always run" and high detail are on; the 1 MB reciprocal
   table is replaced by hardware division; one frame buffer, so no screen "melt";
-- the easter egg (`p_prusament.c`): `F_Ticker` (`f_finale.c`) starts the first map again
-  instead of showing the end picture, `G_DoLoadLevel` (`g_game.c`) places the spool, a new
-  thing type `MT_PRUSAMENT` with the sprite `PSPL` (`info.h`, `info.c`), and picking it up
-  (`p_inter.c`) gives what IDDQD and IDKFA give.
+- the ending: `p_prusament.c`, called from `f_finale.c`, `g_game.c` and `p_inter.c`, with
+  a new thing type in `info.h` and `info.c`. No spoilers here: the code tells.
 
 ## Licence
 

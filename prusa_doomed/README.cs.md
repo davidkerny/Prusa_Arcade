@@ -22,8 +22,8 @@ na externí flash ani na bootloader. Kde to v kódu je a jak si to ověřit, pop
 Neoficiální komunitní projekt, nesouvisí s Prusa Research ani s id Software.
 
 > **Stav:** starší verze běžela na skutečné tiskárně. Nové části (ventilátory, zvuky zbraní,
-> jeden výstřel na klik, nová menu, druhá mapa, obličej, LED, verze pro XL, easter egg) jsou
-> zatím otestované jen na PC. Verze 0.5.0, změny v [CHANGELOG.md](CHANGELOG.md).
+> jeden výstřel na klik, nová menu, druhá mapa, obličej, LED, verze pro XL, konec hry) jsou
+> zatím otestované jen na PC. Verze 0.6.0, změny v [CHANGELOG.md](CHANGELOG.md).
 
 ## Tiskárny
 
@@ -37,9 +37,9 @@ Neoficiální komunitní projekt, nesouvisí s Prusa Research ani s id Software.
 
 ## Verze
 
-Teď je verze **0.5.0** (soubor `VERSION`). Uvidíš ji:
+Teď je verze **0.6.0** (soubor `VERSION`). Uvidíš ji:
 
-- v názvu souboru, např. `prusa_doomed-mk4-0.5.0.bbf`,
+- v názvu souboru, např. `prusa_doomed-mk4-0.6.0.bbf`,
 - v pravém horním rohu hlavního menu,
 - dole na stránce READ THIS!,
 - na chybové obrazovce.
@@ -110,15 +110,6 @@ Podsvícení displeje je na stejném řetězci a zůstává na 100 %, stejně ja
 firmwaru. Barvy se nikam neukládají: po vypnutí nebo s oficiálním firmwarem je všechno jako
 dřív. Zatím neotestované na tiskárně; verze bez LED: `make IWAD=doom1.wad CFLAGS_EXTRA=-DLEDS=0 bbf`.
 
-## Easter egg
-
-Když dohraješ epizodu, místo stránky „order DOOM“ začne první mapa znovu jako nová hra
-a pár kroků před tebou čeká cívka Prusamentu: oranžový filament, šestiúhelníkové bočnice,
-otáčí se. Seber ji a dostaneš totéž co cheaty IDDQD a IDKFA: nesmrtelnost (zlaté brýle),
-všechny zbraně, které jsou v datech, plnou munici, brnění 200 % a všechny klíče. Platí to,
-dokud tiskárnu nevypneš (nebo nedáš QUIT GAME), nic se neukládá.
-Náhled cívky: `make IWAD=doom1.wad spool-preview` → `build/spool-preview.png`.
-
 ## Nahrání
 
 1. Na desce xBuddy (u XL na XLBuddy) musí být **ulomený „appendix“**, jinak bootloader nepodepsaný firmware
@@ -149,11 +140,16 @@ Výsledek je v `build/`. Testy na PC: `make unit-test`, `make IWAD=doom1.wad hos
 `make IWAD=doom1.wad audio-preview`. Hotové `.bbf` nezveřejňuj, protože obsahují upravená
 data shareware Doomu.
 
+Na testování na tiskárně je tu cheat: ťukej střídavě na pravou a levou půlku displeje,
+na každou 20×, nejvýš 0,5 s po předchozím ťuknutí. Zapne se nesmrtelnost (ještě jednou:
+vypne), s hláškou „Degreelessness Mode“. Funguje jen ve hře a záměrně není na stránce
+s ovládáním.
+
 ## Proč jen dvě mapy
 
 Do flash se vedle enginu vejdou dvě mapy: **E1M1** a **E1M9** („Military Base“, tajná mapa
 první epizody, přidat ji stojí nejmíň místa). Hrají se za sebou a po E1M9 přijde konec
-epizody a easter egg. Jiná dvojice se nevejde (E1M1 + E1M2 je o 156 KB větší) a celá první epizoda
+epizody. Jiná dvojice se nevejde (E1M1 + E1M2 je o 157 KB větší) a celá první epizoda
 potřebuje skoro dvakrát víc místa, než je. Epizody 2 a 3 („The Shores of Hell“ a „Inferno“) jsou
 jen v plné verzi `doom.wad`, ne v shareware `doom1.wad`. S plnou verzí jde zkusit jejich
 mapy, třeba `MAPS=E2M1` (zatím neotestované; když se nevejde, sestavení skončí chybou).

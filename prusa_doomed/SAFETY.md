@@ -67,9 +67,9 @@ you can compare the SHA-256 of a `.bbf` you were given with your own build.
 
 | Command | What it runs |
 |---|---|
-| `make unit-test` | knob logic (click, hold 1 s, hold 10 s, double click), fan logic (BOM parsing, polarity, nozzle temperature, PWM), the LED bit stream (decoded like a WS2811 reads it) and the safe state of both boards (exactly the listed pins at their levels and no other; the XLBuddy for seven BOM ids, with 18 pins it must never touch) on a PC, compiled from the unchanged sources |
-| `make IWAD=doom1.wad host-test` | the engine with the real game data on a PC, RAM capped at the board's: title, menus, every map in the data in the order of play, clicks = shots, a door opened by a click, intermissions, finale, the easter egg (the spool placed in reach, picked up, what it gives), QUIT GAME |
-| `make IWAD=doom1.wad audio-preview` | renders the speaker output to WAV, checks the music keeps looping |
+| `make unit-test` | knob logic (click, hold 1 s, hold 10 s, double click), touch logic (next weapon, the test cheat), fan logic (BOM parsing, polarity, nozzle temperature, PWM), the LED bit stream (decoded like a WS2811 reads it) and the safe state of both boards (exactly the listed pins at their levels and no other; the XLBuddy for seven BOM ids, with 18 pins it must never touch) on a PC, compiled from the unchanged sources |
+| `make IWAD=doom1.wad host-test` | the engine with the real game data on a PC, RAM capped at the board's: title, menus, every map in the data in the order of play, clicks = shots, a door opened by a click, intermissions, finale, the ending (spoilers: `tools/host_test/host.c`), the touch test cheat (in a level only), QUIT GAME |
+| `make IWAD=doom1.wad audio-preview` | renders the speaker output to WAV, checks the music keeps looping and the fanfare's tones are the approved ones |
 
 What a PC cannot test: the display, touch, speaker and LED hardware, the bootloader hand-over,
 and anything on a real XL (not tried yet).
