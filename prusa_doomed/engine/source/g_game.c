@@ -66,6 +66,7 @@
 #include "lprintf.h"
 #ifdef XBUDDY
 #include "i_xbuddy.h"
+#include "p_prusament.h"
 #endif
 #include "i_system.h"
 
@@ -435,6 +436,10 @@ static void G_DoLoadLevel (void)
     // killough 5/13/98: in case netdemo has consoleplayer other than green
     ST_Start();
     HU_Start();
+
+#ifdef XBUDDY
+    P_SpawnPrusament();  // the easter egg, once the game has been finished
+#endif
 }
 
 

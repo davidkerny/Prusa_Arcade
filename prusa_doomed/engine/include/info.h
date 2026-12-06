@@ -186,6 +186,7 @@ typedef enum
   SPR_TLMP,
   SPR_TLP2,
   SPR_TNT1, /* add invisible sprite              phares 3/8/98 */
+  SPR_PSPL, /* prusa_doomed: the Prusament spool (easter egg, p_prusament.c) */
 
 #ifdef DOGS
   SPR_DOGS, /* killough 7/19/98: Marine's best friend :) */
@@ -1345,6 +1346,16 @@ typedef enum
 
   S_MUSHROOM,  /* killough 10/98: mushroom explosion effect */
 
+  /* prusa_doomed: the Prusament spool spinning, half a turn (p_prusament.c) */
+  S_PSPL1,
+  S_PSPL2,
+  S_PSPL3,
+  S_PSPL4,
+  S_PSPL5,
+  S_PSPL6,
+  S_PSPL7,
+  S_PSPL8,
+
   NUMSTATES  /* Counter of how many there are */
 
 } statenum_t;
@@ -1512,6 +1523,7 @@ typedef enum {
   MT_MISC84,
   MT_MISC85,
   MT_MISC86,
+  MT_PRUSAMENT,  // prusa_doomed: the Prusament spool (easter egg, p_prusament.c)
   MT_NOTHING,
   NUMMOBJTYPES  // Counter of how many there are
 } mobjtype_t;

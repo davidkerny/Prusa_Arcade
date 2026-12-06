@@ -3,10 +3,12 @@
 #
 #   make                         -> build/doom-xbuddy.elf and build/doom-xl.elf (no WAD)
 #   make IWAD=doom1.wad bbf      -> build/prusa_doomed-<printer>-<version>.bbf for every printer:
-#                                   strip_wad.py (MAPS) -> prusa_face.py -> gba_wad.py
-#                                   -> attach -> pack
+#                                   strip_wad.py (MAPS) -> prusa_face.py -> prusament.py
+#                                   -> gba_wad.py -> attach -> pack
 #   make IWAD=doom1.wad face-preview
 #                                -> build/face-preview.png, the status bar faces before/after
+#   make IWAD=doom1.wad spool-preview
+#                                -> build/spool-preview.png, the easter egg's spool frames
 #   make IWAD=doom1.wad host-test
 #                                -> plays the firmware's engine + WAD on the PC (smoke test)
 #   make WAD=processed.wad bbf   -> same with a WAD already converted by tools/gba_wad.py
@@ -85,11 +87,12 @@ GBAWAD      := $(BUILD)/gbawad
 GBAWAD_CFLAGS := $(CPU) $(DEFS) -Iengine/include -Itools/gbawad -O2 -fdata-sections
 
 # The dehackable tables, compiled for the engine's ARM layout; gba_wad.py copies the bytes.
-$(GBAWAD)/infotables.o: tools/gbawad/infotables.cpp tools/gbawad/infotables.h
+$(GBAWAD)/infotables.o: tools/gbawad/infotables.cpp tools/gbawad/infotables.h \
+                        engine/include/info.h engine/include/sounds.h
 	@mkdir -p $(dir $@)
 	$(CROSS)g++ $(GBAWAD_CFLAGS) -std=gnu++17 -c $< -o $@
 
-$(GBAWAD)/texts.o: tools/gbawad/texts.c
+$(GBAWAD)/texts.o: tools/gbawad/texts.c engine/include/deh_text.h
 	@mkdir -p $(dir $@)
 	$(CC) $(GBAWAD_CFLAGS) -std=gnu2x -c $< -o $@
 
@@ -109,12 +112,20 @@ $(BUILD)/doom-face.wad: $(BUILD)/doom-strip.wad tools/prusa_face.py
 
 FACE_WAD := $(if $(filter doomguy,$(FACE)),$(BUILD)/doom-strip.wad,$(BUILD)/doom-face.wad)
 
-$(BUILD)/doom-gba.wad: $(FACE_WAD) tools/gba_wad.py $(GBAWAD)/infotables.o $(GBAWAD)/texts.o
+# The Prusament spool of the easter egg (engine/source/p_prusament.c), with either face.
+$(BUILD)/doom-spool.wad: $(FACE_WAD) tools/prusament.py tools/prusa_face.py
+	$(PYTHON) tools/prusament.py $< $@
+
+$(BUILD)/doom-gba.wad: $(BUILD)/doom-spool.wad tools/gba_wad.py $(GBAWAD)/infotables.o $(GBAWAD)/texts.o
 	$(PYTHON) tools/gba_wad.py $< $@ --tables $(GBAWAD)/infotables.o --texts $(GBAWAD)/texts.o
 
 face-preview: $(BUILD)/doom-strip.wad
 	$(PYTHON) tools/prusa_face.py $< $(BUILD)/face-preview.wad --preview $(BUILD)/face-preview.png
 	@rm -f $(BUILD)/face-preview.wad
+
+spool-preview: $(BUILD)/doom-strip.wad
+	$(PYTHON) tools/prusament.py $< $(BUILD)/spool-preview.wad --preview $(BUILD)/spool-preview.png
+	@rm -f $(BUILD)/spool-preview.wad
 endif
 
 wad: $(WAD)
@@ -181,7 +192,7 @@ host-test: $(HOST)/doom-host
 	rm -rf $(HOST)/shots && mkdir -p $(HOST)/shots
 	(cd $(HOST) && ./doom-host shots > run.log 2>&1); s=$$?; \
 	    $(PYTHON) tools/host_test/ppm2png.py $(HOST)/shots; \
-	    grep -E "^(level|exit|door|music|snap|OK|\*\*\*)" $(HOST)/run.log; exit $$s
+	    grep -E "^(level|exit|door|music|snap|easter|OK|\*\*\*)" $(HOST)/run.log; exit $$s
 
 clean:
 	rm -rf $(BUILD)
@@ -207,5 +218,5 @@ unit-test:
 	    $(UNIT)/src/fans.c $(UNIT)/src/otp.c $(UNIT)/src/leds.c $(UNIT)/safe_xbuddy.o $(UNIT)/safe_xl.o
 	$(UNIT)/platform_test
 
-.PHONY: all bbf wad clean audio-preview host-test unit-test face-preview FORCE
+.PHONY: all bbf wad clean audio-preview host-test unit-test face-preview spool-preview FORCE
 -include $(OBJS:.o=.d) $(HOST_OBJS:.o=.d)

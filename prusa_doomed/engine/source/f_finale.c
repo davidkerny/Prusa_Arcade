@@ -43,6 +43,9 @@
 
 #include "global_data.h"
 #include "doom_iwad.h"
+#ifdef XBUDDY
+#include "p_prusament.h"
+#endif
 
 
 
@@ -226,6 +229,12 @@ static float Get_TextSpeed(void)
         {
             if (_g->gamemode != commercial)       // Doom 1 / Ultimate Doom episode end
             {                               // with enough time, it's automatic
+#ifdef XBUDDY
+                // prusa_doomed's easter egg: no end picture, the game starts again on the
+                // first map, where the Prusament spool waits (p_prusament.c).
+                if (P_PrusamentFinale())
+                    return;
+#endif
                 _g->finalecount = 0;
                 _g->finalestage = 1;
                 _g->wipegamestate = -1;         // force a wipe

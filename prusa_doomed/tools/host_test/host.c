@@ -8,7 +8,9 @@
 //   episode menu with one episode) -> every map in the WAD, in the vanilla order with the
 //   secret map after E1M3: walk, turn, 3 clicks = exactly 3 shots with sound, a click at
 //   a door opens it without a shot -> exit -> intermission ("Entering" the next map in
-//   the WAD) -> ... -> end of the episode (finale) -> QUIT GAME: "no", then "yes".
+//   the WAD) -> ... -> end of the episode (finale text) -> the easter egg: the first map
+//   again with the Prusament spool ahead (never before the finale), walk into it = god mode,
+//   every weapon the WAD has, full ammo, armour, keys -> QUIT GAME: "no", then "yes".
 // Screenshots (240x160, PPM) go to the output directory; I_Error or a hang fails the run.
 #include <stdarg.h>
 #include <stdbool.h>
@@ -28,6 +30,8 @@
 #include "global_data.h"
 #include "i_system_e32.h"
 #include "i_xbuddy.h"
+#include "info.h"
+#include "p_inter.h"
 #include "lprintf.h"
 #include "p_map.h"
 #include "r_defs.h"
@@ -207,8 +211,8 @@ static void snap(const char *name) {
 // The script
 // ---------------------------------------------------------------------------
 
-enum { ST_TITLE, ST_MENU, ST_LEVEL, ST_INTER, ST_FINALE };
-static int state = ST_TITLE, state_frame, last_map = -1, maps_played, inter_count;
+enum { ST_TITLE, ST_MENU, ST_LEVEL, ST_INTER, ST_FINALE, ST_BONUS };
+static int state = ST_TITLE, state_frame, last_map = -1, maps_played, inter_count, finale_frame;
 static bool hold_up;
 static int clicks; // knob clicks for the next ticcmd
 static short turn;
@@ -269,6 +273,44 @@ static void enter(int s) {
 
 static void click(void) { clicks++; }
 
+// The easter egg's spools in the level (through the sectors' thing lists: every thing is
+// there, thinking or not).
+static int spools(mobj_t **found) {
+    int n = 0;
+    for (int i = 0; i < _g->numsectors; i++)
+        for (mobj_t *mo = _g->sectors[i].thinglist; mo; mo = mo->snext)
+            if (mo->type == MT_PRUSAMENT) {
+                if (found) *found = mo;
+                n++;
+            }
+    return n;
+}
+
+// QUIT GAME (last item, one up from New Game): first "no" (B), then "yes" (A).
+// q counts frames from the start; true once the quit was confirmed.
+static bool quit_sequence(int q) {
+    static bool said_no;
+    static int asked_at = -1;
+    if (q == 0 || q == 40) tap(KEYD_START);
+    if (q > 0 && q < 80 && q % 6 == 3 && _g->menuactive && !_g->messageToPrint) {
+        if (_g->itemOn != MENU_QUIT) tap(KEYD_UP);
+        else tap(KEYD_A);
+    }
+    if (_g->messageToPrint && !said_no && asked_at < 0) {
+        asked_at = q;
+        pending_snap = "quit-prompt"; // drawn this frame, answered later
+    }
+    if (asked_at >= 0 && q == asked_at + 6 && !said_no) {
+        tap(KEYD_B);
+        said_no = true;
+    } else if (q > 40 && q % 6 == 0 && _g->messageToPrint && said_no) {
+        tap(KEYD_A);
+    }
+    if (q == 36 && (quit_called || !said_no)) { printf("*** quit prompt: B did not cancel\n"); exit(1); }
+    if (q > 120 && !quit_called) { printf("*** QUIT GAME never asked / confirmed\n"); exit(1); }
+    return quit_called;
+}
+
 static void script(void) {
     const int t = frame - state_frame;
     static unsigned shots0;
@@ -323,6 +365,10 @@ static void script(void) {
             }
             maps_played++;
             state_frame = frame;
+            if (spools(NULL) || _g->prusament) {
+                printf("*** a Prusament spool before the game was finished\n");
+                exit(1);
+            }
             _g->player.cheats |= CF_GODMODE;  // the script walks blind
             printf("level E%dM%d started, zone free %u of %u B\n", _g->gameepisode, _g->gamemap,
                    zone_free(), zone_limit);
@@ -377,46 +423,85 @@ static void script(void) {
     }
     case ST_FINALE:
         if (t == 30) pending_snap = "finale-text";
-        if (_g->finalestage && t > 30) {
-            static int page_t = -1;
-            if (page_t < 0) page_t = t;
-            if (t == page_t + 5) pending_snap = "finale-page";
-            // QUIT GAME (last item, one up from New Game): first "no" (B), then "yes" (A)
-            const int q = t - (page_t + 10);
-            static bool said_no;
-            if (q == 0 || q == 40) tap(KEYD_START);
-            if (q > 0 && q < 80 && q % 6 == 3 && _g->menuactive && !_g->messageToPrint) {
-                if (_g->itemOn != MENU_QUIT) tap(KEYD_UP);
-                else tap(KEYD_A);
+        if (_g->finalestage) { printf("*** the end picture instead of the easter egg\n"); exit(1); }
+        if (_g->gamestate == GS_LEVEL) { finale_frame = frame; enter(ST_BONUS); }
+        if (t > 3000) { printf("*** the finale never started the easter egg\n"); exit(1); }
+        break;
+    case ST_BONUS: {
+        // The first map again, the spool ahead: walk into it, check what it gave, quit.
+        static mobj_t *spool;
+        static int picked_at = -1;
+        mobj_t *mo = _g->player.mo;
+        if (t == 1) {
+            const int n = spools(&spool);
+            if (_g->gamemap != expected_maps[0] || n != 1 || !_g->prusament) {
+                printf("*** easter egg: E%dM%d with %d spool(s), unlocked %d\n", _g->gameepisode,
+                       _g->gamemap, n, _g->prusament);
+                exit(1);
             }
-            static int asked_at = -1;
-            if (_g->messageToPrint && !said_no && asked_at < 0) {
-                asked_at = q;
-                pending_snap = "quit-prompt"; // drawn this frame, answered later
+            const double dx = (spool->x - mo->x) / 65536.0, dy = (spool->y - mo->y) / 65536.0;
+            const angle_t to = R_PointToAngle2(mo->x, mo->y, spool->x, spool->y);
+            const double off = (int)(to - mo->angle) / 4294967296.0 * 360;
+            printf("easter egg: E%dM%d again, the spool %.0f units away, %.0f degrees off ahead\n",
+                   _g->gameepisode, _g->gamemap, sqrt(dx * dx + dy * dy), off);
+            if (sqrt(dx * dx + dy * dy) < 32 || off < -50 || off > 50) {
+                printf("*** the spool is not in front of the player\n");
+                exit(1);
             }
-            if (asked_at >= 0 && q == asked_at + 6 && !said_no) {
-                tap(KEYD_B);
-                said_no = true;
-            } else if (q > 40 && q % 6 == 0 && _g->messageToPrint && said_no) {
-                tap(KEYD_A);
+            // the script's own god mode (cheats survive a new game, like PrBoom's): off, so
+            // that the spool has to give it
+            _g->player.cheats &= ~CF_GODMODE;
+        }
+        if (t == 3) pending_snap = "egg-spool";
+        if (t == 9) mo->angle = R_PointToAngle2(mo->x, mo->y, spool->x, spool->y);
+        if (picked_at < 0 && t > 10) {
+            hold_up = true;
+            if (_g->player.cheats & CF_GODMODE) {
+                const player_t *pl = &_g->player;
+                picked_at = t;
+                printf("easter egg: spool picked up after %d tics: god mode, health %d, armour %d, "
+                       "weapons", t - 10, pl->health, pl->armorpoints);
+                static const char *const names[NUMWEAPONS] = {
+                    "fist", "pistol", "shotgun", "chaingun", "rockets", "plasma", "bfg", "chainsaw", "ssg"};
+                for (int w = 0; w < NUMWEAPONS; w++)
+                    if (pl->weaponowned[w]) printf(" %s", names[w]);
+                int keys = 0;
+                for (int k = 0; k < NUMCARDS; k++) keys += pl->cards[k];
+                printf(", ammo %d/%d/%d/%d, %d keys\n", pl->ammo[am_clip], pl->ammo[am_shell],
+                       pl->ammo[am_misl], pl->ammo[am_cell], keys);
+                const bool ok = pl->health == 100 && pl->armorpoints == 200 && keys == NUMCARDS &&
+                    pl->weaponowned[wp_shotgun] && pl->weaponowned[wp_chaingun] &&
+                    pl->weaponowned[wp_missile] && pl->weaponowned[wp_chainsaw] &&
+                    !pl->weaponowned[wp_plasma] && !pl->weaponowned[wp_bfg] &&
+                    pl->ammo[am_misl] == pl->maxammo[am_misl] && pl->maxammo[am_misl] == 100 &&
+                    pl->ammo[am_cell] == 0 && pl->pendingweapon == wp_missile && spools(NULL) == 0;
+                if (!ok) { printf("*** the spool did not give IDDQD + IDKFA\n"); exit(1); }
             }
-            if (q == 36 && (quit_called || !said_no)) { printf("*** quit prompt: B did not cancel\n"); exit(1); }
-            if (quit_called) {
+            if (t > 300) { printf("*** the spool was never picked up\n"); exit(1); }
+        }
+        if (picked_at >= 0) {
+            const int a = t - picked_at;
+            if (a == 2) pending_snap = "egg-picked";
+            if (a == 40) {
+                pending_snap = "egg-rockets";
+                if (_g->player.readyweapon != wp_missile) { printf("*** no rocket launcher in the hands\n"); exit(1); }
+            }
+            if (a >= 60 && quit_sequence(a - 60)) {
                 if (maps_played != expected_count) {
                     printf("*** %d of the %d maps played\n", maps_played, expected_count);
                     exit(1);
                 }
                 printf("OK: %d map(s) played, %d door(s) opened by a click, %d intermission(s), "
-                       "finale at frame %d, %d music start(s), %d weapon sound(s), quit confirmed, "
-                       "zone min free %u of %u B\n",
-                       maps_played, doors_tested, inter_count, frame, music_starts, effects, zone_min_free, zone_limit);
+                       "finale at frame %d, easter egg spool picked up, %d music start(s), "
+                       "%d weapon sound(s), quit confirmed, zone min free %u of %u B\n",
+                       maps_played, doors_tested, inter_count, finale_frame, music_starts, effects,
+                       zone_min_free, zone_limit);
                 if (!effects) { printf("*** no weapon sounds\n"); exit(1); }
                 exit(0);
             }
-            if (q > 120) { printf("*** QUIT GAME never asked / confirmed\n"); exit(1); }
         }
-        if (t > 3000) { printf("*** finale never reached its last page\n"); exit(1); }
         break;
+    }
     }
 }
 

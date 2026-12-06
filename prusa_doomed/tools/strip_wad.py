@@ -7,8 +7,9 @@ Run this on the original IWAD (e.g. shareware doom1.wad) BEFORE tools/gba_wad.py
   - drops the demos whose map is gone (the engine skips missing demos),
   - drops the sprites of monsters that none of the kept maps contains, with their
     projectiles (e.g. barons and their fireballs when E1M8 is not kept), the sprites of
-    weapons the player cannot get there (on screen, flash, pickup, projectile; there
-    are no cheats on the printer) and the player sprite PLAY (single player: you never
+    weapons the player cannot get there (on screen, flash, pickup, projectile; cheats
+    can't be typed on the printer, and the easter egg's Prusament spool only gives the
+    weapons whose sprites are in the WAD) and the player sprite PLAY (single player: you never
     see yourself) except the dead and gibbed marines lying around in the maps (all of
     PLAY stays when a map has a second player 1 start, a "voodoo doll"),
   - drops the "E1M2: Containment Area"-style level names of the maps not kept (the

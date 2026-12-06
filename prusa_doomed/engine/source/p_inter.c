@@ -44,6 +44,9 @@
 #include "p_inter.h"
 #include "global_data.h"
 #include "p_inter.h"
+#ifdef XBUDDY
+#include "p_prusament.h"
+#endif
 
 #define BONUSADD        6
 
@@ -530,6 +533,13 @@ void P_TouchSpecialThing(mobj_t *special, mobj_t *toucher)
         player->message = D_TEXT(GOTSHOTGUN2); // Ty 03/22/98 - externalized
         sound = sfx_wpnup;
         break;
+
+#ifdef XBUDDY
+    case SPR_PSPL:  // prusa_doomed's easter egg: IDDQD + IDKFA
+        P_GivePrusament(player);
+        sound = sfx_getpow;
+        break;
+#endif
 
     default:
         I_Error ("P_SpecialThing: Unknown gettable thing");

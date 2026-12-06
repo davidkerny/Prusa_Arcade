@@ -204,6 +204,9 @@ bool         playeringame;
 bool         demoplayback;
 bool         singledemo;           // quit after playing a demo from cmdline
 bool         haswolflevels;// jff 4/18/98 wolf levels present
+#ifdef XBUDDY
+bool         prusament;    // the game was finished: the Prusament spool is unlocked (RAM only)
+#endif
 
 
 //******************************************************************************

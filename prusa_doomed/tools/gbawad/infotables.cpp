@@ -1119,6 +1119,17 @@ const state_t defaultStates[NUMSTATES] = {
 
   // killough 10/98: mushroom effect
   {SPR_MISL,32769,8,ACT_Mushroom,S_EXPLODE2},  // S_MUSHROOM
+
+  // prusa_doomed: the Prusament spool, fullbright, half a turn in 8 frames (it looks
+  // the same after 180 degrees), 4 tics each
+  {SPR_PSPL,32768,4,ACT_NULL,S_PSPL2},  // S_PSPL1
+  {SPR_PSPL,32769,4,ACT_NULL,S_PSPL3},  // S_PSPL2
+  {SPR_PSPL,32770,4,ACT_NULL,S_PSPL4},  // S_PSPL3
+  {SPR_PSPL,32771,4,ACT_NULL,S_PSPL5},  // S_PSPL4
+  {SPR_PSPL,32772,4,ACT_NULL,S_PSPL6},  // S_PSPL5
+  {SPR_PSPL,32773,4,ACT_NULL,S_PSPL7},  // S_PSPL6
+  {SPR_PSPL,32774,4,ACT_NULL,S_PSPL8},  // S_PSPL7
+  {SPR_PSPL,32775,4,ACT_NULL,S_PSPL1},  // S_PSPL8
 };
 
 
@@ -4706,6 +4717,32 @@ const mobjinfo_t defaultMobjinfo[NUMMOBJTYPES] = {
     0,    // damage
     sfx_None,   // activesound
     MF_NOBLOCKMAP,    // flags
+    S_NULL    // raisestate
+  },
+
+  {   // MT_PRUSAMENT: prusa_doomed's easter egg, spawned by P_SpawnPrusament (p_prusament.c)
+    -1,   // doomednum: never in a map
+    S_PSPL1,    // spawnstate
+    1000,   // spawnhealth
+    S_NULL,   // seestate
+    sfx_None,   // seesound
+    8,    // reactiontime
+    sfx_None,   // attacksound
+    S_NULL,   // painstate
+    0,    // painchance
+    sfx_None,   // painsound
+    S_NULL,   // meleestate
+    S_NULL,   // missilestate
+    S_NULL,   // deathstate
+    S_NULL,   // xdeathstate
+    sfx_None,   // deathsound
+    0,    // speed
+    24*FRACUNIT,    // radius
+    48*FRACUNIT,    // height: the sprite's, so that it never stands under a lower ceiling
+    100,    // mass
+    0,    // damage
+    sfx_None,   // activesound
+    MF_SPECIAL,    // flags: picked up, P_TouchSpecialThing
     S_NULL    // raisestate
   },
 };
