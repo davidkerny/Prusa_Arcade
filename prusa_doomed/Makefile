@@ -141,10 +141,9 @@ bbf: $(BUILD)/doom-xbuddy-wad.bin $(BUILD)/doom-xl-wad.bin
 	$(PYTHON) tools/pack_bbf.py $(BUILD)/doom-xl-wad.bin $(BUILD) $(VERSION) xl
 
 # Hear the music player on a PC: renders what the speaker would get into WAV files,
-# the song alone, with a pistol shot every second, and with the fanfare at 8 s (also
-# alone: fanfare.wav). Prints the sound per 10 s window (the song loops, so no window
-# may drop to 0 %), and fails if the fanfare's tones are no longer the approved ones
-# (tools/audio_preview/fanfare.txt).
+# the song alone, with a pistol shot every second, and with the fanfare at 8 s. Prints
+# the sound per 10 s window (the song loops, so no window may drop to 0 %), and fails if
+# the fanfare's tones are no longer the approved ones (tools/audio_preview/fanfare.txt).
 #   make IWAD=doom1.wad SONG=D_E1M1 audio-preview
 HOSTCC  ?= gcc
 SONG    ?= D_E1M1
@@ -158,7 +157,7 @@ audio-preview:
 	$(PYTHON) tools/audio_preview/extract_lump.py $(IWAD) DPPISTOL $(BUILD)/preview/DPPISTOL.lmp
 	$(BUILD)/preview/preview $(BUILD)/preview/$(SONG).mid $(BUILD)/preview/$(SONG).wav $(SECONDS)
 	$(BUILD)/preview/preview $(BUILD)/preview/$(SONG).mid $(BUILD)/preview/$(SONG)-pistol.wav 30 $(BUILD)/preview/DPPISTOL.lmp 1000
-	$(BUILD)/preview/preview - $(BUILD)/preview/fanfare.wav 6 fanfare 0 > $(BUILD)/preview/fanfare.log
+	$(BUILD)/preview/preview - - 6 fanfare 0 > $(BUILD)/preview/fanfare.log
 	grep '^tone' $(BUILD)/preview/fanfare.log | diff tools/audio_preview/fanfare.txt - \
 	    || { echo "*** the fanfare's tones differ from the approved ones"; exit 1; }
 	$(BUILD)/preview/preview $(BUILD)/preview/$(SONG).mid $(BUILD)/preview/$(SONG)-fanfare.wav 20 fanfare 8000

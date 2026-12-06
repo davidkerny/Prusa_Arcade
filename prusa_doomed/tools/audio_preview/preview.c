@@ -3,7 +3,8 @@
 //   preview in.mid out.wav seconds [effect.lmp every_ms]
 //   preview in.mid out.wav seconds fanfare at_ms
 // effect.lmp = a DP* lump (e.g. DPPISTOL), played every every_ms over the music.
-// fanfare = audio.c's fanfare, started at at_ms. in.mid = "-": no music.
+// fanfare = audio.c's fanfare, started at at_ms. in.mid = "-": no music; out.wav = "-": no
+// WAV file (for the tone check below).
 // Prints how much of each 10 s window has sound: a song that stops shows 0 %.
 // Without music it lists every tone instead (start and end in ms, pitch), for a check
 // against the fanfare that was approved by ear (tools/audio_preview/fanfare.txt).
@@ -97,6 +98,7 @@ int main(int argc, char **argv) {
     }
     if (!song) tones(ms, 0);
 
+    if (!strcmp(argv[2], "-")) return 0;
     FILE *f = fopen(argv[2], "wb");
     fwrite("RIFF", 1, 4, f); put32(f, 36 + n * 2); fwrite("WAVEfmt ", 1, 8, f);
     put32(f, 16); put16(f, 1); put16(f, 1); put32(f, FS); put32(f, FS * 2); put16(f, 2); put16(f, 16);

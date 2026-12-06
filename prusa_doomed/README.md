@@ -114,9 +114,9 @@ boards use PD5, see [XL](#xl)).
   waits for it, then goes on where it was; weapon sounds are skipped meanwhile. Volume: the
   louder of Music and Sfx.
 - Listen on a PC: `make IWAD=doom1.wad SONG=D_E1M1 audio-preview` writes
-  `build/preview/D_E1M1.wav`, `D_E1M1-pistol.wav` and `fanfare.wav` (the same `audio.c`,
-  built with `gcc`), and fails if the fanfare's tones are no longer the approved ones
-  (`tools/audio_preview/fanfare.txt`).
+  `build/preview/D_E1M1.wav`, `D_E1M1-pistol.wav` and `D_E1M1-fanfare.wav` (the same
+  `audio.c`, built with `gcc`), and fails if the fanfare's tones are no longer the approved
+  ones (`tools/audio_preview/fanfare.txt`).
 
 ## Fans
 

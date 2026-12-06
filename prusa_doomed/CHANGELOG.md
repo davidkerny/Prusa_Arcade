@@ -14,8 +14,8 @@ Git tags `v0.1.0` and later mark each version.
 ## 0.6.0 (2026-12-06)
 
 - A fanfare at one moment of the story (no spoilers here). The music waits for it, then
-  goes on where it was. `make audio-preview` renders it (`fanfare.wav`) and fails if its
-  tones are no longer the approved ones.
+  goes on where it was. `make audio-preview` renders it over the music
+  (`D_E1M1-fanfare.wav`) and fails if its tones are no longer the approved ones.
 - A test cheat for god mode on the touch screen, described under Building in the README.
   It is on purpose not on the controls page.
 - No spoilers in the documentation any more: the ending is a surprise again.
