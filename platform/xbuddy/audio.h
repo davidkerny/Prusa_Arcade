@@ -1,4 +1,5 @@
-// Doom music and weapon sounds on the display speaker (PA0 = TIM2_CH1, the xLCD beeper).
+// Doom music and weapon sounds on the printer's beeper: PA0 = TIM2_CH1 PWM (xBuddy, and XL
+// from board BOM 9); older XL boards: PD5, driven from the TIM2 interrupt (audio.c).
 //
 // Music: the WAD's music lumps (D_*) are type-0 MIDI after tools/gba_wad.py. A small
 // MIDI player runs in the 1 ms SysTick and the speaker plays one square wave at the

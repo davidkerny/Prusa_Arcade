@@ -4,7 +4,8 @@
 // Facts from Prusa-Firmware-Buddy (led_lcd_cs_selector.cpp, neopixel.hpp, led_manager.cpp,
 // led_color.hpp, ProjectOptions.cmake HAS_LEDS = MK4, MK3.5, CORE One, CORE One L, XL):
 //   - a chain of four WS2811-type drivers listens to the display's SPI (SPI6 MOSI) while
-//     the display's chip select PD11 is high; low selects the display again,
+//     the display's chip select PD11 is high; low selects the display again (GuiLedsWriter,
+//     the same on the XL, whose side strip mux board.c keeps on these LEDs),
 //   - drivers 1-3 are the RGB LEDs, left, middle and right (status_leds_handler.cpp: its
 //     "running left" animation lights 3, 2, 1; the bed LEDs copy the middle one), the green
 //     channel of driver 4 is the display backlight: the official firmware sets it to 255

@@ -1,6 +1,7 @@
-# Doom for Prusa xBuddy printers (MK3.5, MK3.9, MK4, MK4S, CORE One).
+# Doom for Prusa printers with an xBuddy board (MK3.5, MK3.9, MK4, MK4S, CORE One,
+# CORE One L) or an XLBuddy board (XL).
 #
-#   make                         -> build/doom-xbuddy.elf / .bin (engine only, no WAD)
+#   make                         -> build/doom-xbuddy.elf and build/doom-xl.elf (no WAD)
 #   make IWAD=doom1.wad bbf      -> build/doom-<printer>-<version>.bbf for every printer:
 #                                   strip_wad.py (MAPS) -> prusa_face.py -> gba_wad.py
 #                                   -> attach -> pack
@@ -22,8 +23,11 @@ SIZE    := $(CROSS)size
 PYTHON  ?= python3
 
 BUILD   := build
-TARGET  := $(BUILD)/doom-xbuddy
 VERSION := $(shell cat VERSION)
+# Two images: the engine objects are shared, the platform is compiled once per board.
+#   doom-xbuddy: MK3.5, MK3.9, MK4, MK4S, CORE One, CORE One L
+#   doom-xl:     XL (platform built with -DXB_XL=1 into build/platform-xl)
+IMAGES  := $(BUILD)/doom-xbuddy $(BUILD)/doom-xl
 
 ENGINE_SRC := $(filter-out engine/source/i_main.c,$(wildcard engine/source/*.c))
 PLAT_SRC   := $(wildcard platform/xbuddy/*.c)
@@ -35,11 +39,14 @@ WARN    := -Wall -Wno-unused-function -Wno-override-init -Wno-unused-but-set-var
 CFLAGS  := $(CPU) $(DEFS) $(INC) $(WARN) -std=gnu2x -O2 -g -ffunction-sections -fdata-sections \
            -fno-common -fno-strict-aliasing $(CFLAGS_EXTRA)
 LDFLAGS := $(CPU) -T platform/xbuddy/xbuddy.ld -nostartfiles --specs=nano.specs \
-           -Wl,--gc-sections -Wl,-Map=$(TARGET).map -Wl,--print-memory-usage
+           -Wl,--gc-sections -Wl,--print-memory-usage
 
-OBJS := $(patsubst %.c,$(BUILD)/%.o,$(ENGINE_SRC) $(PLAT_SRC)) $(BUILD)/engine/source/i_main.o
+ENGINE_OBJS := $(patsubst %.c,$(BUILD)/%.o,$(ENGINE_SRC)) $(BUILD)/engine/source/i_main.o
+XBUDDY_OBJS := $(patsubst %.c,$(BUILD)/%.o,$(PLAT_SRC))
+XL_OBJS     := $(patsubst platform/xbuddy/%.c,$(BUILD)/platform-xl/%.o,$(PLAT_SRC))
+OBJS        := $(ENGINE_OBJS) $(XBUDDY_OBJS) $(XL_OBJS)
 
-all: $(TARGET).bin
+all: $(addsuffix .bin,$(IMAGES))
 
 # Recompile everything when the flags change, e.g. CFLAGS_EXTRA=-DLEDS=0.
 $(BUILD)/cflags.txt: FORCE
@@ -55,11 +62,19 @@ $(BUILD)/engine/source/i_main.o: engine/source/i_main.c $(BUILD)/cflags.txt
 	@mkdir -p $(dir $@)
 	$(CC) $(CFLAGS) -Dmain=doom_main -MMD -MP -c $< -o $@
 
-$(TARGET).elf: $(OBJS) platform/xbuddy/xbuddy.ld
-	$(CC) $(LDFLAGS) $(OBJS) -lm -o $@
+$(BUILD)/platform-xl/%.o: platform/xbuddy/%.c $(BUILD)/cflags.txt
+	@mkdir -p $(dir $@)
+	$(CC) $(CFLAGS) -DXB_XL=1 -MMD -MP -c $< -o $@
+
+$(BUILD)/doom-xbuddy.elf: $(ENGINE_OBJS) $(XBUDDY_OBJS) platform/xbuddy/xbuddy.ld
+	$(CC) $(LDFLAGS) -Wl,-Map=$(@:.elf=.map) $(ENGINE_OBJS) $(XBUDDY_OBJS) -lm -o $@
 	$(SIZE) $@
 
-$(TARGET).bin: $(TARGET).elf
+$(BUILD)/doom-xl.elf: $(ENGINE_OBJS) $(XL_OBJS) platform/xbuddy/xbuddy.ld
+	$(CC) $(LDFLAGS) -Wl,-Map=$(@:.elf=.map) $(ENGINE_OBJS) $(XL_OBJS) -lm -o $@
+	$(SIZE) $@
+
+%.bin: %.elf
 	$(OBJCOPY) -O binary $< $@
 
 # --- WAD: original IWAD -> the maps that fit -> GBADoom's processed format --------
@@ -104,14 +119,15 @@ endif
 
 wad: $(WAD)
 
-# Engine + WAD -> one image, checked against the 1919 KB the bootloader gives us.
-$(BUILD)/doom-xbuddy-wad.bin: $(TARGET).bin $(WAD)
+# Engine + WAD -> one image per board, checked against the 1919 KB the bootloader gives us.
+$(BUILD)/%-wad.bin: $(BUILD)/%.bin $(WAD)
 	@test -n "$(WAD)" || (echo "Set IWAD=<original doom1.wad> (or WAD=<processed WAD>)"; exit 1)
-	$(PYTHON) tools/attach_wad.py $(TARGET).bin $(WAD) $@
+	$(PYTHON) tools/attach_wad.py $< $(WAD) $@
 
-bbf: $(BUILD)/doom-xbuddy-wad.bin
+bbf: $(BUILD)/doom-xbuddy-wad.bin $(BUILD)/doom-xl-wad.bin
 	rm -f $(BUILD)/doom-*.bbf
-	$(PYTHON) tools/pack_bbf.py $< $(BUILD) $(VERSION)
+	$(PYTHON) tools/pack_bbf.py $(BUILD)/doom-xbuddy-wad.bin $(BUILD) $(VERSION) mk4 mk3.5 coreone coreonel
+	$(PYTHON) tools/pack_bbf.py $(BUILD)/doom-xl-wad.bin $(BUILD) $(VERSION) xl
 
 # Hear the music player on a PC: renders what the speaker would get into WAV files,
 # the song alone and with a pistol shot every second. Prints the sound per 10 s window
@@ -172,16 +188,24 @@ clean:
 
 FORCE:
 
-# --- PC unit test of the knob, fan and LED logic (input.c, fans.c, leds.c) ----------
+# --- PC unit test of the knob, fan, LED and safe state logic --------------------------
+# input.c, fans.c, otp.c, leds.c and safe_state.c (twice: xBuddy and XLBuddy) unchanged,
+# against the fake registers in tools/unit_test/fake.
+UNIT     := $(BUILD)/unit
+UNIT_CC  := $(HOSTCC) -O1 -g -Wall -Wextra -Iengine/include '-DOTP_BASE=((unsigned long)fake_otp)'
 unit-test:
-	@mkdir -p $(BUILD)/unit/src
+	@mkdir -p $(UNIT)/src
 	cp tools/unit_test/platform_test.c tools/unit_test/fake/board.h tools/unit_test/fake/touch.h \
 	    platform/xbuddy/input.c platform/xbuddy/input.h platform/xbuddy/fans.c platform/xbuddy/fans.h \
-	    platform/xbuddy/leds.c platform/xbuddy/leds.h platform/xbuddy/lcd.h $(BUILD)/unit/src/
-	$(HOSTCC) -O1 -g -Wall -Wextra -Iengine/include '-DOTP_BASE=((unsigned long)fake_otp)' \
-	    -o $(BUILD)/unit/platform_test $(BUILD)/unit/src/platform_test.c $(BUILD)/unit/src/input.c \
-	    $(BUILD)/unit/src/fans.c $(BUILD)/unit/src/leds.c
-	$(BUILD)/unit/platform_test
+	    platform/xbuddy/otp.c platform/xbuddy/otp.h platform/xbuddy/safe_state.c \
+	    platform/xbuddy/leds.c platform/xbuddy/leds.h platform/xbuddy/lcd.h $(UNIT)/src/
+	$(UNIT_CC) -DXB_XL=0 -Dboard_safe_state=board_safe_state_xbuddy -Dboard_describe=board_describe_xbuddy \
+	    -c $(UNIT)/src/safe_state.c -o $(UNIT)/safe_xbuddy.o
+	$(UNIT_CC) -DXB_XL=1 -Dboard_safe_state=board_safe_state_xl -Dboard_describe=board_describe_xl \
+	    -c $(UNIT)/src/safe_state.c -o $(UNIT)/safe_xl.o
+	$(UNIT_CC) -o $(UNIT)/platform_test $(UNIT)/src/platform_test.c $(UNIT)/src/input.c \
+	    $(UNIT)/src/fans.c $(UNIT)/src/otp.c $(UNIT)/src/leds.c $(UNIT)/safe_xbuddy.o $(UNIT)/safe_xl.o
+	$(UNIT)/platform_test
 
 .PHONY: all bbf wad clean audio-preview host-test unit-test face-preview FORCE
 -include $(OBJS:.o=.d) $(HOST_OBJS:.o=.d)

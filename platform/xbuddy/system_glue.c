@@ -1,4 +1,4 @@
-// GBADoom platform layer ("e32" interface) for Prusa xBuddy.
+// GBADoom platform layer ("e32" interface) for Prusa xBuddy and XLBuddy.
 //
 // Video: the engine renders 240x160 8-bit pixels (stored as 120x160 halfwords) into a
 // single framebuffer in CCM. Each frame is scaled 2x to the 480x320 ILI9488: every
@@ -197,8 +197,7 @@ void I_Quit_e32(void) {
 static void error_screen(const char *title, const char *msg) __attribute__((noreturn));
 static void error_screen(const char *title, const char *msg) {
     // Re-assert the safe state (cheap and idempotent). From here on only polled code.
-    GPIOB->BSRR = (1u << (1 + 16)) | (1u << (0 + 16)); // heaters off
-    GPIOG->BSRR = 1u << (10 + 16);
+    board_safe_state();
     audio_silence();
     fans_fault();
 
@@ -253,8 +252,8 @@ int main(void) {
     leds_init(); // status LEDs off, backlight 100 %, as the official firmware starts
 
     const bool has_touch = touch_init();
-    lprintf("prusa-doom %s, touch: %s, fans: %s", XB_VERSION, has_touch ? "GT911" : "none",
-            fans_describe());
+    lprintf("prusa-doom %s, %s, touch: %s, fans: %s", XB_VERSION, board_describe(),
+            has_touch ? "GT911" : "none", fans_describe());
     input_init(has_touch);
 
     static const char *const argv[] = { "doom", 0 };

@@ -5,6 +5,9 @@
 #include <string.h>
 
 #include "board.h"
+#if XB_XL
+#include "otp.h"
+#endif
 
 #define TIM_CLK_HZ   84000000u   // TIM2 kernel clock (APB1 42 MHz x2)
 // The speaker can't do bass: play everything 2 octaves higher (keeps the melody's
@@ -42,8 +45,16 @@ static uint8_t tone_gap;
 static bool silenced; // audio_silence(): nothing plays any more
 
 // ---------------------------------------------------------------------------
-// Hardware
+// Hardware: TIM2 CH1 PWM, period = 84 MHz / f, duty = volume.
+// xBuddy, and XL boards from BOM 9 (and BOM 4): the PWM goes out on PA0 (AF1).
+// Older XL boards have the buzzer on PD5, which no timer channel reaches (and PA0 is the
+// X stepper's STEP input there): TIM2 runs the same PWM inside and its interrupt copies
+// it to PD5, high at the update and low at the compare match.
 // ---------------------------------------------------------------------------
+
+#if XB_XL
+static bool soft_pwm; // older XL board: PD5 follows TIM2 in TIM2_IRQHandler
+#endif
 
 static void speaker_tone(uint32_t arr, uint32_t vol15) {
     // vol15 = 0..15: 15 = 50 % duty, the most a square wave can do
@@ -77,13 +88,39 @@ void audio_init(void) {
     TIM2->CCER = TIM_CCER_CC1E;
     TIM2->EGR = TIM_EGR_UG;
     TIM2->CR1 = TIM_CR1_ARPE | TIM_CR1_CEN;
+#if XB_XL
+    if (!bom_xl_alt_pinout(board_bom_id())) {
+        // PD5 is a low output already (board_safe_state); PA0 stays the X STEP output.
+        soft_pwm = true;
+        TIM2->DIER = TIM_DIER_UIE | TIM_DIER_CC1IE;
+        NVIC_SetPriority(TIM2_IRQn, 1);
+        NVIC_EnableIRQ(TIM2_IRQn);
+        return;
+    }
+#endif
     pin_clr(GPIOA, 0);
     pin_setup(GPIOA, 0, PIN_AF, 1);
 }
 
+#if XB_XL
+void TIM2_IRQHandler(void) {
+    const uint32_t sr = TIM2->SR;
+    TIM2->SR = ~(sr & (TIM_SR_UIF | TIM_SR_CC1IF)); // rc_w0: clears just these two
+    if ((sr & TIM_SR_UIF) && TIM2->CCR1) pin_set(GPIOD, 5);
+    if (sr & TIM_SR_CC1IF) pin_clr(GPIOD, 5); // CCR1 = 0 matches at the update: stays low
+}
+#endif
+
 void audio_silence(void) {
     silenced = true;
     speaker_off();
+#if XB_XL
+    if (soft_pwm) {
+        NVIC_DisableIRQ(TIM2_IRQn);
+        TIM2->DIER = 0;
+        pin_clr(GPIOD, 5);
+    }
+#endif
 }
 
 // ---------------------------------------------------------------------------

@@ -1,6 +1,9 @@
-// ILI9488 driver for xBuddy: SPI6 (PG13 SCK, PG14 MOSI, PG12 MISO, AF5) at APB2/2 = 42 MHz,
-// TX DMA on DMA2 Stream5 Channel 1. PD15 = D/C, PD11 = LCD/LED-strip selector (low = LCD),
-// PG4 = reset (shared with the GT911 touch controller).
+// ILI9488 driver for the xLCD on xBuddy and XLBuddy (same wiring on both): SPI6 (PG13 SCK,
+// PG14 MOSI, PG12 MISO, AF5) at APB2/2 = 42 MHz, TX DMA on DMA2 Stream5 Channel 1.
+// PD15 = D/C, PD11 = display chip select (low = display, high = the status LED chain),
+// PG4 = reset (shared with the GT911 touch controller). XLBuddy from BOM 9 also routes
+// its side LED strip through this SPI; board.c holds that mux's selector (PE9) on the
+// front LEDs, so a write with PD11 high never reaches the strip.
 //
 // The Prusa bootloader has already reset and initialised the panel, so, like the official
 // firmware does when it runs behind the bootloader, we only set MADCTL, COLMOD, inversion

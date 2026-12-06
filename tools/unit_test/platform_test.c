@@ -6,7 +6,10 @@
 //            fan off,
 //   leds.c:  the bit stream for the status LEDs, decoded the way a WS2811 reads it
 //            (colours, backlight always 100 %, pulse lengths, latch gap); red after a hit
-//            held and faded out, the middle LED yellow while a gun fires.
+//            held and faded out, the middle LED yellow while a gun fires,
+//   safe_state.c, otp.c: for the xBuddy and for every XLBuddy revision, exactly the pins
+//            of Prusa's PIN_TABLE that switch something off are driven, at the official
+//            idle level, and no other pin is touched (I2C, external flash, toolheads...).
 // The sources are compiled unchanged against fake registers (tools/unit_test/fake).
 //   make unit-test
 #include <stdio.h>
@@ -15,12 +18,13 @@
 
 #include "board.h"
 #include "fans.h"
+#include "otp.h"
 #include "input.h"
 #include "lcd.h"
 #include "leds.h"
 #include "i_xbuddy.h"
 
-GPIO_TypeDef fake_gpiod, fake_gpioe, fake_gpiog;
+GPIO_TypeDef fake_gpioa, fake_gpiob, fake_gpioc, fake_gpiod, fake_gpioe, fake_gpiof, fake_gpiog;
 volatile uint32_t g_ms;
 uint8_t fake_otp[64];
 
@@ -365,11 +369,137 @@ static void test_fans(void) {
     fan_case("OTP v2, BOM 42", v2_bom42, 4, 42, false);
 }
 
+// ---------------------------------------------------------------------------
+// Safe state (safe_state.c, built twice: -DXB_XL=0 and -DXB_XL=1)
+// ---------------------------------------------------------------------------
+
+void board_safe_state_xbuddy(void);
+void board_safe_state_xl(void);
+const char *board_describe_xbuddy(void);
+const char *board_describe_xl(void);
+
+typedef struct { char port; uint8_t pin; uint8_t level; } pin_level_t;
+
+static GPIO_TypeDef *const ports[7] = { &fake_gpioa, &fake_gpiob, &fake_gpioc, &fake_gpiod,
+                                        &fake_gpioe, &fake_gpiof, &fake_gpiog };
+
+static void set_bom(uint8_t bom) {
+    memset(fake_otp, 0xFF, sizeof(fake_otp));
+    if (bom) { fake_otp[0] = 5; fake_otp[3] = bom; } // OTP layout v5; BOM 0 = blank OTP
+}
+
+static int driven; // pins the last case drove
+
+// After safe_state: every pin in want is an output at its level; no other pin touched.
+static void expect_pins(const char *name, const pin_level_t *want, int n) {
+    driven = 0;
+    for (int p = 0; p < 7; p++) {
+        for (unsigned pin = 0; pin < 16; pin++) {
+            const GPIO_TypeDef *g = ports[p];
+            const bool touched = (g->TOUCHED >> pin) & 1, out = (g->MODER >> pin) & 1;
+            const bool level = (g->ODR >> pin) & 1;
+            int w = -1;
+            for (int i = 0; i < n; i++)
+                if (want[i].port == 'A' + p && want[i].pin == pin) w = i;
+            if (w < 0) {
+                CHECK(!touched, "%s: P%c%u touched, not in Prusa's list", name, 'A' + p, pin);
+            } else {
+                CHECK(out && level == want[w].level, "%s: P%c%u %s %d, want output %d", name, 'A' + p,
+                      pin, out ? "output" : "not an output,", level, want[w].level);
+                driven++;
+            }
+        }
+    }
+}
+
+// Pins this firmware must never touch on the XL (on top of "only the listed ones").
+static const pin_level_t xl_never[] = {
+    { 'B', 6, 0 }, { 'B', 7, 0 },   // I2C1: USB-C controller
+    { 'F', 0, 0 }, { 'F', 1, 0 },   // I2C2: config EEPROM, toolhead reset expander
+    { 'F', 2, 0 },                  // external flash chip select (SPI5)
+    { 'E', 7, 0 },                  // expander reset
+    { 'G', 1, 0 }, { 'G', 2, 0 },   // RS485 direction (toolheads, modular bed)
+    { 'E', 14, 0 },                 // splitter 5 V
+    { 'F', 4, 0 },                  // ESP power
+    { 'F', 13, 0 }, { 'G', 7, 0 },  // USB power
+    { 'B', 0, 0 }, { 'C', 0, 0 },   // analog inputs (xBuddy heater/thermistor pins)
+    { 'D', 10, 0 }, { 'E', 11, 0 }, // xBuddy E enable, print fan: something else on the XL
+    { 'F', 12, 0 }, { 'F', 15, 0 }, // analog multiplexer selects
+};
+
+static void xl_case(uint8_t bom) {
+    char name[24];
+    snprintf(name, sizeof name, "XL BOM %u", bom);
+    for (int p = 0; p < 7; p++) memset(ports[p], 0, sizeof(GPIO_TypeDef));
+    set_bom(bom);
+    board_safe_state_xl();
+    const bool alt = bom >= 9 || bom == 4, mux = bom >= 9;
+    pin_level_t want[16] = {
+        { 'B', 9, 1 },  // xyEnable (TMC enable is active low): disabled
+        { 'B', 8, 1 },  // zEnable
+        { 'G', 15, 1 }, // xCs
+        { 'B', 5, 1 },  // yCs
+        { 'G', 10, 1 }, // zCs
+        { 'D', 3, 0 },  // zStep
+        { 'D', 1, 0 },  // e0Step
+        { 'D', 14, 0 }, // cpuFanPwm
+    };
+    int n = 8;
+    if (alt) {
+        want[n++] = (pin_level_t){ 'D', 7, 0 }; // xStep_pin_d7
+        want[n++] = (pin_level_t){ 'D', 5, 0 }; // yStep_pin_d5
+        want[n++] = (pin_level_t){ 'A', 0, 0 }; // buzzer_pin_a0
+    } else {
+        want[n++] = (pin_level_t){ 'A', 0, 0 }; // xStep_pin_a0
+        want[n++] = (pin_level_t){ 'A', 3, 0 }; // yStep_pin_a3
+        want[n++] = (pin_level_t){ 'D', 5, 0 }; // buzzer_pin_d5
+    }
+    want[n++] = mux ? (pin_level_t){ 'E', 9, 0 }  // sideLed_LcdSelector_pin_e9: front LEDs
+                    : (pin_level_t){ 'E', 6, 0 }; // SPI4 MOSI (side strip data) idle
+    expect_pins(name, want, n);
+    for (size_t i = 0; i < sizeof xl_never / sizeof xl_never[0]; i++) {
+        const GPIO_TypeDef *g = ports[xl_never[i].port - 'A'];
+        CHECK(!((g->TOUCHED >> xl_never[i].pin) & 1), "%s: P%c%u touched", name, xl_never[i].port,
+              xl_never[i].pin);
+    }
+    CHECK(bom_xl_alt_pinout(bom) == alt && bom_xl_led_mux(bom) == mux, "%s: BOM rules", name);
+}
+
+static void test_safe_state(void) {
+    // xBuddy: hwio_pindef.h, the same for every BOM
+    static const pin_level_t xbuddy[] = {
+        { 'B', 1, 0 }, { 'B', 0, 0 }, { 'G', 10, 0 },                // heaters, HEATER_ENABLE
+        { 'B', 9, 1 }, { 'B', 8, 1 }, { 'D', 10, 1 },                // stepper enables
+        { 'G', 15, 1 }, { 'B', 5, 1 }, { 'F', 15, 1 }, { 'F', 12, 1 }, // TMC chip selects
+        { 'G', 2, 0 },                                               // extension power
+    };
+    for (int p = 0; p < 7; p++) memset(ports[p], 0, sizeof(GPIO_TypeDef));
+    set_bom(37);
+    board_safe_state_xbuddy();
+    expect_pins("xBuddy", xbuddy, sizeof xbuddy / sizeof xbuddy[0]);
+    const int xb_pins = driven;
+    CHECK(strcmp(board_describe_xbuddy(), "xBuddy, BOM 37") == 0, "describe: %s", board_describe_xbuddy());
+
+    static const uint8_t boms[] = { 0, 4, 5, 8, 9, 10, 255 };
+    int xl_min = 99, xl_max = 0;
+    for (size_t i = 0; i < sizeof boms; i++) {
+        xl_case(boms[i]);
+        if (driven < xl_min) xl_min = driven;
+        if (driven > xl_max) xl_max = driven;
+    }
+    set_bom(9);
+    CHECK(strcmp(board_describe_xl(), "XLBuddy, BOM 9") == 0, "describe: %s", board_describe_xl());
+    printf("safe state: xBuddy %d pins; XLBuddy %d-%d pins for BOM 0/4/5/8/9/10/255 (buzzer PD5 "
+           "before BOM 9 except 4, LED mux from 9), none of the %zu forbidden pins\n",
+           xb_pins, xl_min, xl_max, sizeof xl_never / sizeof xl_never[0]);
+}
+
 int main(void) {
     test_knob();
     test_fans();
     test_leds();
+    test_safe_state();
     if (failures) { printf("%d check(s) failed\n", failures); return 1; }
-    printf("OK: knob, fan and LED logic\n");
+    printf("OK: knob, fan, LED and safe state logic\n");
     return 0;
 }

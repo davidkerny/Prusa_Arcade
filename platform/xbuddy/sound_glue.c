@@ -1,5 +1,5 @@
-// Engine sound interface (i_sound.h) for xBuddy: music plus the player's weapon sounds,
-// all on the display speaker. s_sound.c (XBUDDY) picks the weapon sounds and calls
+// Engine sound interface (i_sound.h): music plus the player's weapon sounds, all on the
+// printer's beeper. s_sound.c (XBUDDY) picks the weapon sounds and calls
 // I_XBuddyPlayEffect; the mixer interface below is not used.
 #include "audio.h"
 

@@ -1,4 +1,4 @@
-// Startup, clocks and the hardware safe state for Doom on Prusa xBuddy.
+// Startup, clocks and the hardware safe state for Doom on Prusa xBuddy / XLBuddy.
 #include "board.h"
 #include "audio.h"
 #include "fans.h"
@@ -35,31 +35,6 @@ void pin_setup(GPIO_TypeDef *port, unsigned pin, pin_mode_t mode, unsigned af) {
 }
 
 // ---------------------------------------------------------------------------
-// Safe state: drive every power stage we know of to "off" before anything else.
-// Same levels as Prusa's hwio_safe_state() / PIN_TABLE for xBuddy. The fans come
-// right after the clock setup (fans.c): their polarity depends on the board's BOM id.
-// ---------------------------------------------------------------------------
-
-static void safe_out(GPIO_TypeDef *port, unsigned pin, bool level) {
-    pin_write(port, pin, level); // set the level first, then switch to output: no glitch
-    pin_setup(port, pin, PIN_OUT, 0);
-}
-
-static void board_safe_state(void) {
-    safe_out(GPIOB, 1, false);  // hotend heater (TIM3_CH4) off
-    safe_out(GPIOB, 0, false);  // bed heater (TIM3_CH3) off
-    safe_out(GPIOG, 10, false); // HEATER_ENABLE off
-    safe_out(GPIOB, 9, true);   // X/Y stepper enable (active low) -> disabled
-    safe_out(GPIOB, 8, true);   // Z stepper enable -> disabled
-    safe_out(GPIOD, 10, true);  // E stepper enable -> disabled
-    safe_out(GPIOG, 15, true);  // TMC chip selects inactive (X, Y, Z, E)
-    safe_out(GPIOB, 5, true);
-    safe_out(GPIOF, 15, true);
-    safe_out(GPIOF, 12, true);
-    safe_out(GPIOG, 2, false);  // xBuddy extension (CORE One) power off
-}
-
-// ---------------------------------------------------------------------------
 // Clocks: HSE 12 MHz, PLL M=6 N=168 P=2 Q=7 -> 168 MHz, APB1 /4, APB2 /2.
 // Identical to Prusa's core_init.cpp.
 // ---------------------------------------------------------------------------
@@ -91,8 +66,10 @@ static void clock_init(void) {
     while ((RCC->CFGR & RCC_CFGR_SWS) != RCC_CFGR_SWS_PLL) {}
 }
 
+#if !XB_XL
+
 // ---------------------------------------------------------------------------
-// Nozzle thermistor: PC0 = ADC1 channel 10, only read (fans.c runs the hotend fan
+// xBuddy only. Nozzle thermistor: PC0 = ADC1 channel 10, only read (fans.c runs the hotend fan
 // while the nozzle is still hot). One conversion at a time, no interrupt, no DMA.
 // ---------------------------------------------------------------------------
 
@@ -127,6 +104,8 @@ bool nozzle_adc_read(uint16_t *raw) {
     return got;
 }
 
+#endif // !XB_XL
+
 // The bootloader can leave peripherals (USB, DMA, SPI, timers) running.
 // Prusa's SystemInit force-resets them all; so do we. Backup domain is NOT reset.
 static void reset_peripherals(void) {
@@ -158,7 +137,7 @@ void board_init(void) {
     board_safe_state();
 
     clock_init();
-    fans_init(); // print fan off, hotend fan only while the nozzle is hot
+    fans_init(); // xBuddy: print fan off, hotend fan only while the nozzle is hot
 
     SysTick->LOAD = SYSCLK_HZ / 1000 - 1;
     SysTick->VAL = 0;
@@ -252,6 +231,7 @@ void Default_Handler(void) { fatal_fault("Unexpected IRQ"); }
 void NMI_Handler(void) { fatal_fault("NMI"); }
 
 void DMA2_Stream5_IRQHandler(void) __attribute__((weak, alias("Default_Handler")));
+void TIM2_IRQHandler(void) __attribute__((weak, alias("Default_Handler"))); // audio.c on old XL boards
 
 #define V(x) (uint32_t)(x)
 __attribute__((section(".isr_vector"), used, aligned(512))) const uint32_t g_vectors[16 + 91] = {
@@ -268,4 +248,5 @@ __attribute__((section(".isr_vector"), used, aligned(512))) const uint32_t g_vec
     [15] = V(SysTick_Handler),
     [16 ... 16 + 90] = V(Default_Handler),
     [16 + DMA2_Stream5_IRQn] = V(DMA2_Stream5_IRQHandler),
+    [16 + TIM2_IRQn] = V(TIM2_IRQHandler),
 };

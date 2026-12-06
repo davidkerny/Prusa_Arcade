@@ -1,21 +1,32 @@
-// Board support for Doom on Prusa xBuddy (MK3.5 / MK3.9 / MK4 / MK4S / CORE One).
+// Board support for Doom on Prusa printers with an xBuddy or XLBuddy board.
 //
-// Pin facts come from Prusa-Firmware-Buddy (hwio_pindef.h, peripherals.hpp, hal_msp.cpp).
+//   XB_XL=0 (default): xBuddy  -> MK3.5, MK3.9, MK4, MK4S, CORE One, CORE One L
+//   XB_XL=1:           XLBuddy -> XL (one or more toolheads)
+// Both are STM32F427ZI boards behind the same Prusa bootloader with the same xLCD
+// (display, touch, knob, status LEDs, speaker): only the safe state, the buzzer pin of
+// older XL boards and the fans differ (board.c, audio.c, fans.c).
+//
+// Pin facts come from Prusa-Firmware-Buddy (hwio_pindef*.h, peripherals.hpp, hal_msp.cpp).
 // Rules this firmware follows so the official firmware finds everything as it left it:
-//   - never touches I2C2 (ST25DV64K config EEPROM, FUSB302B, TCA6408A),
+//   - never touches I2C1 or I2C2 (config EEPROM, USB-C controller, I/O expanders),
 //   - never touches SPI5 (external W25X flash),
 //   - never writes GT911 configuration registers (0x8040..0x8100),
 //   - never writes backup SRAM or the bootloader's DXRAM (except the update flag on "quit"),
 //   - never erases or writes internal flash (the bootloader does all flashing),
 //   - keeps heaters off and stepper drivers disabled for the whole session,
-//   - only reads the OTP area (board BOM id, for the fan polarity) and the nozzle
-//     thermistor (ADC, so the hotend fan runs while the nozzle is still hot).
+//   - XL: never talks to the toolheads or the modular bed (RS485 "puppies"),
+//   - only reads the OTP area (board BOM id) and, on the xBuddy, the nozzle thermistor
+//     (ADC, so the hotend fan runs while the nozzle is still hot).
 #pragma once
 
 #include <stdbool.h>
 #include <stdint.h>
 
 #include "stm32f427xx.h"
+
+#ifndef XB_XL
+#define XB_XL 0
+#endif
 
 #define SYSCLK_HZ 168000000u
 #define APB1_HZ   42000000u
@@ -33,6 +44,8 @@
 extern volatile uint32_t g_ms;
 
 void board_init(void);          // clocks, safe pin states, SysTick
+void board_safe_state(void);    // heaters off, steppers disabled; idempotent (error screen)
+const char *board_describe(void); // for the log, e.g. "XLBuddy, BOM 9"
 void board_delay_ms(uint32_t ms);
 void board_kick_watchdog(void); // harmless if the IWDG isn't running
 void board_reboot_to_bootloader(void) __attribute__((noreturn));
@@ -52,7 +65,7 @@ static inline bool pin_read(GPIO_TypeDef *port, unsigned pin) { return (port->ID
 // Called from SysTick every millisecond (input sampling).
 void input_tick_1ms(void);
 
-// Nozzle thermistor, PC0 = ADC1 channel 10, read only (fans.c uses it).
+// xBuddy only: nozzle thermistor, PC0 = ADC1 channel 10, read only (fans.c uses it).
 void nozzle_adc_init(void);
 // Non-blocking: true when a new 12-bit sample is in *raw (lower = hotter, 4095 = cold or
 // unplugged); each call also starts the next conversion.
