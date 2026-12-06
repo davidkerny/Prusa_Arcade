@@ -10,7 +10,11 @@
 #include "hu_stuff.h"
 #include "r_defs.h"
 #include "i_sound.h"
+#ifndef XBUDDY // XBUDDY: no software mixer, s_mix.c and its headers are not copied
 #include "s_mix.h"
+#else
+#include <stdint.h> // what s_mix.h brought along (uintptr_t in v_video.c)
+#endif
 #include "m_menu.h"
 #include "p_spec.h"
 #include "p_enemy.h"
@@ -232,6 +236,7 @@ bool    headsupactive;
 int lasttimereply;
 int basetime;
 
+#ifndef XBUDDY // XBUDDY: no software mixer (the display speaker plays tones, sound_glue.c)
 // DS lump for each sfx id, -1 if missing.
 short sfx_lumps[NUMSFX];
 
@@ -252,6 +257,7 @@ bool mix_music_paused;
 int32_t mix_out[2][(SND_MIX_SAMPLES + 16) / 4];
 unsigned int mix_out_index;
 #endif
+#endif // !XBUDDY
 
 //******************************************************************************
 //i_video.c

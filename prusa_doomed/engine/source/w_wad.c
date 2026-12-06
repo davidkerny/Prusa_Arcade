@@ -113,7 +113,8 @@ static int PUREFUNC FindLumpByName(const char* name)
     const filelump_t* fileinfo = (const filelump_t*)&doom_iwad[header->infotableofs];
 
     int_64_t nameint = 0;
-    strncpy((char*)&nameint, name, 8);
+    for (int k = 0; k < 8 && name[k]; k++)  // XBUDDY: was strncpy, -Wstringop-truncation
+        ((char*)&nameint)[k] = name[k];
 
     for(int i = header->numlumps - 1; i >= 0; i--)
     {

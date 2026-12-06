@@ -286,9 +286,9 @@ int EV_SilentLineTeleport(const line_t *line, int side, mobj_t *thing,
                     while (P_PointOnLineSide(x, y, l) != side && --fudge>=0)
                     {
                         if (D_abs(l->dx) > D_abs(l->dy))
-                            y -= l->dx < 0 != side ? -1 : 1;
+                            y -= (l->dx < 0) != side ? -1 : 1;  // XBUDDY: parentheses, -Wparentheses
                         else
-                            x += l->dy < 0 != side ? -1 : 1;
+                            x += (l->dy < 0) != side ? -1 : 1;  // XBUDDY: parentheses, -Wparentheses
                     }
                     // Attempt to teleport, aborting if blocked
                     if (!P_TeleportMove(thing, x, y, false)) /* killough 8/9/98 */

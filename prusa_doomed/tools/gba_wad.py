@@ -224,8 +224,8 @@ MUSIC_NAMES = (
     "DM2TTL DM2INT").split()
 
 LUMP_NAMES = (
-    # r_data.c, v_video.c, s_mix.c
-    "TEXTURE1 TEXTURE2 TEXCOLS COLPOOL COLRUNS COLORMAP GBAPAL GUSBANK "
+    # r_data.c, v_video.c
+    "TEXTURE1 TEXTURE2 TEXCOLS COLPOOL COLRUNS COLORMAP GBAPAL "
     # info.c
     "GBASTATE GBAMOBJ GBAWEAP GBAMISC GBATEXT "
     # d_main.c's demo loop

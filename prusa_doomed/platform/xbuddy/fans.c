@@ -34,7 +34,6 @@
 void fans_init(void) {}
 void fans_tick_1ms(void) {}
 void fans_fault(void) {}
-bool fans_nozzle_hot(void) { return false; }
 const char *fans_describe(void) { return "on the toolheads, left alone"; }
 
 #else
@@ -107,8 +106,6 @@ void fans_tick_1ms(void) {
     if (++phase >= PWM_STEPS) phase = 0;
     fan_write(9, on);
 }
-
-bool fans_nozzle_hot(void) { return hot; }
 
 void fans_fault(void) {
     // Fixed levels: the error screen may run without SysTick (HardFault), so the
