@@ -1,0 +1,7 @@
+# No game data and no firmware files in this repository: each game builds them
+# from data the user provides.
+*.wad
+*.WAD
+*.bbf
+build/
+__pycache__/
