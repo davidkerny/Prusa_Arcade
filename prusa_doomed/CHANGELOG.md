@@ -2,7 +2,7 @@
 
 You can see the version in four places:
 
-- in the file names, e.g. `prusa_doomed-mk4-0.6.0.bbf` (up to 0.4.0 `doom-mk4-0.4.0.bbf`),
+- in the file names, e.g. `prusa_doomed-mk4-0.6.1.bbf` (up to 0.4.0 `doom-mk4-0.4.0.bbf`),
 - in the top right corner of the main menu,
 - at the bottom of READ THIS!,
 - on the error screen.
@@ -11,12 +11,20 @@ It comes from the file `VERSION` and stays below 1.0, so the bootloader always s
 official firmware as newer. Builds up to 0.3.0 show no number; their `.bbf` header says 0.0.1.
 Git tags `v0.1.0` and later mark each version.
 
+## 0.6.1 (2026-12-06)
+
+- Brighter by default: Options > Gamma starts at 2 of 4 (was 0), so dark rooms are no
+  longer black on the printer's display.
+- README: short, with the steps on the printer and how to check that it is safe; the
+  details moved to DETAILS.md. The Czech READMEs are gone: the documentation is English.
+- Removed: two unused engine headers, and `fanfare.wav` from the audio preview.
+
 ## 0.6.0 (2026-12-06)
 
 - A fanfare at one moment of the story (no spoilers here). The music waits for it, then
   goes on where it was. `make audio-preview` renders it over the music
   (`D_E1M1-fanfare.wav`) and fails if its tones are no longer the approved ones.
-- A test cheat for god mode on the touch screen, described under Building in the README.
+- A test cheat for god mode on the touch screen, described in the README.
   It is on purpose not on the controls page.
 - No spoilers in the documentation any more: the ending is a surprise again.
 - README: the count of changed engine lines was wrong; it is right now.

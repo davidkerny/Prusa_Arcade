@@ -830,6 +830,7 @@ static void D_DoomMainSetup(void)
     // High detail by default: on the printer most of a frame's time is the display
     // transfer, so rendering every column costs little.
     _g->highDetail = true;
+    _g->gamma = 2; // prusa_doomed: brighter, dark rooms are black on the display at 0
 #else
     _g->highDetail = false;
 #endif

@@ -6,7 +6,6 @@ and the printer is back, settings included.
 
 An unofficial community project, not affiliated with Prusa Research.
 
-Česky: [README.cs.md](README.cs.md).
 
 ## Games
 
