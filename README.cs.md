@@ -10,7 +10,7 @@ Neoficiální komunitní projekt, nesouvisí s Prusa Research.
 
 | Složka | Hra | Tiskárny | Stav |
 |---|---|---|---|
-| [prusa_doomed](prusa_doomed/README.cs.md) | DOOM: mapy ze shareware epizody, které se vejdou, obličej Josefa Průši, hudba, LED efekty | MK4, MK4S, MK3.9, MK3.5, CORE One, CORE One L, XL | 0.5.0 (XL zatím nevyzkoušené na tiskárně) |
+| [prusa_doomed](prusa_doomed/README.cs.md) | DOOM: Josef „Pepa“ Průša se probíjí za cívkou Prusamentu, která dává nesmrtelnost. Mapy ze shareware epizody, které se vejdou, jeho obličej ve stavovém řádku, hudba, LED efekty | MK4, MK4S, MK3.9, MK3.5, CORE One, CORE One L, XL | 0.5.0 (XL zatím nevyzkoušené na tiskárně) |
 
 Nápady do budoucna: emulátor ZX Spectra a na něm další hry, Wolfenstein 3D nebo podobná hra.
 

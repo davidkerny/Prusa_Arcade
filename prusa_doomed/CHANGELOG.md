@@ -2,7 +2,7 @@
 
 You can see the version in four places:
 
-- in the file names, e.g. `doom-mk4-0.4.0.bbf`,
+- in the file names, e.g. `prusa_doomed-mk4-0.5.0.bbf` (up to 0.4.0 `doom-mk4-0.4.0.bbf`),
 - in the top right corner of the main menu,
 - at the bottom of READ THIS!,
 - on the error screen.
@@ -10,6 +10,24 @@ You can see the version in four places:
 It comes from the file `VERSION` and stays below 1.0, so the bootloader always sees the
 official firmware as newer. Builds up to 0.3.0 show no number; their `.bbf` header says 0.0.1.
 Git tags `v0.1.0` and later mark each version.
+
+## 0.5.0 (2026-12-06)
+
+- XL: a second image for the XLBuddy board, `prusa_doomed-xl-0.5.0.bbf`. The same game,
+  knob, touch, music and LEDs. The safe state follows the board's revision (BOM). The
+  heaters and fans are on the toolheads and the bed, and Doom leaves them alone. Not tested
+  on an XL yet.
+- Easter egg: finish the episode and the first map starts again with a Prusament spool in
+  front of you. Picking it up gives god mode and every weapon in the data with full ammo,
+  like the IDDQD and IDKFA cheats.
+- The "order DOOM" page is no longer in the data: the easter egg took its place at the end
+  of the episode. 69 KB of flash stay free (0.4.0: 49 KB).
+- New name: prusa_doomed, part of the prusa_arcade repository. The files are now
+  `prusa_doomed-<printer>-<version>.bbf`. The log on the error screen names the board, e.g.
+  `prusa_doomed 0.5.0, xBuddy, BOM 37, touch: GT911, fans: normal signals`.
+- The README tells the story: Josef "Pepa" Prusa's quest for a spool of Prusament that
+  grants immortality.
+- Cleanup: the unused sound mixer headers are gone, and the build has no compiler warnings.
 
 ## 0.4.0 (2026-12-06)
 

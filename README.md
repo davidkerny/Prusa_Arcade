@@ -12,7 +12,7 @@ An unofficial community project, not affiliated with Prusa Research.
 
 | Folder | Game | Printers | Status |
 |---|---|---|---|
-| [prusa_doomed](prusa_doomed/) | DOOM: the shareware episode's maps that fit, Josef Prusa's face, music, LED effects | MK4, MK4S, MK3.9, MK3.5, CORE One, CORE One L, XL | 0.5.0 (XL not tested on a printer yet) |
+| [prusa_doomed](prusa_doomed/) | DOOM: Josef "Pepa" Prusa fights his way to a spool of Prusament that grants immortality. The shareware episode's maps that fit, his face in the status bar, music, LED effects | MK4, MK4S, MK3.9, MK3.5, CORE One, CORE One L, XL | 0.5.0 (XL not tested on a printer yet) |
 
 Ideas for later: a ZX Spectrum emulator with more games to play on it, Wolfenstein 3D or
 a similar game.

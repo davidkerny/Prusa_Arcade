@@ -1,5 +1,18 @@
 # prusa_doomed: DOOM pro tiskárny Prusa
 
+> *Jeden muž. Jedna cívka. Jedna šance na nesmrtelnost.*
+>
+> Říká se, že za posledními dveřmi vojenské základny zamořené démony čeká cívka Prusamentu
+> tak čistého, že kdo ji drží, nemůže zemřít. Josef „Pepa“ Průša se pro ni vydává na
+> vražednou stezku, vyzbrojený pistolí, knoflíkem a neochvějnou vírou v open hardware. Mezi
+> ním a cívkou stojí zombíci, impové, toxický sliz a dveře, které měly zůstat zavřené.
+> Uspěje? A co ho nesmrtelnost bude stát?
+>
+> **Pomozte Pepovi získat cívku Prusamentu.**
+
+*Fanouškovská pocta: příběh je vymyšlený a Josef Průša ani Prusa Research s ním nemají nic
+společného.*
+
 Součást [prusa_arcade](../README.cs.md), her pro tiskárny Prusa.
 
 Samostatný firmware, který se nahraje **místo** oficiálního, stejně jako aktualizace od Prusy.
@@ -9,8 +22,8 @@ na externí flash ani na bootloader. Kde to v kódu je a jak si to ověřit, pop
 Neoficiální komunitní projekt, nesouvisí s Prusa Research ani s id Software.
 
 > **Stav:** starší verze běžela na skutečné tiskárně. Nové části (ventilátory, zvuky zbraní,
-> jeden výstřel na klik, nová menu, druhá mapa, obličej, LED) jsou zatím otestované jen na PC.
-> Verze 0.4.0, změny v [CHANGELOG.md](CHANGELOG.md).
+> jeden výstřel na klik, nová menu, druhá mapa, obličej, LED, verze pro XL, easter egg) jsou
+> zatím otestované jen na PC. Verze 0.5.0, změny v [CHANGELOG.md](CHANGELOG.md).
 
 ## Tiskárny
 
@@ -20,12 +33,13 @@ Neoficiální komunitní projekt, nesouvisí s Prusa Research ani s id Software.
 | MK3.5, MK3.5S | `prusa_doomed-mk3.5-<verze>.bbf` |
 | CORE One | `prusa_doomed-coreone-<verze>.bbf` |
 | CORE One L | `prusa_doomed-coreonel-<verze>.bbf` |
+| XL (libovolný počet hlav) | `prusa_doomed-xl-<verze>.bbf`, zatím nevyzkoušené na XL |
 
 ## Verze
 
-Teď je verze **0.4.0** (soubor `VERSION`). Uvidíš ji:
+Teď je verze **0.5.0** (soubor `VERSION`). Uvidíš ji:
 
-- v názvu souboru, např. `prusa_doomed-mk4-0.4.0.bbf`,
+- v názvu souboru, např. `prusa_doomed-mk4-0.5.0.bbf`,
 - v pravém horním rohu hlavního menu,
 - dole na stránce READ THIS!,
 - na chybové obrazovce.
@@ -52,9 +66,15 @@ Bez dotyku přepíná dvojklik chůzi vpřed.
 
 ## Ventilátory
 
-Jako u oficiálního firmwaru v klidu: ventilátor tisku je vypnutý a ventilátor hotendu běží
-jen když je tryska horká, třeba hned po tisku (od 45 °C, dokud nevychladne pod 40 °C):
-1 s naplno a pak na 50 %. Studená tiskárna je potichu. Teplotu trysky Doom jen čte.
+Tiskárny s deskou xBuddy jako u oficiálního firmwaru v klidu: ventilátor tisku je vypnutý
+a ventilátor hotendu běží jen když je tryska horká, třeba hned po tisku (od 45 °C, dokud
+nevychladne pod 40 °C): 1 s naplno a pak na 50 %. Studená tiskárna je potichu. Teplotu
+trysky Doom jen čte.
+
+Na XL jsou topení i ventilátory na hlavách a na vyhřívané podložce, které mají vlastní
+řízení. Doom s nimi vůbec nekomunikuje: 30 s po poslední zprávě se samy restartují
+s vypnutým topením, stejně jako při aktualizaci firmwaru. Ventilátor hotendu si každá hlava
+řídí sama.
 
 ## Obličej ve stavovém řádku
 
@@ -90,13 +110,22 @@ Podsvícení displeje je na stejném řetězci a zůstává na 100 %, stejně ja
 firmwaru. Barvy se nikam neukládají: po vypnutí nebo s oficiálním firmwarem je všechno jako
 dřív. Zatím neotestované na tiskárně; verze bez LED: `make IWAD=doom1.wad CFLAGS_EXTRA=-DLEDS=0 bbf`.
 
+## Easter egg
+
+Když dohraješ epizodu, místo stránky „order DOOM“ začne první mapa znovu jako nová hra
+a pár kroků před tebou čeká cívka Prusamentu: oranžový filament, šestiúhelníkové bočnice,
+otáčí se. Seber ji a dostaneš totéž co cheaty IDDQD a IDKFA: nesmrtelnost (zlaté brýle),
+všechny zbraně, které jsou v datech, plnou munici, brnění 200 % a všechny klíče. Platí to,
+dokud tiskárnu nevypneš (nebo nedáš QUIT GAME), nic se neukládá.
+Náhled cívky: `make IWAD=doom1.wad spool-preview` → `build/spool-preview.png`.
+
 ## Nahrání
 
-1. Na desce xBuddy musí být **ulomený „appendix“**, jinak bootloader nepodepsaný firmware
+1. Na desce xBuddy (u XL na XLBuddy) musí být **ulomený „appendix“**, jinak bootloader nepodepsaný firmware
    nepřijme. **Ulomením přijdeš o záruku a nejde to vrátit.**
 2. Stáhni si **oficiální `.bbf`** pro svoji tiskárnu (help.prusa3d.com), ať máš návrat
    připravený. Na USB disk zkopíruj `prusa_doomed-<tiskárna>-<verze>.bbf`.
-3. Na tiskárně vyber v seznamu souborů `doom-….bbf` a potvrď. Doom má záměrně verzi pod 1.0,
+3. Na tiskárně vyber v seznamu souborů `prusa_doomed-….bbf` a potvrď. Doom má záměrně verzi pod 1.0,
    takže se bootloader může zeptat na nahrání starší verze. To potvrď.
 
 ## Návrat na oficiální firmware
@@ -124,7 +153,7 @@ data shareware Doomu.
 
 Do flash se vedle enginu vejdou dvě mapy: **E1M1** a **E1M9** („Military Base“, tajná mapa
 první epizody, přidat ji stojí nejmíň místa). Hrají se za sebou a po E1M9 přijde konec
-epizody. Jiná dvojice se nevejde (E1M1 + E1M2 je o 176 KB větší) a celá první epizoda
-potřebuje dvakrát víc místa, než je. Epizody 2 a 3 („The Shores of Hell“ a „Inferno“) jsou
+epizody a easter egg. Jiná dvojice se nevejde (E1M1 + E1M2 je o 156 KB větší) a celá první epizoda
+potřebuje skoro dvakrát víc místa, než je. Epizody 2 a 3 („The Shores of Hell“ a „Inferno“) jsou
 jen v plné verzi `doom.wad`, ne v shareware `doom1.wad`. S plnou verzí jde zkusit jejich
 mapy, třeba `MAPS=E2M1` (zatím neotestované; když se nevejde, sestavení skončí chybou).
