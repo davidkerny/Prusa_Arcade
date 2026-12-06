@@ -446,7 +446,8 @@ static void script(void) {
         break;
     }
     case ST_FINALE:
-        if (t == 30) pending_snap = "finale-text";
+        // the whole ending text typed out (a character every 3 ticks, TEXTSPEED in f_finale.c)
+        if (t == 30 + 3 * (int)strlen(_g->finaletext)) pending_snap = "finale-text";
         if (_g->finalestage) { printf("*** the end picture instead of the easter egg\n"); exit(1); }
         if (fanfares) { printf("*** a fanfare before the spool was picked up\n"); exit(1); }
         if (_g->gamestate == GS_LEVEL) { finale_frame = frame; enter(ST_BONUS); }

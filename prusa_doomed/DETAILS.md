@@ -132,7 +132,7 @@ In the PC test (heap capped a little below the board's), E1M1 and E1M9 leave at 
 ## Reporting problems
 
 A crash shows a red screen with the version, the error and the last log lines (among
-them e.g. `prusa_doomed 0.6.1, xBuddy, BOM 37, touch: GT911, fans: normal signals` and
+them e.g. `prusa_doomed 0.6.2, xBuddy, BOM 37, touch: GT911, fans: normal signals` and
 `fps N`). A photo of it helps, plus:
 
 - printer model and the version (main menu, top right),
@@ -160,7 +160,7 @@ tools/             strip_wad.py, prusa_face.py, prusament.py, gba_wad.py (+ gbaw
 
 `engine/` is [doomhack/GBADoom](https://github.com/doomhack/GBADoom) at commit `7763f5f`.
 Every change is inside `#if … XBUDDY` or marked with an `XBUDDY:` or `prusa_doomed:`
-comment, so a `diff -r` against that commit shows all of them: 26 changed files (689 lines
+comment, so a `diff -r` against that commit shows all of them: 26 changed files (723 lines
 added, 20 replaced by 35, most of it in `m_menu.c`, `g_game.c` and `p_map.c`) and three new
 ones (`include/i_xbuddy.h`, `include/p_prusament.h`, `source/p_prusament.c`, 231 lines). The
 new sprite's entries in the `info.h` tables are not inside `#ifdef`: `tools/gbawad` builds the

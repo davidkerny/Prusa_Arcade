@@ -869,6 +869,10 @@ void M_SfxVol(int choice)
     case 1:
         if (_g->snd_SfxVolume < 15)
             _g->snd_SfxVolume++;
+#ifdef XBUDDY
+        else
+            _g->snd_SfxVolume = 0; // the knob only clicks up: past the top back to 0 (= off)
+#endif
         break;
     }
 
@@ -888,6 +892,10 @@ void M_MusicVol(int choice)
     case 1:
         if (_g->snd_MusicVolume < 15)
             _g->snd_MusicVolume++;
+#ifdef XBUDDY
+        else
+            _g->snd_MusicVolume = 0; // the knob only clicks up: past the top back to 0 (= off)
+#endif
         break;
     }
 
@@ -974,6 +982,10 @@ void M_ChangeGamma(int choice)
     case 1:
         if (_g->gamma < GBAPAL_GAMMA_LEVELS-1)
             _g->gamma++;
+#ifdef XBUDDY
+        else
+            _g->gamma = 0; // the knob only clicks up: past the top back to 0 (= off)
+#endif
         break;
     }
     V_SetPalLump(_g->gamma);

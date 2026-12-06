@@ -2,7 +2,7 @@
 
 You can see the version in four places:
 
-- in the file names, e.g. `prusa_doomed-mk4-0.6.1.bbf` (up to 0.4.0 `doom-mk4-0.4.0.bbf`),
+- in the file names, e.g. `prusa_doomed-mk4-0.6.2.bbf` (up to 0.4.0 `doom-mk4-0.4.0.bbf`),
 - in the top right corner of the main menu,
 - at the bottom of READ THIS!,
 - on the error screen.
@@ -10,6 +10,13 @@ You can see the version in four places:
 It comes from the file `VERSION` and stays below 1.0, so the bootloader always sees the
 official firmware as newer. Builds up to 0.3.0 show no number; their `.bbf` header says 0.0.1.
 Git tags `v0.1.0` and later mark each version.
+
+## 0.6.2 (2026-12-06)
+
+- Sound Volume and Gamma: a click past the top of a slider goes back to 0, so the music
+  and the sound effects can be switched off, and the gamma lowered again.
+- Sound effects at 0 no longer silence the music for a moment.
+- A new text at the end of the episode.
 
 ## 0.6.1 (2026-12-06)
 

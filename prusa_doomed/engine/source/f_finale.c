@@ -71,6 +71,24 @@ void WI_checkForAccelerate(void);    // killough 3/28/98: used to
 //
 // F_StartFinale
 //
+#ifdef XBUDDY
+// prusa_doomed: the story's ending (then p_prusament.c starts the first map again).
+static const char xb_ending_text[] =
+    "The last door gave way. And\n"
+    "there it was, glowing orange\n"
+    "in the dark: the fabled spool\n"
+    "of Prusament. Whoever holds\n"
+    "it, the legend says, will\n"
+    "never die.\n"
+    "\n"
+    "Jo Prusa had reached the goal\n"
+    "at last. Or so it seemed.\n"
+    "Somewhere behind, something\n"
+    "breathed.\n"
+    "\n"
+    "The fight is not over yet!";
+#endif
+
 void F_StartFinale (void)
 {
     _g->gameaction = ga_nothing;
@@ -96,7 +114,11 @@ void F_StartFinale (void)
             {
                 case 1:
                     _g->finaleflat = D_TEXT(FLOOR4_8);
+#ifdef XBUDDY
+                    _g->finaletext = xb_ending_text;
+#else
                     _g->finaletext = D_TEXT(E1TEXT);
+#endif
                     break;
                 case 2:
                     _g->finaleflat = D_TEXT(SFLR6_1);

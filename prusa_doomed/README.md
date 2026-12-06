@@ -57,7 +57,7 @@ update. Black screen? Power on, wait 30 s, hold the knob 10 s, release, click.
 | menu | hold the knob 1 s; in menus turn, click = select, hold = back |
 | quit to the bootloader | main menu > QUIT GAME, or hold the knob 10 s |
 
-Too dark? Options > Gamma (it starts at 2 of 4). Knob turns the wrong way? Build with
+Sliders (Sound Volume, Gamma): a click is one step up, past the top back to 0 (sound off). Too dark? Options > Gamma (it starts at 2 of 4). Knob turns the wrong way? Build with
 `make CFLAGS_EXTRA=-DENCODER_INVERT=1`.
 
 ## Is it safe? Check it yourself

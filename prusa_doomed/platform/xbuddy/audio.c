@@ -373,6 +373,7 @@ static void sfx_sample(void) {
 void sfx_play(const uint8_t *dp, uint32_t len, int volume) {
     if (!dp || len < 5 || dp[0] != 0 || dp[1] != 0) return; // format 0 only
     if (fanfare_step >= 0) return; // the fanfare has the speaker
+    if (volume <= 0) return;       // muted: the music keeps the speaker
     uint32_t n = (uint32_t)dp[2] | ((uint32_t)dp[3] << 8);
     if (n > len - 4) n = len - 4;
     if (!n) return;
