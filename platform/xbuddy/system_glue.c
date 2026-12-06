@@ -141,7 +141,7 @@ void I_XBuddyQuit(void) { quit_requested = true; } // after this frame, see hand
 static void handle_quit(void) {
     if (quit_requested) {
         audio_silence();
-        leds_damage(0);
+        leds_off();
         lcd_fill(0, 0, LCD_W, LCD_H, 0x000000);
         lcd_text(16, 150, "Restarting into the bootloader...", 0xFFFFFF, 0x000000, 2);
         board_delay_ms(500);
@@ -163,8 +163,9 @@ void I_FinishUpdate_e32(const byte *srcBuffer, const unsigned short *pallete, co
         lcd_write_bytes_dma(buf, sizeof(line_buf[0]));
     }
     lcd_end_write();
-    // The SPI is free until the next frame: the status LEDs flash red when the player is hit.
-    leds_damage(_g->gamestate == GS_LEVEL ? _g->player.damagecount : 0);
+    // The SPI is free until the next frame: red LEDs when the player is hit, the middle one
+    // yellow while the muzzle flash of a gun lights the scene.
+    leds_update(g_ms, _g->gamestate == GS_LEVEL, _g->player.damagecount, _g->player.extralight > 0);
 
     fps_frames++;
     if (g_ms - fps_t0 >= 1000) {
@@ -227,11 +228,11 @@ void I_Error(const char *error, ...) {
     va_end(v);
     xb_log_write("\n", 1);
     log_tail(msg, 3, sizeof(msg));
-    error_screen("DOOM: error", msg);
+    error_screen("DOOM " XB_VERSION ": error", msg);
 }
 
 void fatal_fault(const char *what) {
-    error_screen("DOOM: crash", what);
+    error_screen("DOOM " XB_VERSION ": crash", what);
 }
 
 // ---------------------------------------------------------------------------
@@ -252,7 +253,8 @@ int main(void) {
     leds_init(); // status LEDs off, backlight 100 %, as the official firmware starts
 
     const bool has_touch = touch_init();
-    lprintf("touch: %s, fans: %s", has_touch ? "GT911" : "none", fans_describe());
+    lprintf("prusa-doom %s, touch: %s, fans: %s", XB_VERSION, has_touch ? "GT911" : "none",
+            fans_describe());
     input_init(has_touch);
 
     static const char *const argv[] = { "doom", 0 };

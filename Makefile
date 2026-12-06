@@ -1,7 +1,7 @@
 # Doom for Prusa xBuddy printers (MK3.5, MK3.9, MK4, MK4S, CORE One).
 #
 #   make                         -> build/doom-xbuddy.elf / .bin (engine only, no WAD)
-#   make IWAD=doom1.wad bbf      -> build/doom-<printer>.bbf for every supported printer:
+#   make IWAD=doom1.wad bbf      -> build/doom-<printer>-<version>.bbf for every printer:
 #                                   strip_wad.py (MAPS) -> prusa_face.py -> gba_wad.py
 #                                   -> attach -> pack
 #   make IWAD=doom1.wad face-preview
@@ -13,6 +13,7 @@
 # MAPS=E1M1,E1M9 by default: two maps are what fits next to the engine (see README.md).
 # FACE=prusa by default: the status bar face gets Josef Prusa's cap, glasses and beard;
 # FACE=doomguy keeps the original marine.
+# The version comes from the file VERSION: in the .bbf names and header, in the main menu.
 
 CROSS   ?= arm-none-eabi-
 CC      := $(CROSS)gcc
@@ -22,12 +23,13 @@ PYTHON  ?= python3
 
 BUILD   := build
 TARGET  := $(BUILD)/doom-xbuddy
+VERSION := $(shell cat VERSION)
 
 ENGINE_SRC := $(filter-out engine/source/i_main.c,$(wildcard engine/source/*.c))
 PLAT_SRC   := $(wildcard platform/xbuddy/*.c)
 
 CPU     := -mcpu=cortex-m4 -mthumb -mfpu=fpv4-sp-d16 -mfloat-abi=hard
-DEFS    := -DXBUDDY -DSTM32F427xx
+DEFS    := -DXBUDDY -DSTM32F427xx -DXB_VERSION=\"$(VERSION)\"
 INC     := -Iengine/include -Iengine/source -Iplatform/xbuddy -Ithird_party/cmsis
 WARN    := -Wall -Wno-unused-function -Wno-override-init -Wno-unused-but-set-variable
 CFLAGS  := $(CPU) $(DEFS) $(INC) $(WARN) -std=gnu2x -O2 -g -ffunction-sections -fdata-sections \
@@ -108,7 +110,8 @@ $(BUILD)/doom-xbuddy-wad.bin: $(TARGET).bin $(WAD)
 	$(PYTHON) tools/attach_wad.py $(TARGET).bin $(WAD) $@
 
 bbf: $(BUILD)/doom-xbuddy-wad.bin
-	$(PYTHON) tools/pack_bbf.py $< $(BUILD)
+	rm -f $(BUILD)/doom-*.bbf
+	$(PYTHON) tools/pack_bbf.py $< $(BUILD) $(VERSION)
 
 # Hear the music player on a PC: renders what the speaker would get into WAV files,
 # the song alone and with a pistol shot every second. Prints the sound per 10 s window
@@ -133,7 +136,7 @@ audio-preview:
 # the menu, every map in the WAD (incl. a door opened by a click), the intermissions
 # and the finale; screenshots in build/host/shots. Any I_Error fails the test.
 HOST        := $(BUILD)/host
-HOST_CFLAGS := -m32 -O1 -g -DXBUDDY -include stddef.h $(INC) -std=gnu2x -fno-strict-aliasing -fno-common -w
+HOST_CFLAGS := -m32 -O1 -g -DXBUDDY -DXB_VERSION=\"$(VERSION)\" -include stddef.h $(INC) -std=gnu2x -fno-strict-aliasing -fno-common -w
 HOST_SRC    := $(filter-out engine/source/z_zone.c,$(ENGINE_SRC)) platform/xbuddy/sound_glue.c tools/host_test/host.c
 HOST_OBJS   := $(patsubst %.c,$(HOST)/%.o,$(HOST_SRC)) $(HOST)/engine/source/i_main.o \
                $(HOST)/engine/source/z_zone.o $(HOST)/iwad.o

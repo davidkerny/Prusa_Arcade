@@ -194,6 +194,9 @@ void M_DrawMainMenu(void)
     // No logo on the printer: the title picture behind the menu already has one.
     // CPhipps - patch drawing updated
     V_DrawNamePatch(94, 2, 0, "M_DOOM");
+#else
+    // The firmware version in the top right corner.
+    M_WriteText(236 - M_StringWidth("V" XB_VERSION), 3, "V" XB_VERSION);
 #endif
 }
 
@@ -269,6 +272,7 @@ static void M_DrawReadThis(void)
         M_ReadThisLine(62, " DOUBLE CLICK", "WALK ON / OFF");
     M_ReadThisCentered(124, "QUIT GAME: BOOTLOADER");
     M_ReadThisCentered(134, "TO FLASH FIRMWARE FROM USB");
+    M_ReadThisCentered(148, "PRUSA DOOM " XB_VERSION);
 }
 
 /////////////////////////////

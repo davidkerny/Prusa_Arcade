@@ -1,0 +1,47 @@
+# Changelog
+
+You can see the version in four places:
+
+- in the file names, e.g. `doom-mk4-0.4.0.bbf`,
+- in the top right corner of the main menu,
+- at the bottom of READ THIS!,
+- on the error screen.
+
+It comes from the file `VERSION` and stays below 1.0, so the bootloader always sees the
+official firmware as newer. Builds up to 0.3.0 show no number; their `.bbf` header says 0.0.1.
+Git tags `v0.1.0` and later mark each version.
+
+## 0.4.0 (2026-12-06)
+
+- Face: a trimmed beard as in the mock-up (dark line along the jaw, mustache, small chin
+  patch, bare cheeks). The closed mouth is a dark skin line instead of an orange one.
+- LEDs: after a hit, all three stay red for at least 0.5 s, and for as long as the screen
+  is tinted red. Then they fade out over 1.5 s; a new hit makes them bright again.
+- LEDs: the middle one lights yellow while a gun fires (its muzzle flash; not the fist or
+  the chainsaw).
+- Version numbers: this file, `VERSION`, and the `.bbf` names and header.
+
+## 0.3.0 (2026-12-05)
+
+- Status bar face in the style of Josef Prusa:
+  - grey cap, glasses with white lenses and pupils, beard,
+  - pink glasses from pain level 2, gold in god mode,
+  - `FACE=doomguy` keeps the marine.
+- The LEDs under the display flash red when you are hit.
+- `CFLAGS_EXTRA=-DLEDS=0` builds without any LED write.
+
+## 0.2.0 (2026-12-05)
+
+- Two maps: E1M1 and E1M9 (Military Base), then the end of the episode.
+- Quiet idle fans:
+  - print fan off,
+  - hotend fan only while the nozzle is hot (from 45 °C until below 40 °C).
+- High detail by default.
+
+## 0.1.0 (2026-12-05)
+
+- First version in git: GBADoom as a standalone firmware for the xBuddy board, with E1M1.
+- Controls: knob and touch.
+- Sound: music and weapon sounds on the display speaker.
+- Safety: the EEPROM, the external flash, the bootloader and OTP stay untouched.
+- Tools: build tools and the PC tests.

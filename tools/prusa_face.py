@@ -1,7 +1,7 @@
 #!/usr/bin/env python3
-"""Give the status bar face Josef Prusa's look: grey flat cap, thick black glasses and a
-black beard along the jaw, somewhere between his well-known cartoon avatar and the
-original Doom marine. A fan homage, not affiliated with or endorsed by Prusa Research or
+"""Give the status bar face Josef Prusa's look: grey cap, thick black glasses and a short,
+trimmed beard, somewhere between his well-known cartoon avatar and the original Doom
+marine. A fan homage, not affiliated with or endorsed by Prusa Research or
 Josef Prusa.
 
 Run it on the output of tools/strip_wad.py, before tools/gba_wad.py:
@@ -11,10 +11,11 @@ It only changes colours of the 42 STF* face patches (5 pain levels x straight, t
 left/right, ouch, evil grin, rampage, plus god mode and dead). Every patch keeps its size,
 offsets, transparent pixels and byte layout, the palette stays Doom's, the shading comes
 from the original pixels and the engine animates the faces exactly as before:
-  - hair -> grey cap with a black band, short black hair below it,
-  - glasses with thick black rims around the eyes,
-  - black beard along the jaw and under the chin, darker stubble around the mouth,
-  - blood, eyes, teeth and open mouths are never repainted.
+  - hair -> grey cap, short dark hair below it,
+  - glasses with thick black rims, white glass and pupils that follow the look,
+  - trimmed beard: a dark line along the jaw, mustache, small chin patch, light stubble
+    on the chin; the cheeks stay bare,
+  - blood, teeth and open mouths are never repainted.
 
 The overlays below are this repository's own drawing: masks on a grid in screen
 coordinates (x = patch x - left offset, y = patch y - top offset); no id Software pixels
@@ -36,11 +37,13 @@ CW, CH = 36, 34  # overlay grid, big enough for every face
 #   H short hair under the cap (near black)           G glasses rim (black)
 #   L glass: white with the eye drawn on it (EYES below), pink from pain level 2, blood kept
 #   W eyebrow (dark)
-#   J beard (dark brown, darker within 2 px of the face's side edge or 3 px of its bottom)
-#   B sideburn (darkest beard)   s beard edge on the cheek (every other pixel)
+#   B beard (dark brown): sideburns, mustache, chin patch
+#   j jaw: beard within 2 px of the face's edge (side or bottom), stubble on the 3rd, then skin
+#   c chin: like j, but stubble instead of skin further in
+#   s stubble (about every other pixel a little darker)
 #   M keep (lips drawn in skin colours)
 # Only skin and hair pixels (palette 50-79, Doom's flesh-to-brown ramp) are repainted, except
-# G (always black), the eyes behind L/Y and the closed mouth line (palette 160-167) in the beard.
+# G (always black), the eyes behind L and the closed mouth line (palette 160-167) in the beard.
 CAP = list(range(98, 110))        # greys, light to dark
 EDGE = list(range(105, 111))
 HAIR = [239, 1, 2]                # near-black browns
@@ -48,7 +51,7 @@ BEARD = [72, 73, 74, 75, 76, 77, 238, 239, 1, 2]
 GLASS = [80, 80, 82]              # lens rows, top to bottom: white, light grey at the bottom
 PINK = [16, 17, 18]               # bloodshot
 GOLD = [229, 231, 162]            # god mode
-MOUTH = 14                        # dark brown line instead of the orange one
+MOUTH = 68                        # closed mouth: a darker skin line instead of the orange one
 SKIN = range(50, 80)
 LIPS = range(160, 168)
 
@@ -77,12 +80,16 @@ def lens(t, x0, y0, x1, y1):
             put(t, x, y, "L")
 
 
-def frontal(E, M, HL, keep=(), tilt=0, brows=True):
+def frontal(E, M, HL, keep=(), tilt=0, brows=True, stache=None, patch=None):
     """Faces looking ahead (head x 5..28, symmetric around x = 16.5).
 
     E: eye row, M: mouth row, HL: lowest hair row, keep: lip pixels to leave alone,
     tilt: rows the right lens hangs lower (the dead face's knocked glasses),
-    brows: dark eyebrows on the row above the glasses."""
+    brows: dark eyebrows on the row above the glasses,
+    stache: mustache (row, x0, x1), its ends one row lower too; default the row above the
+    mouth, x 13-20; patch: chin patch (x0, x1, y0, y1), default x 16-17 below the lower lip."""
+    srow, sx0, sx1 = stache or (M - 1, 13, 20)
+    px0, px1, py0, py1 = patch or (16, 17, M + 2, M + 3)
     t = blank()
     for y in range(0, HL - 1):
         for x in range(CW):
@@ -93,27 +100,22 @@ def frontal(E, M, HL, keep=(), tilt=0, brows=True):
     for y in range(HL + 1, E - 2):
         for x in list(range(0, 9)) + list(range(25, CW)):
             put(t, x, y, "H")
-    # beard: from the sideburns (x 7-8) down the cheeks to the mouth corners
-    cheek = {9: 3, 10: 4, 11: 5, 12: 5, 13: 6}
-    for x in range(CW):
-        mx = x if x <= 16 else 33 - x
-        if mx <= 6:          # ears
-            top = E + 4
-        elif mx <= 8:        # sideburns
-            top = E
-        else:
-            top = E + cheek.get(mx, 99)
-        top = min(top, M - 2)
-        for y in range(top, CH):
-            put(t, x, y, "J")
-        if mx in (7, 8):
-            for y in range(E, min(E + 4, M - 2)):
-                put(t, x, y, "B")
-        if mx in cheek and top < M - 2:
-            put(t, x, top, "s")
-    if M - 3 > E + 2:
-        for x in range(15, 19):
-            put(t, x, M - 3, "s")
+    # trimmed beard: sideburns down to a line along the jaw, mustache, chin patch
+    for y in range(E + 4, CH):
+        for x in range(CW):
+            mx = x if x <= 16 else 33 - x
+            if mx <= 8 or y >= srow - 1:
+                put(t, x, y, "c" if 13 <= x <= 20 and y >= py0 else "j")
+    for x in (7, 8, 25, 26):
+        for y in range(E, E + 4):
+            put(t, x, y, "B")
+    for x in range(sx0, sx1 + 1):
+        put(t, x, srow, "B")
+    for x in (sx0, sx1):
+        put(t, x, srow + 1, "B")
+    for y in range(py0, py1 + 1):
+        for x in range(px0, px1 + 1):
+            put(t, x, y, "B")
     # glasses: lenses x 9..15 and 18..24, bridge, temples to the ears
     lens(t, 9, E - 2, 15, E + 2)
     lens(t, 18, E - 2 + tilt, 24, E + 2 + tilt)
@@ -129,13 +131,14 @@ def frontal(E, M, HL, keep=(), tilt=0, brows=True):
     return t
 
 
-def turned(cap, hair, sideburn, jaw, lenses, rims, brows):
+def turned(cap, hair, sideburn, jaw, stache, patch, chin, lenses, rims, brows):
     """Faces turned to the right (the left turns are these mirrored).
 
     cap: (x0, x1, row of the band) runs; hair, sideburn: rectangles (y0, y1, x0, x1);
-    jaw: per row (y, x0, x1, beard edge x0, x1) - from x0 down to the chin is beard;
-    lenses: rectangles (x0, y0, x1, y1); rims: bridge and temple (y, x0, x1);
-    brows: (y, x0, x1)."""
+    jaw: per row (y, x0, x1) of the jaw line's area, every row below the last one whole;
+    stache: mustache runs (y, x0, x1); patch: chin patch (x0, x1, y0, y1);
+    chin: stubble (x0, x1, from row); lenses: rectangles (x0, y0, x1, y1);
+    rims: bridge and temple (y, x0, x1); brows: (y, x0, x1)."""
     t = blank()
     for x0, x1, top in cap:
         for x in range(x0, x1 + 1):
@@ -143,6 +146,16 @@ def turned(cap, hair, sideburn, jaw, lenses, rims, brows):
                 put(t, x, y, "C")
             put(t, x, top, "K")
             put(t, x, top + 1, "K")
+    for y, x0, x1 in jaw:
+        for x in range(x0, x1 + 1):
+            put(t, x, y, "j")
+    for y in range(jaw[-1][0] + 1, CH):
+        for x in range(5, CW):
+            put(t, x, y, "j")
+    x0, x1, y0 = chin
+    for y in range(y0, CH):
+        for x in range(x0, x1 + 1):
+            put(t, x, y, "c")
     for y0, y1, x0, x1 in hair:
         for y in range(y0, y1 + 1):
             for x in range(x0, x1 + 1):
@@ -151,15 +164,13 @@ def turned(cap, hair, sideburn, jaw, lenses, rims, brows):
     for y in range(y0, y1 + 1):
         for x in range(x0, x1 + 1):
             put(t, x, y, "B")
-    for y, x0, x1, s0, s1 in jaw:
+    for y, x0, x1 in stache:
         for x in range(x0, x1 + 1):
-            put(t, x, y, "J")
-        for x in range(s0, s1 + 1):
-            put(t, x, y, "s")
-    last = jaw[-1][0]
-    for y in range(last + 1, CH):
-        for x in range(5, CW):
-            put(t, x, y, "J")
+            put(t, x, y, "B")
+    x0, x1, y0, y1 = patch
+    for y in range(y0, y1 + 1):
+        for x in range(x0, x1 + 1):
+            put(t, x, y, "B")
     for x0, y0, x1, y1 in lenses:
         lens(t, x0, y0, x1, y1)
     for y, x0, x1 in rims:
@@ -176,42 +187,53 @@ def mouth_line(row, x0, x1):
 
 
 OVERLAYS = {
-    # eyes on row 16: pain levels 0-1, god mode; ouch (eyes wide open, rows 15-17)
+    # eyes on row 16, closed mouth on row 25: pain levels 0-1, god mode
     "ST01": frontal(E=16, M=25, HL=9),
-    "OUCH": frontal(E=16, M=25, HL=9),
+    # eyes wide open, mouth open on rows 25-29 (the chin patch goes under it)
+    "OUCH": frontal(E=16, M=25, HL=9, patch=(16, 17, 30, 30)),
     # eyes on row 18: pain levels 2-4 (messier hair, lower brows), evil grin, rampage
-    "ST2": frontal(E=18, M=25, HL=11, keep=mouth_line(25, 14, 19) + [(15, 26)]),
-    "ST34": frontal(E=18, M=24, HL=12, keep=mouth_line(24, 15, 18)),
-    "EVL": frontal(E=18, M=23, HL=11),
-    "KILL": frontal(E=18, M=25, HL=11),
+    "ST2": frontal(E=18, M=25, HL=11, keep=mouth_line(25, 14, 19) + [(15, 26)],
+                   patch=(16, 17, 28, 29)),
+    "ST34": frontal(E=18, M=24, HL=12, keep=mouth_line(24, 15, 18), patch=(16, 17, 28, 29)),
+    "EVL": frontal(E=18, M=23, HL=11, stache=(23, 12, 21), patch=(16, 17, 28, 29)),
+    "KILL": frontal(E=18, M=25, HL=11, stache=(24, 12, 21), patch=(16, 17, 28, 29)),
     "DEAD": frontal(E=15, M=24, HL=11, keep=mouth_line(24, 15, 18), tilt=1, brows=False),
-    # turned right, pain levels 0-1: near eye (17, x 16-18), far eye (16, x 25-26)
+    # turned right, pain levels 0-1: near eye (17, x 16-18), far eye (16, x 25-26),
+    # teeth on rows 25-26 (x 18-24)
     "TR01": turned(
         cap=[(0, 4, 13), (5, 8, 12), (9, 10, 11), (11, 12, 10), (13, 35, 9)],
         hair=[(14, 23, 0, 5), (12, 15, 6, 9)],
-        sideburn=(16, 19, 10, 11),
-        jaw=[(18, 12, 12, 13, 13), (19, 12, 13, 14, 14), (20, 9, 14, 15, 15),
-             (21, 9, 15, 16, 16), (22, 9, 16, 17, 22)],
+        sideburn=(16, 23, 10, 11),
+        jaw=[(22, 6, 17), (23, 6, 17), (24, 6, 17), (25, 6, 17), (26, 6, 17)],
+        stache=[(24, 19, 25), (25, 18, 18), (25, 25, 25), (26, 25, 25)],
+        patch=(21, 22, 28, 29),
+        chin=(19, 25, 28),
         lenses=[(14, 15, 20, 19), (22, 14, 26, 18)],
         rims=[(15, 21, 21), (16, 10, 13)],
         brows=[(14, 15, 19), (13, 23, 25)]),
-    # turned right, pain level 2: near eye (17, x 18-21), far eye (16-17, x 25-27)
+    # turned right, pain level 2: near eye (17, x 18-21), far eye (16-17, x 25-27),
+    # teeth on rows 24-25 (x 18-23)
     "TR2": turned(
         cap=[(0, 5, 13), (6, 10, 12), (11, 13, 11), (14, 35, 10)],
         hair=[(14, 23, 0, 7), (13, 16, 8, 11)],
-        sideburn=(17, 20, 12, 13),
-        jaw=[(18, 14, 14, 15, 15), (19, 11, 15, 16, 16), (20, 10, 16, 17, 17),
-             (21, 9, 17, 18, 18), (22, 8, 18, 19, 22)],
+        sideburn=(17, 22, 12, 13),
+        jaw=[(22, 6, 17), (23, 6, 17), (24, 6, 17), (25, 6, 17)],
+        stache=[(23, 19, 25), (24, 24, 24), (25, 24, 24)],
+        patch=(21, 22, 27, 28),
+        chin=(18, 24, 27),
         lenses=[(17, 15, 22, 19), (24, 14, 28, 18)],
         rims=[(15, 23, 23), (16, 13, 16)],
         brows=[(14, 18, 21), (13, 25, 27)]),
-    # turned right, pain levels 3-4: eyes on row 18 (x 18-21 and 24-26)
+    # turned right, pain levels 3-4: eyes on row 18 (x 18-21 and 24-26), bloody mouth on
+    # rows 25-31 (x 20-24)
     "TR34": turned(
         cap=[(0, 4, 14), (5, 7, 13), (8, 12, 12), (13, 35, 11)],
         hair=[(15, 24, 0, 6), (14, 17, 7, 10)],
-        sideburn=(18, 21, 11, 12),
-        jaw=[(19, 13, 13, 14, 14), (20, 13, 14, 15, 15), (21, 10, 15, 16, 16),
-             (22, 9, 16, 17, 22)],
+        sideburn=(18, 23, 11, 12),
+        jaw=[(23, 6, 18), (24, 6, 18), (25, 6, 18)],
+        stache=[(24, 19, 25), (25, 19, 19), (25, 25, 25)],
+        patch=(20, 21, 29, 30),
+        chin=(18, 23, 28),
         lenses=[(16, 16, 21, 20), (23, 16, 27, 20)],
         rims=[(17, 22, 22), (17, 12, 15)],
         brows=[(15, 17, 20), (15, 24, 26)]),
@@ -297,17 +319,17 @@ def repaint(can, x, y, kind):
     jitter = 1 if n == 0 else -1 if n == 1 else 0
     if kind == "G":
         return 0
-    if kind == "J":
-        edge = side_dist(can, x, y) <= 2 or down_dist(can, x, y) <= 3
-        kind = "B" if edge else "b"
-    if kind in "Bbs" and c in LIPS:
+    if kind in "jc":
+        d = min(side_dist(can, x, y), down_dist(can, x, y))
+        kind = "B" if d <= 2 else "s" if d == 3 or kind == "c" else "j"
+    if kind in "Bsj" and c in LIPS:
         return MOUTH
     if c not in SKIN:
         return c
     if kind == "B":
-        return pick(BEARD, c, 52, 79, jitter + 3)
-    if kind == "b" or (kind == "s" and n < 2):
-        return pick(BEARD, c, 52, 79, jitter)
+        return pick(BEARD, c, 52, 79, jitter + 2)
+    if kind == "s":
+        return pick(BEARD, c, 52, 79, jitter - 1) if n < 2 else c
     if kind == "W":
         return pick(BEARD[5:], c, 50, 79)
     if kind == "H":

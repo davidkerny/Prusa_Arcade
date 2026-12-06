@@ -7,8 +7,10 @@ Header: u32 image length, version (major, minor, patch, u16 build, char[5] prere
         u8 board (0), u8 printer type, u8 bbf version (2), u8 subversion, u8 version, 461 x 0.
 
 Unsigned firmware is only accepted after the "appendix" on the xBuddy board was broken off.
-The version is deliberately tiny (0.0.1) so every official firmware counts as newer:
-going back is then an ordinary upgrade in the bootloader.
+The version (from the file VERSION) stays below 1.0 on purpose, so every official firmware
+counts as newer: going back is then an ordinary upgrade in the bootloader.
+
+  python3 tools/pack_bbf.py image.bin outdir 0.4.0   -> outdir/doom-<printer>-0.4.0.bbf
 """
 import hashlib
 import sys
@@ -22,14 +24,20 @@ PRINTERS = {
     "coreonel": (8, 1, 0),  # CORE One L
 }
 
-VERSION = (0, 0, 1)
 BUILD = 1
 PRERELEASE = b"doom"
 
 
-def pack(image: bytes, ptype: int, pver: int, psub: int) -> bytes:
+def parse_version(text):
+    parts = text.strip().split(".")
+    if len(parts) != 3 or not all(p.isdigit() and int(p) < 256 for p in parts) or int(parts[0]) >= 1:
+        sys.exit(f"pack_bbf: version {text!r}: want 0.<minor>.<patch>, below every official firmware")
+    return tuple(int(p) for p in parts)
+
+
+def pack(image: bytes, ptype: int, pver: int, psub: int, version) -> bytes:
     hdr = len(image).to_bytes(4, "little")
-    hdr += bytes(VERSION) + BUILD.to_bytes(2, "little") + PRERELEASE.ljust(5, b"\0")
+    hdr += bytes(version) + BUILD.to_bytes(2, "little") + PRERELEASE.ljust(5, b"\0")
     hdr += bytes([0, ptype, 2, psub, pver])
     hdr += bytes(461)
     assert len(hdr) == 480
@@ -38,15 +46,17 @@ def pack(image: bytes, ptype: int, pver: int, psub: int) -> bytes:
 
 
 def main():
-    if len(sys.argv) != 3:
-        sys.exit(f"usage: {sys.argv[0]} image.bin outdir")
+    if len(sys.argv) != 4:
+        sys.exit(f"usage: {sys.argv[0]} image.bin outdir version")
     image = Path(sys.argv[1]).read_bytes()
     out = Path(sys.argv[2])
+    version = parse_version(sys.argv[3])
+    vtext = ".".join(map(str, version))
     out.mkdir(parents=True, exist_ok=True)
     for name, (t, v, s) in PRINTERS.items():
-        p = out / f"doom-{name}.bbf"
-        p.write_bytes(pack(image, t, v, s))
-        print(f"{p}  (type {t}, version {v}, subversion {s})")
+        p = out / f"doom-{name}-{vtext}.bbf"
+        p.write_bytes(pack(image, t, v, s, version))
+        print(f"{p}  (firmware {vtext}; printer type {t}, version {v}, subversion {s})")
 
 
 if __name__ == "__main__":

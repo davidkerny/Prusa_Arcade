@@ -5,6 +5,11 @@
 
 #include <stdbool.h>
 
+// The firmware version, from the file VERSION (the Makefile passes it).
+#ifndef XB_VERSION
+#define XB_VERSION "?"
+#endif
+
 // Extra per-tic input (knob turning, knob clicks, touch weapon change),
 // merged into the ticcmd by G_BuildTiccmd.
 typedef struct

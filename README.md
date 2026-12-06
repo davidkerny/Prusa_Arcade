@@ -11,8 +11,8 @@ An unofficial community project, not affiliated with Prusa Research or id Softwa
 
 > **Status:** an earlier build ran on a real printer. The parts added since (fan control,
 > weapon sounds, one shot per click, the new menus, the second map, the status bar face,
-> the red LED flash) are tested on a PC only (`make unit-test`, `make host-test`,
-> `make audio-preview`).
+> the LEDs) are tested on a PC only (`make unit-test`, `make host-test`,
+> `make audio-preview`). Version 0.4.0, changes in [CHANGELOG.md](CHANGELOG.md).
 
 ## Printers
 
@@ -20,10 +20,14 @@ All have the xBuddy board (STM32F427ZI, ILI9488 480x320 display, knob, GT911 tou
 
 | Printer | File |
 |---|---|
-| MK4, MK4S, MK3.9, MK3.9S | `doom-mk4.bbf` |
-| MK3.5, MK3.5S | `doom-mk3.5.bbf` |
-| CORE One | `doom-coreone.bbf` |
-| CORE One L | `doom-coreonel.bbf` |
+| MK4, MK4S, MK3.9, MK3.9S | `doom-mk4-<version>.bbf` |
+| MK3.5, MK3.5S | `doom-mk3.5-<version>.bbf` |
+| CORE One | `doom-coreone-<version>.bbf` |
+| CORE One L | `doom-coreonel-<version>.bbf` |
+
+The version is 0.4.0 at the moment (file `VERSION`). You also see it in the top right
+corner of the main menu and at the bottom of READ THIS!. What changed in each version:
+[CHANGELOG.md](CHANGELOG.md).
 
 The binary is the same for all; only the `.bbf` header (printer type, checked by the
 bootloader) differs. XL (XLBuddy) and MINI (Buddy) are not supported.
@@ -105,7 +109,8 @@ run while the nozzle is hot: 50 % on is 50 % on with either polarity. `fans.c`.
 
 ## Status bar face
 
-The face in the status bar is a homage to Josef Prusa: grey cap, glasses, short dark beard.
+The face in the status bar is a homage to Josef Prusa: grey cap, glasses, trimmed beard
+(a dark line along the jaw, mustache, small chin patch, bare cheeks).
 `tools/prusa_face.py` changes only the colours of Doom's 42 face pictures, pixel by pixel
 (sizes, offsets and transparency stay), so the style and every animation are Doom's own:
 
@@ -127,23 +132,31 @@ The face in the status bar is a homage to Josef Prusa: grey cap, glasses, short 
 
 ## Status LEDs
 
-The three RGB LEDs under the display flash red when you are hit: the bigger the hit, the
-brighter, and they fade out together with Doom's red screen tint (red = 96 + 4 × damage
-counter, at most 255). Outside a level and after QUIT GAME they are off.
+The three RGB LEDs under the display:
+
+| When | What |
+|---|---|
+| you are hit | all three red: brighter for a bigger hit (160 + 4 × Doom's damage counter, at most 255) |
+| afterwards | full red for at least 0.5 s and as long as the screen is tinted red, then they fade out over 1.5 s; a new hit makes them bright again |
+| a gun fires | the middle one yellow while the muzzle flash lights the scene (not for the fist and the chainsaw) |
+| outside a level, after QUIT GAME | off |
+
+The yellow is the official firmware's warning colour on these LEDs (255, 255, 0).
 
 They are a chain of four WS2811-type drivers on the display's SPI, listening while the
-display's chip select (PD11) is high. The fourth driver is the display backlight: every
-write sets it to 100 %, as the official firmware does at start. A write takes 0.2 ms
-between two frames and happens only when the colour changes. The drivers keep nothing at
-power off; the bootloader and the official firmware set them again. `leds.c`. Not tested
-on a printer yet; `make IWAD=doom1.wad CFLAGS_EXTRA=-DLEDS=0 bbf` builds without any LED
-write (the backlight then stays as the bootloader set it).
+display's chip select (PD11) is high; the official firmware's order is left, middle, right.
+The fourth driver is the display backlight: every write sets it to 100 %, as the official
+firmware does at start. A write takes 0.2 ms between two frames and happens only when a
+colour changes. The drivers keep nothing at power off; the bootloader and the official
+firmware set them again. `leds.c`. Not tested on a printer yet;
+`make IWAD=doom1.wad CFLAGS_EXTRA=-DLEDS=0 bbf` builds without any LED write (the backlight
+then stays as the bootloader set it).
 
 ## Memory: why only two maps
 
 | | available | used |
 |---|---|---|
-| Flash for the application | 1919 KB | engine 237 KB, game data 1633 KB (E1M1 + E1M9), 50 KB free |
+| Flash for the application | 1919 KB | engine 237 KB, game data 1633 KB (E1M1 + E1M9), 49 KB free |
 | RAM | 192 KB + 64 KB CCM | frame buffer 38 KB (CCM), static data 34 KB, Doom's heap 158 KB |
 
 The external flash holds the official firmware's data, so it can't be used. `tools/strip_wad.py`
@@ -154,8 +167,8 @@ engine 237 KB:
 | Maps | Data | Fits? |
 |---|---|---|
 | E1M1 alone | 1257 KB | yes, 425 KB free |
-| **E1M1 + E1M9** (default) | 1633 KB | yes, 50 KB free |
-| E1M1 + one of E1M2 ... E1M8 | 1767 to 1957 KB | no, 84 to 274 KB too big |
+| **E1M1 + E1M9** (default) | 1633 KB | yes, 49 KB free |
+| E1M1 + one of E1M2 ... E1M8 | 1767 to 1957 KB | no, 85 to 275 KB too big |
 | E1M1 + E1M2 + E1M3 | 2337 KB | no, 655 KB too big |
 | all of episode 1 (9 maps) | 3367 KB | no, twice the space |
 
@@ -187,9 +200,11 @@ make IWAD=doom1.wad bbf
 | face | `tools/prusa_face.py` | recolours the 42 status bar faces (cap, glasses, beard); skipped with `FACE=doomguy` |
 | convert | `tools/gba_wad.py` | GBADoom's GbaWadUtil in Python: maps, textures, palette, pictures and music in the format the engine reads straight from flash |
 | attach | `tools/attach_wad.py` | appends the data to the engine; refuses an image over 1919 KB |
-| pack | `tools/pack_bbf.py` | one `.bbf` per printer type |
+| pack | `tools/pack_bbf.py` | one `.bbf` per printer type, named and marked with the version from `VERSION` |
 
-Result: `build/doom-mk4.bbf`, `doom-mk3.5.bbf`, `doom-coreone.bbf`, `doom-coreonel.bbf`.
+Result: `build/doom-mk4-0.4.0.bbf`, `doom-mk3.5-0.4.0.bbf`, `doom-coreone-0.4.0.bbf`,
+`doom-coreonel-0.4.0.bbf` (older `.bbf` files in `build/` are deleted first). For a new
+version, change `VERSION` and add it to `CHANGELOG.md`.
 Other maps: `make IWAD=doom1.wad MAPS=E1M8 bbf` (comma separated). `STRIP_FLAGS=--drop-pics`
 also drops the "order DOOM" page shown at the end (38 KB).
 
@@ -216,10 +231,11 @@ make IWAD=doom1.wad audio-preview
 1. **The "appendix" on the xBuddy board must be broken off**, or the bootloader refuses
    unsigned firmware. **This voids the warranty and can't be undone.**
 2. Note your current firmware version and download its **official `.bbf`**
-   (help.prusa3d.com), so the way back is ready. Copy `doom-<printer>.bbf` to a USB stick.
+   (help.prusa3d.com), so the way back is ready. Copy `doom-<printer>-<version>.bbf` to a
+   USB stick.
    Let the hotend cool below 50 °C first.
-3. Select `doom-….bbf` in the printer's file list and confirm. Doom is version 0.0.1 on
-   purpose, so the bootloader may ask about installing an older version: confirm.
+3. Select `doom-….bbf` in the printer's file list and confirm. Doom's version is below 1.0
+   on purpose, so the bootloader may ask about installing an older version: confirm.
 4. The game starts at the title screen.
 
 ## Going back to the official firmware
@@ -237,14 +253,16 @@ which this firmware never touches.
 
 ## Reporting problems
 
-A crash shows a red screen with the error and the last log lines (among them
-`touch: GT911, fans: BOM nn, normal` and `fps N`). A photo of it helps, plus:
+A crash shows a red screen with the version, the error and the last log lines (among
+them `prusa-doom 0.4.0, touch: GT911, fans: BOM nn, normal` and `fps N`). A photo of it
+helps, plus:
 
-- printer model,
+- printer model and the version (main menu, top right),
 - does the knob turn the right way, does touch work (top left = forward),
 - music and weapon sounds audible, fans as described above,
 - does a click at a door open it and fire elsewhere,
-- do the LEDs under the display flash red when you're hit, does the backlight stay on.
+- do the LEDs under the display turn red when you're hit and fade out slowly, does the
+  middle one flash yellow when you fire, does the backlight stay on.
 
 ## Repository
 
@@ -253,6 +271,7 @@ engine/            GBADoom (a PrBoom port, GPL v2+) with the changes for the pri
 platform/xbuddy/   startup, clocks, safe state, ILI9488 (SPI6 + DMA), GT911, knob, fans, sound,
                    status LEDs
 third_party/cmsis/ CMSIS headers for the STM32F427 (Arm, STMicroelectronics, Apache 2.0)
+VERSION            the version; CHANGELOG.md: what changed in each one
 tools/             strip_wad.py, prusa_face.py, gba_wad.py (+ gbawad/: the engine's tables),
                    attach_wad.py, pack_bbf.py, host_test/ (engine on a PC), unit_test/ (knob,
                    fans and LEDs on a PC), audio_preview/ (speaker output to WAV)
@@ -260,8 +279,8 @@ tools/             strip_wad.py, prusa_face.py, gba_wad.py (+ gbawad/: the engin
 
 `engine/` is [doomhack/GBADoom](https://github.com/doomhack/GBADoom) at commit `7763f5f`.
 Every changed line is inside `#ifdef XBUDDY` or marked `XBUDDY:`, so a `diff -r` against that
-commit shows all of them: 18 changed files and the new `include/i_xbuddy.h`, about 640 lines
-added and 17 changed, half of it in `m_menu.c` and `p_map.c`.
+commit shows all of them: 18 changed files and the new `include/i_xbuddy.h`, about 660 lines
+added and 19 changed, half of it in `m_menu.c` and `p_map.c`.
 Not copied: the GBA and Windows platform files (`i_system_gba.cpp`, `i_system_e32.cpp`,
 `i_audio.c`, `i_audio_win.c`), the sound mixer (`s_mix.c`, `s_mix_ref.c`, `s_mix_gba.s`,
 `libtimidity/`), the GBA division code (`m_recip.c`, `fixeddiv.s`) and `iwad/`. The mixer's
@@ -274,8 +293,9 @@ What the changes do:
   the "use" trace without triggering anything);
 - `S_StartSoundAtVolume` (`s_sound.c`) passes only the player's weapon sounds to the
   speaker, no mixer;
-- menus (`m_menu.c`): no logo over the title picture, READ THIS! (controls) and QUIT GAME
-  instead of Load/Save Game (no saved games), no episode menu with one episode;
+- menus (`m_menu.c`): no logo over the title picture but the version in the corner, READ
+  THIS! (controls) and QUIT GAME instead of Load/Save Game (no saved games), no episode menu
+  with one episode;
 - the game type is recognised from an incomplete set of maps, demos of missing maps are
   skipped, a missing full-screen picture is drawn black;
 - the maps in the data are played in the vanilla order (`G_NextMapInWad`, `g_game.c`), the

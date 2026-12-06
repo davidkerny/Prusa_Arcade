@@ -5,7 +5,8 @@
 //            is hot (with hysteresis; 1 s full, then 50 % whatever the polarity), print
 //            fan off,
 //   leds.c:  the bit stream for the status LEDs, decoded the way a WS2811 reads it
-//            (colours, backlight always 100 %, pulse lengths, latch gap), red per hit.
+//            (colours, backlight always 100 %, pulse lengths, latch gap); red after a hit
+//            held and faded out, the middle LED yellow while a gun fires.
 // The sources are compiled unchanged against fake registers (tools/unit_test/fake).
 //   make unit-test
 #include <stdio.h>
@@ -232,46 +233,123 @@ static bool led_decode(uint8_t grb[LEDS_DRIVERS][3], unsigned *gap_bits) {
 
 static unsigned led_gap;
 
-static void led_expect(const char *what, uint8_t red) {
+static void led_expect(const char *what, uint8_t red, bool flash) {
     uint8_t grb[LEDS_DRIVERS][3];
     const bool ok = led_decode(grb, &led_gap);
     CHECK(ok, "%s: LED bit stream out of spec", what);
     if (!ok) return;
-    for (int d = 0; d < 3; d++)
-        CHECK(grb[d][0] == 0 && grb[d][1] == red && grb[d][2] == 0,
-              "%s: LED %d is G%u R%u B%u, want R%u", what, d + 1, grb[d][0], grb[d][1], grb[d][2], red);
+    for (int d = 0; d < 3; d++) {
+        const bool yellow = flash && d == 1; // only the middle LED shows the shot
+        const uint8_t want_r = yellow ? 255 : red, want_g = yellow ? 255 : 0;
+        CHECK(grb[d][0] == want_g && grb[d][1] == want_r && grb[d][2] == 0,
+              "%s: LED %d is G%u R%u B%u, want G%u R%u", what, d + 1, grb[d][0], grb[d][1], grb[d][2],
+              want_g, want_r);
+    }
     CHECK(grb[3][0] == 255 && grb[3][1] == 0 && grb[3][2] == 0,
           "%s: backlight driver is G%u R%u B%u, want G255 (100 %%)", what, grb[3][0], grb[3][1], grb[3][2]);
+}
+
+// Doom's damage counter t_ms after a hit that set it to dc: 1 off per tic (35 per second).
+static int damage_after(int dc, uint32_t t_ms) {
+    const int left = dc - (int)(t_ms * 35 / 1000);
+    return left > 0 ? left : 0;
+}
+
+// The red of the left LED in the last write (999: the bit stream was out of spec).
+static unsigned last_red(void) {
+    uint8_t grb[LEDS_DRIVERS][3];
+    unsigned gap;
+    return led_decode(grb, &gap) ? grb[0][1] : 999;
+}
+
+// Frames every 40 ms from t0 to t1 after a hit of dc at t_hit, Doom's damage counter going
+// down meanwhile. Checks the red never rises; returns until when it stayed full (ms after
+// the hit) and sets *off_at to when it went dark.
+static unsigned play(uint32_t t0, uint32_t t1, uint32_t t_hit, int dc, uint32_t *off_at) {
+    unsigned prev = 999, full_until = 0;
+    *off_at = 0;
+    for (uint32_t t = t0; t <= t1; t += 40) {
+        leds_update(t, true, damage_after(dc, t - t_hit), false);
+        const unsigned r = last_red();
+        CHECK(r <= prev, "t %u ms: red rose from %u to %u without a hit", t - t_hit, prev, r);
+        if (r == leds_hit_peak(dc)) full_until = t - t_hit;
+        if (r == 0 && !*off_at) *off_at = t - t_hit;
+        prev = r;
+    }
+    return full_until;
 }
 
 static void test_leds(void) {
     leds_init();
     CHECK(led_writes == 1, "leds_init wrote %u times", led_writes);
-    led_expect("start", 0);
+    led_expect("start", 0, false);
 
-    leds_damage(0);
+    // No hit: nothing to write.
+    leds_update(0, true, 0, false);
+    leds_update(40, true, 0, false);
     CHECK(led_writes == 1, "no hit, LEDs written again (%u writes)", led_writes);
-    leds_damage(10);
+
+    // A small hit: full red, held 500 ms, then a slow fade, off after 2 s.
+    const uint32_t t_hit = 1000;
+    leds_update(t_hit, true, 10, false);
     CHECK(led_writes == 2, "a hit didn't write the LEDs");
-    led_expect("hit 10", leds_damage_red(10));
-    leds_damage(10);
-    CHECK(led_writes == 2, "same level written again");
-    leds_damage(200);
-    led_expect("big hit", 255);
-    leds_damage(0);
-    led_expect("after the hit", 0);
+    led_expect("hit 10", leds_hit_peak(10), false);
+    const unsigned writes = led_writes;
+    leds_update(t_hit + 10, true, 10, false);
+    CHECK(led_writes == writes, "same colour written again");
+    uint32_t off_small;
+    const unsigned held_small = play(t_hit + 40, t_hit + 2600, t_hit, 10, &off_small);
+    CHECK(held_small >= 480 && held_small < 520, "small hit: full red for %u ms, want 500", held_small);
+    CHECK(off_small >= 1990 && off_small <= 2040, "small hit: off after %u ms, want 2000", off_small);
+    CHECK(leds_fade(200, 750) > 40 && leds_fade(200, 750) < 60, "halfway through the fade: %u, want ~50",
+          leds_fade(200, 750));
+
+    // A big hit: held while Doom's screen is red (100 tics = 2.86 s), then the same fade.
+    const uint32_t t_big = 10000;
+    leds_update(t_big, true, 100, false);
+    led_expect("big hit", 255, false);
+    uint32_t off_big;
+    const unsigned held_big = play(t_big + 40, t_big + 5000, t_big, 100, &off_big);
+    CHECK(held_big >= 2800 && held_big <= 2900, "big hit: full red for %u ms, want ~2860", held_big);
+    CHECK(off_big >= 4300 && off_big <= 4420, "big hit: off after %u ms, want ~4360", off_big);
+
+    // A new hit while fading: back to full.
+    const uint32_t t_a = 20000;
+    leds_update(t_a, true, 10, false);
+    leds_update(t_a + 1200, true, 0, false);     // fading by now
+    const unsigned fading = last_red();
+    CHECK(fading > 0 && fading < leds_hit_peak(10), "fading red %u", fading);
+    leds_update(t_a + 1240, true, 5, false);     // hit again
+    CHECK(last_red() == leds_hit_peak(5), "second hit: red %u, want %u", last_red(), leds_hit_peak(5));
+
+    // Firing: the middle LED yellow, the others keep the red.
+    leds_update(t_a + 1280, true, 4, true);
+    led_expect("hit + shot", leds_hit_peak(5), true);
+    leds_update(t_a + 1320, true, 3, false);
+    led_expect("hit, shot over", leds_hit_peak(5), false);
+    leds_update(t_a + 9000, true, 0, true);
+    led_expect("shot alone", 0, true);
+    leds_update(t_a + 9040, true, 0, false);
+    led_expect("all off", 0, false);
+
+    // Leaving the level (intermission, quit): all off at once.
+    leds_update(30000, true, 50, true);
+    leds_update(30040, false, 50, true);
+    led_expect("out of the level", 0, false);
+    leds_update(30080, true, 0, false);
+    CHECK(last_red() == 0, "back in a level with no hit: red %u", last_red());
 
     int prev = 0;
     for (int c = 1; c <= 100; c++) {
-        const int r = leds_damage_red(c);
-        CHECK(r >= prev && r >= 96, "damage %d: red %d", c, r);
+        const int r = leds_hit_peak(c);
+        CHECK(r >= prev && r >= 160, "damage %d: red %d", c, r);
         prev = r;
     }
-    CHECK(leds_damage_red(0) == 0 && leds_damage_red(-5) == 0, "no damage, red not off");
-    CHECK(leds_damage_red(40) == 255, "damage 40: red %d, want full", leds_damage_red(40));
+    CHECK(leds_hit_peak(0) == 0 && leds_hit_peak(-5) == 0, "no damage, red not off");
     printf("leds: 4 drivers, %u bytes at 10.5 MHz, 1 = 667/571 ns, 0 = 286/857 ns, latch %u us; "
-           "hit 1 = red %d, hit 10 = %d, >= 40 = 255; backlight 100 %% in every write\n",
-           led_len, led_gap * 1000 / 10500, leds_damage_red(1), leds_damage_red(10));
+           "hit: red %d-255, full %u ms (big hit %u ms), off after %u ms (%u ms); shot: middle yellow; "
+           "backlight 100 %% in every write\n",
+           led_len, led_gap * 1000 / 10500, leds_hit_peak(1), held_small, held_big, off_small, off_big);
 }
 
 static void test_fans(void) {
