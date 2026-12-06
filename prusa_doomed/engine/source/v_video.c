@@ -229,7 +229,7 @@ void V_DrawRawPage(int lump)
 
 #ifdef XBUDDY
 //tools/strip_wad.py keeps only what fits in the printer's flash: a page that
-//isn't in the WAD (e.g. HELP2 after --drop-pics) is drawn black, no I_Error.
+//isn't in the WAD (e.g. HELP2, which strip_wad.py drops) is drawn black, no I_Error.
 void V_DrawNameRawPage(const char* name)
 {
     const int lump = W_CheckNumForName(name);

@@ -16,13 +16,13 @@ Run this on the original IWAD (e.g. shareware doom1.wad) BEFORE tools/gba_wad.py
     intermission shows only the kept ones), the Load/Save Game and episode menu
     graphics (the printer has no saved games; with one episode there is no episode
     menu) and the M_DOOM logo (the printer's main menu doesn't show it),
-  - drops CREDIT (only the Ultimate Doom finale shows it) and HELP1 (unused),
+  - drops HELP1 (unused) and the episode's end pictures, which the easter egg replaces
+    (the game starts again with the Prusament spool, p_prusament.c): HELP2, the
+    "order DOOM" page of the shareware episode (~37 KB), and CREDIT (Ultimate Doom),
   - drops the sound effects except the PC speaker versions of the player's weapon
     sounds (DPPISTOL etc., ~0.3 KB: the printer plays them over the music) and keeps
     the music of the kept maps plus title, intermission and victory (D_INTRO, D_INTER,
-    D_VICTOR),
-  - with --drop-pics also HELP2, the "order DOOM" page at the end of the shareware
-    episode (the engine then shows a black screen there), ~37 KB.
+    D_VICTOR).
 
 Only for the xBuddy engine (engine/source, XBUDDY): it plays the kept maps in the vanilla
 order and never asks for the dropped graphics.
@@ -161,7 +161,6 @@ def main():
     ap.add_argument("inwad")
     ap.add_argument("outwad")
     ap.add_argument("--maps", required=True, help="comma separated, e.g. E1M1,E1M2")
-    ap.add_argument("--drop-pics", action="store_true", help="also drop HELP2 (black screen at the episode end)")
     ap.add_argument("--keep-audio", action="store_true", help="keep all sounds and music")
     ap.add_argument("--no-music", action="store_true", help="drop the music too (saves ~60-150 KB)")
     ap.add_argument("--keep-sprites", action="store_true", help="keep all sprites (also monsters and weapons absent from the maps, the player)")
@@ -172,7 +171,6 @@ def main():
     keep_maps = {m.strip().upper() for m in args.maps.split(",") if m.strip()}
     keep_music = set() if args.no_music else {"D_" + m for m in keep_maps} | {"D_INTRO", "D_INTER", "D_VICTOR"}
     commercial = any(m.startswith("MAP") for m in keep_maps)
-    retail = any(m.startswith("E4") for m in keep_maps)
     ident, lumps = read_wad(args.inwad)
 
     # What the kept maps contain in a single player game (all skills).
@@ -194,7 +192,7 @@ def main():
         play_frames = {PLAYER_CORPSE_FRAMES[t] for t in present if t in PLAYER_CORPSE_FRAMES}
         if not play_frames:
             drop_spr.add("PLAY")
-    drop_pages = {"HELP1"} | (set() if retail else {"CREDIT"}) | ({"HELP2"} if args.drop_pics else set())
+    drop_pages = {"HELP1", "HELP2", "CREDIT"}  # unused, end pictures replaced by the easter egg
     drop_menu = set(UNUSED_MENU)
     if not commercial and len({m[:2] for m in keep_maps}) == 1:
         drop_menu |= EPISODE_MENU
