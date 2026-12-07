@@ -1,8 +1,8 @@
 # Prusa_Arcade
 
 Games for Prusa 3D printers. Each game is a standalone firmware: you flash it **instead of**
-the official firmware, like a firmware update. Flash the official `.bbf` again and the
-printer is back, settings included.
+the official firmware, like a firmware update. Flash the official FW `.bbf` and the
+printer is back, original settings and calibrations included.
 
 An unofficial community project, not affiliated with Prusa Research.
 
@@ -19,8 +19,8 @@ Ready-made `.bbf` files are on the [Releases](../../releases) page.
 ## Before you flash any game
 
 1. **Break off the "appendix"** on the printer's main board, or the bootloader refuses
-   unsigned firmware. This voids the warranty and can't be undone.
-2. Download the **official `.bbf`** for your printer (help.prusa3d.com): your way back.
+   unsigned firmware.
+2. Download the **official firmware `.bbf`** for your printer (help.prusa3d.com) to restore it back to original..
 3. Then follow the game's README.
 
 ## Rules for every game
