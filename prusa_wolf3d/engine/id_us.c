@@ -485,6 +485,13 @@ boolean
 US_LineInput(int x,int y,char *buf,const char *def,boolean escok,
 				int maxchars,int maxwidth)
 {
+#ifdef XBUDDY // no keyboard: the default text (or nothing), as if typed
+	if (def)
+		strncpy (buf, def, maxchars);
+	else
+		buf[0] = '\0';
+	return true;
+#endif
 	boolean		redraw,
 				cursorvis,cursormoved,
 				done,result, checkkey;

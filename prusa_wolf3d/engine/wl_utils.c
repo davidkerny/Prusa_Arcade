@@ -61,6 +61,19 @@ uint32_t ReadLong (void *ptr)
 }
 
 
+#ifdef XBUDDY
+#include "xb_port.h"
+
+void Error (const char *string)
+{
+    xb_fatal(string);       // the red error screen (port/board_glue.c)
+}
+
+void Help (const char *string)
+{
+    xb_log("%s", string);
+}
+#else
 void Error (const char *string)
 {
     SDL_ShowSimpleMessageBox (SDL_MESSAGEBOX_ERROR,"Wolf4SDL",string,NULL);
@@ -70,3 +83,4 @@ void Help (const char *string)
 {
     SDL_ShowSimpleMessageBox (SDL_MESSAGEBOX_INFORMATION,"Wolf4SDL",string,NULL);
 }
+#endif

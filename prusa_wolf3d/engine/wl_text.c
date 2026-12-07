@@ -713,6 +713,10 @@ void ShowArticle (char *article)
                     pagenum++;
 #endif
                 }
+#ifdef XBUDDY
+                else if (ci.button0)
+                    LastScan = sc_Escape;   // a click on the last page closes it (no Esc key)
+#endif
                 TicDelay(20);
                 break;
         }

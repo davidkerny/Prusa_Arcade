@@ -1,0 +1,10 @@
+build/
+__pycache__/
+# No game data and no firmware files: the build takes the data from DATA=...
+*.[wW][lL][1-6]
+*.[sS][oO][dD]
+*.[sS][dD][123]
+*.[sS][dD][mM]
+*.[nN]3[dD]
+*.pack
+*.bbf

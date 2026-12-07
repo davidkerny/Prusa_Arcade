@@ -30,15 +30,15 @@ static int lastmusicchunk = 0;
 
 int     DebugOk;
 
-objtype objlist[MAXACTORS];
+objtype objlist[MAXACTORS] XB_CCM;
 objtype *player,*lastobj,*objfreelist;
 
 boolean singlestep,godmode,noclip,ammocheat,mapreveal;
 int     extravbls;
 
-tiletype tilemap[MAPSIZE][MAPSIZE]; // wall values only
-bool     spotvis[MAPSIZE][MAPSIZE];
-objtype *actorat[MAPSIZE][MAPSIZE];
+tiletype tilemap[MAPSIZE][MAPSIZE] XB_CCM; // wall values only
+bool     spotvis[MAPSIZE][MAPSIZE] XB_CCM;
+objtype *actorat[MAPSIZE][MAPSIZE] XB_CCM;
 #ifdef REVEALMAP
 bool     mapseen[MAPSIZE][MAPSIZE];
 #endif
@@ -383,6 +383,69 @@ void PollJoystickMove (void)
 ===================
 */
 
+#ifdef XBUDDY
+/*
+===================
+=
+= XB_PollControls
+=
+= prusa_wolf3d: the knob and the touch screen, after the keys (port/in.c):
+= turning goes straight into the angle, a click is one shot, or one use when
+= XB_ClickUses says so (held until the attack has started), a tap on the right
+= half of the screen is the next weapon, the touch test cheat toggles god mode.
+=
+===================
+*/
+
+#include "i_xbuddy.h"
+
+static int xb_turnfrac;         // 65536 = 360 degrees, not yet turned
+static int xb_shots;            // clicks still to fire
+static unsigned xb_attacks_seen;
+static boolean xb_shot_held;
+static boolean xb_god_pending;
+
+static void XB_PollControls (void)
+{
+    xb_ticcmd_extra_t x;
+    I_XBuddyTiccmd (&x);
+
+    // turn: Wolf's angle is anglefrac / ANGLESCALE degrees, + = right in controlx
+    xb_turnfrac += x.angleturn;
+    const int units = -xb_turnfrac * 360 * 20 / 65536;     // ANGLESCALE 20 (wl_agent.c)
+    xb_turnfrac += units * 65536 / (360 * 20);
+    controlx += units;
+
+    while (x.clicks--)
+    {
+        if (XB_ClickUses ())
+            buttonstate[bt_use] = true;         // one tic: Cmd_Use acts on the press
+        else if (xb_shots < 3)
+            xb_shots++;
+    }
+    if (xb_shot_held)
+    {
+        if (xb_attacks != xb_attacks_seen || gamestate.weapon == -1)
+            xb_shot_held = false;               // fired: let go for a tic
+        else
+            buttonstate[bt_attack] = true;
+    }
+    else if (xb_shots && !buttonheld[bt_attack])
+    {
+        xb_shots--;
+        xb_shot_held = true;
+        xb_attacks_seen = xb_attacks;
+        buttonstate[bt_attack] = true;
+    }
+
+    if (x.weapon_next)
+        buttonstate[bt_nextweapon] = true;
+    buttonstate[bt_run] = true;                 // always run: walking by touch is slow otherwise
+    if (x.god_mode)
+        xb_god_pending = true;                  // CheckKeys shows it
+}
+#endif
+
 void PollControls (void)
 {
     int max, min, i;
@@ -477,6 +540,10 @@ void PollControls (void)
     else if (controly < min)
         controly = min;
 
+#ifdef XBUDDY
+    XB_PollControls ();                         // the knob's turn is not limited
+#endif
+
     if (demorecord)
     {
         //
@@ -550,6 +617,32 @@ void CheckKeys (void)
 
     scan = LastScan;
 
+#ifdef XBUDDY
+    //
+    // the touch test cheat (port: tapping the halves by turns), as TAB-G-F10
+    //
+    if (xb_god_pending)
+    {
+        xb_god_pending = false;
+        WindowH = 160;
+        if (godmode)
+        {
+            Message ("God mode OFF");
+            SD_PlaySound (NOBONUSSND);
+        }
+        else
+        {
+            Message ("God mode ON");
+            SD_PlaySound (ENDBONUS2SND);
+        }
+
+        IN_Ack ();
+        godmode ^= 1;
+        DrawPlayBorderSides ();
+        IN_ClearKeysDown ();
+        return;
+    }
+#endif
 
 #ifdef SPEAR
     //
@@ -901,7 +994,7 @@ int StopMusic (void)
 {
     int lastoffs = SD_MusicOff ();
 
-    UNCACHEAUDIOCHUNK (STARTMUSIC + lastmusicchunk);
+    (void) (STARTMUSIC + lastmusicchunk);
 
     return lastoffs;
 }
@@ -947,8 +1040,10 @@ void ContinueMusic (int offs)
 #define WHITETICS       6
 
 
+#ifndef XBUDDY // computed when needed (port/vl.c VL_SetShiftedPalette): 9 KB of RAM
 SDL_Color redshifts[NUMREDSHIFTS][256];
 SDL_Color whiteshifts[NUMWHITESHIFTS][256];
+#endif
 
 int damagecount, bonuscount;
 boolean palshifted;
@@ -963,6 +1058,7 @@ boolean palshifted;
 
 void InitRedShifts (void)
 {
+#ifndef XBUDDY
     SDL_Color *workptr, *baseptr;
     int i, j, delta;
 
@@ -1007,6 +1103,7 @@ void InitRedShifts (void)
             workptr++;
         }
     }
+#endif // XBUDDY
 }
 
 
@@ -1093,12 +1190,20 @@ void UpdatePaletteShifts (void)
 
     if (red)
     {
+#ifdef XBUDDY
+        VL_SetShiftedPalette (gamepal, 256, 0, 0, red, REDSTEPS);
+#else
         VL_SetPalette (redshifts[red - 1], false);
+#endif
         palshifted = true;
     }
     else if (white)
     {
+#ifdef XBUDDY
+        VL_SetShiftedPalette (gamepal, 256, 248, 0, white, WHITESTEPS);
+#else
         VL_SetPalette (whiteshifts[white - 1], false);
+#endif
         palshifted = true;
     }
     else if (palshifted)
@@ -1279,6 +1384,9 @@ void PlayLoop (void)
     if (demoplayback)
         IN_StartAck ();
 
+#ifdef XBUDDY
+    xb_playing = true;
+#endif
     do
     {
         PollControls ();
@@ -1341,6 +1449,9 @@ void PlayLoop (void)
         }
     }
     while (!playstate && !startgame);
+#ifdef XBUDDY
+    xb_playing = false;
+#endif
 
     if (playstate != ex_died)
         FinishPaletteShifts ();

@@ -129,7 +129,13 @@ void ScaleShape (int xcenter, int shapenum, int height, uint32_t flags)
     frac = shape->leftpix * fracstep;
 
     actx = xcenter - scale;
+#ifdef XBUDDY // taller pixels: the same width, XB_ASPECT times the height
+    const int16_t vscale = scale * XB_ASPECT_NUM / XB_ASPECT_DEN;
+    const fixed vfracstep = FixedDiv(vscale,TEXTURESIZE/2);
+    toppix = centery - vscale;
+#else
     toppix = centery - scale;
+#endif
 
     x2 = (frac >> FRACBITS) + actx;
 
@@ -161,7 +167,11 @@ void ScaleShape (int xcenter, int shapenum, int height, uint32_t flags)
             {
                 linecmds = &linesrc[shape->dataofs[i - shape->leftpix]];
 
+#ifdef XBUDDY
+                ScaleLine (x1,toppix,vfracstep,linesrc,linecmds,curshades);
+#else
                 ScaleLine (x1,toppix,fracstep,linesrc,linecmds,curshades);
+#endif
             }
 
             x1++;
@@ -196,11 +206,21 @@ void SimpleScaleShape (int xcenter, int shapenum, int height)
     linesrc = PM_GetSpritePage(shapenum);
     shape = (compshape_t *)linesrc;
 
+#ifdef XBUDDY // taller pixels: the full height, 1/XB_ASPECT of the width
+    const fixed vfracstep = FixedDiv(scale,TEXTURESIZE/2);
+    const int16_t hscale = scale * XB_ASPECT_DEN / XB_ASPECT_NUM;
+    fracstep = FixedDiv(hscale,TEXTURESIZE/2);
+    frac = shape->leftpix * fracstep;
+
+    actx = xcenter - hscale;
+    toppix = centery - scale;
+#else
     fracstep = FixedDiv(scale,TEXTURESIZE/2);
     frac = shape->leftpix * fracstep;
 
     actx = xcenter - scale;
     toppix = centery - scale;
+#endif
 
     x2 = (frac >> FRACBITS) + actx;
 
@@ -218,7 +238,11 @@ void SimpleScaleShape (int xcenter, int shapenum, int height)
         {
             linecmds = &linesrc[shape->dataofs[i - shape->leftpix]];
 
+#ifdef XBUDDY
+            ScaleLine (x1,toppix,vfracstep,linesrc,linecmds,NULL);
+#else
             ScaleLine (x1,toppix,fracstep,linesrc,linecmds,NULL);
+#endif
 
             x1++;
         }

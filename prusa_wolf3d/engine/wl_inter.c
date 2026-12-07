@@ -144,7 +144,7 @@ Victory (void)
     StartCPMusic (URAHERO_MUS);
     ClearSplitVWB ();
 
-    VWB_Bar (0, 0, 320, screenHeight / scaleFactor - STATUSLINES + 1, VIEWCOLOR);
+    VWB_Bar (0, 0, 320, 200 - STATUSLINES + 1, VIEWCOLOR);   // XBUDDY: 320x200 coordinates
     if (bordercol != VIEWCOLOR)
         DrawStatusBorder (VIEWCOLOR);
 
@@ -531,7 +531,7 @@ LevelCompleted (void)
     };
 
     ClearSplitVWB ();           // set up for double buffering in split screen
-    VWB_Bar (0, 0, 320, screenHeight / scaleFactor - STATUSLINES + 1, VIEWCOLOR);
+    VWB_Bar (0, 0, 320, 200 - STATUSLINES + 1, VIEWCOLOR);   // XBUDDY: 320x200 coordinates
 
     if (bordercol != VIEWCOLOR)
         DrawStatusBorder (VIEWCOLOR);
@@ -914,6 +914,51 @@ done:   itoa (kr, tempstr, 10);
 =================
 */
 
+#ifdef XBUDDY
+// The same in 320x200 coordinates (port/vl.c scales them).
+boolean
+PreloadUpdate (unsigned current, unsigned total)
+{
+    unsigned w = WindowW - 10;
+
+    VWB_Bar (WindowX + 5, WindowY + WindowH - 3, w, 2, BLACK);
+    w = ((int32_t) w * current) / total;
+    if (w)
+    {
+        VWB_Bar (WindowX + 5, WindowY + WindowH - 3, w, 2, 0x37);
+        VWB_Bar (WindowX + 5, WindowY + WindowH - 3, w - 1, 1, 0x32);
+    }
+    VW_UpdateScreen ();
+    return (false);
+}
+
+void
+PreloadGraphics (void)
+{
+    DrawLevel ();
+    ClearSplitVWB ();           // set up for double buffering in split screen
+
+    VWB_Bar (0, 0, 320, 200 - (STATUSLINES - 1), bordercol);
+    VWB_DrawPic (48, (200 - (STATUSLINES + 48)) / 2, GETPSYCHEDPIC);
+
+    WindowX = 48;
+    WindowY = (200 - (STATUSLINES + 48)) / 2;
+    WindowW = 28 * 8;
+    WindowH = 48;
+
+    VW_UpdateScreen ();
+    VW_FadeIn ();
+
+    PreloadUpdate (5, 10);
+    VW_WaitVBL (35);           // the data is in flash already: just show the picture a bit
+    PreloadUpdate (10, 10);
+    IN_UserInput (70);
+    VW_FadeOut ();
+
+    DrawPlayBorder ();
+    VW_UpdateScreen ();
+}
+#else
 boolean
 PreloadUpdate (unsigned current, unsigned total)
 {
@@ -966,6 +1011,7 @@ PreloadGraphics (void)
     DrawPlayBorder ();
     VW_UpdateScreen ();
 }
+#endif // XBUDDY
 
 
 //==========================================================================
@@ -1172,7 +1218,14 @@ CheckHighScore (int32_t score, word other)
         PrintX = 4 * 8;
         backcolor = BORDCOLOR;
         fontcolor = 15;
+#ifdef XBUDDY // no keyboard: the name is filled in
+        snprintf (Scores[n].name, sizeof(Scores[n].name), "Pepa");
+        US_Print (Scores[n].name);
+        VW_UpdateScreen ();
+        IN_UserInput (3 * 70);
+#else
         US_LineInput (PrintX, PrintY, Scores[n].name, 0, true, MaxHighName, 100);
+#endif
 #else
         PrintX = 16;
         fontnumber = 1;

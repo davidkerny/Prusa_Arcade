@@ -3819,7 +3819,11 @@ void    A_StartDeathCam (objtype *ob)
     }
 
     gamestate.victoryflag = true;
+#ifdef XBUDDY
+    unsigned fadeheight = viewsize != 21 ? XB_STATUSTOP : screenHeight;
+#else
     unsigned fadeheight = viewsize != 21 ? screenHeight-scaleFactor*STATUSLINES : screenHeight;
+#endif
     VL_BarScaledCoord (0, 0, screenWidth, fadeheight, bordercol);
     FizzleFade(screenBuffer, 0, 0, screenWidth, fadeheight, 70, false);
 

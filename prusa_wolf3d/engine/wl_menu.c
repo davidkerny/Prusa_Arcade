@@ -61,12 +61,21 @@ CP_itemtype MainMenu[] = {
     {1, "", 0}
 #else
 
+#ifdef XBUDDY // no saved games; "Control" shows the knob and touch controls
+    {1, STR_NG, CP_NewGame},
+    {1, STR_SD, CP_Sound},
+    {1, "Controls", CP_Control},
+    {0, STR_LG, CP_LoadGame},
+    {0, STR_SG, CP_SaveGame},
+    {1, STR_CV, CP_ChangeView},
+#else
     {1, STR_NG, CP_NewGame},
     {1, STR_SD, CP_Sound},
     {1, STR_CL, CP_Control},
     {1, STR_LG, CP_LoadGame},
     {0, STR_SG, CP_SaveGame},
     {1, STR_CV, CP_ChangeView},
+#endif
 
 #ifndef GOODTIMES
 #ifndef SPEAR
@@ -364,10 +373,18 @@ US_ControlPanel (ScanCode scancode)
     DC_StatusClearLCD();
 #endif
 
+#ifdef XBUDDY
+    xb_menu_depth++;
+#endif
     if (ingame)
     {
         if (CP_CheckQuick (scancode))
+        {
+#ifdef XBUDDY
+            xb_menu_depth--;
+#endif
             return;
+        }
         lastgamemusicoffset = StartCPMusic (MENUSONG);
     }
     else
@@ -409,6 +426,9 @@ US_ControlPanel (ScanCode scancode)
 
         finishup:
             CleanupControlPanel ();
+#ifdef XBUDDY
+            xb_menu_depth--;
+#endif
             return;
     }
 
@@ -511,6 +531,9 @@ US_ControlPanel (ScanCode scancode)
     //
     if (startgame || loadedgame)
         EnableEndGameMenuItem();
+#ifdef XBUDDY
+    xb_menu_depth--;
+#endif
 }
 
 void EnableEndGameMenuItem()
@@ -1200,6 +1223,9 @@ DrawSoundMenu (void)
     {
         SndMenu[2].active = SndMenu[10].active = SndMenu[11].active = 0;
     }
+#ifdef XBUDDY
+    SndMenu[2].active = 0;                  // effects: the PC speaker versions only
+#endif
 
     if (!SoundBlasterPresent)
         SndMenu[7].active = 0;
@@ -1320,6 +1346,9 @@ DrawLSAction (int which)
 int
 CP_LoadGame (int quick)
 {
+#ifdef XBUDDY
+    return 0;                               // no saved games (the item is off)
+#endif
     FILE *file;
     int which, exit = 0;
     char name[13];
@@ -1501,6 +1530,9 @@ PrintLSEntry (int w, int color)
 int
 CP_SaveGame (int quick)
 {
+#ifdef XBUDDY
+    return 0;                               // no saved games (the item is off)
+#endif
     int which, exit = 0;
     FILE *file;
     char name[13];
@@ -1642,6 +1674,10 @@ CP_SaveGame (int quick)
 int
 CP_Control (int blank)
 {
+#ifdef XBUDDY
+    XB_ControlsScreen ();
+    return 0;
+#endif
     int which;
 
     DrawCtlScreen ();
@@ -2699,7 +2735,7 @@ CP_ChangeView (int blank)
 void
 DrawChangeView (int view)
 {
-    int rescaledHeight = screenHeight / scaleFactor;
+    int rescaledHeight = 200;   // XBUDDY: 320x200 coordinates
     if(view != 21) VWB_Bar (0, rescaledHeight - 40, 320, 40, bordercol);
 
 #ifdef JAPAN
@@ -2709,7 +2745,7 @@ DrawChangeView (int view)
 #else
     ShowViewSize (view);
 
-    PrintY = (screenHeight / scaleFactor) - 39;
+    PrintY = 200 - 39;          // XBUDDY: 320x200 coordinates
     WindowX = 0;
     WindowY = 320;                                  // TODO: Check this!
     SETFONTCOLOR (HIGHLIGHT, BKGDCOLOR);
@@ -2924,6 +2960,9 @@ SetupControlPanel (void)
 ////////////////////////////////////////////////////////////////////
 void SetupSaveGames()
 {
+#ifdef XBUDDY
+    return;                                 // no saved games
+#endif
     int i;
     char name[13];
     char savepath[300];
@@ -3086,6 +3125,15 @@ HandleMenu (CP_iteminfo * item_i, CP_itemtype * items, void (*routine) (int w))
         // GET INPUT
         //
         ReadAnyControl (&ci);
+#ifdef XBUDDY
+        item_i->curpos = which;                 // live, for the PC test
+        if (xb_quit_prompt)
+        {
+            xb_quit_prompt = false;             // the knob was held 10 s
+            if (items == MainMenu)
+                return quit;                    // US_ControlPanel asks (CP_Quit)
+        }
+#endif
         switch (ci.dir)
         {
                 ////////////////////////////////////////////////
@@ -3463,6 +3511,9 @@ Confirm (const char *string)
     int xit = 0, x, y, tick = 0, lastBlinkTime;
     int whichsnd[2] = { ESCPRESSEDSND, SHOOTSND };
     ControlInfo ci;
+#ifdef XBUDDY
+    xb_menu_depth++;
+#endif
 
     Message (string);
     IN_ClearKeysDown ();
@@ -3523,6 +3574,9 @@ Confirm (const char *string)
     WaitKeyUp ();
 
     SD_PlaySound (whichsnd[xit]);
+#ifdef XBUDDY
+    xb_menu_depth--;
+#endif
 
     return xit;
 }
@@ -3636,7 +3690,6 @@ StartCPMusic (int song)
 
     lastmusic = song;
     lastoffs = SD_MusicOff ();
-    UNCACHEAUDIOCHUNK (STARTMUSIC + lastmusic);
 
     SD_StartMusic(STARTMUSIC + song);
     return lastoffs;
@@ -3645,7 +3698,6 @@ StartCPMusic (int song)
 void
 FreeMusic (void)
 {
-    UNCACHEAUDIOCHUNK (STARTMUSIC + lastmusic);
 }
 
 
@@ -3739,6 +3791,14 @@ ShootSnd (void)
 void
 CheckForEpisodes (void)
 {
+#ifdef XBUDDY // the data is in the firmware: the shareware episode, or all six
+#ifdef UPLOAD
+    EpisodeSelect[0] = 1;
+#else
+    for (int i = 0; i < 6; i++)
+        EpisodeSelect[i] = 1;
+#endif
+#else
     struct stat statbuf;
 
     // On Linux like systems, the configdir defaults to $HOME/.wolf4sdl
@@ -3897,4 +3957,65 @@ CheckForEpisodes (void)
     strncat (configname,extension,sizeof(configname) - strlen(configname) - 1);
     strncat (SaveName,extension,sizeof(SaveName) - strlen(SaveName) - 1);
     strncat (demoname,extension,sizeof(demoname) - strlen(demoname) - 1);
+#endif // XBUDDY
 }
+
+#ifdef XBUDDY
+////////////////////////////////////////////////////////////////////
+//
+// prusa_wolf3d: THE CONTROLS PAGE (Main menu > Controls)
+//
+////////////////////////////////////////////////////////////////////
+void
+XB_ControlsScreen (void)
+{
+    static const char *const touch_lines[] = {
+        "Turn            turn the knob",
+        "Fire            click: one click, one shot",
+        "Open a door     click facing it, close by",
+        "Secret wall     click facing it, close by",
+        "Walk forward    hold the top of the left half",
+        "Walk back       hold the bottom of the left half",
+        "Next weapon     tap the right half",
+        "Menu            hold the knob 1 s",
+        "In menus        turn, click = select, hold = back",
+        "Quit            Quit, or hold the knob 10 s",
+    };
+    static const char *const knob_lines[] = {
+        "Turn            turn the knob",
+        "Fire            click: one click, one shot",
+        "Open a door     click facing it, close by",
+        "Secret wall     click facing it, close by",
+        "Walk            double click: walk / stop",
+        "Menu            hold the knob 1 s",
+        "In menus        turn, click = select, hold = back",
+        "Quit            Quit, or hold the knob 10 s",
+    };
+    extern bool xb_has_touch (void);
+    const char *const *lines = xb_has_touch () ? touch_lines : knob_lines;
+    const int count = xb_has_touch () ? (int) lengthof (touch_lines) : (int) lengthof (knob_lines);
+
+    ClearMScreen ();
+    VWB_DrawPic (112, 184, C_MOUSELBACKPIC);
+    DrawStripes (10);
+    VWB_DrawPic (80, 0, C_CONTROLPIC);
+    DrawWindow (8, 40, 304, 140, BKGDCOLOR);
+    fontnumber = 0;
+    SETFONTCOLOR (READHCOLOR, BKGDCOLOR);
+    PrintY = 46;
+    for (int i = 0; i < count; i++)
+    {
+        PrintX = 16;
+        US_Print (lines[i]);
+        US_Print ("\n");
+        PrintY += 3;
+    }
+    SETFONTCOLOR (TEXTCOLOR, BKGDCOLOR);
+    PrintX = 16;
+    US_Print ("prusa_wolf3d " XB_VERSION);
+    VW_UpdateScreen ();
+    MenuFadeIn ();
+    IN_Ack ();
+    MenuFadeOut ();
+}
+#endif

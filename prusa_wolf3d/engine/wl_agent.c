@@ -265,8 +265,12 @@ void ControlMovement (objtype *ob)
 
 void StatusDrawPic (unsigned x, unsigned y, unsigned picnum)
 {
+#ifdef XBUDDY
+    VWB_DrawPic (x * 8, 200-(STATUSLINES-y), picnum);
+#else
     VWB_DrawPicScaledCoord (((screenWidth-scaleFactor*320)/16 + scaleFactor*x) * 8,
         screenHeight-scaleFactor*(STATUSLINES-y),picnum);
+#endif
 }
 
 void StatusDrawFace(unsigned picnum)
@@ -1061,9 +1065,17 @@ void Thrust (int angle, int32_t speed)
 ===============
 */
 
+#ifdef XBUDDY
+unsigned xb_attacks;                // attacks started: a click is held until one starts
+uint32_t xb_last_shot_ms;
+#endif
+
 void Cmd_Fire (void)
 {
     buttonheld[bt_attack] = true;
+#ifdef XBUDDY
+    xb_attacks++;
+#endif
 
     gamestate.weaponframe = 0;
 
@@ -1085,6 +1097,54 @@ void Cmd_Fire (void)
 =
 ===============
 */
+
+#ifdef XBUDDY
+/*
+===============
+=
+= XB_ClickUses
+=
+= prusa_wolf3d: the "smart click". A click uses (opens a door, presses the
+= elevator switch, pushes a secret wall, or knocks on a plain wall) when the
+= tile Cmd_Use would act on is solid, unless an enemy is in the line of fire,
+= the same target test as GunAttack. Otherwise it fires.
+=
+===============
+*/
+
+boolean XB_ClickUses (void)
+{
+    int checkx, checky, tile;
+    objtype *check;
+
+    if (player->angle < ANGLES/8 || player->angle > 7*ANGLES/8)
+        checkx = player->tilex + 1, checky = player->tiley;
+    else if (player->angle < 3*ANGLES/8)
+        checkx = player->tilex, checky = player->tiley - 1;
+    else if (player->angle < 5*ANGLES/8)
+        checkx = player->tilex - 1, checky = player->tiley;
+    else
+        checkx = player->tilex, checky = player->tiley + 1;
+
+    if (checkx < 0 || checky < 0 || checkx >= MAPSIZE || checky >= MAPSIZE)
+        return false;
+
+    for (check = player->next; check; check = check->next)
+        if ((check->flags & FL_SHOOTABLE) && (check->flags & FL_VISABLE)
+            && abs(check->viewx - centerx) < shootdelta)
+            return false;                       // something to shoot at
+
+    tile = tilemap[checkx][checky];
+    if (MAPSPOT(checkx,checky,1) == PUSHABLETILE)
+        return true;                            // a secret wall
+    if (tile & BIT_DOOR)
+    {
+        const doorobj_t *door = &doorobjlist[tile & ~BIT_DOOR];
+        return door->action == dr_closed || door->action == dr_closing;
+    }
+    return tile != 0;                           // the elevator switch or a wall
+}
+#endif
 
 void Cmd_Use (void)
 {
@@ -1247,6 +1307,10 @@ void    GunAttack (objtype *ob)
     int      damage;
     int      dx,dy,dist;
     int32_t  viewdist;
+
+#ifdef XBUDDY
+    xb_last_shot_ms = SDL_GetTicks();       // the middle status LED flashes yellow
+#endif
 
     switch (gamestate.weapon)
     {

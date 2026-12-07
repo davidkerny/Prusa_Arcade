@@ -1,7 +1,9 @@
 // WL_GAME.C
 
 #include "wl_def.h"
+#ifndef XBUDDY
 #include <SDL_mixer.h>
+#endif
 
 /*
 =============================================================================
@@ -162,6 +164,15 @@ SetSoundLoc(fixed gx,fixed gy)
 =
 ==========================
 */
+#ifdef XBUDDY
+// The speaker is mono: no positions.
+void PlaySoundLocGlobal(int s,fixed gx,fixed gy)
+{
+    SD_PlaySound(s);
+}
+
+void UpdateSoundLoc(void) {}
+#else
 void PlaySoundLocGlobal(int s,fixed gx,fixed gy)
 {
     SetSoundLoc(gx, gy);
@@ -196,6 +207,7 @@ void UpdateSoundLoc(void)
         }
     }
 }
+#endif // XBUDDY
 
 /*
 **      JAB End
@@ -806,12 +818,17 @@ void DrawPlayBorderSides(void)
     if(viewsize == 21) return;
 
 	const int sw = screenWidth;
-	const int sh = screenHeight;
 	const int vw = viewwidth;
 	const int vh = viewheight;
+#ifdef XBUDDY
+	const int px = 1;
+	const int h  = XB_STATUSTOP;
+#else
+	const int sh = screenHeight;
 	const int px = scaleFactor; // size of one "pixel"
 
 	const int h  = sh - px * STATUSLINES;
+#endif
 	const int xl = sw / 2 - vw / 2;
 	const int yl = (h - vh) / 2;
 
@@ -854,6 +871,17 @@ void DrawPlayBorderSides(void)
 
 void DrawStatusBorder (byte color)
 {
+#ifdef XBUDDY // the same in 320x200 coordinates (port/vl.c scales them)
+    VWB_Bar (0,0,320,200-(STATUSLINES-3),color);
+    VWB_Bar (0,200-(STATUSLINES-3),8,STATUSLINES-4,color);
+    VWB_Bar (0,198,320,2,color);
+    VWB_Bar (312,200-(STATUSLINES-3),8,STATUSLINES-4,color);
+    VWB_Bar (9,197,97,1,color-1);
+    VWB_Bar (106,197,161,1,color-2);
+    VWB_Bar (267,197,44,1,color-3);
+    VWB_Bar (311,200-(STATUSLINES-4),1,20,color-2);
+    VWB_Bar (311,200-(STATUSLINES/2-4),1,14,color-3);
+#else
     int statusborderw = (screenWidth-scaleFactor*320)/2;
 
     VWB_BarScaledCoord (0,0,screenWidth,screenHeight-scaleFactor*(STATUSLINES-3),color);
@@ -873,6 +901,7 @@ void DrawStatusBorder (byte color)
         scaleFactor*1, scaleFactor*20, color-2);
     VWB_BarScaledCoord (screenWidth-statusborderw-scaleFactor*9, screenHeight-scaleFactor*(STATUSLINES/2-4),
         scaleFactor*1, scaleFactor*14, color-3);
+#endif // XBUDDY
 }
 
 
@@ -886,7 +915,20 @@ void DrawStatusBorder (byte color)
 
 void DrawPlayBorder (void)
 {
+#ifdef XBUDDY
+	const int px = 1;
+	const int statustop = XB_STATUSTOP;
+
+    if (bordercol != VIEWCOLOR)
+        DrawStatusBorder(bordercol);
+    else
+    {
+        VWB_Bar (0, 200-STATUSLINES, 8, STATUSLINES, bordercol);
+        VWB_Bar (312, 200-STATUSLINES, 8, STATUSLINES, bordercol);
+    }
+#else
 	const int px = scaleFactor; // size of one "pixel"
+	const int statustop = screenHeight-px*STATUSLINES;
 
     if (bordercol != VIEWCOLOR)
         DrawStatusBorder(bordercol);
@@ -898,13 +940,14 @@ void DrawPlayBorder (void)
         VWB_BarScaledCoord (screenWidth-statusborderw-px*8, screenHeight-px*STATUSLINES,
             statusborderw+px*8, px*STATUSLINES, bordercol);
     }
+#endif
 
     if(viewheight == screenHeight) return;
 
-    VWB_BarScaledCoord (0,0,screenWidth,screenHeight-px*STATUSLINES,bordercol);
+    VWB_BarScaledCoord (0,0,screenWidth,statustop,bordercol);
 
     const int xl = screenWidth/2-viewwidth/2;
-    const int yl = (screenHeight-px*STATUSLINES-viewheight)/2;
+    const int yl = (statustop-viewheight)/2;
     VWB_BarScaledCoord (xl,yl,viewwidth,viewheight,0);
 
     if(xl != 0)
@@ -934,7 +977,11 @@ void DrawPlayBorder (void)
 
 void DrawPlayScreen (void)
 {
+#ifdef XBUDDY
+    VWB_DrawPic (0,200-STATUSLINES,STATUSBARPIC);
+#else
     VWB_DrawPicScaledCoord ((screenWidth-scaleFactor*320)/2,screenHeight-scaleFactor*STATUSLINES,STATUSBARPIC);
+#endif
     DrawPlayBorder ();
 
     DrawFace ();
@@ -949,6 +996,9 @@ void DrawPlayScreen (void)
 
 void ShowActStatus()
 {
+#ifdef XBUDDY
+    VWB_DrawPic (0,200-STATUSLINES,STATUSBARPIC);
+#else
     // Draw status bar without borders
     byte *source = grsegs[STATUSBARPIC];
     int	picnum = STATUSBARPIC - STARTPICS;
@@ -957,6 +1007,7 @@ void ShowActStatus()
     int destx = (screenWidth-scaleFactor*320)/2 + 9 * scaleFactor;
     int desty = screenHeight - (height - 4) * scaleFactor;
     VL_MemToScreenScaledCoord2(source, width, 9, 4, destx, desty, width - 18, height - 7);
+#endif
 
     ingame = false;
     DrawFace ();
@@ -1033,7 +1084,9 @@ void FinishDemoRecord (void)
         if (level>=0 && level<=9)
         {
             demoname[4] = (char)('0'+level);
+#ifndef XBUDDY // nothing is saved
             CA_WriteFile (demoname,demobuffer,length);
+#endif
         }
     }
 

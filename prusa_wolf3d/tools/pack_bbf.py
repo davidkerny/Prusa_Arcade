@@ -1,5 +1,5 @@
 #!/usr/bin/env python3
-"""Pack the Doom image into unsigned .bbf files for the Prusa bootloader.
+"""Pack the Wolfenstein 3D image into unsigned .bbf files for the Prusa bootloader.
 
 Format as in Prusa-Firmware-Buddy utils/pack_fw.py (BBF version 2):
   [64 B signature = zeros][32 B SHA-256 of header+image][480 B header][image]
@@ -10,9 +10,9 @@ Unsigned firmware is only accepted after the "appendix" on the xBuddy / XLBuddy 
 broken off. The version (from the file VERSION) stays below 1.0 on purpose, so every
 official firmware counts as newer: going back is then an ordinary upgrade in the bootloader.
 
-  python3 tools/pack_bbf.py doom-xbuddy-wad.bin outdir 0.5.0 mk4 mk3.5 coreone coreonel
-  python3 tools/pack_bbf.py doom-xl-wad.bin outdir 0.5.0 xl
-      -> outdir/prusa_doomed-<printer>-0.5.0.bbf
+  python3 tools/pack_bbf.py build/wolf-xbuddy-data.bin outdir 0.1.0 mk4 mk3.5 coreone coreonel
+  python3 tools/pack_bbf.py build/wolf-xl-data.bin outdir 0.1.0 xl
+      -> outdir/prusa_wolf3d-<printer>-0.1.0.bbf
 """
 import hashlib
 import sys
@@ -30,7 +30,7 @@ PRINTERS = {
 }
 
 BUILD = 1
-PRERELEASE = b"doom"
+PRERELEASE = b"wolf"
 
 
 def parse_version(text):
@@ -64,7 +64,7 @@ def main():
     out.mkdir(parents=True, exist_ok=True)
     for name in names:
         t, v, s = PRINTERS[name]
-        p = out / f"prusa_doomed-{name}-{vtext}.bbf"
+        p = out / f"prusa_wolf3d-{name}-{vtext}.bbf"
         p.write_bytes(pack(image, t, v, s, version))
         print(f"{p}  (firmware {vtext}; printer type {t}, version {v}, subversion {s})")
 

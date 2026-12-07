@@ -48,7 +48,9 @@
 //#define VIEWMAP             // Enables the overhead map
 //#define REVEALMAP           // Enables showing only the areas of the overhead map that have been seen
 
+#ifndef XBUDDY                // prusa_wolf3d: no keyboard, no debug keys
 #define DEBUGKEYS             // Comment this out to compile without the Tab debug keys
+#endif
 #define ARTSEXTERN
 #define DEMOSEXTERN
 #define PLAYDEMOLIKEORIGINAL  // When playing or recording demos, several bug fixes do not take

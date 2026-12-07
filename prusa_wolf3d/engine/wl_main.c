@@ -8,7 +8,11 @@
 
 #include "wl_def.h"
 #include "wl_atmos.h"
+#ifdef XBUDDY
+#include "xb_port.h"
+#else
 #include <SDL_syswm.h>
+#endif
 
 
 /*
@@ -23,7 +27,9 @@
 =============================================================================
 */
 
+#ifndef XBUDDY // the sign-on picture (signon.c) is not part of the port
 extern byte signon[];
+#endif
 
 /*
 =============================================================================
@@ -124,6 +130,10 @@ void ReadConfig(void)
 
     char configpath[300];
 
+#ifdef XBUDDY // no settings are saved: start with the defaults every time
+    file = NULL;
+    goto noconfig;
+#endif
 #ifdef _arch_dreamcast
     DC_LoadFromVMU(configname);
 #endif
@@ -231,7 +241,11 @@ noconfig:
         if (IN_JoyPresent())
             joystickenabled = true;
 
+#ifdef XBUDDY
+        viewsize = 20;                          // the whole width, with the status bar
+#else
         viewsize = 19;                          // start with a good size
+#endif
         mouseadjustment=5;
     }
 
@@ -250,6 +264,9 @@ noconfig:
 
 void WriteConfig(void)
 {
+#ifdef XBUDDY
+    return;                                     // nothing is saved
+#endif
     char configpath[300];
     FILE *file;
 
@@ -364,6 +381,10 @@ int32_t DoChecksum (void *source, unsigned size, int32_t checksum)
 extern statetype s_grdstand;
 extern statetype s_player;
 
+#ifdef XBUDDY // no saved games
+boolean SaveTheGame (FILE *file, int x, int y) { return false; }
+boolean LoadTheGame (FILE *file, int x, int y) { return false; }
+#else
 boolean SaveTheGame (FILE *file, int x, int y)
 {
     int       i,j;
@@ -674,6 +695,8 @@ boolean LoadTheGame (FILE *file, int x, int y)
 ==========================
 */
 
+#endif // XBUDDY: no saved games
+
 void ShutdownId (void)
 {
     US_Shutdown ();         // This line is completely useless...
@@ -835,8 +858,11 @@ void SetupWalls (void)
 void SignonScreen (void)                        // VGA version
 {
     VL_SetVGAPlaneMode ();
-
+#ifdef XBUDDY
+    VL_ClearScreen (0);                         // the sign-on picture is not in the port
+#else
     VL_MemToScreen (signon,320,200,0,0);
+#endif
 }
 
 
@@ -850,6 +876,9 @@ void SignonScreen (void)                        // VGA version
 
 void FinishSignon (void)
 {
+#ifdef XBUDDY
+    return;                                     // no sign-on screen to wait on
+#endif
 #ifndef SPEAR
     VW_Bar (0,189,300,11,VL_GetPixel(0,0));
     WindowX = 0;
@@ -1197,6 +1226,7 @@ static void InitGame()
     boolean didjukebox=false;
 #endif
 
+#ifndef XBUDDY
     // initialize SDL
     if(SDL_Init(SDL_INIT_VIDEO | SDL_INIT_AUDIO | SDL_INIT_JOYSTICK) < 0)
     {
@@ -1215,6 +1245,7 @@ static void InitGame()
         exit(1);
     }
 
+#endif // XBUDDY
 #if defined(GP2X_940)
     GP2X_MemoryInit();
 #endif
@@ -1223,11 +1254,19 @@ static void InitGame()
 
 	VW_UpdateScreen();
 
+#ifdef XBUDDY
+    CA_Startup ();                              // the data first: the rest reads it
+    VH_Startup ();
+    IN_Startup ();
+    PM_Startup ();
+    SD_Startup ();
+#else
     VH_Startup ();
     IN_Startup ();
     PM_Startup ();
     SD_Startup ();
     CA_Startup ();
+#endif
     US_Startup ();
 
     // TODO: Will any memory checking be needed someday??
@@ -1326,7 +1365,11 @@ boolean SetViewSize (unsigned width, unsigned height)
     else
     {
         viewscreenx = (screenWidth-viewwidth) / 2;
+#ifdef XBUDDY
+        viewscreeny = (XB_STATUSTOP-viewheight)/2;
+#else
         viewscreeny = (screenHeight-scaleFactor*STATUSLINES-viewheight)/2;
+#endif
         screenofs = viewscreeny*screenWidth+viewscreenx;
     }
 
@@ -1355,7 +1398,11 @@ void ShowViewSize (int width)
     else if(width == 20)
     {
         viewwidth = screenWidth;
+#ifdef XBUDDY
+        viewheight = XB_STATUSTOP;
+#else
         viewheight = screenHeight - scaleFactor*STATUSLINES;
+#endif
         DrawPlayBorder ();
     }
     else
@@ -1376,7 +1423,11 @@ void NewViewSize (int width)
     if(viewsize == 21)
         SetViewSize(screenWidth, screenHeight);
     else if(viewsize == 20)
+#ifdef XBUDDY
+        SetViewSize(screenWidth, XB_STATUSTOP);
+#else
         SetViewSize(screenWidth, screenHeight - scaleFactor * STATUSLINES);
+#endif
     else
         SetViewSize(width*16*screenWidth/320, (unsigned) (width*16*HEIGHTRATIO*screenHeight/200));
 }
@@ -1410,6 +1461,12 @@ void Quit (const char *errorStr, ...)
 
     ret = *error != '\0';
 
+#ifdef XBUDDY
+    if (ret)
+        xb_fatal (error);   // the red error screen, click = bootloader
+    SD_MusicOff ();
+    xb_quit ();             // QUIT: restart into the bootloader (flash firmware from USB)
+#endif
     if (!ret)
         WriteConfig ();
 
@@ -1585,6 +1642,7 @@ static void DemoLoop()
 
 #define IFARG(str) if(!strcmp(arg, (str)))
 
+#ifndef XBUDDY // no command line on the printer
 void CheckParameters(int argc, char *argv[])
 {
     const char *header =
@@ -1771,6 +1829,7 @@ void CheckParameters(int argc, char *argv[])
         exit(1);
     }
 }
+#endif // XBUDDY
 
 /*
 ==========================
@@ -1780,9 +1839,15 @@ void CheckParameters(int argc, char *argv[])
 ==========================
 */
 
+#ifdef XBUDDY
+int wolf_main (int argc, char *argv[])      // the board's main() (port/board_glue.c) calls this
+#else
 int main (int argc, char *argv[])
+#endif
 {
-#if defined(_arch_dreamcast)
+#if defined(XBUDDY)
+    (void)argc; (void)argv;                 // no command line
+#elif defined(_arch_dreamcast)
     DC_Init();
 #else
     CheckParameters(argc, argv);

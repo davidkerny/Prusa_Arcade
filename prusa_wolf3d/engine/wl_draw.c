@@ -312,7 +312,11 @@ void ScalePost (void)
     byte *curshades = shadetable[GetShade(wallheight[postx])];
 #endif
 
+#ifdef XBUDDY
+    ywcount = yd = (wallheight[postx] >> 3) * XB_ASPECT_NUM / XB_ASPECT_DEN; // taller pixels
+#else
     ywcount = yd = wallheight[postx] >> 3;
+#endif
     if(yd <= 0) yd = 100;
 
     yoffs = (centery - ywcount) * bufferPitch;
@@ -1460,6 +1464,11 @@ void Setup3DView (void)
 ========================
 */
 
+#ifdef XBUDDY
+int xb_frames;
+extern boolean xb_frame_in_level;
+#endif
+
 void ThreeDRefresh (void)
 {
 //
@@ -1556,8 +1565,15 @@ void ThreeDRefresh (void)
             US_Print(" fps");
         }
 #endif
+#ifdef XBUDDY
+        VL_MarkDirty (viewscreenx, viewscreeny, viewwidth, viewheight);
+        xb_frame_in_level = true;               // port/vl.c: the LEDs follow the game
+#endif
         VW_UpdateScreen ();
     }
+#ifdef XBUDDY
+    xb_frames++;
+#endif
 
 #ifndef REMDEBUG
     if (fpscounter)

@@ -113,6 +113,18 @@
 #define	STR_SEEAGAIN	"Let's see that again!"
 
 #ifdef SPEAR
+#ifdef XBUDDY
+// prusa_wolf3d: quitting restarts into the printer's bootloader
+#define ENDSTR1 "Heroes don't quit, but\nclick if you aren't one.\n(back to the bootloader)"
+#define ENDSTR2 "Click to quit to the\nbootloader, hold to enjoy\nmore violent diversion."
+#define ENDSTR3 "Clicking means you must\nreturn to the humdrum\nworld of 3D printing."
+#define ENDSTR4 "Hey, quit or play,\nclick or hold:\nit's your choice."
+#define ENDSTR5 "Sure you don't want to\nwaste a few more\nproductive hours?\n(click quits)"
+#define ENDSTR6 "I think you had better\nplay some more. Please\nhold the knob...please?"
+#define ENDSTR7 "If you are tough, hold.\nIf not, click daintily.\n(click quits)"
+#define ENDSTR8 "I'm thinkin' that\nyou might wanna hold\nto play more. You do it."
+#define ENDSTR9 "Sure. Fine. Quit.\nSee if we care.\nGet it over with.\nClick."
+#else
 #define ENDSTR1 "Heroes don't quit, but\ngo ahead and press " YESBUTTONNAME "\nif you aren't one."
 #define ENDSTR2 "Press " YESBUTTONNAME " to quit,\nor press " NOBUTTONNAME " to enjoy\nmore violent diversion."
 #define ENDSTR3 "Depressing the " YESBUTTONNAME " key means\nyou must return to the\nhumdrum workday world."
@@ -122,6 +134,7 @@
 #define ENDSTR7 "If you are tough, press " NOBUTTONNAME ".\nIf not, press " YESBUTTONNAME " daintily."
 #define ENDSTR8 "I'm thinkin' that\nyou might wanna press " NOBUTTONNAME "\nto play more. You do it."
 #define ENDSTR9 "Sure. Fine. Quit.\nSee if we care.\nGet it over with.\nPress " YESBUTTONNAME "."
+#endif // XBUDDY
 #else
 #define ENDSTR1 "Dost thou wish to\nleave with such hasty\nabandon?"
 #define ENDSTR2 "Chickening out...\nalready?"

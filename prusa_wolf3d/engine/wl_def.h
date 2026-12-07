@@ -38,12 +38,18 @@
 #define NOBUTTONNAME  "B"
 #define DEFAULT_AUDIO_BUFFER_SIZE    128
 #else
-#ifdef SPANISH
+#if defined(XBUDDY)
+#define YESBUTTONNAME "Click"   // XBUDDY: the knob
+#elif defined(SPANISH)
 #define YESBUTTONNAME "S"
 #else
 #define YESBUTTONNAME "Y"
 #endif
+#ifdef XBUDDY
+#define NOBUTTONNAME  "Hold"    // XBUDDY: the knob held 1 s
+#else
 #define NOBUTTONNAME  "N"
+#endif
 #define DEFAULT_AUDIO_BUFFER_SIZE    2048
 #endif
 
@@ -70,7 +76,9 @@
     #include "f_spear.h"
 #endif
 
-#ifndef __cplusplus
+#if defined(XBUDDY)
+#include <stdbool.h> // XBUDDY: the board layer's headers use C's bool too
+#elif !defined(__cplusplus)
 enum
 {
     false,
@@ -97,6 +105,32 @@ typedef struct
 } Rect;
 
 void Quit (const char *errorStr, ...);
+
+#ifdef XBUDDY
+// prusa_wolf3d: the printer's side (port/, tools/host_test)
+// The 64 KB CCM (CPU only, no DMA): the big level tables, as the 150 KB frame buffer
+// takes most of the 192 KB SRAM. On the PC: ordinary memory.
+#ifdef XB_HOST
+#define XB_CCM
+#else
+#define XB_CCM __attribute__((section(".ccm")))
+#endif
+extern boolean  xb_playing;         // port/in.c: inside PlayLoop
+extern int      xb_menu_depth;      // port/in.c: a menu or a "press a key" wait is up
+extern boolean  xb_quit_prompt;     // port/in.c: the knob was held 10 s in a menu
+extern unsigned xb_attacks;         // wl_agent.c: attacks started (Cmd_Fire)
+extern uint32_t xb_last_shot_ms;    // wl_agent.c: a gun fired then (the yellow LED)
+extern int      xb_frames;          // wl_draw.c: 3D frames drawn
+boolean XB_InGame (void);           // port/in.c: playing a level, no menu up
+boolean XB_ClickUses (void);        // wl_agent.c: a click now opens / uses instead of firing
+void    XB_ControlsScreen (void);   // wl_menu.c: the controls page
+// The 3D view's pixels are square, the original's were 1.2 times as tall as wide:
+// walls and sprites are drawn XB_ASPECT_NUM/XB_ASPECT_DEN times taller, as on a CRT.
+#ifndef XB_ASPECT_NUM
+#define XB_ASPECT_NUM 6
+#define XB_ASPECT_DEN 5
+#endif
+#endif
 
 #include "id_pm.h"
 #include "id_sd.h"
@@ -156,7 +190,11 @@ void Quit (const char *errorStr, ...);
 #define MAXSTATS        400         // max number of lamps, bonus, etc
 #define MAXDOORS        64          // max number of sliding doors
 #define MAXWALLTILES    64          // max number of wall tiles
+#ifdef XBUDDY
+#define MAXVISABLE      100         // 1.8 KB of SRAM; the original game had 50
+#else
 #define MAXVISABLE      250         // max number of visible sprites
+#endif
 
 #if WALLSHIFT >= 7
 typedef uint16_t tiletype;
@@ -1029,7 +1067,7 @@ void    ShowActStatus (void);
 void    PlayDemo (int demonumber);
 void    RecordDemo (void);
 
-#define ClearMemory SD_StopDigitized
+#define ClearMemory() ((void)0) // XBUDDY: no digitized sounds
 
 
 // JAB
@@ -1486,20 +1524,22 @@ void GP2X_ButtonUp (int button);
 #define ISPOINTER(x) ((((uintptr_t)(x)) & ~0xffff) != 0)
 
 #ifndef _WIN32
+#ifndef __NEWLIB__ // XBUDDY: newlib has itoa (not ltoa)
     static inline char *itoa (int value, char *string, int radix)
     {
-        int len = strlen(string) + 1;
-
-	    snprintf (string,len,"%d",value);
+        // XBUDDY: was snprintf (string,strlen(string)+1,...) on a buffer not yet filled
+        // in (the status bar numbers came out empty); every caller's buffer holds 12+ chars.
+	    sprintf (string,"%d",value);
 
 	    return string;
     }
+#endif
 
     static inline char *ltoa (long value, char *string, int radix)
     {
-        int len = strlen(string) + 1;
-
-	    snprintf (string,len,"%ld",value);
+        // XBUDDY: was snprintf (string,strlen(string)+1,...) on a buffer not yet filled
+        // in (the status bar numbers came out empty); every caller's buffer holds 12+ chars.
+	    sprintf (string,"%ld",value);
 
 	    return string;
     }

@@ -81,18 +81,18 @@ SECTIONS
     } > CCM
     ASSERT(_eccm + _min_stack <= _estack, "CCM overflow: less than 12 KB left for the stack")
 
-    /* IWAD header, last thing in the image. tools/attach_wad.py finds it by its
-       magic, fills in version and length and appends the processed WAD after it. */
+    /* Game data header, last thing in the image. tools/attach_data.py finds it by its
+       magic, fills in version and length and appends the data pack after it. */
     __flash_used = LOADADDR(.data) + SIZEOF(.data);
-    .iwad ALIGN(__flash_used, 32) :
+    .gamedata ALIGN(__flash_used, 32) :
     {
-        doom_iwad_header = ABSOLUTE(.);
-        LONG(0x44414247) LONG(0x2D4D4F4F) LONG(0x44415749) LONG(0x5244482D) /* "GBADOOM-IWAD-HDR" */
+        wolf_data_header = ABSOLUTE(.);
+        LONG(0x464C4F57) LONG(0x442D4433) LONG(0x2D415441) LONG(0x21524448) /* "WOLF3D-DATA-HDR!" */
         LONG(0) /* version */
         LONG(0) /* length */
         LONG(0)
         LONG(0)
-        doom_iwad = ABSOLUTE(.);
+        wolf_data = ABSOLUTE(.);
     } > FLASH
 
     __flash_end = ORIGIN(FLASH) + LENGTH(FLASH);
