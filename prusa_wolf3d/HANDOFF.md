@@ -28,12 +28,9 @@ coreonel `f65ba7fc…`, xl `d3d05c31…` (full hashes: `sha256sum build/*.bbf`).
    vs. what the model sets. Not investigated.
 3. **WL6 (60 levels)** untested (no files). The tools support it; the build refuses an
    image over 1919 KB. Measure with `tools/wolf_data.py DATA out.pack --report`.
-4. **Licence:** Wolf4SDL offers the id code under GPL v2 (`engine/license-gpl.txt`, the
-   plain v2 text; no "or later" statement found). The board code copied from prusa_doomed is
-   GPL v3 or later there. GPL v3 code can't be combined into a GPL v2-only work, so the
-   owner of prusa_doomed must confirm the board code may be used here under GPL v2 (or a
-   GPL v2-or-later grant for the engine must be found; GPL v2 §9 may allow "any version"
-   when none is specified, not relied on).
+4. **Licence (settled):** the folder is GPL v2, the engine's licence (`engine/license-gpl.txt`).
+   The board code from prusa_doomed (GPL v3+ there) is licensed here under GPL v2 by its
+   author, David Kerny (2026-12-07). Code taken from other GPL v3-only sources can't come in.
 5. SRAM is 98.4 % full: new tables go to CCM (`XB_CCM`).
 6. The boss map's door click is skipped by the host test (the boss is in the line of fire,
    so the click fires, as designed).
@@ -41,10 +38,9 @@ coreonel `f65ba7fc…`, xl `d3d05c31…` (full hashes: `sha256sum build/*.bbf`).
 ## Next steps
 
 1. Flash `prusa_wolf3d-mk4-0.1.0.bbf` (or the matching printer) and report fps.
-2. Resolve the licence question (issue 4).
-3. If fps is low: send only the 3D view each frame (it already does), try 2 rows per DMA,
+2. If fps is low: send only the 3D view each frame (it already does), try 2 rows per DMA,
    profile `WallRefresh` / `ScaleShape` on the board.
-4. WL6 sizes and, if it fits, a test with real WL6 files.
+3. WL6 sizes and, if it fits, a test with real WL6 files.
 
 ## Resume
 

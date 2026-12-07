@@ -116,5 +116,5 @@ left halves of the screen by turns, 20 times each, at most 0.5 s apart.
 
 GPL v2 ([LICENSE](LICENSE)), the licence Wolf4SDL offers for the Wolfenstein 3D code
 (`engine/license-gpl.txt`, or id's original licence `engine/license-id.txt`). The board code
-in `platform/` and `tools/` is prusa_doomed's (GPL v3 or later there); its use here under GPL
-v2 still needs its author's confirmation (HANDOFF.md). CMSIS headers Apache 2.0. No game data.
+in `platform/` and `tools/` comes from prusa_doomed (GPL v3 or later there); its author,
+David Kerny, also licenses it here under GPL v2. CMSIS headers Apache 2.0. No game data.
