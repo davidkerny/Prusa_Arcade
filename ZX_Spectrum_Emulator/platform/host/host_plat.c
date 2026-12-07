@@ -152,3 +152,5 @@ void plat_poll(void) {
         exit(1);
     }
 }
+
+void plat_log_tail(char *out, unsigned lines, unsigned size) { (void)lines; if (size) out[0] = 0; }

@@ -30,7 +30,7 @@ static uint8_t rom_mem[0x8000] __attribute__((aligned(4)));
 // Log (only shown on the error screen)
 // ---------------------------------------------------------------------------
 
-#define LOG_SIZE 1024u
+#define LOG_SIZE 4096u
 static char log_buf[LOG_SIZE];
 static uint32_t log_pos;
 
@@ -116,6 +116,8 @@ void __assert_func(const char *file, int line, const char *func, const char *exp
 // ---------------------------------------------------------------------------
 
 uint32_t plat_ms(void) { return g_ms; }
+
+void plat_log_tail(char *out, unsigned lines, unsigned size) { log_tail(out, lines, size); }
 
 void plat_poll(void) {
     static uint32_t touch_ms, knob_ms;

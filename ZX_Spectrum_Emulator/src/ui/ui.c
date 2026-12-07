@@ -285,6 +285,12 @@ void ui_wait_for_drive(void) {
             char foot[96];
             snprintf(foot, sizeof foot, "%s | drzet knoflik 1 s: konec", plat_usb_info());
             ui_footer(foot);
+            static char log[700]; // USB log (diagnostics), small font under the text
+            plat_log_tail(log, 12, sizeof log);
+            if (log[0]) {
+                lcd_fill(0, 196, W, (uint16_t)(H - FOOT_H - 196), UI_BG);
+                lcd_text(4, 196, log, UI_DIM, UI_BG, 1);
+            }
         }
         ui_event_t e;
         while (input_event(&e))

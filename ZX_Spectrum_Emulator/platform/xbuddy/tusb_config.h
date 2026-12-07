@@ -4,7 +4,7 @@
 
 #define CFG_TUSB_MCU          OPT_MCU_STM32F4
 #define CFG_TUSB_OS           OPT_OS_NONE
-#define CFG_TUSB_DEBUG        0
+#define CFG_TUSB_DEBUG        2 // log shown on the "insert drive" screen (diagnostics)
 
 #define CFG_TUH_ENABLED       1
 #define BOARD_TUH_RHPORT      1 // OTG_HS
