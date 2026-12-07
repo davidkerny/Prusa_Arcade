@@ -54,12 +54,20 @@ static uint8_t msc_addr;   // 0 = none
 static volatile bool msc_ready;
 static volatile bool disk_busy, disk_failed;
 static scsi_inquiry_resp_t inquiry;
+static uint8_t n_dev, n_msc;      // diagnostics for the status line
+static int8_t last_mount = -1;     // FRESULT of the last f_mount, -1 = none yet
+static uint16_t io_errors;
+
+void tuh_mount_cb(uint8_t dev_addr) { (void)dev_addr; n_dev++; }
+void tuh_umount_cb(uint8_t dev_addr) { (void)dev_addr; if (n_dev) n_dev--; }
 
 bool usb_drive_ready(void) { return msc_ready; }
 
 static bool inquiry_done(uint8_t dev_addr, const tuh_msc_complete_data_t *cb) {
-    if (cb->csw->status != 0 || dev_addr != msc_addr)
+    if (cb->csw->status != 0 || dev_addr != msc_addr) {
+        io_errors++;
         return false;
+    }
     mount_pending = true; // usb_task() mounts it
     return true;
 }
@@ -72,7 +80,9 @@ void usb_task(void) {
     if (mount_pending && !in_mount) {
         in_mount = true;
         mount_pending = false;
-        if (f_mount(&fatfs, "", 1) == FR_OK)
+        const FRESULT r = f_mount(&fatfs, "", 1);
+        last_mount = (int8_t)r;
+        if (r == FR_OK)
             msc_ready = true;
         in_mount = false;
     }
@@ -82,6 +92,7 @@ void tuh_msc_mount_cb(uint8_t dev_addr) {
     if (msc_addr)
         return; // already have a drive
     msc_addr = dev_addr;
+    n_msc++;
     tuh_msc_inquiry(dev_addr, 0, &inquiry, inquiry_done, 0);
 }
 
@@ -99,6 +110,8 @@ static bool io_done(uint8_t dev_addr, const tuh_msc_complete_data_t *cb) {
     (void)dev_addr;
     disk_failed = cb->csw == NULL || cb->csw->status != MSC_CSW_STATUS_PASSED;
     disk_busy = false;
+    if (disk_failed)
+        io_errors++;
     return true;
 }
 
@@ -260,12 +273,19 @@ void tuh_hid_report_received_cb(uint8_t addr, uint8_t idx, const uint8_t *r, uin
 }
 
 const char *usb_info(void) {
-    static char s[48];
+    static char s[80];
     s[0] = 0;
     if (msc_ready) strcat(s, "disk ");
     if (n_kbd) strcat(s, "klav. ");
     if (n_mouse) strcat(s, "mys ");
     if (input_pads_present()) strcat(s, "gamepad ");
-    if (!s[0]) strcpy(s, "USB: nic");
+    if (!msc_ready) {
+        // why there is no drive: port connection, devices, flash drives, f_mount result, I/O errors
+        const uint32_t hprt = *(volatile uint32_t *)(USB_OTG_HS_PERIPH_BASE + 0x440);
+        char d[40];
+        snprintf(d, sizeof d, "[USB p%lu d%u m%u f%d e%u]", (unsigned long)(hprt & 1), n_dev, n_msc, last_mount,
+                 io_errors);
+        strcat(s, d);
+    }
     return s;
 }

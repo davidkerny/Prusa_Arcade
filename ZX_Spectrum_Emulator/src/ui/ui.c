@@ -276,10 +276,16 @@ void ui_wait_for_drive(void) {
                "Klavesnici, mys a disk lze pripojit\n"
                "pres USB hub (nejlepe napajeny).",
                UI_FG);
-    ui_footer("Drzet knoflik 1 s: konec (restart do bootloaderu)");
     input_set_ui_mode(true);
+    uint32_t info_ms = 0;
     while (!plat_drive_ready()) {
         plat_poll();
+        if (plat_ms() - info_ms > 500) { // live USB status (diagnostics)
+            info_ms = plat_ms();
+            char foot[96];
+            snprintf(foot, sizeof foot, "%s | drzet knoflik 1 s: konec", plat_usb_info());
+            ui_footer(foot);
+        }
         ui_event_t e;
         while (input_event(&e))
             if (e.type == EV_BACK)
