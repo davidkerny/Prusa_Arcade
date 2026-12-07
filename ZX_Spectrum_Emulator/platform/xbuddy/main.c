@@ -34,9 +34,41 @@ static uint8_t rom_mem[0x8000] __attribute__((aligned(4)));
 static char log_buf[LOG_SIZE];
 static uint32_t log_pos;
 
-void xb_log_write(const char *s, unsigned int len) {
+static void log_put(const char *s, unsigned len) {
     for (unsigned i = 0; i < len; i++)
         log_buf[log_pos++ % LOG_SIZE] = s[i];
+}
+
+// Whole lines; a line equal to the one before is only counted ("  ^ N x"), so a repeating
+// message can't push the interesting ones out.
+void xb_log_write(const char *s, unsigned int len) {
+    static char line[128], prev[128];
+    static unsigned n, repeats;
+    for (unsigned i = 0; i < len; i++) {
+        const char c = s[i];
+        if (c == '\r')
+            continue;
+        if (c != '\n') {
+            if (n < sizeof line - 1)
+                line[n++] = c;
+            continue;
+        }
+        line[n] = 0;
+        if (!strcmp(line, prev)) {
+            repeats++;
+        } else {
+            if (repeats) {
+                char r[24];
+                const int k = snprintf(r, sizeof r, "  ^ %u x\n", repeats + 1);
+                log_put(r, (unsigned)k);
+                repeats = 0;
+            }
+            log_put(line, n);
+            log_put("\n", 1);
+            memcpy(prev, line, n + 1);
+        }
+        n = 0;
+    }
 }
 
 // The last `lines` lines of the log into out.
