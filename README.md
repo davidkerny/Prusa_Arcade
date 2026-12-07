@@ -13,19 +13,18 @@ An unofficial community project, not affiliated with Prusa Research.
 |---|---|---|---|
 | [prusa_doomed](prusa_doomed/) | DOOM: Jo Prusa fights his way to a spool of Prusament that grants immortality. | MK4, MK4S, MK3.9, MK3.5, CORE One, CORE One L, XL | v0.6.2 Tested on MK4, XL, Core |
 
-Ideas for later: a ZX Spectrum emulator with more games to play on it, Wolfenstein 3D or
-a similar game.
+Future plans: ZX Spectrum emulator with more games to play, Wolfenstein 3D
 
 ## Rules for every game
 
 What [prusa_doomed/SAFETY.md](prusa_doomed/SAFETY.md) promises holds for every game here:
 
-- Never write what the official firmware keeps: the settings EEPROM, the external flash,
+- Each game source code is stored in a separate folder within the repository.
+- Never overwrite what the official firmware keeps: the EEPROM contents, the external flash,
   the bootloader, the option bytes. Flashing the official firmware restores everything.
-- First thing at start: heaters off and motors disabled, like the official firmware when
-  it is idle.
-- Version below 1.0, so the bootloader always sees the official firmware as newer.
-- No game data and no firmware files in this repository (no `.wad`, no ROMs, no `.bbf`).
+- First thing at start: heaters off and motors disabled, as the official firmware when idle.
+- Version below 4.0, so the bootloader always sees the official firmware as newer.
+- No licensed game data and no firmware files in this repository (such as `.wad`, no ROMs, no `.bbf`).
   Each game builds them from data you provide.
 
 ## Layout
