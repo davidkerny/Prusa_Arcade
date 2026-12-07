@@ -20,7 +20,8 @@
 // Hardware
 // ---------------------------------------------------------------------------
 
-void OTG_HS_IRQHandler(void) { tusb_int_handler(RHPORT, true); }
+static volatile uint32_t n_irq;
+void OTG_HS_IRQHandler(void) { n_irq++; tusb_int_handler(RHPORT, true); }
 
 uint32_t tusb_time_millis_api(void) { return g_ms; }
 
@@ -41,6 +42,10 @@ void usb_init(void) {
 
     const tusb_rhport_init_t host_init = { .role = TUSB_ROLE_HOST, .speed = TUSB_SPEED_FULL };
     tusb_init(RHPORT, &host_init);
+    // No VBUS sensing pin on the xBuddy: tell the core VBUS is always valid (what ST's HAL
+    // does for a host without sensing). Without it the core may drop the session.
+    USB_OTG_HS->GCCFG |= USB_OTG_GCCFG_NOVBUSSENS;
+    USB_OTG_HS->GCCFG &= ~(USB_OTG_GCCFG_VBUSASEN | USB_OTG_GCCFG_VBUSBSEN);
 }
 
 
@@ -273,7 +278,7 @@ void tuh_hid_report_received_cb(uint8_t addr, uint8_t idx, const uint8_t *r, uin
 }
 
 const char *usb_info(void) {
-    static char s[80];
+    static char s[100];
     s[0] = 0;
     if (msc_ready) strcat(s, "disk ");
     if (n_kbd) strcat(s, "klav. ");
@@ -282,9 +287,9 @@ const char *usb_info(void) {
     if (!msc_ready) {
         // why there is no drive: port connection, devices, flash drives, f_mount result, I/O errors
         const uint32_t hprt = *(volatile uint32_t *)(USB_OTG_HS_PERIPH_BASE + 0x440);
-        char d[40];
-        snprintf(d, sizeof d, "[USB p%lu d%u m%u f%d e%u]", (unsigned long)(hprt & 1), n_dev, n_msc, last_mount,
-                 io_errors);
+        char d[64];
+        snprintf(d, sizeof d, "[USB p%lu d%u m%u f%d e%u i%lu h%05lx]", (unsigned long)(hprt & 1), n_dev, n_msc,
+                 last_mount, io_errors, (unsigned long)n_irq, (unsigned long)(hprt & 0x7FFFF));
         strcat(s, d);
     }
     return s;

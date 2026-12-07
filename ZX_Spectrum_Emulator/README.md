@@ -12,7 +12,7 @@ Full documentation (Czech): **[README.cs.md](README.cs.md)**. Safety rules: [SAF
 | Step | |
 |---|---|
 | 1 | Copy `release/usb-starter/ZX/` (ROMs + a test tape) to a FAT32/exFAT drive; put games anywhere under `ZX/` |
-| 2 | Put `release/zx-mk4-0.1.1.bbf` in the drive's root; flash it from the bootloader (the printer needs the broken-off appendix for unsigned firmware) |
+| 2 | Put `release/zx-mk4-0.1.2.bbf` in the drive's root; flash it from the bootloader (the printer needs the broken-off appendix for unsigned firmware) |
 | 3 | Knob: turn = joystick, click = fire, hold 1.2 s = menu. Touch: left half = direction, right half = fire, top corners = menu / on-screen keyboard |
 | 4 | Back to printing: Menu → Konec reboots into the bootloader; flash the official `.bbf` (printer settings are kept) |
 
