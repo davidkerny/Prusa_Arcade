@@ -10,9 +10,9 @@ An unofficial community project, not affiliated with Prusa Research.
 
 | Folder | Game | Printers | Version, tested on |
 |---|---|---|---|
-| [prusa_doomed](prusa_doomed/) | DOOM: Jo Prusa fights his way to a spool of Prusament that grants immortality. | MK4, MK4S, MK3.9, MK3.5, CORE One, CORE One L, XL | 0.6.2: MK4, CORE One, XL |
-| [prusa_wolf3d](prusa_wolf3d/) | Wolfenstein 3D: episode 1 (10 levels) from the shareware data, 480×256 3D view. | MK4, MK4S, MK3.9, MK3.5, CORE One, CORE One L, XL | 0.1.0 alpha: PC only |
-| [ZX_Spectrum_Emulator](ZX_Spectrum_Emulator/) | ZX Spectrum 48K/128K emulator: games (.tap, .tzx, .z80, .sna) from a USB drive; knob, touch, USB keyboard, mouse and gamepad. | MK4, MK3.5, CORE One, CORE One L | 0.1.0: not on a printer yet |
+| [prusa_doomed](prusa_doomed/) | **DOOM**: Jo Prusa fights his way to a spool of Prusament that grants immortality. | MK4, MK4S, MK3.9, MK3.5, CORE One, CORE One L, XL | 0.6.2: MK4, CORE One, XL |
+| [prusa_wolf3d](prusa_wolf3d/) | **Wolfenstein 3D**: episode 1 (10 levels) from the shareware data, 480×256 3D view. | MK4, MK4S, MK3.9, MK3.5, CORE One, CORE One L, XL | 0.1.0 alpha: PC only |
+| [ZX_Spectrum_Emulator](ZX_Spectrum_Emulator/) | **ZX Spectrum** 48K/128K emulator: games (.tap, .tzx, .z80, .sna) from a USB drive; knob, touch, USB keyboard, mouse and gamepad. | MK4, MK3.5, CORE One, CORE One L | 0.1.0: not on a printer yet |
 
 Ready-made `.bbf` files are on the [Releases](../../releases) page.
 
