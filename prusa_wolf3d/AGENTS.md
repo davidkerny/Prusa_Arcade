@@ -36,7 +36,7 @@ make DATA=../../data/wl1 bbf           # build/prusa_wolf3d-<printer>-<VERSION>.
 
 ## Memory budget (WL1)
 
-Flash 1.09 MB of 1919 KB. SRAM 193.2 of 191.75 KB... i.e. 98.4 % used (150 KB frame
+Flash 1.09 MB of 1919 KB. SRAM 193 232 of 196 352 B (98.4 %) used (150 KB frame
 buffer): new big tables go to CCM with `XB_CCM` (CPU only, no DMA). CCM 49.5 of 64 KB, the
 rest is the stack. Check with the link's `--print-memory-usage`.
 
