@@ -33,9 +33,10 @@ What [prusa_doomed/SAFETY.md](prusa_doomed/SAFETY.md) promises holds for every g
 |---|---|
 | `prusa_doomed/` | DOOM: the engine (from GBADoom), the board layer for xBuddy and XLBuddy (`platform/xbuddy`), WAD tools, PC tests |
 
-The board layer (display, knob, touch, speaker, status LEDs, safe state, `.bbf` packaging)
-does not depend on Doom. When a second game arrives, it moves to a shared folder at the top
-so that every game uses the same tested code.
+To be determined / Future plans: 
+Move the board layer (display, knob, touch, speaker, status LEDs, safe state, `.bbf` packaging)
+in a shared folder so that every game uses the same tested code? How to maintain reverse compatibility?
+Make handoff files with context and skill distills from each project for future development?
 
 ## Licence
 
