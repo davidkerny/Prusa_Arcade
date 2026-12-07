@@ -12,6 +12,7 @@ An unofficial community project, not affiliated with Prusa Research.
 | Folder | Game | Printers | Status |
 |---|---|---|---|
 | [prusa_doomed](prusa_doomed/) | DOOM: Jo Prusa fights his way to a spool of Prusament that grants immortality. | MK4, MK4S, MK3.9, MK3.5, CORE One, CORE One L, XL | v0.6.2 Tested on MK4, XL, Core |
+| [ZX_Spectrum_Emulator](ZX_Spectrum_Emulator/) | ZX Spectrum 48K/128K emulator: games (.tap, .tzx, .z80, .sna) from a USB drive; knob, touch, USB keyboard, mouse and gamepad. | MK4, MK3.5, CORE One, CORE One L | v0.1.0 Untested on hardware |
 
 Future plans: ZX Spectrum emulator with more games to play, Wolfenstein 3D
 
@@ -32,6 +33,7 @@ What [prusa_doomed/SAFETY.md](prusa_doomed/SAFETY.md) promises holds for every g
 | Path | What |
 |---|---|
 | `prusa_doomed/` | DOOM: the engine (from GBADoom), the board layer for xBuddy and XLBuddy (`platform/xbuddy`), WAD tools, PC tests |
+| `ZX_Spectrum_Emulator/` | ZX Spectrum: emulator core (z80emu), USB host (TinyUSB + FatFs), board layer for xBuddy (`platform/xbuddy`), PC tests |
 
 To be determined / Future plans: 
 Move the board layer (display, knob, touch, speaker, status LEDs, safe state, `.bbf` packaging)
