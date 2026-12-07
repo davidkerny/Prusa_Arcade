@@ -24,7 +24,7 @@ are tested on a PC ([CHANGELOG.md](CHANGELOG.md)).
 | MK3.5, MK3.5S | `prusa_doomed-mk3.5-<version>.bbf` |
 | CORE One | `prusa_doomed-coreone-<version>.bbf` |
 | CORE One L | `prusa_doomed-coreonel-<version>.bbf` |
-| XL | `prusa_doomed-xl-<version>.bbf` (not tested on an XL yet) |
+| XL | `prusa_doomed-xl-<version>.bbf` |
 
 All but the XL have the xBuddy board (same MCU in every revision) and get the same program.
 Still, each model needs its own file: the bootloader checks the printer model written in the
