@@ -3,18 +3,17 @@
 > *One man. One spool. One shot at immortality.*
 >
 > Beyond the last door of a demon-infested base waits a spool of Prusament so pure that
-> whoever holds it can never die. Josef "Pepa" Prusa sets out to claim it. Will he succeed?
+> whoever holds it can never die. Jo Prusa sets out to claim it. Will he succeed?
 >
 > **Help Pepa get his spool of Prusament.**
 
 **TL;DR:** DOOM (the shareware maps E1M1 and E1M9) as a standalone firmware for Prusa
 printers. Flash it like a firmware update; flash the official firmware to go back. It never
 touches the printer's settings, calibration or external flash: check it in the code, and
-build it yourself. There is a Prusament easter egg.
+build it yourself. Will you get to reach the Prusament spool easter egg?
 
-A fan homage, not affiliated with Prusa Research, Josef Prusa or id Software. Part of
-[prusa_arcade](../README.md). Status: an earlier build ran on a real printer; newer parts
-are tested on a PC ([CHANGELOG.md](CHANGELOG.md)).
+A fan homage, not affiliated with Prusa Research or id Software. Part of
+[prusa_arcade](../README.md).
 
 ## Printers
 
@@ -37,13 +36,12 @@ Still, each model needs its own file: the bootloader checks the printer model wr
    unsigned firmware. This voids the warranty and can't be undone.
 2. Download the **official `.bbf`** for your printer (help.prusa3d.com): your way back.
 3. Let the hotend cool below 50 °C. Copy `prusa_doomed-<printer>-<version>.bbf` to a USB
-   stick, select it in the printer's file list, confirm. The bootloader asks about an older
-   version (Doom stays below 1.0 on purpose): confirm.
-4. The game starts. The controls are in the game: main menu > READ THIS!
+   stick, reboot the printer, while repeatedly clicking the encoder. On the firmware update
+   screen, confirm the update and select to ignore the failed firmware signature verification.
+5. The game starts. The controls are in the game: main menu > READ THIS!
 
-**Back to the official firmware:** only the official `.bbf` on the USB stick, then main menu
-> QUIT GAME and click (or hold the knob 10 s, then click): the bootloader flashes it like any
-update. Black screen? Power on, wait 30 s, hold the knob 10 s, release, click.
+**Back to the official firmware:** Copy the official firmware `.bbf` onto the USB stick. Restart
+the printer, while clicking the encoder knob. the bootloader flashes the original printer FW.
 
 ## Controls
 
@@ -57,8 +55,8 @@ update. Black screen? Power on, wait 30 s, hold the knob 10 s, release, click.
 | menu | hold the knob 1 s; in menus turn, click = select, hold = back |
 | quit to the bootloader | main menu > QUIT GAME, or hold the knob 10 s |
 
-Sliders (Sound Volume, Gamma): a click is one step up, past the top back to 0 (sound off). Too dark? Options > Gamma (it starts at 2 of 4). Knob turns the wrong way? Build with
-`make CFLAGS_EXTRA=-DENCODER_INVERT=1`.
+Sliders (Sound Volume, Gamma): a click is one step up, past the top back to 0 (sound off). Too dark? Options > Gamma (it starts at 2 of 4). 
+Knob turns the wrong way? Build with `make CFLAGS_EXTRA=-DENCODER_INVERT=1`.
 
 ## Is it safe? Check it yourself
 
@@ -99,7 +97,7 @@ make IWAD=doom1.wad host-test
 make IWAD=doom1.wad audio-preview
 ```
 
-Testing on a printer: a hidden cheat switches god mode on (and off again). Tap the right and
+Testing on a printer: For easier testing, a hidden cheat switches god mode on (and off again). Tap the right and
 left halves of the screen by turns, 20 times each, at most 0.5 s apart.
 
 > A `.bbf` contains modified shareware DOOM data, which may only be redistributed unmodified.
