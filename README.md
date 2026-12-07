@@ -58,5 +58,5 @@ Open questions:
 
 Each folder has its own (see its README):
 - `prusa_doomed`: GNU GPL v3 or later, the engine GPL v2 or later.
-- `prusa_wolf3d`: GNU GPL v2 (the engine's licence); being settled.
+- `prusa_wolf3d`: GNU GPL v2 (the engine's licence).
 - `ZX_Spectrum_Emulator`: GNU GPL v3.
