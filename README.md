@@ -1,4 +1,4 @@
-# prusa_arcade
+# Prusa_Arcade
 
 Games for Prusa 3D printers. Each game is a standalone firmware: you flash it **instead of**
 the official firmware, the same way as a firmware update. Flash the official `.bbf` again
