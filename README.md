@@ -6,6 +6,12 @@ printer is back, original settings and calibrations included.
 
 An unofficial community project, not affiliated with Prusa Research.
 
+<p align="center">
+  <a href="images/doom.jpg"><img src="images/doom.jpg" width="32%" alt="DOOM title screen on a Prusa printer"></a>
+  <a href="images/wolf3d.jpg"><img src="images/wolf3d.jpg" width="32%" alt="Wolfenstein 3D title screen on a Prusa printer"></a>
+  <a href="images/zx_spectrum.jpg"><img src="images/zx_spectrum.jpg" width="32%" alt="ZX Spectrum emulator running Elite on a Prusa MK4 with a USB keyboard"></a>
+</p>
+
 ## Games
 
 | Folder | Game | Printers | Version, tested on |
