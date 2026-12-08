@@ -15,12 +15,13 @@
 
 settings_t settings = {
     .model = MODEL_AUTO, .smooth = true, .instant = true, .volume = 7,
-    .joy = JM_KEMPSTON, .knob = KNOB_LEFT_RIGHT, .mouse = MOUSE_KEMPSTON,
+    .joy = JM_KEMPSTON, .knob = KNOB_LEFT_RIGHT, .mouse = MOUSE_KEMPSTON, .qwertz = true,
 };
 
 void settings_apply(void) {
     input_set_joy_mode((joy_mode_t)settings.joy);
     input_set_knob_mode((knob_mode_t)settings.knob);
+    input_set_qwertz(settings.qwertz);
     input_set_mouse_mode((mouse_mode_t)settings.mouse);
     video_set_smooth(settings.smooth);
     tape_set_instant(settings.instant);
@@ -41,6 +42,7 @@ static void parse(char *text, bool game_only) {
         else if (!strcmp(line, "model")) settings.model = (model_pref_t)(v <= 2 ? v : 0);
         else if (!strcmp(line, "smooth")) settings.smooth = v != 0;
         else if (!strcmp(line, "instant")) settings.instant = v != 0;
+        else if (!strcmp(line, "qwertz")) settings.qwertz = v != 0;
         else if (!strcmp(line, "volume")) settings.volume = (unsigned char)(v <= 10 ? v : 7);
     }
 }
@@ -61,9 +63,9 @@ static void write_file(const char *path, bool game_only) {
     if (game_only)
         n = snprintf(buf, sizeof buf, "joy=%d\nknob=%d\nmouse=%d\n", settings.joy, settings.knob, settings.mouse);
     else
-        n = snprintf(buf, sizeof buf, "joy=%d\nknob=%d\nmouse=%d\nmodel=%d\nsmooth=%d\ninstant=%d\nvolume=%d\n",
+        n = snprintf(buf, sizeof buf, "joy=%d\nknob=%d\nmouse=%d\nmodel=%d\nsmooth=%d\ninstant=%d\nvolume=%d\nqwertz=%d\n",
                      settings.joy, settings.knob, settings.mouse, settings.model, settings.smooth,
-                     settings.instant, settings.volume);
+                     settings.instant, settings.volume, settings.qwertz);
     vfs_mkdir(ZX_DIR);
     const vfs_file_t f = vfs_open(path, true);
     if (f >= 0) {

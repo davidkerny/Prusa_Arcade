@@ -79,7 +79,8 @@ V menu: ťuknutí vybere položku. Pravá třetina řádku mění hodnotu. Pruh 
 | Shift | CAPS SHIFT (US znaky jako `"` `:` `+` se převedou na SYMBOL kombinace) |
 | levý Ctrl / Alt | SYMBOL SHIFT |
 | Backspace | DELETE (CAPS+0) |
-| šipky + pravý Ctrl/Alt | joystick (dle nastavení), pravý Ctrl/Alt = fire |
+| šipky + pravý Ctrl/Alt | joystick (dle nastavení), pravý Ctrl/Alt = fire; při Kempstonu šipky navíc = kurzorové klávesy Spectra (CAPS+5/6/7/8) |
+| rozložení | výchozí QWERTZ (česká klávesnice: Z a Y prohozené jako na štítcích), v menu „USB klávesnice“ lze přepnout na QWERTY |
 | Esc / F1 | menu |
 | F2 / F3 | uložit / nahrát pozici |
 | F4 | klávesnice na displeji |

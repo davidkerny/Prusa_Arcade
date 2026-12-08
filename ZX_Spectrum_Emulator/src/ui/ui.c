@@ -477,7 +477,7 @@ bool ui_browse(char *out, unsigned out_size) {
 // ---------------------------------------------------------------------------
 
 enum {
-    M_RESUME, M_SAVE, M_LOAD, M_JOY, M_KNOB, M_MOUSE, M_OSK, M_VOLUME, M_SMOOTH, M_INSTANT,
+    M_RESUME, M_SAVE, M_LOAD, M_JOY, M_KNOB, M_MOUSE, M_OSK, M_LAYOUT, M_VOLUME, M_SMOOTH, M_INSTANT,
     M_MODEL, M_RESET, M_GAMES, M_HELP, M_QUIT, M_COUNT
 };
 
@@ -498,6 +498,7 @@ static void menu_label(list_t *l, int i, char *text, char *tag, uint32_t *colour
     case M_KNOB: strcpy(text, "Knoflik"); snprintf(tag, 24, "%s", input_knob_name(input_knob_mode())); break;
     case M_MOUSE: strcpy(text, "Mys"); snprintf(tag, 24, "%s", input_mouse_name(input_mouse_mode())); break;
     case M_OSK: strcpy(text, "Klavesnice na displeji"); strcpy(tag, input_osk_visible() ? "zap" : "vyp"); break;
+    case M_LAYOUT: strcpy(text, "USB klavesnice"); strcpy(tag, input_qwertz() ? "QWERTZ (CZ)" : "QWERTY"); break;
     case M_VOLUME: strcpy(text, "Hlasitost"); snprintf(tag, 24, "%d/10", sound_get_volume()); break;
     case M_SMOOTH: strcpy(text, "Obraz"); strcpy(tag, video_smooth() ? "vyhlazeny" : "ostry"); break;
     case M_INSTANT: strcpy(text, "Nahravani z pasky"); strcpy(tag, tape_instant() ? "rychle" : "realne"); break;
@@ -525,6 +526,7 @@ static bool menu_adjust(list_t *l, int i, int dir) {
         global_settings_changed = true;
         break;
     }
+    case M_LAYOUT: settings.qwertz = !settings.qwertz; global_settings_changed = true; break;
     case M_SMOOTH: settings.smooth = !settings.smooth; global_settings_changed = true; break;
     case M_INSTANT: settings.instant = !settings.instant; global_settings_changed = true; break;
     case M_MODEL: settings.model = (model_pref_t)((settings.model + 3 + dir) % 3); global_settings_changed = true; break;

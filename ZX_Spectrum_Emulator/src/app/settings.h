@@ -14,6 +14,7 @@ typedef struct {
     unsigned char joy;     // joy_mode_t
     unsigned char knob;    // knob_mode_t
     unsigned char mouse;   // mouse_mode_t
+    bool qwertz;           // USB keyboard layout: QWERTZ (Czech/German) or QWERTY
 } settings_t;
 
 extern settings_t settings;

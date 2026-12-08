@@ -52,6 +52,8 @@ void input_touch(uint8_t n, const int16_t *x, const int16_t *y); // n points (0 
 void input_set_ui_mode(bool menu);   // menus get events, the game gets nothing
 void input_build_matrix(void);       // once per emulated frame
 void input_set_joy_mode(joy_mode_t m);
+void input_set_qwertz(bool on); // Czech/German keyboard: swap Y and Z
+bool input_qwertz(void);
 joy_mode_t input_joy_mode(void);
 const char *input_joy_name(joy_mode_t m);
 void input_set_knob_mode(knob_mode_t m);

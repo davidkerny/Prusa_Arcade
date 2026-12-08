@@ -62,6 +62,17 @@ static joy_mode_t joy_mode = JM_KEMPSTON;
 static knob_mode_t knob_mode = KNOB_LEFT_RIGHT;
 static mouse_mode_t mouse_mode = MOUSE_KEMPSTON;
 
+static bool qwertz = true;
+void input_set_qwertz(bool on) { qwertz = on; }
+bool input_qwertz(void) { return qwertz; }
+
+// HID usages are key positions (US layout): on QWERTZ the key labelled Z sends Y and back.
+static uint8_t layout_key(uint8_t k) {
+    if (qwertz && k == 0x1C) return 0x1D;
+    if (qwertz && k == 0x1D) return 0x1C;
+    return k;
+}
+
 void input_set_joy_mode(joy_mode_t m) { joy_mode = m < JM_COUNT ? m : JM_KEMPSTON; }
 joy_mode_t input_joy_mode(void) { return joy_mode; }
 const char *input_joy_name(joy_mode_t m) {
@@ -158,8 +169,8 @@ void input_kbd_report(uint8_t mods, const uint8_t keys[6]) {
     kbd_present = true;
     // new presses -> UI events
     for (int i = 0; i < 6; i++) {
-        const uint8_t k = keys[i];
-        if (k < 4 || has_key(kbd_keys, k))
+        const uint8_t k = layout_key(keys[i]);
+        if (k < 4 || has_key(kbd_keys, keys[i]))
             continue;
         if (ui_mode) {
             switch (k) {
@@ -203,7 +214,14 @@ static uint8_t kbd_apply(void) {
     const bool shift = kbd_mods & 0x22;
     bool used_shift_symbol = false;
     for (int i = 0; i < 6; i++) {
-        const uint8_t k = kbd_keys[i];
+        const uint8_t k = layout_key(kbd_keys[i]);
+        // arrows: the joystick, and with a Kempston joystick also the Spectrum's cursor keys
+        // (CAPS SHIFT + 5/6/7/8), so menus and games without Kempston react too
+        if (k >= 0x4F && k <= 0x52 && joy_mode == JM_KEMPSTON) {
+            static const uint8_t cur[4] = { ZXK_8, ZXK_5, ZXK_6, ZXK_7 }; // right, left, down, up
+            zx_key(ZXK_CAPS, true);
+            zx_key(cur[k - 0x4F], true);
+        }
         if (k < 4)
             continue;
         switch (k) {
