@@ -13,14 +13,19 @@
 #include "hidpad.h"
 #include "input.h"
 #include "tusb.h"
+#include "host/hcd.h"
 
 #define RHPORT 1
+#define USB_OTG_HS_HPRT (*(volatile uint32_t *)(USB_OTG_HS_PERIPH_BASE + 0x440))
 
 // ---------------------------------------------------------------------------
 // Hardware
 // ---------------------------------------------------------------------------
 
 static volatile uint32_t n_irq;
+static uint32_t power_on_ms;
+static bool attach_kicked;
+
 void OTG_HS_IRQHandler(void) { n_irq++; tusb_int_handler(RHPORT, true); }
 
 uint32_t tusb_time_millis_api(void) { return g_ms; }
@@ -28,11 +33,9 @@ uint32_t tusb_time_millis_api(void) { return g_ms; }
 void usb_init(void) {
     RCC->AHB1ENR |= RCC_AHB1ENR_GPIOBEN | RCC_AHB1ENR_GPIODEN;
     __DSB();
-    // power-cycle the port like the official firmware does at start: off 200 ms, then on
+    // port power off while the host starts (as Prusa's usbh_conf.cpp / usb_host.cpp)
     pin_set(GPIOD, 8);
     pin_setup(GPIOD, 8, PIN_OUT, 0);
-    board_delay_ms(200);
-    pin_clr(GPIOD, 8);
 
     pin_setup(GPIOB, 14, PIN_AF, 12);
     pin_setup(GPIOB, 15, PIN_AF, 12);
@@ -46,6 +49,12 @@ void usb_init(void) {
     // does for a host without sensing). Without it the core may drop the session.
     USB_OTG_HS->GCCFG |= USB_OTG_GCCFG_NOVBUSSENS;
     USB_OTG_HS->GCCFG &= ~(USB_OTG_GCCFG_VBUSASEN | USB_OTG_GCCFG_VBUSBSEN);
+
+    // Power on only now that the host runs: a drive already plugged in then raises a fresh
+    // "connected" interrupt (powered before, TinyUSB's init cleared it and it never came).
+    board_delay_ms(200);
+    pin_clr(GPIOD, 8);
+    power_on_ms = g_ms;
 }
 
 
@@ -79,6 +88,14 @@ static bool inquiry_done(uint8_t dev_addr, const tuh_msc_complete_data_t *cb) {
 
 void usb_task(void) {
     tuh_task();
+    // Safety net: 1 s after power-on the port says "connected" but was never enabled (no
+    // enumeration started) -> report the attach ourselves, once.
+    if (!attach_kicked && g_ms - power_on_ms > 1000) {
+        attach_kicked = true;
+        const uint32_t hprt = USB_OTG_HS_HPRT;
+        if ((hprt & USB_OTG_HPRT_PCSTS) && !(hprt & USB_OTG_HPRT_PENA))
+            hcd_event_device_attach(RHPORT, false);
+    }
     // FatFs reads sectors and waits for them by running tuh_task() itself: so the volume is
     // mounted out here, never from inside a TinyUSB callback.
     static bool in_mount;
@@ -224,6 +241,8 @@ void tuh_hid_mount_cb(uint8_t addr, uint8_t idx, const uint8_t *desc, uint16_t l
     if (proto == HID_ITF_PROTOCOL_KEYBOARD) {
         h->type = H_KBD;
         n_kbd++;
+        static uint8_t leds = KEYBOARD_LED_NUMLOCK; // lit Num Lock = the keyboard talks to us
+        tuh_hid_set_report(addr, idx, 0, HID_REPORT_TYPE_OUTPUT, &leds, 1);
     } else if (proto == HID_ITF_PROTOCOL_MOUSE) {
         h->type = H_MOUSE;
         n_mouse++;

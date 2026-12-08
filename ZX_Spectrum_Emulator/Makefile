@@ -35,7 +35,7 @@ FW_INC := -Isrc/zx -Isrc/app -Isrc/fs -Isrc/ui -Iplatform/xbuddy -Ithird_party/z
 
 ARCH    := -mcpu=cortex-m4 -mthumb -mfpu=fpv4-sp-d16 -mfloat-abi=hard
 FW_CFLAGS := $(ARCH) -std=gnu11 -O2 -g -Wall -Wextra -Wno-unused-parameter \
-	-ffunction-sections -fdata-sections -fno-common -DSTM32F427xx $(FW_INC)
+	-ffunction-sections -fdata-sections -fno-common -fno-strict-aliasing -DSTM32F427xx $(FW_INC)
 FW_LDFLAGS := $(ARCH) -T platform/xbuddy/xbuddy.ld -Wl,--gc-sections -Wl,-Map=$(BUILD)/zx-mk4.map \
 	--specs=nano.specs -nostartfiles -Wl,--no-warn-rwx-segments
 

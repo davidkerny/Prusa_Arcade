@@ -6,7 +6,7 @@ Na platformě vychází z projektu DOOM pro MK4.
 
 > **TL;DR**
 > 1. Na flashku nakopíruj obsah `release/usb-starter/` (složka `ZX/` s ROM) a k ní hry (`.tap .tzx .z80 .sna`) do `ZX/HRY/`.
-> 2. Do kořene flashky dej `zx-mk4-0.1.4.bbf` a nahraj ho jako firmware. Tiskárna musí mít odlomený „appendix“.
+> 2. Do kořene flashky dej `zx-mk4-0.1.6.bbf` a nahraj ho jako firmware. Tiskárna musí mít odlomený „appendix“.
 > 3. Hraj. Menu otevřeš podržením knoflíku 1 s. Zpět k tisku: **Menu → Konec** a v bootloaderu nahraj oficiální `.bbf`.
 >
 > ⚠️ Na skutečné tiskárně to **zatím nebylo vyzkoušené**. Ověřené je jen na PC (11 automatických testů) a ve výkonovém měření v qemu (Cortex-M4).
@@ -31,7 +31,7 @@ Na platformě vychází z projektu DOOM pro MK4.
 |---|---|
 | 1 | Flashka FAT32 nebo exFAT. Nakopíruj na ni složku `ZX/` z `release/usb-starter/`. |
 | 2 | Hry dej kamkoli do `ZX/`, například do `ZX/HRY/`. Podsložky fungují. |
-| 3 | `release/zx-mk4-0.1.4.bbf` zkopíruj do **kořene** flashky. |
+| 3 | `release/zx-mk4-0.1.6.bbf` zkopíruj do **kořene** flashky. |
 | 4 | Tiskárna musí mít odlomený appendix (jinak bootloader nepustí nepodepsaný firmware). Stejné jako u DOOMa. |
 | 5 | Flashku zastrč do tiskárny a restartuj ji. Bootloader nabídne nahrání `.bbf`. |
 | 6 | Návrat k tisku: v emulátoru **Menu → Konec** (restart do bootloaderu), na flashce měj oficiální `MK4_x.y.z.bbf`. Nastavení tiskárny zůstane. |
