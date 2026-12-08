@@ -222,7 +222,12 @@ void port_models_preload(model_t **list, int n)
                 pcache_stats.models_skipped++;
         }
     }
-    // lightmaps in 8 KB pieces, textures one by one: as much as fits
+    // lightmaps, textures: whole if they fit (one range each), else lightmaps in 8 KB pieces and
+    // textures one by one, as much as fits
+    if (map_lumps[1] && !pcache_make_resident(map_lumps[0], map_lumps[1], 0))
+        map_lumps[1] = 0;
+    if (map_lumps[3] && !pcache_make_resident(map_lumps[2], map_lumps[3], 0))
+        map_lumps[3] = 0;
     for (uint32_t o = 0; o < map_lumps[1]; o += 8192)
         if (pcache_make_resident(map_lumps[0] + o, map_lumps[1] - o < 8192 ? map_lumps[1] - o : 8192, 0))
             pcache_stats.not_resident++;

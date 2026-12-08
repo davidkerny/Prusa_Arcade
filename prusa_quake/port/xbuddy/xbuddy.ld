@@ -65,6 +65,7 @@ SECTIONS
         _sccm = .;
         *(.ccm .ccm.*)
         *(.bss.staticZone)
+        *(.bss.ranges)   /* port/pcache.c, CPU only */
         . = ALIGN(8);
         _eccm = .;
         _sstack = .;   /* the stack grows down to here: an overflow runs into the zone */
