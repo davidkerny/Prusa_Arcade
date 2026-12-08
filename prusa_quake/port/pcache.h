@@ -2,7 +2,8 @@
 #pragma once
 #include <stdint.h>
 
-#define EXT_BASE 0x90000000u   // "external" address of pak offset 0 (nothing mapped there)
+#define EXT_BASE 0x90000000u
+#define PCACHE_ENGINE_FLOOR (32 * 1024)   // level flash kept free for the engine (not for pak copies)   // "external" address of pak offset 0 (nothing mapped there)
 
 #ifndef PCACHE_BUF_SECTION
 #define PCACHE_BUF_SECTION
@@ -10,10 +11,10 @@
 
 typedef struct
 {
-    uint32_t levels, erases, conflicts, no_space;
+    uint32_t levels, erases, conflicts, no_space, no_ranges, max_ranges, not_resident;
     uint32_t programmed, resident_bytes, usb_bytes, usb_reads;
     uint32_t misses, miss_bytes;     // stick reads while playing (should stay 0)
-    uint32_t models_loaded, models_skipped;
+    uint32_t models_loaded, models_streamed, models_skipped, model_bytes;
     uint32_t engine_common, pak_common;  // bytes used in the common zones
 } pcache_stats_t;
 extern pcache_stats_t pcache_stats;
@@ -30,7 +31,11 @@ int pcache_level_free(void);
 
 void pcache_read(uint32_t off, void *dst, uint32_t len);
 const uint8_t *pcache_flash_ptr(uint32_t off, uint32_t len);
+// common: 0 = level zone above the engine floor, 1 = common zone (boot only), 2 = level zone,
+// small and needed every frame (may use the engine floor)
 int pcache_make_resident(uint32_t off, uint32_t len, int common);
+// A read of [off, off + len) while playing is not resident; the policy may make it resident (0).
+int port_data_miss(uint32_t off, uint32_t len);
 int pcache_file_of(uint32_t off, uint32_t *start, uint32_t *len);
 uint32_t pcache_find_file(const char *name, uint32_t *len);   // 0xFFFFFFFF = none
 

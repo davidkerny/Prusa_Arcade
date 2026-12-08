@@ -167,9 +167,10 @@ static int step(void)
     {
         extern int getZoneRemainingSize(void);
         pcache_stats_t *p = &pcache_stats;
-        printf("mem %s zone_free %d engine_flash %d level_free %d resident %u usb %u reads %u misses %u/%u B models %u skipped %u erases %u\n",
+        printf("mem %s zone_free %d engine_flash %d level_free %d resident %u models %u+%u streamed/%u B skipped %u usb %u reads %u misses %u/%u B erases %u commons %u+%u ranges %u/%u not_resident %u\n",
                sv.name, getZoneRemainingSize(), pcache_engine_used(), pcache_level_free(), p->resident_bytes,
-               p->usb_bytes, p->usb_reads, p->misses, p->miss_bytes, p->models_loaded, p->models_skipped, p->erases);
+               p->models_loaded, p->models_streamed, p->model_bytes, p->models_skipped, p->usb_bytes, p->usb_reads, p->misses,
+               p->miss_bytes, p->erases, p->engine_common, p->pak_common, p->max_ranges, p->no_ranges, p->not_resident);
         if (p->models_skipped || p->misses)
             printf("*** %s: models skipped or stick reads while playing\n", sv.name);
     }

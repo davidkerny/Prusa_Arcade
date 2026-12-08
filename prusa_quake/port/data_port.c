@@ -1,23 +1,27 @@
 /*
  prusa_quake: what of the pak is copied to flash, and when (policy over port/pcache.c).
 
- - boot: the pak directory and gfx/palette.lmp (common: kept); gfx.wad (level zone, copied
-   again after every map change); the engine keeps its own copy of the colormap;
+ - boot: the pak directory and gfx/palette.lmp (common zone, kept);
+ - gfx.wad lumps read while playing (status bar pictures): into the level zone when first
+   read (other pictures are read from the stick: menus, loading screens);
  - a map (maps/<name>.bsp, not b_*): its texture and lightmap lumps, when it is opened;
    the rest of the BSP is read from the stick while loading: the engine keeps its own copy;
  - small brush models (maps/b_*.bsp) and sprites (*.spr): whole, when opened;
- - alias models (*.mdl): when first drawn (port_model_ready), everything but MG24Quake's
-   per-triangle copy of the skins; the original skins are then drawn straight from flash.
-   No room left: the model is not drawn (counted in pcache_stats.models_skipped).
+ - alias models (*.mdl): at level start (port_models_preload; the player and weapon models
+   when first drawn), all but MG24Quake's per-triangle copy of the skins; the original skins
+   are then drawn straight from flash. Too little room: frames of the biggest models stay on
+   the stick (read for every draw).
  Anything else (menu pictures, the BSP while it loads) is read from the stick as needed.
  Copyright (C) 2026 prusa_quake. GPL v2 or later.
  */
 #include "quakedef.h"
 #include "plat.h"
 
-static uint8_t model_failed[MAX_MOD_KNOWN / 8];   // per level: models that did not fit
 
-static uint32_t wad_off, wad_len;   // gfx.wad: in the level zone, copied again for every map
+static uint32_t wad_off, wad_len;   // gfx.wad
+static uint32_t map_lumps[4];         // lighting off/len, textures off/len of the current map
+enum { M_UNTRIED, M_FULL, M_STREAM, M_STICK };
+static uint8_t model_state[MAX_MOD_KNOWN];   // per level
 
 void port_data_init(uint32_t pak_size)
 {
@@ -26,6 +30,7 @@ void port_data_init(uint32_t pak_size)
     pcache_init(pak_size, XB_VERSION);
 }
 
+// Into flash if it fits; else it stays on the stick (read on demand: slower, never fatal).
 static void resident_or_die(uint32_t off, uint32_t len, int common, const char *what)
 {
     int r = pcache_make_resident(off, len, common);
@@ -35,7 +40,10 @@ static void resident_or_die(uint32_t off, uint32_t len, int common, const char *
         Sys_Error("Flash cache was stale; restart");
     }
     if (r)
-        Sys_Error("%s does not fit in flash (%u KB, %d KB free)", what, len / 1024, pcache_level_free() / 1024);
+    {
+        pcache_stats.not_resident++;
+        Con_Printf("%s stays on the stick (%u KB, %d KB free)\n", what, len / 1024, pcache_level_free() / 1024);
+    }
 }
 
 byte *port_pak_file(const char *name, unsigned *size)
@@ -49,21 +57,25 @@ byte *port_pak_file(const char *name, unsigned *size)
         resident_or_die(off, len, 1, name);
     else if (!strcmp(name, "gfx.wad"))
     {
-        if (getenv("QHOST_WAD"))   // experiment
-        {
-            wad_off = off;
-            wad_len = len;
-            resident_or_die(off, len, 0, name);
-        }
+        wad_off = off;
+        wad_len = len;
+        int32_t h[3];   // "WAD2", numlumps, infotableofs: header and directory in the common zone
+        pcache_read(off, h, sizeof h);
+        resident_or_die(off, 12, 1, "wad header");
+        resident_or_die(off + h[2], h[1] * 32, 1, "wad directory");
     }
     else if (!strncmp(name, "maps/b_", 7) || strstr(name, ".spr"))
         resident_or_die(off, len, 0, name);
     else if (!strncmp(name, "maps/", 5) && strstr(name, ".bsp"))
     {
+        // copied after the engine has stored its level data (port_models_preload): the engine's
+        // part cannot stay on the stick, these can
         int32_t lumps[2 * HEADER_LUMPS];
         pcache_read(off + 4, lumps, sizeof lumps);
-        resident_or_die(off + lumps[2 * LUMP_TEXTURES], lumps[2 * LUMP_TEXTURES + 1], 0, "map textures");
-        resident_or_die(off + lumps[2 * LUMP_LIGHTING], lumps[2 * LUMP_LIGHTING + 1], 0, "map lightmaps");
+        map_lumps[0] = off + lumps[2 * LUMP_LIGHTING];
+        map_lumps[1] = lumps[2 * LUMP_LIGHTING + 1];
+        map_lumps[2] = off + lumps[2 * LUMP_TEXTURES];
+        map_lumps[3] = lumps[2 * LUMP_TEXTURES + 1];
     }
     return (byte *) (EXT_BASE + off);
 }
@@ -71,62 +83,223 @@ byte *port_pak_file(const char *name, unsigned *size)
 void port_level_reset(const char *mapname)
 {
     Con_DPrintf("level %s\n", mapname);
-    memset(model_failed, 0, sizeof model_failed);
+    memset(model_state, 0, sizeof model_state);
     pcache_level_reset();
-    if (wad_len)
-        resident_or_die(wad_off, wad_len, 0, "gfx.wad");
 }
 
-// Copy an alias model to flash (all but the per-triangle skins) and point its skins there.
-int port_model_ready(struct model_s *m, void *hdr)
+// --- alias models ---------------------------------------------------------------------------
+// The model file in the pak minus MG24Quake's per-triangle copies of the skins goes to flash.
+// If that does not fit, the animation frames (the bulk) stay on the stick: read for every
+// draw (slower, counted as misses), the rest (skins, triangles) still in flash.
+
+typedef struct { uint32_t base, end, fmin, fmax, size, fsize; } mspan_t;
+
+static void model_span(aliashdr_t *ph, mspan_t *s)
 {
-    aliashdr_t *ph = hdr;
-    maliasskindesc_t *sd = (maliasskindesc_t *) ((byte *) ph + ph->skindesc);
-    if ((uint32_t) sd[0].pCachedSkin != 0xFFFFFFFFu)
-        return 0;   // done before
-    int idx = m - mod_known;
-    if (idx >= 0 && idx < MAX_MOD_KNOWN && (model_failed[idx / 8] & (1 << (idx & 7))))
-        return -1;
     mdl_t *pmdl = (mdl_t *) ((byte *) ph + ph->model);
-    uint32_t base = (uint32_t) ph->extMemAddress - EXT_BASE, fstart, flen;
-    if (pcache_file_of(base, &fstart, &flen))
+    maliasskindesc_t *sd = (maliasskindesc_t *) ((byte *) ph + ph->skindesc);
+    uint32_t fstart, flen, fsz = pmdl->numverts * sizeof(trivertx_t);
+    s->base = (uint32_t) ph->extMemAddress - EXT_BASE;
+    if (pcache_file_of(s->base, &fstart, &flen))
         Sys_Error("model not in pak");
-    // the file minus [skin, originalSkin) of each skin (the per-triangle copies)
-    uint32_t pos = base, end = fstart + flen;
-    int ok = 1;
-    for (int i = 0; i <= pmdl->numskins && ok; i++)
+    s->end = fstart + flen;
+    s->fmin = 0xFFFFFFFFu;
+    s->fmax = 0;
+    for (int i = 0; i < pmdl->numframes; i++)
     {
-        uint32_t cut = end, resume = end;
-        for (int k = 0; k < pmdl->numskins; k++)   // next per-triangle block after pos
+        uint32_t o;
+        if (ph->frames[i].type == ALIAS_SINGLE)
         {
-            uint32_t s = base + sd[k].skin, o = base + sd[k].originalSkin;
-            if (s >= pos && s < o && s < cut)
+            o = s->base + ph->frames[i].frame;
+            s->fmin = o < s->fmin ? o : s->fmin;
+            s->fmax = o + fsz > s->fmax ? o + fsz : s->fmax;
+        }
+        else
+        {
+            maliasgroup_t *g = (maliasgroup_t *) ((byte *) ph + ph->frames[i].frame);
+            for (int k = 0; k < g->numframes; k++)
             {
-                cut = s;
-                resume = o;
+                o = s->base + g->frames[k].frame;
+                s->fmin = o < s->fmin ? o : s->fmin;
+                s->fmax = o + fsz > s->fmax ? o + fsz : s->fmax;
             }
         }
-        if (cut > pos)
-            ok = !pcache_make_resident(pos, cut - pos, 0);
-        pos = resume;
-        if (pos >= end)
-            break;
     }
-    if (!ok)
+    s->size = s->end - s->base;
+    for (int k = 0; k < pmdl->numskins; k++)
+        s->size -= sd[k].originalSkin - sd[k].skin;
+    s->fsize = s->fmax > s->fmin ? s->fmax - s->fmin : 0;
+}
+
+// Make [base, end) resident, minus the per-triangle skins, minus [cut_lo, cut_hi).
+static int model_resident(aliashdr_t *ph, const mspan_t *s, uint32_t cut_lo, uint32_t cut_hi)
+{
+    mdl_t *pmdl = (mdl_t *) ((byte *) ph + ph->model);
+    maliasskindesc_t *sd = (maliasskindesc_t *) ((byte *) ph + ph->skindesc);
+    uint32_t pos = s->base;
+    while (pos < s->end)
     {
-        if (idx >= 0 && idx < MAX_MOD_KNOWN)
-            model_failed[idx / 8] |= 1 << (idx & 7);
-        pcache_stats.models_skipped++;
-        Con_Printf("no flash left for %s\n", getStringFromIndex(m->nameIdx));
-        return -1;
+        uint32_t cut = s->end, resume = s->end;
+        for (int k = 0; k <= pmdl->numskins; k++)   // next hole at or after pos
+        {
+            uint32_t lo = k < pmdl->numskins ? s->base + sd[k].skin : cut_lo;
+            uint32_t hi = k < pmdl->numskins ? s->base + sd[k].originalSkin : cut_hi;
+            if (lo < hi && hi > pos && lo < cut)
+            {
+                cut = lo > pos ? lo : pos;
+                resume = hi;
+            }
+        }
+        if (cut > pos && pcache_make_resident(pos, cut - pos, 0))
+            return -1;
+        pos = resume;
     }
+    return 0;
+}
+
+static int model_load(model_t *m, aliashdr_t *ph, int stream)
+{
+    mspan_t s;
+    model_span(ph, &s);
+    uint32_t before = pcache_stats.resident_bytes;
+    if (model_resident(ph, &s, stream ? s.fmin : 0, stream ? s.fmax : 0))
+        return -1;   // what did fit stays resident (no harm)
+    mdl_t *pmdl = (mdl_t *) ((byte *) ph + ph->model);
+    maliasskindesc_t *sd = (maliasskindesc_t *) ((byte *) ph + ph->skindesc);
     for (int k = 0; k < pmdl->numskins; k++)
     {
-        const uint8_t *p = pcache_flash_ptr(base + sd[k].originalSkin, pmdl->skinwidth * pmdl->skinheight);
-        if (!p)
-            Sys_Error("model skin not resident");
-        pcache_engine_write((uint8_t *) &sd[k].pCachedSkin, &p, sizeof p);
+        const uint8_t *p = pcache_flash_ptr(s.base + sd[k].originalSkin, pmdl->skinwidth * pmdl->skinheight);
+        if (p && (uint32_t) sd[k].pCachedSkin == 0xFFFFFFFFu)
+            pcache_engine_write((uint8_t *) &sd[k].pCachedSkin, &p, sizeof p);
     }
-    pcache_stats.models_loaded++;
+    pcache_stats.model_bytes += pcache_stats.resident_bytes - before;
+    if (stream)
+        pcache_stats.models_streamed++;
+    else
+        pcache_stats.models_loaded++;
+#ifdef XB_HOST
+    printf("model %s %u%s\n", getStringFromIndex(m->nameIdx), pcache_stats.resident_bytes - before, stream ? " frames on the stick" : "");
+#endif
     return 0;
+}
+
+// Called before an alias model is drawn: load it when it was not (player, weapon models).
+int port_model_ready(struct model_s *m, void *hdr)
+{
+    int idx = m - mod_known;
+    if (model_state[idx] != M_UNTRIED)
+        return 0;
+    model_state[idx] = !model_load(m, hdr, 0) ? M_FULL : !model_load(m, hdr, 1) ? M_STREAM : M_STICK;
+    if (model_state[idx] == M_STICK)
+    {
+        pcache_stats.models_skipped++;
+        Con_Printf("%s read from the stick\n", getStringFromIndex(m->nameIdx));
+    }
+    return 0;   // always drawn (what is not in flash comes from the stick)
+}
+
+// Level start, after the engine stored its level data. Order (what does not fit stays on the
+// stick, read on demand): 1. every alias model but the player (never drawn in single
+// player) without its frames: skins, triangles (small, used for every draw); 2. map
+// lightmaps; 3. map textures; 4. model frames, smallest first.
+#define WAD_RESERVE (48 * 1024)
+void port_models_preload(model_t **list, int n)
+{
+    static mspan_t span[MAX_MOD_KNOWN];   // static: big for the stack
+    static uint8_t pick[MAX_MOD_KNOWN];
+    for (int i = 1; i < n; i++)
+    {
+        model_t *m = list[i];
+        pick[i] = m && m->type == mod_alias && strcmp(getStringFromIndex(m->nameIdx), "progs/player.mdl");
+        if (pick[i])
+        {
+            void *ph = Mod_Extradata(m);
+            model_span(ph, &span[i]);
+            model_state[m - mod_known] = !model_load(m, ph, 1) ? M_STREAM : M_STICK;
+            if (model_state[m - mod_known] == M_STICK)
+                pcache_stats.models_skipped++;
+        }
+    }
+    // lightmaps in 4 KB pieces, textures one by one: as much as fits
+    for (uint32_t o = 0; o < map_lumps[1]; o += 4096)
+        if (pcache_make_resident(map_lumps[0] + o, map_lumps[1] - o < 4096 ? map_lumps[1] - o : 4096, 0))
+            pcache_stats.not_resident++;
+    if (map_lumps[3])
+    {
+        int32_t nt;
+        pcache_read(map_lumps[2], &nt, 4);
+        for (int i = 0; i < nt; i++)
+        {
+            int32_t a, b = map_lumps[3];
+            pcache_read(map_lumps[2] + 4 + 4 * i, &a, 4);
+            if (a < 0)
+                continue;
+            for (int k = 0; k < nt; k++)   // the next texture's start (or the lump end)
+            {
+                int32_t c;
+                pcache_read(map_lumps[2] + 4 + 4 * k, &c, 4);
+                if (c > a && c < b)
+                    b = c;
+            }
+            if (pcache_make_resident(map_lumps[2] + a, b - a, 0))
+                pcache_stats.not_resident++;
+        }
+    }
+    memset(map_lumps, 0, sizeof map_lumps);
+    for (;;)
+    {
+        int best = 0;
+        for (int i = 1; i < n; i++)
+            if (pick[i] && model_state[list[i] - mod_known] == M_STREAM && span[i].fsize &&
+                (!best || span[i].fsize < span[best].fsize))
+                best = i;
+        // keep WAD_RESERVE for status bar pictures (port_data_miss)
+        if (!best || pcache_level_free() < (int) (span[best].fsize + PCACHE_ENGINE_FLOOR + WAD_RESERVE) ||
+            pcache_make_resident(span[best].fmin, span[best].fsize, 0))
+            break;
+        model_state[list[best] - mod_known] = M_FULL;
+        pcache_stats.models_loaded++;
+        pcache_stats.models_streamed--;
+        pcache_stats.model_bytes += span[best].fsize;
+    }
+}
+
+int port_data_miss(uint32_t off, uint32_t len)
+{
+    static int busy;
+    static uint8_t failed[64];   // per level: wad lumps that did not fit (bit per lump)
+    static uint32_t failed_level = 0xFFFFFFFFu;
+    if (busy || off < wad_off || off + len > wad_off + wad_len)
+        return -1;
+    if (failed_level != pcache_stats.levels)
+    {
+        memset(failed, 0, sizeof failed);
+        failed_level = pcache_stats.levels;
+    }
+    busy = 1;   // the reads below are misses too
+    int r = -1;
+    int32_t h[3];   // "WAD2", numlumps, infotableofs
+    pcache_read(wad_off, h, sizeof h);
+    for (int i = 0; i < h[1]; i++)
+    {
+        int32_t l[2];   // filepos, disksize
+        pcache_read(wad_off + h[2] + i * 32, l, sizeof l);
+        uint32_t lo = wad_off + l[0];
+        if (off >= lo && off + len <= lo + l[1])
+        {
+            if (i < 512 && (failed[i / 8] & (1 << (i & 7))))
+                break;
+            r = pcache_make_resident(lo, l[1], 2);
+            if (r && i < 512)
+                failed[i / 8] |= 1 << (i & 7);
+#ifdef XB_HOST
+            static int n;
+            if (r && n++ < 5)
+                printf("wad miss %u+%u lump %u+%u r=%d\n", off, len, lo, l[1], r);
+#endif
+            break;
+        }
+    }
+    busy = 0;
+    return r;
 }

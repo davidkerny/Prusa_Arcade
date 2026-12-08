@@ -43,3 +43,4 @@ void port_level_reset(const char *mapname);
 // An alias model is about to be drawn: 0 = its data is in flash, draw it.
 struct model_s;
 int port_model_ready(struct model_s *m, void *paliashdr);
+void port_models_preload(struct model_s **list, int n);

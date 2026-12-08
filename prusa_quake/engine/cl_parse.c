@@ -29,6 +29,7 @@ Foundation, Inc., 59 Temple Place - Suite 330, Boston, MA  02111-1307, USA.
 // cl_parse.c  -- parse a message received from the server
 
 #include "quakedef.h"
+#include "plat.h"
 #if RETAIL_QUAKE_PAK_SUPPORT
 #pragma GCC optimize("Os") //
 #endif
@@ -824,6 +825,8 @@ void CL_ParseServerInfo(void)
     R_NewMap();
 
     noclip_anglehack = false;   // noclip is turned off at start
+    // prusa_quake: alias models of the level into flash now (port/data_port.c)
+    port_models_preload(_g->cl.model_precache, nummodels);
     //
 #if WIN32
             printf("\r\n\r\n>>>>Flash remaining %d, zone remaining %d\r\n\r\n\r\n", getInternalFlashRemaningSize(), getZoneRemainingSize());
