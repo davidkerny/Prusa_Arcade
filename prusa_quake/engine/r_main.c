@@ -331,6 +331,7 @@ void R_SetVrect(vrect_t *pvrectin, vrect_t *pvrect, int lineadj)
 
     pvrect->x = (pvrectin->width - pvrect->width) / 2;
     pvrect->y = (h - pvrect->height) / 2;
+
 #if LCD_X
     {
         if (lcd_x)

@@ -28,6 +28,7 @@
  */
 // r_edge.c
 #include "quakedef.h"
+#include "plat.h"
 #include "r_local.h"
 #if 0
 // FIXME
@@ -2088,6 +2089,7 @@ void R_ScanEdges(void)
 #if WIN32
               printf("BLEAH\r\n"); // This message is clear, isn't it ?
 #endif
+                port_render_stats.span_overflows++;   // prusa_quake: the rest of the frame is lost
                 return;
             }
             // clear the surface span pointers
@@ -2143,6 +2145,11 @@ void R_ScanEdges(void)
     }
 #endif
 
+    {   // prusa_quake: peak use, for tuning MAXSPANS
+        int used = _g->span_p - _g->basespan_p;
+        if (used > port_render_stats.max_spans)
+            port_render_stats.max_spans = used;
+    }
     D_DrawSurfaces();
 #endif
 //    printf("span used %d\r\n", span_p - basespan_p);

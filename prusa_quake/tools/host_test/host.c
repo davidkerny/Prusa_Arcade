@@ -62,12 +62,11 @@ void plat_quit(void)
 
 void plat_present(const uint8_t *view, const uint8_t *bottom, const uint8_t *pal)
 {
-    memcpy(screen, view, 320 * 152);
+    memcpy(screen, view, 320 * VIEW_ROWS);
     if (bottom)
-        memcpy(screen + 320 * 152, bottom, 320 * 48);
+        memcpy(screen + 320 * VIEW_ROWS, bottom, 320 * (200 - VIEW_ROWS));
     memcpy(screen_pal, pal, 768);
     frames++;
-    pcache_playing(_g->cls.signon == SIGNONS && sv.active);
 }
 
 static void write_shot(const char *name)
@@ -117,6 +116,7 @@ static void run_for(float seconds)
 }
 
 // one script step; returns 0 at the end
+extern int r_outofsurfaces;
 static int step(void)
 {
     char line[256];
@@ -167,10 +167,12 @@ static int step(void)
     {
         extern int getZoneRemainingSize(void);
         pcache_stats_t *p = &pcache_stats;
-        printf("mem %s zone_free %d engine_flash %d level_free %d resident %u models %u+%u streamed/%u B skipped %u usb %u reads %u misses %u/%u B erases %u commons %u+%u ranges %u/%u not_resident %u\n",
+        printf("mem %s zone_free %d engine_flash %d level_free %d resident %u models %u+%u streamed/%u B skipped %u usb %u reads %u misses %u/%u B erases %u commons %u+%u ranges %u/%u not_resident %u surfs %d spans %d overflows %d outofsurf %d\n",
                sv.name, getZoneRemainingSize(), pcache_engine_used(), pcache_level_free(), p->resident_bytes,
                p->models_loaded, p->models_streamed, p->model_bytes, p->models_skipped, p->usb_bytes, p->usb_reads, p->misses,
-               p->miss_bytes, p->erases, p->engine_common, p->pak_common, p->max_ranges, p->no_ranges, p->not_resident);
+               p->miss_bytes, p->erases, p->engine_common, p->pak_common, p->max_ranges, p->no_ranges, p->not_resident, port_render_stats.max_surfaces,
+               port_render_stats.max_spans, port_render_stats.span_overflows, r_outofsurfaces);
+        memset(&port_render_stats, 0, sizeof port_render_stats);
         if (p->models_skipped || p->misses)
             printf("*** %s: models skipped or stick reads while playing\n", sv.name);
     }

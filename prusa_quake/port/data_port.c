@@ -205,8 +205,10 @@ int port_model_ready(struct model_s *m, void *hdr)
 #define WAD_RESERVE (48 * 1024)
 void port_models_preload(model_t **list, int n)
 {
-    static mspan_t span[MAX_MOD_KNOWN];   // static: big for the stack
-    static uint8_t pick[MAX_MOD_KNOWN];
+    // scratch: the surface-rendering buffer (rebuilt every frame; nothing is drawn while loading)
+    extern uint8_t textureCacheBuffer[];
+    mspan_t *span = (mspan_t *) textureCacheBuffer;
+    uint8_t *pick = (uint8_t *) (span + MAX_MOD_KNOWN);
     for (int i = 1; i < n; i++)
     {
         model_t *m = list[i];
@@ -220,9 +222,9 @@ void port_models_preload(model_t **list, int n)
                 pcache_stats.models_skipped++;
         }
     }
-    // lightmaps in 4 KB pieces, textures one by one: as much as fits
-    for (uint32_t o = 0; o < map_lumps[1]; o += 4096)
-        if (pcache_make_resident(map_lumps[0] + o, map_lumps[1] - o < 4096 ? map_lumps[1] - o : 4096, 0))
+    // lightmaps in 8 KB pieces, textures one by one: as much as fits
+    for (uint32_t o = 0; o < map_lumps[1]; o += 8192)
+        if (pcache_make_resident(map_lumps[0] + o, map_lumps[1] - o < 8192 ? map_lumps[1] - o : 8192, 0))
             pcache_stats.not_resident++;
     if (map_lumps[3])
     {

@@ -1,0 +1,674 @@
+/*
+ prusa_quake on the printer: port/plat.h on the xBuddy board layer.
+
+ Screen (480 x 320, knob right of it):
+   x 0..159    left-thumb controls: joystick (top), buttons JUMP / WEAPON / MENU (bottom)
+   x 160..479  the game, 320 x 200 1:1, rows 60..259 (status text above and below)
+ Knob: turn = turn (menus: up/down), press = fire (menus: enter), hold 1 s = menu (Esc),
+       hold 10 s = quit to the bootloader.
+ USB-A: the stick with QUAKE/PAK0SLIM.PAK (FAT32/exFAT), optional keyboard (through a hub).
+
+ Boot stages are shown as text lines and kept in qdbg (read it over SWD, see HANDOFF.md).
+ Copyright (C) 2026 prusa_quake. GPL v2 or later.
+ */
+#include "quakedef.h"   // first: the engine's types (byte, keys.h)
+#include <stdarg.h>
+#include <stdbool.h>
+#include <stdint.h>
+#include <stdio.h>
+#include <string.h>
+
+#include "audio.h"
+#include "board.h"
+#include "fans.h"
+#include "ff.h"
+#include "lcd.h"
+#include "leds.h"
+#include "touch.h"
+#include "usb.h"
+
+#include "plat.h"
+
+#define PAK_PATH "QUAKE/PAK0SLIM.PAK"
+#define GAME_X 160
+#define GAME_Y 60
+
+// ---------------------------------------------------------------------------
+// Debug block for SWD: `arm-none-eabi-nm build/quake-xbuddy.elf | grep qdbg`, read 64 bytes.
+// ---------------------------------------------------------------------------
+enum {
+    ST_RESET = 1, ST_SAFE, ST_LCD, ST_USB_VBUS, ST_STICK, ST_PAK, ST_CACHE, ST_ENGINE,
+    ST_LEVEL, ST_PLAYING, ST_FATAL = 0xEE
+};
+typedef struct {
+    uint32_t magic;          // 'QDBG'
+    uint32_t stage;          // ST_*
+    uint32_t error;          // != 0 after a fatal error (first chars of the message in msg)
+    uint32_t ms;             // g_ms at the last update
+    uint32_t frames;
+    uint32_t fps_x10;        // over the last 5 s
+    uint32_t pak_size;
+    uint32_t cache_resident; // pcache_stats.resident_bytes
+    uint32_t stick_misses;   // pcache_stats.misses (stick reads while playing)
+    uint32_t usb_reads;      // pcache_stats.usb_reads
+    uint32_t usb_irqs;
+    uint32_t flash_erases;   // pcache_stats.erases
+    uint32_t level_free;     // flash cache bytes left
+    uint32_t frame_ms;       // last frame: total
+    uint32_t present_ms;     // last frame: sending it to the display
+    uint32_t stack_free;     // bytes of the stack never used so far (painted at boot)
+    char msg[64];
+} qdbg_t;
+__attribute__((used)) volatile qdbg_t qdbg = { .magic = 0x47424451 };
+
+// ---------------------------------------------------------------------------
+// Text log (boot screen, error screen)
+// ---------------------------------------------------------------------------
+#define LOG_SIZE 256
+static char log_buf[LOG_SIZE];
+static unsigned log_pos;
+static int boot_line = -1;   // >= 0: boot screen shows each line
+
+static void stage(uint32_t st, const char *fmt, ...)
+{
+    char line[96];
+    va_list v;
+    va_start(v, fmt);
+    vsnprintf(line, sizeof line, fmt, v);
+    va_end(v);
+    if (st)
+        qdbg.stage = st;
+    qdbg.ms = g_ms;
+    for (const char *s = line; *s; s++)
+        log_buf[log_pos++ % LOG_SIZE] = *s;
+    log_buf[log_pos++ % LOG_SIZE] = '\n';
+    if (boot_line >= 0 && boot_line < 36)
+        lcd_text(4, (uint16_t)(4 + 9 * boot_line++), line, 0xFFFFFF, 0x000000, 1);
+}
+
+void xb_log_write(const char *s, unsigned int len)   // newlib _write (syscalls.c)
+{
+    while (len--)
+        log_buf[log_pos++ % LOG_SIZE] = *s++;
+}
+
+uint32_t SystemCoreClock = SYSCLK_HZ;   // TinyUSB's dwc2 PHY setup reads it
+
+// Settings and savegames (the engine's NVM window): not stored on the printer yet (no
+// writes to the stick or to flash for them): reads give erased bytes, writes are dropped.
+void port_nvm_read(uint32_t offset, void *dest, unsigned length)
+{
+    (void) offset;
+    memset(dest, 0xFF, length);
+}
+
+void port_nvm_write(uint32_t offset, const void *src, unsigned length)
+{
+    (void) offset, (void) src, (void) length;
+}
+
+void port_nvm_erase(uint32_t offset, unsigned length)
+{
+    (void) offset, (void) length;
+}
+
+void plat_log(const char *msg)
+{
+    while (*msg)
+        log_buf[log_pos++ % LOG_SIZE] = *msg++;
+}
+
+static void log_tail(char *out, unsigned max_lines, unsigned out_size)
+{
+    unsigned n = log_pos < LOG_SIZE ? log_pos : LOG_SIZE, start = log_pos - n, lines = 0, i = log_pos;
+    while (i > start)
+    {
+        if (log_buf[(i - 1) % LOG_SIZE] == '\n' && i != log_pos && ++lines >= max_lines)
+            break;
+        i--;
+    }
+    unsigned o = 0;
+    for (; i < log_pos && o + 1 < out_size; i++)
+        out[o++] = log_buf[i % LOG_SIZE];
+    out[o] = 0;
+}
+
+// ---------------------------------------------------------------------------
+// Knob (from SysTick, as prusa_wolf3d's input.c)
+// ---------------------------------------------------------------------------
+static volatile int32_t enc_quarters;
+static volatile bool btn_state;
+static volatile uint32_t btn_press_ms;
+
+void input_tick_1ms(void)
+{
+    static uint8_t enc_prev, enc_last_raw, btn_cnt;
+    static bool btn_raw_prev;
+    static const int8_t qdec[16] = {0, -1, 1, 0, 1, 0, 0, -1, -1, 0, 0, 1, 0, 1, -1, 0};
+    const uint8_t raw = (uint8_t) ((pin_read(GPIOD, 13) ? 1 : 0) | (pin_read(GPIOD, 12) ? 2 : 0));
+    if (raw == enc_last_raw && raw != enc_prev)
+    {
+        enc_quarters += qdec[(enc_prev << 2) | raw];
+        enc_prev = raw;
+    }
+    enc_last_raw = raw;
+    const bool b = !pin_read(GPIOG, 3);
+    if (b == btn_raw_prev)
+    {
+        if (btn_cnt < 5 && ++btn_cnt == 5 && b != btn_state)
+        {
+            btn_state = b;
+            if (b)
+                btn_press_ms = g_ms;
+        }
+    }
+    else
+        btn_cnt = 0;
+    btn_raw_prev = b;
+}
+
+// ---------------------------------------------------------------------------
+// Error screen, quit
+// ---------------------------------------------------------------------------
+static void wait_knob_click(void)
+{
+    while (!pin_read(GPIOG, 3))   // released first
+        board_kick_watchdog();
+    for (volatile uint32_t i = 0; i < 2000000u; i++)
+        board_kick_watchdog();
+    while (pin_read(GPIOG, 3))
+        board_kick_watchdog();
+}
+
+static void error_screen(const char *title, const char *msg) __attribute__((noreturn));
+static void error_screen(const char *title, const char *msg)
+{
+    board_safe_state();
+    audio_silence();
+    fans_fault();
+    qdbg.stage = ST_FATAL;
+    qdbg.error = 1;
+    strncpy((char *) qdbg.msg, msg, sizeof qdbg.msg - 1);
+    lcd_select();
+    lcd_fill(0, 0, LCD_W, LCD_H, 0x400000);
+    lcd_text(8, 8, title, 0xFFFF00, 0x400000, 2);
+    lcd_text(8, 32, msg, 0xFFFFFF, 0x400000, 1);
+    extern uint8_t textureCacheBuffer[];   // the game is over: its buffer is free
+    char *tail = (char *) textureCacheBuffer;
+    log_tail(tail, 24, 900);
+    lcd_text(8, 60, tail, 0xC0C0C0, 0x400000, 1);
+    lcd_text(8, 306, "Click: restart into the bootloader", 0xFFFF00, 0x400000, 1);
+    wait_knob_click();
+    board_reboot_to_bootloader();
+}
+
+void plat_fatal(const char *msg)
+{
+    error_screen("prusa_quake " XB_VERSION ": error", msg);
+}
+
+void fatal_fault(const char *what)
+{
+    error_screen("prusa_quake " XB_VERSION ": crash", what);
+}
+
+void plat_quit(void)
+{
+    audio_silence();
+    leds_off();
+    lcd_fill(0, 0, LCD_W, LCD_H, 0x000000);
+    lcd_text(16, 150, "Restarting into the bootloader...", 0xFFFFFF, 0x000000, 2);
+    board_delay_ms(500);
+    board_reboot_to_bootloader();
+}
+
+// ---------------------------------------------------------------------------
+// Time, sound
+// ---------------------------------------------------------------------------
+uint32_t plat_time_us(void)
+{
+    uint32_t ms, val;
+    do
+    {
+        ms = g_ms;
+        val = SysTick->VAL;
+    } while (ms != g_ms);
+    return ms * 1000u + (SYSCLK_HZ / 1000u - 1u - val) / (SYSCLK_HZ / 1000000u);
+}
+
+void plat_beep(const uint8_t *seq, unsigned len, int id)
+{
+    (void) id;
+    sfx_play(seq, len, 15);
+}
+
+// ---------------------------------------------------------------------------
+// Display: 8-bit rows through the palette into two SRAM line buffers (DMA can't read CCM)
+// ---------------------------------------------------------------------------
+extern uint8_t textureCacheBuffer[];   // free while a finished frame is sent (SRAM: DMA can read it)
+#define line_buf ((uint8_t (*)[320 * 3]) textureCacheBuffer)
+static uint32_t fps_frames, fps_t0, frame_t0;
+
+void plat_present(const uint8_t *view, const uint8_t *bottom, const uint8_t *pal)
+{
+    uint32_t t0 = g_ms;
+    board_kick_watchdog();
+    const int rows = bottom ? 200 : VIEW_ROWS;
+    lcd_set_window(GAME_X, GAME_Y, 320, (uint16_t) rows);
+    int buf = 0;
+    for (int y = 0; y < rows; y++)
+    {
+        const uint8_t *s = y < VIEW_ROWS ? view + 320 * y : bottom + 320 * (y - VIEW_ROWS);
+        uint8_t *d = line_buf[buf];
+        for (int i = 0; i < 320; i++)
+        {
+            const uint8_t *c = pal + 3 * s[i];   // RGB666: the display ignores the low 2 bits
+            d[0] = c[2];   // the display takes B, G, R
+            d[1] = c[1];
+            d[2] = c[0];
+            d += 3;
+        }
+        lcd_write_bytes_dma(line_buf[buf], 320 * 3);   // waits for the previous one
+        buf ^= 1;
+    }
+    lcd_end_write();
+    if (qdbg.stage < ST_PLAYING && pcache_stats.levels)
+        qdbg.stage = ST_PLAYING;
+    qdbg.present_ms = g_ms - t0;
+    qdbg.frame_ms = g_ms - frame_t0;
+    frame_t0 = g_ms;
+    qdbg.frames++;
+    qdbg.ms = g_ms;
+    qdbg.cache_resident = pcache_stats.resident_bytes;
+    qdbg.stick_misses = pcache_stats.misses;
+    qdbg.usb_reads = pcache_stats.usb_reads;
+    qdbg.flash_erases = pcache_stats.erases;
+    qdbg.level_free = pcache_level_free();
+    qdbg.usb_irqs = usb_irq_count();
+    if ((qdbg.frames & 15) == 1)
+    {
+        extern uint32_t _sstack[];   // xbuddy.ld: lowest stack address
+        const uint32_t *p = _sstack;
+        while (*p == 0x5354434Bu)   // 'STCK'
+            p++;
+        qdbg.stack_free = (uint32_t) ((const uint8_t *) p - (const uint8_t *) _sstack);
+        if (qdbg.stack_free < 64)
+            plat_fatal("stack overflow (RAM too small for this scene)");
+    }
+    fps_frames++;
+    if (g_ms - fps_t0 >= 5000)
+    {
+        qdbg.fps_x10 = fps_frames * 10000u / (g_ms - fps_t0);
+        char s[64];
+        snprintf(s, sizeof s, "%u.%u fps  stick reads %lu   ", (unsigned) (qdbg.fps_x10 / 10),
+                 (unsigned) (qdbg.fps_x10 % 10), (unsigned long) pcache_stats.usb_reads);
+        lcd_text(GAME_X, 264, s, 0x808080, 0x000000, 1);
+        fps_frames = 0;
+        fps_t0 = g_ms;
+    }
+}
+
+// ---------------------------------------------------------------------------
+// Controls
+// ---------------------------------------------------------------------------
+#define JOY_X 80
+#define JOY_Y 110
+#define JOY_R 64   // full speed at this distance
+enum { B_JUMP, B_WEAPON, B_MENU, B_N };
+static const struct { uint16_t x, y, w, h; const char *label; int key; } buttons[B_N] = {
+    {0, 236, 78, 40, "JUMP", PK_JUMP},
+    {82, 236, 78, 40, "WEAPON", PK_NEXTWEAPON},
+    {0, 280, 160, 40, "MENU", K_ESCAPE},
+};
+
+static void draw_controls(void)
+{
+    lcd_fill(0, 0, 160, LCD_H, 0x000000);
+    lcd_fill(JOY_X - JOY_R, JOY_Y - JOY_R, 2 * JOY_R, 2 * JOY_R, 0x202020);
+    lcd_fill(JOY_X - 2, JOY_Y - JOY_R, 4, 2 * JOY_R, 0x404040);
+    lcd_fill(JOY_X - JOY_R, JOY_Y - 2, 2 * JOY_R, 4, 0x404040);
+    lcd_text(JOY_X - 12, JOY_Y - JOY_R - 12, "MOVE", 0x808080, 0x000000, 1);
+    for (int i = 0; i < B_N; i++)
+    {
+        lcd_fill(buttons[i].x, buttons[i].y, buttons[i].w, buttons[i].h, 0x303030);
+        lcd_text((uint16_t) (buttons[i].x + 6), (uint16_t) (buttons[i].y + 16), buttons[i].label, 0xE0E0E0, 0x303030, 1);
+    }
+}
+
+void usb_key_cb(int u, int down)   // no HID in 0.1.0
+{
+    (void) u, (void) down;
+}
+
+void plat_input(plat_key_cb cb, float *forward, float *side, float *yaw)
+{
+    static int32_t enc_seen;
+    static bool knob_down, hold_sent, fire_down;
+    static uint8_t btn_down[B_N];
+    usb_task();
+    const bool game = port_in_game();
+    // knob turn
+    int32_t q = enc_quarters, d = q - enc_seen;
+    if (game)
+    {
+        *yaw -= d * 3.0f;   // 6 degrees per detent (2 quarters), turn right = clockwise
+        enc_seen = q;
+    }
+    else if (d >= 2 || d <= -2)
+    {
+        cb(d > 0 ? K_DOWNARROW : K_UPARROW, 1);
+        cb(d > 0 ? K_DOWNARROW : K_UPARROW, 0);
+        enc_seen += d > 0 ? 2 : -2;
+    }
+    // knob press: fire while held (menus: enter on release); hold 1 s = Esc; 10 s = quit
+    const bool b = btn_state;
+    if (b && !knob_down)
+    {
+        knob_down = true;
+        hold_sent = false;
+        if (game)
+        {
+            cb(PK_ATTACK, 1);
+            fire_down = true;
+        }
+    }
+    if (b && !hold_sent && g_ms - btn_press_ms > 1000)
+    {
+        hold_sent = true;
+        if (fire_down)
+        {
+            cb(PK_ATTACK, 0);
+            fire_down = false;
+        }
+        cb(K_ESCAPE, 1);
+        cb(K_ESCAPE, 0);
+    }
+    if (b && g_ms - btn_press_ms > 10000)
+        plat_quit();
+    if (!b && knob_down)
+    {
+        knob_down = false;
+        if (fire_down)
+        {
+            cb(PK_ATTACK, 0);
+            fire_down = false;
+        }
+        else if (!hold_sent && !game)
+        {
+            cb(K_ENTER, 1);
+            cb(K_ENTER, 0);
+        }
+    }
+    // touch: joystick and buttons, left 160 px only
+    static touch_point_t pts[5];
+    static int npts;
+    int n = touch_present() ? touch_poll(pts, 5) : -1;
+    if (n >= 0)
+        npts = n;
+    else if (n == -1)
+        npts = 0;
+    float f = 0, s = 0;
+    uint8_t now[B_N] = {0};
+    for (int i = 0; i < npts; i++)
+    {
+        const int x = pts[i].x, y = pts[i].y;
+        if (x >= 160)
+            continue;
+        if (y < 230)
+        {
+            float dx = (float) (x - JOY_X) / JOY_R, dy = (float) (y - JOY_Y) / JOY_R;
+            f = dy < -1 ? 1 : dy > 1 ? -1 : -dy;
+            s = dx < -1 ? -1 : dx > 1 ? 1 : dx;
+            if (f > -0.15f && f < 0.15f)
+                f = 0;
+            if (s > -0.15f && s < 0.15f)
+                s = 0;
+        }
+        for (int k = 0; k < B_N; k++)
+            if (x >= buttons[k].x && x < buttons[k].x + buttons[k].w && y >= buttons[k].y &&
+                y < buttons[k].y + buttons[k].h)
+                now[k] = 1;
+    }
+    for (int k = 0; k < B_N; k++)
+        if (now[k] != btn_down[k])
+        {
+            btn_down[k] = now[k];
+            if (buttons[k].key == PK_NEXTWEAPON && !now[k])
+                continue;   // a command, once per press
+            cb(buttons[k].key, now[k]);
+        }
+    if (game)
+    {
+        *forward = f;
+        *side = s;
+    }
+}
+
+// ---------------------------------------------------------------------------
+// Game data: the pak on the stick
+// ---------------------------------------------------------------------------
+static FIL pak;
+static DWORD clmt[64];   // fast seek map: up to 31 fragments
+
+int plat_data_read(uint32_t off, void *dst, uint32_t len)
+{
+    UINT got;
+    board_kick_watchdog();
+    if (f_lseek(&pak, off) != FR_OK || f_read(&pak, dst, len, &got) != FR_OK || got != len)
+        return -1;
+    return 0;
+}
+
+static bool knob_held(uint32_t ms)
+{
+    return btn_state && g_ms - btn_press_ms > ms;
+}
+
+static uint32_t open_pak(void)
+{
+    uint32_t t0 = g_ms;
+    bool shown = false;
+    while (!usb_drive_ready())
+    {
+        usb_task();
+        board_kick_watchdog();
+        if (!shown && g_ms - t0 > 3000)
+        {
+            shown = true;
+            stage(0, "No USB stick yet. Insert the stick with " PAK_PATH " (FAT32/exFAT).");
+            stage(0, "Hold the knob 2 s: back to the bootloader.");
+        }
+        if (shown && (g_ms - t0) % 2000 == 0)
+            lcd_text(4, 310, usb_info(), 0x808080, 0x000000, 1);
+        if (knob_held(2000))
+            plat_quit();
+    }
+    stage(ST_STICK, "USB stick mounted (%lu ms)", (unsigned long) (g_ms - t0));
+    FRESULT r = f_open(&pak, PAK_PATH, FA_READ);
+    if (r != FR_OK)
+    {
+        stage(0, "%s not found on the stick (FatFs error %d).", PAK_PATH, (int) r);
+        stage(0, "Copy it there (see README), then restart. Knob click: bootloader.");
+        while (!btn_state)
+            usb_task();
+        plat_quit();
+    }
+    clmt[0] = sizeof clmt / sizeof clmt[0];
+    pak.cltbl = clmt;
+    if (f_lseek(&pak, CREATE_LINKMAP) != FR_OK)
+    {
+        pak.cltbl = 0;   // too fragmented: slower seeks, still works
+        stage(0, "pak file fragmented: fast seek off");
+    }
+    qdbg.pak_size = (uint32_t) f_size(&pak);
+    stage(ST_PAK, "%s: %lu bytes", PAK_PATH, (unsigned long) qdbg.pak_size);
+    return qdbg.pak_size;
+}
+
+// ---------------------------------------------------------------------------
+// Flash cache region: sectors 10..23 (0x080C0000..0x081FFFFF) or from CACHE_FIRST_SECTOR.
+// The only internal flash this firmware ever erases or programs; every call checks it.
+// ---------------------------------------------------------------------------
+#ifndef CACHE_FIRST_SECTOR
+#define CACHE_FIRST_SECTOR 10
+#endif
+#define CACHE_END 0x08200000u
+extern const uint8_t __flash_used_end[];   // xbuddy.ld: end of this firmware's image
+static pflash_sector_t sectors[24];
+static int nsectors;
+
+static uint32_t sector_base(int n)
+{
+    static const uint16_t kb[24] = {16, 16, 16, 16, 64, 128, 128, 128, 128, 128, 128, 128,
+                                    16, 16, 16, 16, 64, 128, 128, 128, 128, 128, 128, 128};
+    uint32_t a = 0x08000000u;
+    for (int i = 0; i < n; i++)
+        a += kb[i] * 1024u;
+    return a;
+}
+
+static void cache_region_check(uint32_t lo, uint32_t hi)
+{
+    if (lo < sector_base(CACHE_FIRST_SECTOR) || hi > CACHE_END || lo >= hi || lo < (uint32_t) __flash_used_end)
+        plat_fatal("flash write outside the cache region refused");
+}
+
+int plat_flash_sectors(const pflash_sector_t **s)
+{
+    if (!nsectors)
+        for (int i = CACHE_FIRST_SECTOR; i < 24; i++)
+        {
+            sectors[nsectors].base = (uint8_t *) sector_base(i);
+            sectors[nsectors].size = sector_base(i + 1) - sector_base(i);
+            sectors[nsectors++].num = i;
+        }
+    *s = sectors;
+    return nsectors;
+}
+
+static void flash_unlock(void)
+{
+    if (FLASH->CR & FLASH_CR_LOCK)
+    {
+        FLASH->KEYR = 0x45670123u;
+        FLASH->KEYR = 0xCDEF89ABu;
+    }
+    FLASH->SR = FLASH_SR_EOP | FLASH_SR_WRPERR | FLASH_SR_PGAERR | FLASH_SR_PGPERR | FLASH_SR_PGSERR;
+}
+
+// In RAM: the CPU must not fetch from flash while a sector is erased (interrupts off).
+__attribute__((section(".ramfunc"), noinline)) static void flash_wait_ram(void)
+{
+    while (FLASH->SR & FLASH_SR_BSY)
+        IWDG->KR = 0xAAAA;
+}
+
+void plat_flash_erase(int i)
+{
+    if (i < 0 || i >= nsectors || sectors[i].num < CACHE_FIRST_SECTOR)
+        plat_fatal("flash erase outside the cache region refused");
+    const uint32_t base = (uint32_t) sectors[i].base;
+    cache_region_check(base, base + sectors[i].size);
+    const int n = sectors[i].num, snb = n < 12 ? n : 16 + (n - 12);
+    char s[48];
+    snprintf(s, sizeof s, "erasing flash sector %d   ", n);
+    lcd_text(GAME_X, 50, s, 0x808080, 0x000000, 1);
+    flash_unlock();
+    __disable_irq();
+    FLASH->CR = FLASH_CR_PSIZE_1 | FLASH_CR_SER | ((uint32_t) snb << FLASH_CR_SNB_Pos);
+    FLASH->CR |= FLASH_CR_STRT;
+    flash_wait_ram();
+    FLASH->CR = FLASH_CR_LOCK;
+    __enable_irq();
+    // drop stale data from the flash data cache
+    FLASH->ACR &= ~FLASH_ACR_DCEN;
+    FLASH->ACR |= FLASH_ACR_DCRST;
+    FLASH->ACR &= ~FLASH_ACR_DCRST;
+    FLASH->ACR |= FLASH_ACR_DCEN;
+    if (FLASH->SR & (FLASH_SR_WRPERR | FLASH_SR_PGSERR))
+        plat_fatal("flash erase failed");
+}
+
+void plat_flash_program(uint8_t *dst, const uint8_t *src, uint32_t len)
+{
+    cache_region_check((uint32_t) dst, (uint32_t) dst + len);
+    if (((uint32_t) dst | len) & 3)
+        plat_fatal("flash program not word aligned");
+    flash_unlock();
+    FLASH->CR = FLASH_CR_PSIZE_1 | FLASH_CR_PG;
+    for (uint32_t i = 0; i < len; i += 4)
+    {
+        uint32_t w;
+        memcpy(&w, src + i, 4);
+        *(volatile uint32_t *) (dst + i) = w;
+        __DSB();
+        while (FLASH->SR & FLASH_SR_BSY)
+            ;
+    }
+    FLASH->CR = FLASH_CR_LOCK;
+    if (FLASH->SR & (FLASH_SR_WRPERR | FLASH_SR_PGAERR | FLASH_SR_PGPERR | FLASH_SR_PGSERR))
+        plat_fatal("flash program failed");
+}
+
+void plat_flash_invalidate(void)
+{
+    // the header word at the region start: programming zeros over it is always allowed
+    static const uint8_t zero[4];
+    plat_flash_program(sectors[0].base, zero, 4);
+}
+
+// ---------------------------------------------------------------------------
+// Entry
+// ---------------------------------------------------------------------------
+void port_data_init(uint32_t pak_size);
+
+int main(void)
+{
+    {   // paint the free stack, for qdbg.stack_free
+        extern uint32_t _sstack[];
+        uint32_t *p = _sstack, *sp;
+        __asm volatile("mov %0, sp" : "=r"(sp));
+        while (p < sp - 16)
+            *p++ = 0x5354434Bu;
+    }
+    qdbg.stage = ST_RESET;
+    pin_setup(GPIOD, 13, PIN_IN_PU, 0);   // knob
+    pin_setup(GPIOD, 12, PIN_IN_PU, 0);
+    pin_setup(GPIOG, 3, PIN_IN_PU, 0);
+    qdbg.stage = ST_SAFE;   // board_init(): heaters off, steppers disabled, fans as idle
+    audio_init();
+    lcd_init();
+    lcd_fill(0, 0, LCD_W, LCD_H, 0x000000);
+    leds_init();
+    boot_line = 0;
+    stage(ST_LCD, "prusa_quake " XB_VERSION " (%s)", board_describe());
+    stage(0, "heaters off, steppers disabled, fans: %s", fans_describe());
+    const bool has_touch = touch_init();
+    stage(0, "touch: %s", has_touch ? "GT911" : "none (knob only)");
+    usb_init();
+    stage(ST_USB_VBUS, "USB host on, port power on");
+    const uint32_t size = open_pak();
+    stage(ST_CACHE, "flash cache: %luK at 0x%08lx (first start: erasing, up to ~20 s)",
+          (unsigned long) ((CACHE_END - sector_base(CACHE_FIRST_SECTOR)) / 1024),
+          (unsigned long) sector_base(CACHE_FIRST_SECTOR));
+    port_data_init(size);
+    stage(ST_ENGINE, "engine init");
+    Z_Init();
+    rand();
+    Cvar_Init();
+    memset(_g, 0, sizeof(global_data_t));
+    Host_Init(NULL);
+    stage(ST_LEVEL, "loading level (copying it to flash)");
+    boot_line = -1;
+    lcd_fill(0, 0, LCD_W, LCD_H, 0x000000);
+    if (has_touch)
+        draw_controls();
+    float oldtime = Sys_FloatTime();
+    for (;;)
+    {
+        float newtime = Sys_FloatTime();
+        Host_Frame(newtime - oldtime);
+        oldtime = newtime;
+        leds_update(g_ms, true, 0, false);
+    }
+}

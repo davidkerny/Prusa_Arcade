@@ -40,7 +40,7 @@
 #define MAXWORKINGVERTS (MAXVERTS+4)  // max points in an intermediate
                     //  polygon (while processing)
 // !!! if this is changed, it must be changed in d_ifacea.h too !!!
-#define MAXHEIGHT   152
+#define MAXHEIGHT   DRAW_BUFFER_HEIGHT
 #define MAXWIDTH    320
 #define EDGES_IN_Z_BUFFER 1
 #define EDGE_POINTERS   1   // will be marginally faster.
@@ -100,7 +100,7 @@ extern const byte  intsintable[SIN_BUFFER_SIZE];
 #define SURF_HAS_FIXED_D_ZISTEP_DATA            0
 #define SURF_HAS_FIXED_D_ZIORIGIN_DATA          0
 #define MINEDGES      NUMSTACKEDGES
-#define NUMSTACKSURFACES  600 //800
+#define NUMSTACKSURFACES  400 //800  prusa_quake: was 600 (stack); see HANDOFF
 #define MINSURFACES     NUMSTACKSURFACES
 #define LESS_SPANS 1
 #if LESS_SPANS
@@ -108,7 +108,7 @@ extern const byte  intsintable[SIN_BUFFER_SIZE];
 #define MAXSPANS      3000 //3000
 #elif EDGE_POINTERS
 // if edge pointer, we need to have a lot of spans.
-#define MAXSPANS      3650 //3000
+#define MAXSPANS      1700 //3000  prusa_quake: was 3650 (stack); more flushes (see HANDOFF)
 #else
 // if no edge pointers, edge_t is smaller, we can update near y = 75
 #define MAXSPANS      3500 //3000

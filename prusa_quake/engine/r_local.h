@@ -31,7 +31,7 @@
 #include "r_shared.h"
 #ifndef R_LOCAL_H
 #define R_LOCAL_H
-#define MAX_PARTICLES       512 //2047  // default max # of particles at one
+#define MAX_PARTICLES       64 // prusa_quake: was 512 (RAM)  // default max # of particles at one
 
 #define ALIAS_BASE_SIZE_RATIO		(1.0f / 11.0f)
 					// normalizing factor so player model works out to about

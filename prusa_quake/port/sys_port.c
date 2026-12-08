@@ -8,8 +8,10 @@
 #include "plat.h"
 #include <stdarg.h>
 
-byte displayBuffer[320 * 152];          // the 3D view; the status bar rows are in aux_buffer
+byte displayBuffer[320 * DRAW_BUFFER_HEIGHT];          // the 3D view; the status bar rows are in aux_buffer
 static byte cur_palette[768];
+
+port_render_stats_t port_render_stats;
 
 void port_check_sizes(void)
 {
@@ -83,7 +85,7 @@ char *Sys_ConsoleInput(void)
 // --- video ------------------------------------------------------------------------------
 void VID_SetPalette(unsigned char *palette)
 {
-    static byte pal[768];
+    byte pal[768];
     extMemGetDataFromAddress(pal, palette, sizeof pal);   // the base palette is in the pak
     if (memcmp(cur_palette, pal, sizeof cur_palette))
     {
@@ -115,6 +117,7 @@ void VID_Shutdown(void)
 
 void VID_Update(vrect_t *r)
 {
+    pcache_playing(_g->cls.signon == SIGNONS && sv.active);   // stick reads from now on are misses
     plat_present(displayBuffer, r->height > DRAW_BUFFER_HEIGHT ? aux_buffer : 0, cur_palette);
 }
 
@@ -131,7 +134,20 @@ static float in_forward, in_side, in_yaw;
 
 static void key_cb(int key, int down)
 {
-    Key_Event(key, down);
+    static const char *const cmds[][2] = {   // PK_* in plat.h: actions without a key binding
+        [PK_ATTACK - PK_BASE] = {"+attack\n", "-attack\n"},
+        [PK_JUMP - PK_BASE] = {"+jump\n", "-jump\n"},
+        [PK_NEXTWEAPON - PK_BASE] = {"impulse 10\n", 0},
+    };
+    if (key < PK_BASE)
+        Key_Event(key, down);
+    else if (key - PK_BASE < (int) (sizeof cmds / sizeof cmds[0]) && cmds[key - PK_BASE][!down])
+        Cbuf_AddText(cmds[key - PK_BASE][!down]);
+}
+
+int port_in_game(void)
+{
+    return key_dest == key_game;
 }
 
 void Sys_SendKeyEvents(void)

@@ -65,7 +65,11 @@ void port_fixme(const char *reason, int line, const char *file);   // prusa_quak
 #define FIXME(reason) do{/*printf("\r\n%s at line %d file %s\r\n", reason, __LINE__, __FILE__);*/ }while(0)
 #endif
 #if WIN32
+#ifdef __arm__   // prusa_quake: the printer build uses the WIN32 (PC) paths, but keeps the asm
+#define __ASM __asm
+#else
 #define __ASM(m) FIXME(m)
+#endif
 #define waitForDisplayDMA(y)
 #endif
 #define STATIC_ASSERT(condition) ((void) sizeof(char[1 - 2 * !(condition)]))
@@ -152,7 +156,7 @@ extern int alias_drawn_pixels;
 #define DO_FIND_TOUCHED_LEAVES_JIT      3
 #define DIRECT_SINGLE_PLAYER        1
 #define MEMORY_OPTIMIZED_MALLOC     1
-#define _3D_VIEWPORT_SIZE   (320 * 152)
+#define _3D_VIEWPORT_SIZE   (320 * DRAW_BUFFER_HEIGHT)
 #define VISLEAVES_IN_Z_BUFFER           1
 #define	r_drawpolys                     0
 #define	r_drawculledpolys               0
@@ -160,7 +164,7 @@ extern int alias_drawn_pixels;
 #define	MAX_SFX		255         // strictly less than 256, we use byte index!
 #define DRAW_BUFFER_HEIGHT  152
 #if RETAIL_QUAKE_PAK_SUPPORT
-#define MAX_STATIC_ZONE                 ( 48412)
+#define MAX_STATIC_ZONE                 ( 38500)   // prusa_quake: was 48412 (RAM); see DETAILS.md (zone free per map)
 #define MAX_TEXTURE_SIZE   (16384 + 4096) //note: in the surf buffer the medge cache offset is stored! And there are up to 14.8k medges in the shareware version
 
 #else
@@ -386,6 +390,9 @@ static inline shortVect_t vfloatToShort10p6(vect_t v)
 #include <stdio.h>
 #include <stdlib.h>
 #include <setjmp.h>
+#if defined(__arm__) && WIN32   // prusa_quake: the WIN32 paths' debug printf: not on the printer
+#define printf(...) ((void) 0)
+#endif
 
 #include "z_zone.h"
 #if !WIN32

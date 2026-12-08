@@ -3,17 +3,22 @@
 #pragma once
 #include <stdint.h>
 #include "pcache.h"
+#define VIEW_ROWS 152   // = DRAW_BUFFER_HEIGHT (engine/quakedef.h)
 
 // time since start, microseconds
 uint32_t plat_time_us(void);
 
-// The finished frame: 320 x 152 rows of the 3D view, and (bottom != 0) the 48 status bar rows,
+// The finished frame: 320 x VIEW_ROWS rows of the 3D view, and (bottom != 0) the 200 - VIEW_ROWS
+// rows below (border, status bar),
 // as 8-bit palette indices; pal = 256 x RGB (the engine's current palette with flashes).
 void plat_present(const uint8_t *view, const uint8_t *bottom, const uint8_t *pal);
 
 // Input since the last call: key events go to plat_key_cb (Quake key codes, down 1/0);
 // analog movement sets *forward, *side (-1..1 each) and adds to *yaw (degrees to turn).
+// Besides Quake key codes (keys.h) the callback takes PK_* actions (console commands).
 typedef void (*plat_key_cb)(int key, int down);
+enum { PK_BASE = 0x1000, PK_ATTACK = PK_BASE, PK_JUMP, PK_NEXTWEAPON };
+int port_in_game(void);   // 0 = a menu or the console has the keys
 void plat_input(plat_key_cb cb, float *forward, float *side, float *yaw);
 
 // Fatal error: show it, stop.
@@ -44,3 +49,7 @@ void port_level_reset(const char *mapname);
 struct model_s;
 int port_model_ready(struct model_s *m, void *paliashdr);
 void port_models_preload(struct model_s **list, int n);
+
+// Renderer peaks (PC test log, qdbg on the printer): for tuning NUMSTACKSURFACES / MAXSPANS.
+typedef struct { int max_surfaces, max_spans, span_overflows; } port_render_stats_t;
+extern port_render_stats_t port_render_stats;

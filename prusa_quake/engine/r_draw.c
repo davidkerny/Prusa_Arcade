@@ -30,6 +30,7 @@
 // r_draw.c
 
 #include "quakedef.h"
+#include "plat.h"
 #include "r_local.h"
 #include "d_local.h"	// FIXME: shouldn't need to include this
 #define MAXLEFTCLIPEDGES		100
@@ -1027,6 +1028,8 @@ void R_RenderFace(msurface_t *fa, int clipflags)
 #endif
 //JDC	VectorCopy (r_worldmodelorg, surface_p->modelorg);
     _g->surface_p++;
+    if (_g->surface_p - _g->surfaces > port_render_stats.max_surfaces)
+        port_render_stats.max_surfaces = _g->surface_p - _g->surfaces;
 }
 
 /*
@@ -1218,6 +1221,8 @@ void R_RenderBmodelFace(bedge_t *pedges, msurface_t *psurf)
 #endif
 //JDC	VectorCopy (r_worldmodelorg, surface_p->modelorg);
     _g->surface_p++;
+    if (_g->surface_p - _g->surfaces > port_render_stats.max_surfaces)
+        port_render_stats.max_surfaces = _g->surface_p - _g->surfaces;
 }
 
 /*

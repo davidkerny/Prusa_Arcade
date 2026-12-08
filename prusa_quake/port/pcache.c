@@ -27,7 +27,7 @@
 #include <string.h>
 #include <stdio.h>
 
-#define MAX_RANGES 400   // lightmap pieces + textures + models
+#define MAX_RANGES 128   // shareware maps need up to ~200 (8 KB lightmap pieces, textures, models)
 typedef struct { uint32_t off, len; const uint8_t *flash; } range_t;
 
 static range_t ranges[MAX_RANGES];
@@ -98,8 +98,8 @@ static int flash_write(uint8_t *dst, const void *src, uint32_t len)
 }
 
 // --- data from the stick -------------------------------------------------------------------
-// Two 2 KB buffers, least recently used one refilled: the loader alternates between lumps.
-#define RB 2048
+// Two 256 B buffers, least recently used one refilled: the loader alternates between lumps.
+#define RB 256
 static uint8_t rbuf[2][RB] PCACHE_BUF_SECTION;
 static uint32_t rbuf_off[2] = {0xFFFFFFFFu, 0xFFFFFFFFu}, rbuf_len[2];
 static int rbuf_last;
@@ -306,7 +306,7 @@ int pcache_make_resident(uint32_t off, uint32_t len, int common)
         pcache_stats.no_space++;
         return -1;
     }
-    static uint8_t chunk[512];
+    static uint8_t chunk[256];
     for (uint32_t done = 0; done < size; done += sizeof chunk)
     {
         uint32_t n = size - done < sizeof chunk ? size - done : sizeof chunk;
