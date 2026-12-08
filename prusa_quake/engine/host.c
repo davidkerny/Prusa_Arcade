@@ -270,10 +270,6 @@ void Host_InitLocal(void)
  */
 void Host_WriteConfiguration(void)
 {
-#if WIN32
-  FILE  *f;
-  FIXME("WRITE CONF");
-	#endif // WIN32
 #if 0
 // dedicated servers initialize the host but don't parse and set the
 // config.cfg cvars

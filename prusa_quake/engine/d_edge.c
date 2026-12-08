@@ -435,18 +435,7 @@ DRAWSURF_SEC void D_DrawSurfaces(void)
 #endif
             if (getSurfFlags(s) & SURF_DRAWSKY)
             {
-                if (!(lastSurfFlags & SURF_DRAWSKY))
-                {
-                    R_MakeSky();
-                    // this a dirty hack.
-                    clearTextureCache();
-                    // todo: I hope that sky has 128x128 texture width,height set!
-                    textureLoaderHandler(NULL, r_skysource, 0, surfPos, _g->surfNum);
-                }
-                else
-                {
-                    textureLoaderHandler(r_skysource, r_skysource, 0, surfPos, _g->surfNum);
-                }
+                // prusa_quake: the sky is a flat gradient, no texture to load
                 espan_t *span = getSurfSpans(s, 0);
                 D_DrawSkyScans8(span);
                 D_DrawZSpans(span);

@@ -558,7 +558,7 @@ void SV_WriteEntitiesToClient(edict_t *clent, sizebuf_t *msg)
     byte *pvs;
     vec3_t org;
     edict_t *ent;
-    fastMemclear32(pve, 4* ((MAX_EDICTS + 31) / 32));
+    fastMemclear32(pve, (MAX_EDICTS + 31) / 32);   // prusa_quake: count is in words (was 4x, overran textureCacheBuffer)
     pve[0] = 1;
 // find the client's PVS
     VectorAdd(VEC(get_qcc_origin(clent)), VEC(get_qcc_view_ofs(clent)), org);

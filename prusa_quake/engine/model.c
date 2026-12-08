@@ -36,9 +36,6 @@
 #else
 #include "extMemory.h"
 #endif
-#if WIN32
-#include "SDL.h"
-#endif
 model_t *loadmodel;
 #if RETAIL_QUAKE_PAK_SUPPORT
 #pragma GCC optimize("Os") //

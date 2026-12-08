@@ -39,14 +39,10 @@ typedef struct
     int left;
     int right;
 } portable_samplepair_t;
+// prusa_quake: no sampled sound; a sound is the beeper effect it maps to (port/snd_beep.c)
 typedef struct sfx_s
 {
-
-    char name[31];
-    char initialized;
-    int32_t length;
-    int32_t loopstart;
-    byte *data;
+    uint8_t effect;
 } sfx_t;
 // !!! if this is changed, it much be changed in asm_i386.h too !!!
 /*typedef struct

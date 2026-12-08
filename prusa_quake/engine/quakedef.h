@@ -58,7 +58,8 @@
 #define STATIC_ENTITY_SUPPORT       1
 #define SORT_SURFS 1                // sort surfaces to minimize loading from ext mem when drawing.
 #if WIN32
-#define FIXME(reason) do{printf("\r\n%s at line %d file %s\r\n", reason, __LINE__, __FILE__); system("pause");}while(0)
+void port_fixme(const char *reason, int line, const char *file);   // prusa_quake: log; fatal when repeated
+#define FIXME(reason) port_fixme(reason, __LINE__, __FILE__)
 #else
 
 #define FIXME(reason) do{/*printf("\r\n%s at line %d file %s\r\n", reason, __LINE__, __FILE__);*/ }while(0)

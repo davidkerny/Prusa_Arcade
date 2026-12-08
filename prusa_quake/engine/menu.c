@@ -534,11 +534,7 @@ void M_ScanSaves(void)
   #else
     int i;
     // next-hack. Ok the following is really crappy. We cannot really use the pointer, it's just for offsets!
-#if WIN32
-  nvmData_t *nvm = &ext_memory[EXT_MEMORY_SIZE - sizeof(nvmData_t)];
-#else
     nvmData_t *nvm = (nvmData_t*) ((byte*) extMemGetSize() - sizeof(nvmData_t));
-#endif
     for (i = 0; i < MAX_SAVEGAMES; i++)
     {
         strncpy(m_filenames[i], "-EMPTY-", SAVEGAME_COMMENT_LENGTH);

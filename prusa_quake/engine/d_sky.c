@@ -67,93 +67,15 @@ void D_Sky_uv_To_st(int u, int v, fixed16_t *s, fixed16_t *t)
  D_DrawSkyScans8
  =================
  */
+// prusa_quake: the sky is a fixed blue-grey gradient down the screen (palette 32-47),
+// no texture, no animation.
 void D_DrawSkyScans8(espan_t *pspan)
 {
-    int count, spancount, u, v;
-    unsigned char *pdest;
-    fixed16_t s, t, snext, tnext, sstep, tstep;
-    sstep = 0;	// keep compiler happy
-    tstep = 0;	// ditto
-    byte *ram_r_skysource = getCurrentTextureCacheAddress();
     do
     {
-#if !ESPANS_HAVE_V
         int spanIndex = pspan - _g->basespan_p;
-
-        pdest = (unsigned char*) ((byte*) _g->d_viewbuffer + (screenwidth * _g->basespanV_p[spanIndex]) + pspan->u);
-        v = _g->basespanV_p[spanIndex];
-
-#else
-    pdest = (unsigned char *)((byte *)_g->d_viewbuffer + (screenwidth * pspan->v) + pspan->u);
-    v = pspan->v;
-
-#endif
-
-        count = pspan->count;
-
-        // calculate the initial s & t
-        u = pspan->u;
-        D_Sky_uv_To_st(u, v, &s, &t);
-
-        do
-        {
-            if (count >= SKY_SPAN_MAX)
-                spancount = SKY_SPAN_MAX;
-            else
-                spancount = count;
-
-            count -= spancount;
-
-            if (count)
-            {
-                u += spancount;
-
-                // calculate s and t at far end of span,
-                // calculate s and t steps across span by shifting
-                D_Sky_uv_To_st(u, v, &snext, &tnext);
-
-                sstep = (snext - s) >> SKY_SPAN_SHIFT;
-                tstep = (tnext - t) >> SKY_SPAN_SHIFT;
-            }
-            else
-            {
-                // calculate s and t at last pixel in span,
-                // calculate s and t steps across span by division
-                int spancountminus1 = (spancount - 1);
-
-                if (spancountminus1 > 0)
-                {
-                    u += spancountminus1;
-                    D_Sky_uv_To_st(u, v, &snext, &tnext);
-
-                    sstep = (snext - s) / spancountminus1;
-                    tstep = (tnext - t) / spancountminus1;
-                }
-            }
-
-            do
-            {
-#if SKY_IN_RAM
-				*pdest++ = r_skysource[((t & R_SKY_TMASK) >> 8) + ((s & R_SKY_SMASK) >> 16)];
-#else
-                *pdest++ = ram_r_skysource[((t & R_SKY_TMASK) >> 9) | ((s & R_SKY_SMASK) >> 16)];
-#endif
-                s += sstep;
-                t += tstep;
-            }
-            while (--spancount > 0);
-
-            s = snext;
-            t = tnext;
-
-        }
-        while (count > 0);
-
-#if OLD_SPAN_METHOD
-	} while ((pspan = pspan->pnext) != NULL);
-#else
-    }
-    while ((pspan = getNextSpan(pspan, 1)) != NULL);
-#endif
+        int v = _g->basespanV_p[spanIndex];
+        memset((byte*) _g->d_viewbuffer + screenwidth * v + pspan->u, 35 + v * 10 / DRAW_BUFFER_HEIGHT, pspan->count);
+    } while ((pspan = getNextSpan(pspan, 1)) != NULL);
 }
 

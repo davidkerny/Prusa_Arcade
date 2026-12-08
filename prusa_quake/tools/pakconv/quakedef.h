@@ -47,7 +47,7 @@ extern int maxLighting;
 #endif // PROFILE_NUM_ELEMENTS
 
 
-#define FIXME(reason) do{printf("\r\n%s at line %d file %s\r\n", reason, __LINE__, __FILE__); system("pause");}while(0)
+#define FIXME(reason) do{fprintf(stderr, "\r\n%s at line %d file %s\r\n", reason, __LINE__, __FILE__); exit(1);}while(0)
 #define vectorize(v) (*(vector *)v)
 #define	QUAKE_GAME			// as opposed to utilities
 #define MTOD_HAS_SENTINEL 0

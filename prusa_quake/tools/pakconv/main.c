@@ -60,6 +60,35 @@ void *addNullTerminatorToFilesInPack(uint8_t * buf, int *newPakSize);
 void *modifyFilesInPak(uint8_t *buf, int *newPakSize);
 void *addFileToPak(uint8_t *pakBuf, int *newPakSize, uint8_t *fileBuffer, int size, char *filename);
 int getPackHeader(uint8_t *buf,  pak_header_t *h);
+// prusa_quake: a copy of the pak without the files under sound/
+static uint8_t *dropSoundFiles(uint8_t *pak)
+{
+    int n, kept = 0, total = sizeof(pak_header_t);
+    pak_file_t *list = getPackFileList(pak, &n);
+    for (int i = 0; i < n; i++)
+        if (strncmp(list[i].name, "sound/", 6))
+        {
+            kept++;
+            total += list[i].size + sizeof(pak_file_t);
+        }
+    uint8_t *out = calloc(1, total);
+    pak_header_t ph = {{'P', 'A', 'C', 'K'}, sizeof(pak_header_t), kept * sizeof(pak_file_t)};
+    memcpy(out, &ph, sizeof(ph));
+    int offset = sizeof(pak_header_t) + kept * sizeof(pak_file_t), j = 0;
+    for (int i = 0; i < n; i++)
+    {
+        if (!strncmp(list[i].name, "sound/", 6))
+            continue;
+        pak_file_t *p = (pak_file_t *) &out[sizeof(pak_header_t) + j++ * sizeof(pak_file_t)];
+        memcpy(p->name, list[i].name, sizeof(p->name));
+        p->offset = offset;
+        p->size = list[i].size;
+        memcpy(&out[offset], &pak[list[i].offset], list[i].size);
+        offset += list[i].size;
+    }
+    free(pak);
+    return out;
+}
 uint8_t *readFile(char *filename)
 {
     FILE *fi = fopen(filename, "rb");
@@ -265,6 +294,8 @@ int main(int argc, char* argv[])
         printf("Error reading one or more pak files, exiting\r\n");
         return 1;
     }
+    // prusa_quake: the digitized sounds are not used (the printer has a beeper)
+    pak = dropSoundFiles(pak);
     // now the whole pak file is on the buffer.
     int newPakSize;
     uint8_t * newPak;
@@ -275,6 +306,7 @@ int main(int argc, char* argv[])
         pak = newPak;
     #endif // MINIMIZE_ALIAS_MODELS
 
+#if 0 // prusa_quake: no pre-rendered skies (the sky is a flat colour)
     int differentSkies;
     int numberOfSkies;
     sky_table_t *skyList;
@@ -303,6 +335,7 @@ int main(int argc, char* argv[])
     printf("Freeing  skyList %p\r\n", skyList);
     free(skyList);
     //
+#endif
     newPak = addNullTerminatorToFilesInPack(pak, &newPakSize);
     //
     FILE *fo = fopen(output, "wb");
@@ -310,8 +343,6 @@ int main(int argc, char* argv[])
     fclose(fo);
     printProfileData(); // just to understand limits.
     printf("------------------------------------ALL PACK STRINGS-------------------------\r\n");
-    FIXME("Press a key");
-    printAllPakStrings();
     return 0;
 }
 

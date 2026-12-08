@@ -1033,10 +1033,10 @@ DRAWSURF_SEC void* getSurfBuffer(msurface_t *surface, int surfPos, int surfNum, 
 	r_drawsurf.texture = R_TextureAnimation (getMsurfaceTexinfo(surface)->texture);
 #endif
     //
-    r_drawsurf.lightadj[0] = d_lightstylevalue[surface->styles[0]];
-    r_drawsurf.lightadj[1] = d_lightstylevalue[surface->styles[1]];
-    r_drawsurf.lightadj[2] = d_lightstylevalue[surface->styles[2]];
-    r_drawsurf.lightadj[3] = d_lightstylevalue[surface->styles[3]];
+    r_drawsurf.lightadj[0] = surface->styles[0] == 255 ? 0 : d_lightstylevalue[surface->styles[0]];  // prusa_quake: 255 = none (was read past the table)
+    r_drawsurf.lightadj[1] = surface->styles[1] == 255 ? 0 : d_lightstylevalue[surface->styles[1]];  // prusa_quake: 255 = none (was read past the table)
+    r_drawsurf.lightadj[2] = surface->styles[2] == 255 ? 0 : d_lightstylevalue[surface->styles[2]];  // prusa_quake: 255 = none (was read past the table)
+    r_drawsurf.lightadj[3] = surface->styles[3] == 255 ? 0 : d_lightstylevalue[surface->styles[3]];  // prusa_quake: 255 = none (was read past the table)
 
     r_drawsurf.surfmip = miplevel;
 

@@ -559,7 +559,7 @@ void Host_Savegame_f(void)
     }
 #endif
     // save audio channels, including sounds coming from edicts.
-    extMemProgram((uint32_t) &nvm->savegames[savegameNumber].s.channels, (uint8_t*) &channels, sizeof(nvm->savegames[savegameNumber].s.channels));
+    // prusa_quake: no sound channels (beeper only)
     // save global progs data
     extMemProgram((uint32_t) &nvm->savegames[savegameNumber].s.progsvars, (uint8_t*) &progs, sizeof(nvm->savegames[savegameNumber].s.progsvars));
     // save vid pointer
@@ -604,11 +604,7 @@ void Host_Loadgame_f(void)
     }
 
     // next-hack. Ok this is really crappy. We cannot really use the pointer, it's just for offsets!
-#if WIN32
-  nvmData_t *nvm = &ext_memory[EXT_MEMORY_SIZE - sizeof(nvmData_t)];
-#else
     nvmData_t *nvm = (nvmData_t*) ((byte*) extMemGetSize() - sizeof(nvmData_t));
-#endif
     uint32_t cookie;
     extMemGetDataFromAddress(&cookie, (uint8_t*) &nvm->savegames[savegameNumber].s.cookie, sizeof(cookie));
 
@@ -696,7 +692,7 @@ void Host_Loadgame_f(void)
     extMemGetDataFromAddress(&nodeHadDlight, &nvm->savegames[savegameNumber].s.nodeHadDlight, sizeof(nvm->savegames[savegameNumber].s.nodeHadDlight));
 
     // read audio channels, including sounds coming from edicts.
-    extMemGetDataFromAddress(&channels, &nvm->savegames[savegameNumber].s.channels, sizeof(nvm->savegames[savegameNumber].s.channels));
+    // prusa_quake: no sound channels (beeper only)
     // read global data
     extMemGetDataFromAddress(&progs, &nvm->savegames[savegameNumber].s.progsvars, sizeof(nvm->savegames[savegameNumber].s.progsvars));
     //

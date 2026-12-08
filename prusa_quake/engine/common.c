@@ -1793,164 +1793,29 @@ byte *COM_LoadFile (char *path, int usehunk)
 	return buf;
 }
 #endif
+// prusa_quake: every pak file comes from the platform (port/plat.h), which keeps it in
+// readable memory. No config.cfg is stored.
+#include "plat.h"
 byte* getExtMemPointerToFileInPak(char *filename, unsigned int *fileSize)
 {
-    // next-hack: special case for config.
-    if (!strcmp(filename, "config.cfg"))
-    {
-#if WIN32
-        printf("Trying to read config.cfg");
-        FIXME("");
-        nvmData_t *nvm = (nvmData_t*) &ext_memory[extMemGetSize() - sizeof (nvmData_t)];
-#else
-        printf("Trying to read config.cfg...");
-        nvmData_t *nvm = (nvmData_t*) (extMemGetSize() - sizeof(nvmData_t));
-#endif
-        byte *r = NULL;
-        uint32_t cookie;
-        uint32_t size = 0;
-        extMemGetDataFromAddress(&cookie, &nvm->settings.s.cookie, sizeof(cookie));
-        if (cookie == SETTINGS_COOKIE)
-        {
-            extMemGetDataFromAddress(&size, &nvm->settings.s.len, sizeof(size));
-            if (size > sizeof(padded_settings_t) - sizeof(settings_t))
-            {
-                printf("Size too large: %d, sizeof settings is %d\r\n", (int) size, (int) sizeof(padded_settings_t) - (int) sizeof(settings_t));
-                size = 0;
-                r = NULL;
-            }
-            else
-            {
-                r = nvm->settings.settingsText;
-            }
-        }
-#if WIN32
-        else
-        {
-            FIXME("Settings cookie corrupted\r\n");
-            Cvar_SetValue("volume", 0); // keep quiet on windows!
-        }
-#else
-        else
-        {
-            printf("Settings cookie corrupted\r\n");
-        }
-
-#endif
-        if (fileSize)
-        {
-            *fileSize = size;
-        }
-        printf("Config found\r\n");
-        return r;
-    }
-#if WIN32
-    #define PAK_ADDRESS    ((byte*) ext_memory)
-#endif
-    dpackheader_t header;
-    extMemGetDataFromAddress(&header, PAK_ADDRESS, sizeof(header));
-    dpackfile_t packFile;
-    int numfiles = header.dirlen / sizeof(packFile);
-    for (int i = 0; i < numfiles; i++)
-    {
-        // load file name
-        extMemGetDataFromAddress(&packFile, (byte*) PAK_ADDRESS + header.dirofs + sizeof(packFile) * i, sizeof(packFile));
-        if (!strcmp(packFile.name, filename))
-        {
-#if WIN32
-            byte* b = &ext_memory[packFile.filepos];
-#else
-            byte *b = PAK_ADDRESS + packFile.filepos;
-#endif
-            if (fileSize)
-            {
-                *fileSize = packFile.filelen;
-            }
-            return b;
-        }
-    }
-    printf("File not found %s\r\n", filename);
-    return NULL;
+    unsigned size = 0;
+    byte *b = (byte *) plat_pak_file(filename, &size);
+    if (fileSize)
+        *fileSize = size;
+    if (!b)
+        printf("File not found %s\r\n", filename);
+    return b;
 }
 
 int getDPackFile(dpackfile_t *packFile, int num)
 {
-    // get header data
-    dpackheader_t header;
-    extMemGetDataFromAddress(&header, PAK_ADDRESS, sizeof(header));
-    int numfiles = header.dirlen / sizeof(*packFile);
-    if (num >= numfiles)
-        return 0;
-    extMemGetDataFromAddress(packFile, (byte*) PAK_ADDRESS + header.dirofs + sizeof(*packFile) * num, sizeof(*packFile));
-    return 1;
-
+    (void) packFile;
+    (void) num;
+    return 0;
 }
 byte* COM_LoadFileFromExtMem(char *filename, unsigned int *fileSize)
 {
-#if USE_EXT_MEMORY
-#if MORE_PAKS
-  searchpath_t *search;
-  pack_t *pak;
-  search = com_searchpaths;
-
-  for ( ; search ; search = search->next)
-	{
-	// is the element a pak file?
-		if (search->pack)
-		{
-		// look through all the pak file elements
-			pak = search->pack;
-			for (int i=0 ; i<pak->numfiles ; i++)
-            {
-                if (!strcmp (pak->files[i].name, filename))
-				{       // found it!
-//					Sys_Printf ("PackFile: %s : %s\n",pak->filename, filename);
-					//byte *b = malloc(pak->files[i].filelen + 1);
-					byte* b = &ext_memory[pak->files[i].filepos];
-                    if (fileSize)
-                    {
-                        *fileSize = pak->files[i].filelen;
-                    }
-					return b;
-
-				}
-            }
-		}
-	}
-#else
-#if WIN32
-    #define PAK_ADDRESS    ((byte*) ext_memory)
-#endif
-    dpackheader_t header;
-    extMemGetDataFromAddress(&header, PAK_ADDRESS, sizeof(header));
-    dpackfile_t packFile;
-    int numfiles = header.dirlen / sizeof(packFile);
-    extMemSetCurrentAddress((int) PAK_ADDRESS + header.dirofs);
-    for (int i = 0; i < numfiles; i++)
-    {
-        // load file name
-        extMemGetDataFromCurrentAddress(&packFile, sizeof(packFile));
-        if (!strcmp(packFile.name, filename))
-        {
-#if WIN32
-            byte* b = &ext_memory[packFile.filepos];
-#else
-            byte *b = PAK_ADDRESS + packFile.filepos;
-#endif
-            if (fileSize)
-            {
-                *fileSize = packFile.filelen;
-            }
-            return b;
-        }
-    }
-
-#endif
-    printf("File not found %s\r\n", filename);
-    return NULL;
-#else
-	    return COM_LoadHunkFile(filename);
-	#endif
+    return getExtMemPointerToFileInPak(filename, fileSize);
 }
 byte* COM_LoadHunkFile(char *path)
 {
@@ -2041,40 +1906,7 @@ byte *COM_LoadStackFile (char *path, void *buffer, int bufsize)
  */
 int COM_LoadPackFile(char *packfile)
 {
-    dpackheader_t *header;
-    int numpackfiles;
-#if !HAS_EXT_FLASH
-  int                             i;
-  unsigned short          crc;
-	packfile_t              *newfiles;
-  pack_t                  *pack;
-  int                             packhandle;
-  FILE *f = fopen(packfile, "rb");
-    if (!f)
-        return 0;
-    fseek(f, 0, SEEK_END);
-    int size = ftell(f);
-    fseek(f, 0, SEEK_SET);
-
-    if (size > sizeof(ext_memory))
-        Sys_Error("ext_memory too small");
-    int readSize= fread(ext_memory, size, 1, f);
-    fclose(f);
-	header = (dpackheader_t*) ext_memory;
-	printf("Read %d bytes\r\n", readSize);
-#else
-    header = (dpackheader_t*) PAK_ADDRESS;
-#endif
-    if (header->id[0] != 'P' || header->id[1] != 'A' || header->id[2] != 'C' || header->id[3] != 'K')
-        Sys_Error("%s is not a packfile", packfile);
-
-    numpackfiles = header->dirlen / sizeof(dpackfile_t);
-    printf("Numpackfiles %d\r\n", numpackfiles);
-    if (numpackfiles > MAX_FILES_IN_PACK)
-        Sys_Error("%s has %i files", packfile, numpackfiles);
-
-    if (numpackfiles != PAK0_COUNT)
-        com_modified = true;    // not the original file
+    (void) packfile;
     return 0;
 }
 
@@ -2113,9 +1945,7 @@ void COM_AddGameDirectory(char *dir)
 void COM_InitFilesystem(void)
 {
 
-#if WIN32
-    COM_AddGameDirectory (SDL_GetBasePath() );
-#endif
+
 }
 /*
  ================

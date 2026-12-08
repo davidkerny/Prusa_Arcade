@@ -1,0 +1,4 @@
+cmd map e1m1
+wait 2
+shot e1m1_start
+expect_map e1m1
