@@ -14,6 +14,14 @@
 #include "host/hcd.h"
 
 #define RHPORT 1
+// USB-A port power switch, low = on (Prusa usbh_conf.cpp): xBuddy PD8, XLBuddy PF13
+#if XB_XL
+#define VBUS_PORT GPIOF
+#define VBUS_PIN 13
+#else
+#define VBUS_PORT GPIOD
+#define VBUS_PIN 8
+#endif
 #define USB_OTG_HS_HOST_PORT (*(volatile uint32_t *)(USB_OTG_HS_PERIPH_BASE + 0x440)) // HPRT
 
 // ---------------------------------------------------------------------------
@@ -38,13 +46,13 @@ void tuh_event_hook_cb(uint8_t rhport, uint32_t eventid, bool in_isr) {
 }
 
 void usb_init(void) {
-    RCC->AHB1ENR |= RCC_AHB1ENR_GPIOBEN | RCC_AHB1ENR_GPIODEN;
+    RCC->AHB1ENR |= RCC_AHB1ENR_GPIOBEN | RCC_AHB1ENR_GPIODEN | RCC_AHB1ENR_GPIOFEN;
     __DSB();
     // Port power off (PD8 high) while the host stack starts. Like Prusa's USBH_Start(), VBUS goes
     // on only after the controller is in host mode: a drive inserted before power-on then
     // connects to a running host and raises a normal connect interrupt.
-    pin_set(GPIOD, 8);
-    pin_setup(GPIOD, 8, PIN_OUT, 0);
+    pin_set(VBUS_PORT, VBUS_PIN);
+    pin_setup(VBUS_PORT, VBUS_PIN, PIN_OUT, 0);
 
     pin_setup(GPIOB, 14, PIN_AF, 12);
     pin_setup(GPIOB, 15, PIN_AF, 12);
@@ -60,7 +68,7 @@ void usb_init(void) {
     USB_OTG_HS->GCCFG &= ~(USB_OTG_GCCFG_VBUSASEN | USB_OTG_GCCFG_VBUSBSEN);
 
     board_delay_ms(200); // off long enough for the device to reset (the official FW: 200 ms)
-    pin_clr(GPIOD, 8);   // VBUS on
+    pin_clr(VBUS_PORT, VBUS_PIN);   // VBUS on
     init_ms = g_ms;
 }
 

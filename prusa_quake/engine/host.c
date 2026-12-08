@@ -992,7 +992,7 @@ void Host_Init(quakeparms_t *parms)
     NET_Init();
     SV_Init();
 
-    Con_Printf("Exe: "__TIME__" "__DATE__"\n");
+    Con_Printf("prusa_quake " XB_VERSION "\n");   // prusa_quake: no build time (reproducible builds)
     Con_Printf("%d bytes zone memory\n", MAX_STATIC_ZONE);
     R_InitTextures();		// needed even for dedicated servers
     printf("R Init_Textures\r\n");

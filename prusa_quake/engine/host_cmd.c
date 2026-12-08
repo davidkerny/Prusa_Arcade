@@ -761,7 +761,7 @@ void Host_Name_f(void)
 void Host_Version_f(void)
 {
     Con_Printf("Version %d.%02d\n", (int) VERSION, (int) (VERSION * 100) % 100);
-    Con_Printf("Exe: "__TIME__" "__DATE__"\n");
+    Con_Printf("prusa_quake " XB_VERSION "\n");   // prusa_quake: no build time (reproducible builds)
 }
 
 #ifdef IDGODS
