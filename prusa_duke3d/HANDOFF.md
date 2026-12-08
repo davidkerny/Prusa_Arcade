@@ -1,66 +1,93 @@
 # HANDOFF: prusa_duke3d
 
-## State
+Branch `prusa_duke3d` (pushed to origin, not merged to main). Version 0.0.2 (`VERSION`),
+**work in progress: the tree does not build a .bbf right now** (details below). Read
+AGENTS.md (rules) and DETAILS.md (size numbers) too.
 
-Version 0.0.1 (`VERSION`). Branch `prusa_duke3d` of prusa_arcade. Scaffold only.
+## Approach
 
-| Check | Result |
-|---|---|
-| `make bbf` | 5 `.bbf` (board test stub `port/main.c`); xBuddy flash 18.6 KB, SRAM 3.8 KB |
-| reproducibility | two clean builds: byte-identical `.bbf` (arm-none-eabi-gcc 16.2.0) |
-| `make unit-test` | OK (prusa_wolf3d's board tests, unchanged) |
-| SAFETY.md greps | all pass as stated (over `platform port`, the compiled code) |
-| `make GRP=... grp-report` | numbers in DETAILS.md |
-| printer | never run |
+- Engine: next-hack's MGM240_DukeNukem3D (`3bc80aa`, GPL v3, Chocolate Duke3D based, runs in
+  256 KB RAM). Vendored in `engine/buildengine/` (Build engine) and `engine/game/`; our edits
+  are under `#ifdef XBUDDY`. `engine/mgm240_port/` = his board layer, reference only, not built.
+  (The dir is not called `engine/build/` because the repo-level .gitignore ignores `build/`.)
+- `port/nh/*.h` + `port/duke_port.c` replace his `Port/` API (external flash, internal-flash
+  cache, display buffer, gamepad, sound, CRC) on any platform; `port/duke_port.h` = the
+  platform hooks.
+- `port/host_main.c` = PC build (ASan/UBSan), driven by a frame script (`port/script.c`;
+  scripts `tools/host_test/e1l1.txt`, `tools/cachegen.txt`, format `frame keys [shot name]`).
+- `port/xb_main.c` = printer side (display, knob/touch, beeper, LEDs, error screen). The SAME
+  ELF also runs under `qemu-arm-static` (entry `xb_cachegen_entry`, Linux syscalls) as
+  **cachegen**: it plays `tools/cachegen.txt` and records next-hack's "internal flash" cache
+  (tables and level data his engine writes into flash at run time) at the exact addresses
+  the printer will use. The pack carries that image precomputed; the firmware only compares,
+  never writes flash (repo rule: no flash programming).
+- Data: `tools/duke_pack.py` GRP -> pack: GRP image in 4 KB blocks (zero blocks cost
+  nothing, raw or deflate), VOCs dropped, only `MAP` (default E1L1), optional `--tiles`
+  subset from the host test's tile-use log, then the cachegen image (`--cache`). Read back by
+  `duke_port.c` with zlib inflate (`third_party/zlib`, inflate only, `Z_SOLO`, static arena)
+  and `XB_SLOTS` decompressed 4 KB blocks in RAM.
+- Generated from the user's GRP into `build/gen/`, never committed: `con_file.h`
+  (`tools/compilecons.c` + `gen_con.py`, from GAME.CON), `tables.h` (`gen_tables.py`).
+- `platform/xbuddy/xbuddy.ld`: data header `DUKE3D-DATA-HDR!` (`duke_data_header`); the pack
+  gets appended after the image. Board layer otherwise = prusa_wolf3d's.
 
-What is in the folder:
+## Reached (PROGRESS.md, before the last refactor)
 
-- `platform/xbuddy/`, `third_party/cmsis/`, `tools/pack_bbf.py`, `tools/unit_test/`: copied
-  from prusa_wolf3d; changes: linker data header `DUKE3D-DATA-HDR!` (`duke_data_header`),
-  `pack_bbf.py` names/prerelease tag.
-- `engine/buildengine/` (Build engine) and `engine/game/` (game code, audiolib, OPL2 MIDI):
-  next-hack `3bc80aa` Engine/src and Game/src, unchanged except two removed generated-data
-  files (`game/con_file.h`, `buildengine/tables.h`).
-- `engine/mgm240_port/`: next-hack's MGM240 board layer, reference only, never compiled.
-- `tools/mcugrpcvt.py`, `tools/duke13d_file_list.py`: next-hack's GRP converter (reorders
-  the GRP for memory-mapped access, needs `mido`).
-- `tools/grp_report.py`: our size report.
+- 17:51 host build runs under ASan/UBSan: title + main menu render correctly; con_file.h and
+  tables.h generators work.
+- 18:14 the ARM firmware ELF runs under qemu-arm (cachegen mode, stack in CCM as on the
+  board): menus and E1L1 render the same as on the host. Link then: flash 755 KB code,
+  SRAM 173 KB, CCM 37 KB + stack.
+- Game logic at `-Os` (renderer and game.c stay `-O2`): flash code 576 KB. Cachegen ran to
+  the end of its script (frame 1170); flash cache image 803 KB.
 
-## Key decision (open, ask Kerny)
+## Current state (checked 8 Dec, 22:50)
 
-Storage: the full shareware episode doesn't fit in 1919 KB (DETAILS.md). Default chosen:
-**one level per build (E1L1 first)**, map + the tiles actually drawn, no digitized sounds,
-music later. Alternatives: per-column tile compression to squeeze more levels in; external
-flash (forbidden by the repo rules); USB stick (too slow for the renderer, no RAM for a
-cache).
+The previous agent stopped mid-change (auth error) while switching the pack from raw blocks
+to deflate-compressed blocks in `duke_port.c`:
 
-## Next steps
+1. `make GRP=... host-test` FAILS at frame 0: `Error: File  is not a GRP archive` (the engine
+   doesn't find the GRP in the pack). Most likely `duke_pack.py` and the new reader in
+   `duke_port.c` disagree on the format (block table entry = `pack offset << 2 | kind`,
+   kinds 0 zero / 1 raw / 2 deflate / 3 0xFF). Compare the layout comment at the top of
+   `duke_port.c` with what `duke_pack.py` writes.
+2. ARM link: **SRAM overflow by 4928 B** (201 280 of 196 352 B) after adding the inflate
+   arena (7.3 KB) and `XB_SLOTS` (4 x 4 KB) block cache. Flash 586 KB, CCM 37.6 KB.
+   Options: move `z_arena` + the slots to CCM (CPU-only access, fine), XB_SLOTS 3 (one
+   variant linked at 188 984 B = 96 %), or trim next-hack buffers.
+3. The Makefile has no `bbf` rule yet (`all: bbf` but nothing defines it). To write:
+   cachegen under qemu -> `duke_pack.py --tiles ... --cache ...` -> attach after the .bin
+   (as prusa_wolf3d `tools/attach_data.py`, magic `DUKE3D-DATA-HDR!`) -> size check against
+   1919 KB -> `pack_bbf.py` for the 5 printers.
+4. `make unit-test`: board code unchanged apart from the linker script; rerun anyway.
 
-1. PC host build of the engine (next-hack builds it on Windows with Code::Blocks: its
-   `WIN32` paths are a start): GRP from a file, SDL-less frame dump, scripted input through
-   E1L1. Add a tile-use log -> the real per-level tile set.
-2. Generators replacing the removed files: `tables.h` from TABLES.DAT (+ the computed
-   sqrtable/shlookup/reciptable), `con_file.h` from GAME.CON via next-hack's
-   `Tools/CompileCons` (in `../ref/MGM240_DukeNukem3D`, not vendored yet).
-3. Data pack tool: GRP -> level subset in next-hack's memory-mapped layout, attached after
-   the firmware like prusa_wolf3d's `attach_data.py`; size check against 1919 KB.
-4. Port layer on the xBuddy board: 320x240 frame buffer push (centred), knob/touch ->
-   Duke controls (doom's scheme), timer, beeper music; drop radio/multiplayer, FatFs,
-   console heap; savegames/options to RAM only (SAFETY claim 8).
-5. RAM fit: link and compare with 191.75 KB SRAM + 64 KB CCM; big CPU-only tables to CCM.
-6. Licence: get `BUILDLIC.TXT` (Ken Silverman) into `engine/buildengine/`; confirm with Kerny
-   that the GPL v3 + BUILD notice mix is acceptable for the repo.
+## Next steps (in order)
+
+1. Fix host-test (pack format); contact sheet through E1L1 (look at it); tile-use log.
+2. Fit SRAM (see 2).
+3. `bbf` rule + attach tool; total (code ~590 KB + cache ~803 KB + pack) must be <= 1919 KB.
+   If not: deflate the cache image too, cut tiles with the tile-use log.
+4. Two clean builds = identical sha256. Then VERSION 0.1.0.
+5. Docs: README status, DETAILS memory table, SAFETY greps extended to `engine/` and `port/`
+   (claim 8 no saves: next-hack saves games/options to flash -> must be no-ops), CHANGELOG.
+6. Licence: `BUILDLIC.TXT` (Ken Silverman) for `engine/buildengine/`; confirm with Kerny.
+7. Never run on a real printer: ask Kerny for what is shown, fps feel, knob direction, touch.
 
 ## Resume
 
 ```bash
 cd prusa_duke3d
-make unit-test && make bbf
-make GRP=../../data/duke3d_sw/DUKE3D.GRP grp-report
+G=path/to/DUKE3D.GRP              # shareware 1.3d, sha256 f943d0c2e2a0...18d6
+make -j16 GRP=$G host-test        # build/host/run.log, build/host/contact-sheet.png
+make -j16 GRP=$G build/duke-xbuddy.elf
+make unit-test
 ```
+
+Shareware GRP: `3dduke13.zip` (archive.org/download/3dduke13/3dduke13.zip), the inner
+`DN3DSW13.SHR` is a zip. Cachegen needs `qemu-arm-static`.
 
 ## Suggested row for the top-level README games table
 
 ```
-| [prusa_duke3d](prusa_duke3d/) | Duke Nukem 3D (next-hack's 256 KB RAM port), in progress: board test only | 0.0.1 | scaffold |
+| [prusa_duke3d](prusa_duke3d/) | Duke Nukem 3D (next-hack's 256 KB RAM port), in progress | 0.0.2 | WIP |
 ```
