@@ -146,5 +146,13 @@ typedef struct
 // V_DrawLine
 void V_DrawLine(fline_t* fl, int color);
 
+#ifdef XB_HIRES
+// prusa_doomed: while a strip of the hi-res 3D view is drawn over (xb_overlay_x0 >= 0, its
+// first display column), the patch and fill functions draw into the strip, each frame
+// buffer pixel as 2 x 2 display pixels: the messages and the menu over the 3D view.
+extern int xb_overlay_x0;
+void V_XBuddyOverlayPixel(int x, int y, unsigned int color); // frame buffer coordinates
+#endif
+
 
 #endif

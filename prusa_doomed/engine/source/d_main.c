@@ -57,6 +57,9 @@
 #include "i_video.h"
 #include "g_game.h"
 #include "hu_stuff.h"
+#ifdef XB_HIRES
+#include "i_xbuddy.h" // prusa_doomed: I_XBuddyPushStrip
+#endif
 #include "wi_stuff.h"
 #include "st_stuff.h"
 #include "am_map.h"
@@ -159,6 +162,18 @@ static void D_Wipe(void)
     } while (!done);
 }
 
+#ifdef XB_HIRES
+// prusa_doomed: what goes over strip s of the hi-res 3D view, then the strip to the display.
+static void D_XBuddyStrip(int s)
+{
+    xb_overlay_x0 = s * SCREENWIDTH;
+    HU_Drawer();
+    M_Drawer();
+    xb_overlay_x0 = -1;
+    I_XBuddyPushStrip(s);
+}
+#endif
+
 //
 // D_Display
 //  draw current display, possibly wiping it from the previous
@@ -221,8 +236,15 @@ static void D_Display (void)
         viewactive = (!(_g->automapmode & am_active) || (_g->automapmode & am_overlay));
 
         // Now do the drawing
+#ifdef XB_HIRES
+        // prusa_doomed: the hi-res view goes to the display strip by strip, each with the
+        // messages and the menu over it (D_XBuddyStrip); the automap is the low-res frame.
+        if (viewactive && !(_g->automapmode & am_active))
+            R_RenderPlayerViewStrips (&_g->player, D_XBuddyStrip);
+#else
         if (viewactive)
             R_RenderPlayerView (&_g->player);
+#endif
 
         if (_g->automapmode & am_active)
             AM_Drawer();

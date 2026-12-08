@@ -2,7 +2,7 @@
 
 You can see the version in four places:
 
-- in the file names, e.g. `prusa_doomed-mk4-0.6.2.bbf` (up to 0.4.0 `doom-mk4-0.4.0.bbf`),
+- in the file names, e.g. `prusa_doomed-mk4-0.7.0.bbf` (up to 0.4.0 `doom-mk4-0.4.0.bbf`),
 - in the top right corner of the main menu,
 - at the bottom of READ THIS!,
 - on the error screen.
@@ -10,6 +10,15 @@ You can see the version in four places:
 It comes from the file `VERSION` and stays below 1.0, so the bootloader always sees the
 official firmware as newer. Builds up to 0.3.0 show no number; their `.bbf` header says 0.0.1.
 Git tags `v0.1.0` and later mark each version.
+
+## 0.7.0 (2026-12-08)
+
+- Experimental hi-res build, `prusa_doomed-hires-<printer>-0.7.0.bbf` (version `0.7.0-hires`
+  in the game): the 3D view at the display's full 480 x 256, like prusa_wolf3d. Not yet
+  tested on a printer. How it works: DETAILS.md.
+- The normal build is 0.6.2's code: built with 0.6.2's version and date, it gives 0.6.2's
+  `.bbf` files byte for byte.
+- Reproducible builds: the date compiled in is the last commit's, not the build's.
 
 ## 0.6.2 (2026-12-06)
 

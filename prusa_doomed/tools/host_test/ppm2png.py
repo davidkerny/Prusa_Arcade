@@ -1,15 +1,16 @@
 #!/usr/bin/env python3
-"""Convert the host test's PPM screenshots to PNG (2x, like the 480x320 display)."""
+"""Convert the host test's PPM screenshots to PNG (240x160 ones 2x, like the 480x320 display)."""
 import struct
 import sys
 import zlib
 from pathlib import Path
 
 
-def ppm_to_png(src, dst, scale=2):
+def ppm_to_png(src, dst, scale=None):
     data = Path(src).read_bytes()
     parts = data.split(b"\n", 3)
     w, h = map(int, parts[1].split())
+    scale = scale or (2 if w <= 240 else 1)  # the hi-res build's are the display's 480x320
     pix = parts[3]
     rows = []
     for y in range(h):

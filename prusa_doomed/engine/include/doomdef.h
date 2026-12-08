@@ -116,6 +116,14 @@ typedef enum {
 #define SCREENWIDTH 120
 #define SCREENHEIGHT 160
 #define SCREENPITCH SCREENWIDTH //In shorts.
+
+#ifdef XB_HIRES
+// prusa_doomed: the hi-res build (make HIRES=1) draws the 3D view at the display's
+// 480 x 256 pixels, in XB_STRIPS strips of SCREENWIDTH columns (r_hotpath.iwram.c).
+#define XB_VIEW_W 480
+#define XB_VIEW_H 256
+#define XB_STRIPS (XB_VIEW_W / SCREENWIDTH)
+#endif
 // SCREENPITCH is the size of one line in the buffer and
 // can be bigger than the SCREENWIDTH depending on the size
 // of one pixel (8, 16 or 32 bit) and the padding at the

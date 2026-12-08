@@ -52,7 +52,11 @@
 #include "r_plane.h"
 #include "global_data.h"
 
+#ifdef XB_HIRES
+const fixed_t iprojection = 273; // prusa_doomed: FRACUNIT / (XB_VIEW_W / 2)
+#else
 const fixed_t iprojection = 1092; //( (1 << FRACUNIT) / (SCREENWIDTH / 2))
+#endif
 
 //
 // R_InitPlanes

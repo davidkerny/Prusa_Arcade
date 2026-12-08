@@ -106,7 +106,9 @@ typedef struct objpal_spare_s
 #ifdef GBA
 //vissprite_ptrs is wider with 64 bit pointers, and off the GBA
 //this is ordinary memory anyway.
+#ifndef XB_HIRES // prusa_doomed: no GBA, plain RAM, the hi-res tables are bigger
 static_assert(sizeof(vram1_spare_t) <= VRAM_PAGE_SPARE_SIZE, "vram1_spare overflows the gap after page 1");
+#endif
 #endif
 static_assert(sizeof(objpal_spare_t) <= OBJPAL_SPARE_SIZE, "objpal_spare overflows the OBJ palette");
 static_assert(sizeof(vram_tail_t) == VRAM_TAIL_SIZE, "vram_tail must exactly fill the page 2 gap and OBJ VRAM");

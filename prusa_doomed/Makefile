@@ -12,6 +12,8 @@
 #   make IWAD=doom1.wad host-test
 #                                -> plays the firmware's engine + WAD on the PC (smoke test)
 #   make WAD=processed.wad bbf   -> same with a WAD already converted by tools/gba_wad.py
+#   make HIRES=1 IWAD=doom1.wad bbf (or host-test)
+#                                -> the experimental hi-res build in build-hires/ (DETAILS.md)
 #
 # MAPS=E1M1,E1M9 by default: two maps are what fits next to the engine (see README.md).
 # FACE=prusa by default: the status bar face gets Josef Prusa's cap, glasses and beard;
@@ -26,16 +28,34 @@ PYTHON  ?= python3
 
 BUILD   := build
 VERSION := $(shell cat VERSION)
+# HIRES=1: the experimental hi-res build, the 3D view at the display's 480 x 256 (DETAILS.md),
+# into build-hires/: prusa_doomed-hires-<printer>-<version>.bbf, version <version>-hires in game.
+ifdef HIRES
+BUILD      := build-hires
+HIRES_DEFS := -DXB_HIRES
+VERSION_IN_GAME := $(VERSION)-hires
+BBF_NAME   := prusa_doomed-hires
+else
+VERSION_IN_GAME := $(VERSION)
+BBF_NAME   := prusa_doomed
+endif
 # Two images: the engine objects are shared, the platform is compiled once per board.
 #   doom-xbuddy: MK3.5, MK3.9, MK4, MK4S, CORE One, CORE One L
 #   doom-xl:     XL (platform built with -DXB_XL=1 into build/platform-xl)
 IMAGES  := $(BUILD)/doom-xbuddy $(BUILD)/doom-xl
 
+# __DATE__ (version.c) is the date of the last commit here, not of the build: the same
+# commit gives the same .bbf. Without git, set SOURCE_DATE_EPOCH yourself.
+SOURCE_DATE_EPOCH ?= $(shell git log -1 --format=%ct -- . 2>/dev/null)
+ifneq ($(SOURCE_DATE_EPOCH),)
+export SOURCE_DATE_EPOCH
+endif
+
 ENGINE_SRC := $(filter-out engine/source/i_main.c,$(wildcard engine/source/*.c))
 PLAT_SRC   := $(wildcard platform/xbuddy/*.c)
 
 CPU     := -mcpu=cortex-m4 -mthumb -mfpu=fpv4-sp-d16 -mfloat-abi=hard
-DEFS    := -DXBUDDY -DSTM32F427xx -DXB_VERSION=\"$(VERSION)\"
+DEFS    := -DXBUDDY -DSTM32F427xx -DXB_VERSION=\"$(VERSION_IN_GAME)\" $(HIRES_DEFS)
 INC     := -Iengine/include -Iengine/source -Iplatform/xbuddy -Ithird_party/cmsis
 WARN    := -Wall -Wno-unused-function -Wno-override-init -Wno-unused-but-set-variable
 CFLAGS  := $(CPU) $(DEFS) $(INC) $(WARN) -std=gnu2x -O2 -g -ffunction-sections -fdata-sections \
@@ -137,8 +157,8 @@ $(BUILD)/%-wad.bin: $(BUILD)/%.bin $(WAD)
 
 bbf: $(BUILD)/doom-xbuddy-wad.bin $(BUILD)/doom-xl-wad.bin
 	rm -f $(BUILD)/*.bbf
-	$(PYTHON) tools/pack_bbf.py $(BUILD)/doom-xbuddy-wad.bin $(BUILD) $(VERSION) mk4 mk3.5 coreone coreonel
-	$(PYTHON) tools/pack_bbf.py $(BUILD)/doom-xl-wad.bin $(BUILD) $(VERSION) xl
+	BBF_NAME=$(BBF_NAME) $(PYTHON) tools/pack_bbf.py $(BUILD)/doom-xbuddy-wad.bin $(BUILD) $(VERSION) mk4 mk3.5 coreone coreonel
+	BBF_NAME=$(BBF_NAME) $(PYTHON) tools/pack_bbf.py $(BUILD)/doom-xl-wad.bin $(BUILD) $(VERSION) xl
 
 # Hear the music player on a PC: renders what the speaker would get into WAV files,
 # the song alone, with a pistol shot every second, and with the fanfare at 8 s. Prints
@@ -168,7 +188,7 @@ audio-preview:
 # the menu, every map in the WAD (incl. a door opened by a click), the intermissions
 # and the finale; screenshots in build/host/shots. Any I_Error fails the test.
 HOST        := $(BUILD)/host
-HOST_CFLAGS := -m32 -O1 -g -DXBUDDY -DXB_VERSION=\"$(VERSION)\" -include stddef.h $(INC) -std=gnu2x -fno-strict-aliasing -fno-common -w
+HOST_CFLAGS := -m32 -O1 -g -DXBUDDY -DXB_VERSION=\"$(VERSION_IN_GAME)\" $(HIRES_DEFS) -include stddef.h $(INC) -std=gnu2x -fno-strict-aliasing -fno-common -w
 HOST_SRC    := $(filter-out engine/source/z_zone.c,$(ENGINE_SRC)) platform/xbuddy/sound_glue.c tools/host_test/host.c
 HOST_OBJS   := $(patsubst %.c,$(HOST)/%.o,$(HOST_SRC)) $(HOST)/engine/source/i_main.o \
                $(HOST)/engine/source/z_zone.o $(HOST)/iwad.o

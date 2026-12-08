@@ -111,6 +111,10 @@ sector_t *R_PointInSector(fixed_t x, fixed_t y);
 //
 
 void R_RenderPlayerView(player_t *player);   // Called by G_Drawer.
+#ifdef XB_HIRES
+// prusa_doomed: the hi-res view; strip(s) draws over strip s and sends it to the display.
+void R_RenderPlayerViewStrips(player_t *player, void (*strip)(int s));
+#endif
 void R_Init(void);                           // Called by startup code.
 void R_SetupFrame (player_t *player);
 

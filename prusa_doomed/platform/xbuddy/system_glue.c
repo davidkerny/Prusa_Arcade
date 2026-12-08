@@ -67,6 +67,14 @@ static unsigned short framebuffer[SCREENWIDTH * SCREENHEIGHT] __attribute__((sec
 static uint8_t line_buf[2][LCD_W * 3 * 2] __attribute__((aligned(4))); // SRAM: DMA can't read CCM
 static uint32_t pal666[256]; // B | G<<8 | R<<16, top 6 bits of each byte used
 static uint32_t fps_frames, fps_t0, fps_value;
+#ifdef XB_HIRES
+// The hi-res build sends its 3D view strip by strip while the frame is drawn
+// (I_XBuddyPushStrip); I_FinishUpdate then sends only the status bar, when it changed.
+static bool strips_sent;  // this frame's 3D view is out
+static bool sbar_valid;   // the display shows the status bar that hashes to sbar_sum
+static uint32_t sbar_sum;
+static uint32_t pal_serial; // counts palette changes: they recolour the status bar
+#endif
 
 void I_InitScreen_e32(void) {
     // Hardware was brought up in main(); nothing left to do.
@@ -89,6 +97,9 @@ void I_SetPallete_e32(const unsigned short *pal) {
         const uint32_t r = (c & 0x1F) << 3, g = ((c >> 5) & 0x1F) << 3, b = ((c >> 10) & 0x1F) << 3;
         pal666[i] = b | (g << 8) | (r << 16);
     }
+#ifdef XB_HIRES
+    pal_serial++;
+#endif
 }
 
 static void convert_row(uint8_t *dst, const uint8_t *src) {
@@ -103,6 +114,29 @@ static void convert_row(uint8_t *dst, const uint8_t *src) {
     }
     memcpy(dst + LCD_W * 3, dst, LCD_W * 3);
 }
+
+#ifdef XB_HIRES
+void I_XBuddyPushStrip(int s) {
+    // Strip s: SCREENWIDTH x XB_VIEW_H bytes at the start of the frame buffer, 1:1 into its
+    // columns of the display, 8 rows (2880 bytes) a DMA transfer.
+    enum { ROWS = sizeof(line_buf[0]) / (SCREENWIDTH * 3) };
+    const uint8_t *src = (const uint8_t *)framebuffer;
+    board_kick_watchdog();
+    lcd_set_window(s * SCREENWIDTH, 0, SCREENWIDTH, XB_VIEW_H);
+    for (int y = 0; y < XB_VIEW_H; y += ROWS) {
+        uint8_t *d = line_buf[(y / ROWS) & 1];
+        const uint8_t *p = src + y * SCREENWIDTH;
+        for (int i = 0; i < ROWS * SCREENWIDTH; i++) { // overlaps with DMA of the previous rows
+            const uint32_t c = pal666[p[i]];
+            d[0] = (uint8_t)c; d[1] = (uint8_t)(c >> 8); d[2] = (uint8_t)(c >> 16);
+            d += 3;
+        }
+        lcd_write_bytes_dma(line_buf[(y / ROWS) & 1], ROWS * SCREENWIDTH * 3);
+    }
+    lcd_end_write();
+    strips_sent = true;
+}
+#endif
 
 static void post_keys(void) {
     static uint32_t prev;
@@ -156,6 +190,33 @@ void I_FinishUpdate_e32(const byte *srcBuffer, const unsigned short *pallete, co
     board_kick_watchdog();
     const uint8_t *src = srcBuffer ? srcBuffer : (const uint8_t *)framebuffer;
 
+#ifdef XB_HIRES
+    int y0 = 0; // the first frame buffer row to send
+    if (strips_sent) {
+        // The 3D view is out: the status bar under it, if it (or the palette) changed.
+        strips_sent = false;
+        y0 = XB_VIEW_H / 2;
+        uint32_t sum = pal_serial;
+        const uint32_t *w = (const uint32_t *)(src + y0 * SRC_W);
+        for (int i = 0; i < (SRC_H - y0) * SRC_W / 4; i++)
+            sum = (sum ^ w[i]) * 16777619u;
+        if (sbar_valid && sum == sbar_sum)
+            y0 = SRC_H;
+        sbar_sum = sum;
+        sbar_valid = true;
+    } else {
+        sbar_valid = false; // the whole screen goes out
+    }
+    if (y0 < SRC_H) {
+        lcd_set_window(0, 2 * y0, LCD_W, LCD_H - 2 * y0);
+        for (int y = y0; y < SRC_H; y++) {
+            uint8_t *buf = line_buf[y & 1];
+            convert_row(buf, src + y * SRC_W); // overlaps with DMA of the previous row
+            lcd_write_bytes_dma(buf, sizeof(line_buf[0]));
+        }
+        lcd_end_write();
+    }
+#else
     lcd_set_window(0, 0, LCD_W, LCD_H);
     for (int y = 0; y < SRC_H; y++) {
         uint8_t *buf = line_buf[y & 1];
@@ -163,6 +224,7 @@ void I_FinishUpdate_e32(const byte *srcBuffer, const unsigned short *pallete, co
         lcd_write_bytes_dma(buf, sizeof(line_buf[0]));
     }
     lcd_end_write();
+#endif
     // The SPI is free until the next frame: red LEDs when the player is hit, the middle one
     // yellow while the muzzle flash of a gun lights the scene.
     leds_update(g_ms, _g->gamestate == GS_LEVEL, _g->player.damagecount, _g->player.extralight > 0);

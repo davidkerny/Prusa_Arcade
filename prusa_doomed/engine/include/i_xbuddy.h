@@ -33,6 +33,10 @@ void I_XBuddyPlayEffect(int sfx_id);
 
 // p_prusament.c: the fanfare (the music waits for it, then goes on).
 void I_XBuddyPlayFanfare(void);
+#ifdef XB_HIRES
+// prusa_doomed: strip s of the hi-res 3D view is in the frame buffer: to the display.
+void I_XBuddyPushStrip(int s);
+#endif
 
 // m_cheat.c: god mode on/off with Doom's message, the IDDQD cheat (for the touch test cheat).
 void C_XBuddyGodMode(void);

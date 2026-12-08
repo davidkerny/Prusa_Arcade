@@ -62,6 +62,19 @@ void V_DrawBackground(const char* flatname)
     // killough 4/17/98:
     src = W_CacheLumpNum(lump = _g->firstflat + R_FlatNumForName(flatname));
 
+#ifdef XB_HIRES
+    if (xb_overlay_x0 >= 0)
+    {
+        // prusa_doomed: over a strip of the hi-res view.
+        byte* p = (byte*)dest;
+
+        for (int sy = 0; sy < XB_VIEW_H; sy++)
+            for (int sx = 0; sx < SCREENWIDTH; sx++)
+                *p++ = src[(((sy >> 1) & 63) * 64) + (((sx + xb_overlay_x0) >> 1) & 63)];
+        return;
+    }
+#endif
+
     for(unsigned int y = 0; y < SCREENHEIGHT; y++)
     {
         for(unsigned int x = 0; x < 240; x+=64)
@@ -100,6 +113,9 @@ void V_DrawPatch(int x, int y, int scrn, const patch_t* patch)
 
     byte* byte_topleft = (byte*)_g->screens[scrn].data;
     const int byte_pitch = (SCREENPITCH * 2);
+#ifdef XB_HIRES
+    const bool overlay = xb_overlay_x0 >= 0; // prusa_doomed: over a strip of the hi-res view
+#endif
 
     const int left = ( x * DX ) >> FRACBITS;
     const int right =  ((x + patch->width) *  DX) >> FRACBITS;
@@ -135,6 +151,9 @@ void V_DrawPatch(int x, int y, int scrn, const patch_t* patch)
 
             const fixed_t fracstep = DYI;
             fixed_t frac = 0;
+#ifdef XB_HIRES
+            int overlay_y = dc_yl; // prusa_doomed
+#endif
 
             // Inner loop that does the actual texture mapping,
             //  e.g. a DDA-lile scaling.
@@ -142,6 +161,14 @@ void V_DrawPatch(int x, int y, int scrn, const patch_t* patch)
             while (count--)
             {
                 unsigned short color = source[frac >> FRACBITS];
+#ifdef XB_HIRES
+                if (overlay)
+                {
+                    V_XBuddyOverlayPixel(dc_x, overlay_y++, color); // prusa_doomed
+                    frac += fracstep;
+                    continue;
+                }
+#endif
 
                 //The GBA must write in 16bits.
                 if((unsigned int)dest & 1)
@@ -270,8 +297,44 @@ void V_SetPalLump(int index)
 // V_FillRect
 //
 // CPhipps - New function to fill a rectangle with a given colour
+#ifdef XB_HIRES
+int xb_overlay_x0 = -1;
+
+void V_XBuddyOverlayPixel(int x, int y, unsigned int color)
+{
+    // prusa_doomed: frame buffer pixel (x, y) -> 2 x 2 pixels of the strip at xb_overlay_x0.
+    if (y < 0 || y >= XB_VIEW_H / 2)
+        return;
+
+    const int sx = 2 * x - xb_overlay_x0;
+
+    if (sx < -1 || sx >= SCREENWIDTH)
+        return;
+
+    byte* row = (byte*)_g->screens[0].data + 2 * y * SCREENWIDTH;
+
+    if (sx >= 0)
+        row[sx] = row[sx + SCREENWIDTH] = (byte)color;
+
+    if (sx + 1 < SCREENWIDTH)
+        row[sx + 1] = row[sx + 1 + SCREENWIDTH] = (byte)color;
+}
+#endif
+
 void V_FillRect(int x, int y, int width, int height, byte colour)
 {
+#ifdef XB_HIRES
+    if (xb_overlay_x0 >= 0)
+    {
+        // prusa_doomed: over a strip of the hi-res view.
+        const int x0 = xb_overlay_x0 / 2;
+
+        for (int yy = y; yy < y + height; yy++)
+            for (int xx = (x > x0 - 1 ? x : x0 - 1); xx < x + width && xx < x0 + SCREENWIDTH / 2 + 1; xx++)
+                V_XBuddyOverlayPixel(xx, yy, colour);
+        return;
+    }
+#endif
     byte* fb = (byte*)_g->screens[0].data;
 
     byte* dest = &fb[(ScreenYToOffset(y) << 1) + x];

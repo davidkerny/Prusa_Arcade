@@ -84,6 +84,13 @@ extern const fixed_t finetangent[4096];
 
 extern const angle_t tantoangle[2049];
 
+#ifdef XB_HIRES
+//prusa_doomed: the 480 x 256 view (tables_hires.h).
+extern const short viewangletox[4096];
+extern const angle_t xtoviewangle[481]; // XB_VIEW_W + 1
+extern const fixed_t yslope[256];        // XB_VIEW_H
+extern const fixed_t distscale[480];     // XB_VIEW_W
+#else
 extern const int viewangletox[4096];
 
 //Copied to VRAM at startup (vram_spare.h).
@@ -93,6 +100,7 @@ extern const angle_t xtoviewangle[121];
 extern const fixed_t yslope[128];
 
 extern const fixed_t distscale[120];
+#endif
 
 //Colormap numbers for Doom's diminishing light, by light level
 //and wall/sprite scale or flat distance (see tables.c).

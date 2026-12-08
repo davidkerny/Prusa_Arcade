@@ -2117,6 +2117,7 @@ const angle_t tantoangle[2049] =
     536870912
 };
 
+#ifndef XB_HIRES
 const int viewangletox[4096] =
 {
     120,
@@ -2422,6 +2423,9 @@ const fixed_t distscale[120] =
     76996,77590,78165,78759,79373,80007,80618,81248,81897,82566,83256,83915,84594,85293,86011,86751,
     87452,88174,88913,89674,90389,91124,91945,
 };
+#else
+#include "tables_hires.h" // prusa_doomed: the 480 x 256 view (tools/hires_tables.py)
+#endif
 
 
 //Doom's diminishing light (R_InitLightTables), as colormap numbers.

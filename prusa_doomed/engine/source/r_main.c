@@ -84,7 +84,11 @@ void R_SetupFrame (player_t *player)
 
     _g->validcount++;
 
+#ifdef XB_HIRES
+    highDetail = false; // prusa_doomed: the hi-res view has a pixel a column
+#else
     highDetail = _g->highDetail;
+#endif
 }
 
 

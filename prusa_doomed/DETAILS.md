@@ -97,6 +97,31 @@ firmware set them again. `leds.c`. Not tested on a printer yet;
 `make IWAD=doom1.wad CFLAGS_EXTRA=-DLEDS=0 bbf` builds without any LED write (the backlight
 then stays as the bootloader set it).
 
+## Hi-res build (experimental)
+
+`make HIRES=1` (`-DXB_HIRES`, into `build-hires/`) draws the 3D view at the display's 480 x 256
+pixels instead of 120 double-width columns x 128 rows scaled up 2x. A 123 KB frame buffer
+does not fit next to the game, so the view is drawn as 4 strips of 120 x 256, one after the
+other, into the first 30 KB of the usual 240 x 160 frame buffer, and each strip goes to its
+columns of the display before the next one is drawn (`R_RenderPlayerViewStrips` in
+`r_hotpath.iwram.c`, `D_XBuddyStrip` in `d_main.c`, `I_XBuddyPushStrip` in `system_glue.c`).
+
+- A strip is a whole pass of the renderer with the column arrays of a 120-column view (clips,
+  visplanes, openings, drawsegs), offset by the strip's first column; a pixel a column, the
+  same field of view and proportions. `tools/hires_tables.py` works out the 480 x 256
+  projection tables (`tables_hires.h`); it first checks that it gives `tables.c`'s 120 x 128.
+- Sprites: a pass over the whole view first collects them (it draws nothing, only the lines
+  that hide them), then each strip draws its part, so a monster is not cut off at a strip edge.
+- The messages and the menu are drawn into each strip, 2 x 2 display pixels a frame buffer
+  pixel (`V_XBuddyOverlayPixel`), so they look as in the normal build. The automap and the
+  screens outside a level are the normal 240 x 160 ones.
+- After the strips only the status bar is sent, and only when it or the palette changed: the
+  view is 70 ms of SPI (42 MHz), the whole screen 88 ms.
+- Memory: 3.9 KB more RAM for the bigger tables (3.9 KB less zone heap, the PC test caps it
+  so too), 4 KB less flash.
+- Not measured on a printer yet: 4x the pixels may lower the frame rate (logged as `fps N`
+  every second, see the error screen). With `HIRES` unset every `XB_HIRES` part is left out.
+
 ## Memory: why only two maps
 
 | | available | used |
@@ -132,7 +157,7 @@ In the PC test (heap capped a little below the board's), E1M1 and E1M9 leave at 
 ## Reporting problems
 
 A crash shows a red screen with the version, the error and the last log lines (among
-them e.g. `prusa_doomed 0.6.2, xBuddy, BOM 37, touch: GT911, fans: normal signals` and
+them e.g. `prusa_doomed 0.7.0, xBuddy, BOM 37, touch: GT911, fans: normal signals` and
 `fps N`). A photo of it helps, plus:
 
 - printer model and the version (main menu, top right),
@@ -159,10 +184,11 @@ tools/             strip_wad.py, prusa_face.py, prusament.py, gba_wad.py (+ gbaw
 ```
 
 `engine/` is [doomhack/GBADoom](https://github.com/doomhack/GBADoom) at commit `7763f5f`.
-Every change is inside `#if … XBUDDY` or marked with an `XBUDDY:` or `prusa_doomed:`
-comment, so a `diff -r` against that commit shows all of them: 26 changed files (723 lines
-added, 20 replaced by 35, most of it in `m_menu.c`, `g_game.c` and `p_map.c`) and three new
-ones (`include/i_xbuddy.h`, `include/p_prusament.h`, `source/p_prusament.c`, 231 lines). The
+Every change is inside `#if … XBUDDY` or `#ifdef XB_HIRES` or marked with an `XBUDDY:` or
+`prusa_doomed:` comment, so a `diff -r` against that commit shows all of them: 33 changed
+files (1094 lines added, 24 replaced by 41, most of it in `r_hotpath.iwram.c`, `m_menu.c`,
+`g_game.c` and `p_map.c`) and four new ones (`include/i_xbuddy.h`, `include/p_prusament.h`,
+`source/p_prusament.c`, `source/tables_hires.h` from `tools/hires_tables.py`, 632 lines). The
 new sprite's entries in the `info.h` tables are not inside `#ifdef`: `tools/gbawad` builds the
 game data's tables from the same header.
 Not copied: the GBA and Windows platform files (`i_system_gba.cpp`, `i_system_e32.cpp`,

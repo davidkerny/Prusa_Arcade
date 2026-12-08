@@ -48,6 +48,27 @@
 
 static const char *out_dir = ".";
 static unsigned short framebuffer[SCREENWIDTH * SCREENHEIGHT];
+#ifdef XB_HIRES
+// The display (palette indices), sent to like the firmware does: the 3D view in strips,
+// then the status bar (or the whole frame buffer) 2x. The screenshots show it.
+static uint8_t display[2 * SRC_H][2 * SRC_W];
+static bool strips_sent;
+
+void I_XBuddyPushStrip(int s) {
+    const uint8_t *src = (const uint8_t *)framebuffer;
+    for (int y = 0; y < XB_VIEW_H; y++)
+        memcpy(&display[y][s * SCREENWIDTH], src + y * SCREENWIDTH, SCREENWIDTH);
+    strips_sent = true;
+}
+
+static void push_rows(int y0) {
+    const uint8_t *src = (const uint8_t *)framebuffer;
+    for (int y = y0; y < SRC_H; y++)
+        for (int x = 0; x < SRC_W; x++)
+            display[2 * y][2 * x] = display[2 * y][2 * x + 1] = display[2 * y + 1][2 * x] =
+                display[2 * y + 1][2 * x + 1] = src[y * SRC_W + x];
+}
+#endif
 static uint8_t rgb[256][3];
 static int frame;      // frames shown (one game tic each)
 static int fake_time;  // I_GetTime: advances with the frames
@@ -84,7 +105,11 @@ static void expect_maps(int episode) {
 // with -Dmalloc=host_zone_malloc, so Z_Init gets no more than the printer would.
 // ---------------------------------------------------------------------------
 
+#ifdef XB_HIRES
+static unsigned zone_limit = 160992 - 3872; // its bigger tables: _heap_start 3872 B later (doom-xbuddy.map)
+#else
 static unsigned zone_limit = 160992;
+#endif
 
 void *host_zone_malloc(size_t size) {
     return size > zone_limit ? NULL : malloc(size);
@@ -203,16 +228,22 @@ static void snap(const char *name) {
     snprintf(path, sizeof(path), "%s/%04d-%s.ppm", out_dir, frame, name);
     FILE *f = fopen(path, "wb");
     if (!f) { perror(path); exit(1); }
-    fprintf(f, "P6\n%d %d\n255\n", SRC_W, SRC_H);
+#ifdef XB_HIRES
+    enum { SNAP_W = 2 * SRC_W, SNAP_H = 2 * SRC_H };
+    const uint8_t *src = &display[0][0];
+#else
+    enum { SNAP_W = SRC_W, SNAP_H = SRC_H };
     const uint8_t *src = (const uint8_t *)framebuffer;
-    for (int i = 0; i < SRC_W * SRC_H; i++)
+#endif
+    fprintf(f, "P6\n%d %d\n255\n", SNAP_W, SNAP_H);
+    for (int i = 0; i < SNAP_W * SNAP_H; i++)
         fwrite(rgb[src[i]], 1, 3, f);
     fclose(f);
     // a screen that is one flat colour means nothing was drawn
     int distinct = 0;
     static bool seen[256];
     memset(seen, 0, sizeof(seen));
-    for (int i = 0; i < SRC_W * SRC_H; i++)
+    for (int i = 0; i < SNAP_W * SNAP_H; i++)
         if (!seen[src[i]]) { seen[src[i]] = true; distinct++; }
     printf("snap %s (%d colours)\n", path, distinct);
 }
@@ -561,6 +592,10 @@ void I_ProcessKeyEvents(void) {
 void I_FinishUpdate_e32(const byte *srcBuffer, const unsigned short *pallete, const unsigned int width,
                         const unsigned int height) {
     (void)srcBuffer; (void)pallete; (void)width; (void)height;
+#ifdef XB_HIRES
+    push_rows(strips_sent ? XB_VIEW_H / 2 : 0); // after the strips only the status bar
+    strips_sent = false;
+#endif
     if (pending_snap) {
         snap(pending_snap);
         pending_snap = NULL;

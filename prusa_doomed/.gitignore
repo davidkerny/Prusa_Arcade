@@ -1,4 +1,5 @@
 build/
+build-hires/
 *.wad
 *.WAD
 !tools/gbawad/gbadoom.wad

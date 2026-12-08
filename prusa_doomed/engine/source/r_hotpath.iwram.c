@@ -79,10 +79,34 @@ objpal_spare_t objpal_spare_storage;
 
 static_assert(sizeof(yslope) / sizeof(yslope[0]) >= SCREENHEIGHT - ST_SCALED_HEIGHT, "yslope must cover every view row");
 
+#ifdef XB_HIRES
+//prusa_doomed: the hi-res view (XB_VIEW_W x XB_VIEW_H) is drawn in XB_STRIPS strips of
+//SCREENWIDTH columns, one after the other, each into the frame buffer's first
+//SCREENWIDTH x XB_VIEW_H bytes, a byte a pixel. In a strip the column arrays (clips,
+//visplanes, openings, drawsegs) are the strip's, from its first view column r_x0, so they
+//are as big as the 120-column view's. Before the strips, a sprite pass over the whole view
+//(r_x0 0, r_w XB_VIEW_W) collects the sprites, which each strip then cuts to its columns:
+//a sprite is not cut off where its sector is out of a strip.
+static_assert(sizeof(yslope) / sizeof(yslope[0]) == XB_VIEW_H, "yslope must cover every view row");
+static_assert(XB_STRIPS * SCREENWIDTH == XB_VIEW_W && SCREENWIDTH * XB_VIEW_H <= SCREENWIDTH * 2 * SCREENHEIGHT, "a strip in the frame buffer");
+static int r_x0;              //the pass's first view column
+static int r_w = XB_VIEW_W;   //the pass's columns
+static bool r_sprite_pass;    //only collect the sprites
+typedef byte rpixel_t;        //a pixel
+#else
+typedef unsigned short rpixel_t; //two pixels: the 120 columns fill the 240 pixel wide frame buffer
+#endif
+#define R_TOPLEFT ((rpixel_t*)drawvars.byte_topleft)
+
 //Read the VRAM copies of these tables, not the ROM ones.
 #define yslope (vram1_spare->yslope)
+#ifdef XB_HIRES
+#define distscale (vram1_spare->distscale + r_x0)
+#define xtoviewangle (vram1_spare->xtoviewangle + r_x0)
+#else
 #define distscale (vram1_spare->distscale)
 #define xtoviewangle (vram1_spare->xtoviewangle)
+#endif
 
 //*****************************************
 //Flat cache stuff.
@@ -121,9 +145,17 @@ fixed_t  viewx, viewy, viewz;
 
 angle_t  viewangle;
 
+#ifdef XB_HIRES
+static byte solidcol[XB_VIEW_W] __attribute__((aligned(4))); //prusa_doomed: the sprite pass's
+#else
 static byte solidcol[MAX_SCREENWIDTH];
+#endif
 
+#ifdef XB_HIRES
+static byte spanstart[XB_VIEW_H]; //prusa_doomed
+#else
 static byte spanstart[MAX_SCREENHEIGHT];                // killough 2/8/98
+#endif
 
 
 static const seg_t     *curline;
@@ -222,6 +254,31 @@ bool highDetail = false;
 // Constants
 //*****************************************
 
+#ifdef XB_HIRES
+//prusa_doomed: the hi-res view, with the field of view and proportions of the 120 x 128 one.
+const int viewheight = XB_VIEW_H;
+const int centery = XB_VIEW_H/2;
+static int centerxfrac = (XB_VIEW_W/2) << FRACBITS; //(XB_VIEW_W/2 - r_x0) << FRACBITS in a strip
+static const int centeryfrac = (XB_VIEW_H/2) << FRACBITS;
+
+const fixed_t projection = (XB_VIEW_W/2) << FRACBITS;
+
+//GBADoom's formula on the 480 x 320 display: ((320 * 240 * 320) / 200) / 480 = 256.
+#define PROJECTIONY_INT ((((2*SCREENHEIGHT) * (XB_VIEW_W/2) * 320) / 200) / XB_VIEW_W)
+
+static const fixed_t projectiony = PROJECTIONY_INT * FRACUNIT;
+
+static const fixed_t pspritescale = FRACUNIT*XB_VIEW_W/320;
+static const fixed_t pspriteiscale = FRACUNIT*320/XB_VIEW_W;
+
+static const fixed_t pspriteyscale = ((2*SCREENHEIGHT) << FRACBITS) / 200;
+static const fixed_t pspriteyiscale = ((UINT_MAX) / (((2*SCREENHEIGHT) << FRACBITS) / 200));
+
+static const angle_t clipangle = 537395200; //xtoviewangle[0], the same (tools/hires_tables.py)
+
+static const int skytexturemid = 100*FRACUNIT;
+static const fixed_t skyiscale = (FRACUNIT*200)/(XB_VIEW_H+32);
+#else
 const int viewheight = SCREENHEIGHT-ST_SCALED_HEIGHT;
 const int centery = (SCREENHEIGHT-ST_SCALED_HEIGHT)/2;
 static const int centerxfrac = (SCREENWIDTH/2) << FRACBITS;
@@ -246,6 +303,7 @@ static const angle_t clipangle = 537395200; //xtoviewangle[0];
 
 static const int skytexturemid = 100*FRACUNIT;
 static const fixed_t skyiscale = (FRACUNIT*200)/((SCREENHEIGHT-ST_HEIGHT)+16);
+#endif
 
 
 //********************************************
@@ -453,10 +511,18 @@ static CONSTFUNC R_BSP_OPT fixed_t R_PointToDist(fixed_t x, fixed_t y)
 
 //scalelight is indexed by scale >> LIGHTSCALESHIFT_GBA, and its
 //entries are worked out for this projectiony.
+#ifdef XB_HIRES
+#define LIGHTSCALESHIFT_GBA 11 //prusa_doomed: projectiony 256 doubles every scale
+#else
 #define LIGHTSCALESHIFT_GBA 10
+#endif
 #define NUMLIGHTSCALE 160
 
+#ifdef XB_HIRES
+static_assert(PROJECTIONY_INT == 256, "scalelight in tables.c is built for projectiony 128 at shift 10");
+#else
 static_assert(PROJECTIONY_INT == 128, "scalelight in tables.c is built for projectiony 128");
+#endif
 static_assert(sizeof(scalelight) == LIGHTLEVELS * NUMLIGHTSCALE, "scalelight size");
 static_assert(sizeof(zlight) == LIGHTLEVELS * MAXLIGHTZ, "zlight size");
 
@@ -504,8 +570,12 @@ static inline __attribute__((always_inline)) const lighttable_t* R_ScaleColormap
 #define COLEXTRABITS 9
 #define COLBITS (FRACBITS + COLEXTRABITS)
 
-inline static void R_DrawColumnPixel(unsigned short* dest, const byte* source, const byte* colormap, unsigned int frac)
+inline static void R_DrawColumnPixel(rpixel_t* dest, const byte* source, const byte* colormap, unsigned int frac) //prusa_doomed: rpixel_t
 {
+#ifdef XB_HIRES
+    *dest = colormap[source[frac]]; //prusa_doomed: a byte a pixel
+}
+#else
     pixel* d = (pixel*)dest;
 
 #ifdef GBA
@@ -516,6 +586,7 @@ inline static void R_DrawColumnPixel(unsigned short* dest, const byte* source, c
     *d = (color | (color << 8));
 #endif
 }
+#endif //XB_HIRES
 
 static void __attribute__((flatten)) HOT_CODE R_DrawColumn (const draw_column_vars_t *dcvars)
 {
@@ -537,7 +608,7 @@ static void __attribute__((flatten)) HOT_CODE R_DrawColumn (const draw_column_va
     const byte *source = dcvars->source;
     const byte *colormap = dcvars->colormap;
 
-    unsigned short* dest = drawvars.byte_topleft + ScreenYToOffset(dcvars->yl) + dcvars->x;
+    rpixel_t* dest = R_TOPLEFT + ScreenYToOffset(dcvars->yl) + dcvars->x; //prusa_doomed: rpixel_t
 
     const unsigned int		fracstep = (dcvars->iscale << COLEXTRABITS);
     unsigned int frac = (dcvars->texturemid + (dcvars->yl - centery)*dcvars->iscale) << COLEXTRABITS;
@@ -686,7 +757,7 @@ static void R_DrawFuzzColumn (const draw_column_vars_t *dcvars)
 
     const byte* colormap = vram_tail->lightColormaps[6];
 
-    unsigned short* dest = drawvars.byte_topleft + ScreenYToOffset(dc_yl) + dcvars->x;
+    rpixel_t* dest = R_TOPLEFT + ScreenYToOffset(dc_yl) + dcvars->x; //prusa_doomed: rpixel_t
 
     unsigned int fuzzpos = _g->fuzzpos;
 
@@ -1330,6 +1401,27 @@ static void R_DrawMasked(void)
     drawseg_t* drawsegs = _g->drawsegs;
 
 
+#ifdef XB_HIRES
+    //prusa_doomed: the sprites of the whole view (sorted by the sprite pass), cut to this strip.
+    if (num_vissprite)
+        R_BuildDrawsegClip();
+
+    for (i = num_vissprite ;--i>=0; )
+    {
+        const vissprite_t* spr = vram1_spare->vissprite_ptrs[i];
+        const int x1 = max(spr->x1 - r_x0, 0);
+        const int x2 = min(spr->x2 - r_x0, SCREENWIDTH-1);
+
+        if (x1 > x2)
+            continue;
+
+        vissprite_t vis = *spr;
+        vis.startfrac += (x1 + r_x0 - spr->x1) * spr->xiscale;
+        vis.x1 = x1;
+        vis.x2 = x2;
+        R_DrawSprite(&vis);
+    }
+#else
     R_SortVisSprites();
 
     if (num_vissprite)
@@ -1338,6 +1430,7 @@ static void R_DrawMasked(void)
     // draw all vissprites back to front
     for (i = num_vissprite ;--i>=0; )
         R_DrawSprite(vram1_spare->vissprite_ptrs[i]);         // killough
+#endif
 
     // render any remaining masked mid textures
 
@@ -1365,6 +1458,31 @@ static void R_DrawMasked(void)
 //  and the inner loop has to step in texture space u and v.
 //
 
+#ifdef XB_HIRES
+//prusa_doomed: a sample a pixel (R_MapPlane's step is a whole one in the hi-res view).
+static void R_DrawSpan(unsigned int y, unsigned int x1, const unsigned int count, const draw_span_vars_t *dsvars)
+{
+    const byte *source = dsvars->source;
+    const byte *colormap = dsvars->colormap;
+
+    rpixel_t* dest = R_TOPLEFT + ScreenYToOffset(y) + x1;
+
+    const unsigned int step = dsvars->step;
+    unsigned int position = dsvars->position;
+    const unsigned int mask = 0x0fc0;
+
+#define XB_SPAN_PIXEL() (*dest++ = colormap[source[((position >> 4) & mask) | (position >> 26)]], position += step)
+    for (unsigned int l = count >> 3; l--; )
+    {
+        XB_SPAN_PIXEL(); XB_SPAN_PIXEL(); XB_SPAN_PIXEL(); XB_SPAN_PIXEL();
+        XB_SPAN_PIXEL(); XB_SPAN_PIXEL(); XB_SPAN_PIXEL(); XB_SPAN_PIXEL();
+    }
+
+    for (unsigned int r = count & 7; r--; )
+        XB_SPAN_PIXEL();
+#undef XB_SPAN_PIXEL
+}
+#else
 inline static void R_DrawSpanPixel(unsigned short* dest, const byte* source, const byte* colormap, unsigned int position, unsigned int position2, unsigned int mask)
 {
     const unsigned int p1 = colormap[source[((position >> 4) & mask) | (position >> 26)]];
@@ -1422,6 +1540,7 @@ static void R_DrawSpan(unsigned int y, unsigned int x1, const unsigned int count
         case 1:     R_DrawSpanPixel(dest, source, colormap, position, position + step, mask);
     }
 }
+#endif //XB_HIRES
 
 static void __attribute__((flatten)) HOT_CODE R_MapPlane(unsigned int y, unsigned int x1, unsigned int x2, draw_span_vars_t *dsvars)
 {
@@ -1437,7 +1556,12 @@ static void __attribute__((flatten)) HOT_CODE R_MapPlane(unsigned int y, unsigne
     dsvars->position = ((xfrac << 10) & 0xffff0000) | ((yfrac >> 6)  & 0x0000ffff);
 
     //UV steps are half-steps as we draw at full resolution. Shifts have been reduced/increased by 1
+#ifdef XB_HIRES
+    //prusa_doomed: whole steps, a pixel a column.
+    dsvars->step = ((FixedMul(distance,basexscale) << 10) & 0xffff0000) | ((FixedMul(distance,baseyscale) >> 6) & 0x0000ffff);
+#else
     dsvars->step = ((FixedMul(distance,basexscale) << 9) & 0xffff0000) | ((FixedMul(distance,baseyscale) >> 7) & 0x0000ffff);
+#endif
 
     if (planezlight)
     {
@@ -1816,7 +1940,11 @@ static void R_ProjectSprite (mobj_t* thing, int lightlevel)
     R_SpriteSamples(highDetail && !(thing->flags & MF_SHADOW), &sample1, &sample2);
 
     // off the side?
+#ifdef XB_HIRES
+    if(xl > ((r_w << FRACBITS) - (FRACUNIT - sample2))) //prusa_doomed: the whole view
+#else
     if(xl > ((SCREENWIDTH << FRACBITS) - (FRACUNIT - sample2)))
+#endif
         return;
 
 
@@ -1844,14 +1972,22 @@ static void R_ProjectSprite (mobj_t* thing, int lightlevel)
     vis->mobjflags = thing->flags;
     // proff 11/06/98: Changed for high-res
     vis->scale = FixedDiv(projectiony, tz);
+#ifdef XB_HIRES
+    vis->iscale = tz >> 8; //prusa_doomed: 1 / (projectiony 256 / tz)
+#else
     vis->iscale = tz >> 7;
+#endif
     vis->patch = patch;
     vis->gx = fx;
     vis->gy = fy;
     vis->gz = fz;
     vis->texturemid = (fz + (patch->topoffset << FRACBITS)) - viewz;
     vis->x1 = max(x1, 0);
+#ifdef XB_HIRES
+    vis->x2 = min(x2, r_w-1); //prusa_doomed
+#else
     vis->x2 = min(x2, SCREENWIDTH-1);
+#endif
 
     const fixed_t iscale = FixedReciprocal(xscale);
 
@@ -2706,6 +2842,9 @@ static R_BSP_OPT void R_ClipWallSegment(int first, int last, bool solid)
             else
                 to = p - solidcol;
 
+#ifdef XB_HIRES
+            if (!r_sprite_pass) //prusa_doomed: the sprite pass draws nothing
+#endif
             R_StoreWallRange(first, to-1);
 
             if (solid)
@@ -2785,8 +2924,14 @@ static R_BSP_OPT void R_AddLine (const seg_t *line)
     angle2 = (angle2+ANG90)>>ANGLETOFINESHIFT;
 
     // killough 1/31/98: Here is where "slime trails" can SOMETIMES occur:
+#ifdef XB_HIRES
+    //prusa_doomed: the pass's columns.
+    const int x1 = max(viewangletox[angle1] - r_x0, 0);
+    const int x2 = min(viewangletox[angle2] - r_x0, r_w);
+#else
     const int x1 = viewangletox[angle1];
     const int x2 = viewangletox[angle2];
+#endif
 
     // Does not cross a pixel?
     if (x1 >= x2)       // killough 1/31/98 -- change == to >= for robustness
@@ -2826,6 +2971,20 @@ static R_BSP_OPT void R_Subsector(int num)
     count = sub->numlines;
     line = &_g->segs[sub->firstline];
 
+#ifdef XB_HIRES
+    if (r_sprite_pass)
+    {
+        //prusa_doomed: the sprites, and the lines for what hides them.
+        R_AddSprites(frontsector, frontsector->lightlevel);
+
+        while (count--)
+            R_AddLine (line++);
+
+        curline = NULL;
+        return;
+    }
+#endif
+
     if(frontsector->floorheight < viewz)
     {
         floorplane = R_FindPlane(frontsector->floorheight,
@@ -2851,7 +3010,9 @@ static R_BSP_OPT void R_Subsector(int num)
         ceilingplane = NULL;
     }
 
+#ifndef XB_HIRES
     R_AddSprites(frontsector, frontsector->lightlevel);
+#endif
     while (count--)
     {
         R_AddLine (line);
@@ -2928,6 +3089,14 @@ static R_BSP_OPT bool R_CheckBBox(const short *bspcoord)
     angle1 = (angle1+ANG90)>>ANGLETOFINESHIFT;
     angle2 = (angle2+ANG90)>>ANGLETOFINESHIFT;
     {
+#ifdef XB_HIRES
+        //prusa_doomed: the pass's columns.
+        const int sx1 = max(viewangletox[angle1] - r_x0, 0);
+        const int sx2 = min(viewangletox[angle2] - r_x0, r_w);
+
+        if (sx1 >= sx2)
+            return false;
+#else
         int sx1 = viewangletox[angle1];
         int sx2 = viewangletox[angle2];
         //    const cliprange_t *start;
@@ -2935,6 +3104,7 @@ static R_BSP_OPT bool R_CheckBBox(const short *bspcoord)
         // Does not cross a pixel.
         if (sx1 == sx2)
             return false;
+#endif
 
         if (!ByteFind(solidcol+sx1, 0, sx2-sx1)) return false;
         // All columns it covers are already solidly covered
@@ -3049,7 +3219,11 @@ static void R_ClearDrawSegs(void)
 
 static void R_ClearClipSegs (void)
 {
+#ifdef XB_HIRES
+    BlockSet(solidcol, 0, r_w); //prusa_doomed
+#else
     BlockSet(solidcol, 0, SCREENWIDTH);
+#endif
 }
 
 //
@@ -3082,7 +3256,9 @@ static void R_DrawPlanes (void)
         }
     }
 
-    R_UpdateFlatCache();
+#ifndef XB_HIRES
+    R_UpdateFlatCache(); //prusa_doomed: the hi-res view does it after its last strip
+#endif
 }
 
 //
@@ -3142,10 +3318,80 @@ void R_RenderPlayerView (player_t* player)
     R_DrawMasked ();
 }
 
+#ifdef XB_HIRES
+//prusa_doomed: the hi-res view. strip(s) draws over strip s and sends it to the display.
+void R_RenderPlayerViewStrips(player_t* player, void (*strip)(int s))
+{
+    R_SetupFrame (player);
+
+    if (fixedcolormap && fixedcolormap != objpalFixedSrc)
+    {
+        BlockCopy(objpal_spare->fixedColormap, fixedcolormap, sizeof(objpal_spare->fixedColormap));
+        objpalFixedSrc = fixedcolormap;
+    }
+
+    //The sprites of the whole view, sorted: the lines that hide them over all its columns.
+    r_sprite_pass = true;
+    r_x0 = 0;
+    r_w = XB_VIEW_W;
+    centerxfrac = (XB_VIEW_W/2) << FRACBITS;
+
+    R_ClearClipSegs ();
+    R_ClearSprites ();
+    R_RenderBSPNode (numnodes-1);
+    R_SortVisSprites ();
+
+    r_sprite_pass = false;
+
+    for (int s = 0; s < XB_STRIPS; s++)
+    {
+        r_x0 = s * SCREENWIDTH;
+        r_w = SCREENWIDTH;
+        centerxfrac = (XB_VIEW_W/2 - r_x0) << FRACBITS;
+
+        R_ClearClipSegs ();
+        R_ClearDrawSegs ();
+        R_ClearPlanes ();
+
+        R_RenderBSPNode (numnodes-1);
+
+        R_DrawPlanes ();
+
+        R_DrawMasked ();
+
+        strip(s);
+    }
+
+    R_UpdateFlatCache();
+}
+#endif
+
 void V_DrawPatchNoScale(int x, int y, const patch_t* patch)
 {
     y -= patch->topoffset;
     x -= patch->leftoffset;
+
+#ifdef XB_HIRES
+    if (xb_overlay_x0 >= 0)
+    {
+        //prusa_doomed: over a strip of the hi-res view.
+        for (int col = 0; col < patch->width; col++)
+        {
+            const column_t* column = (const column_t*)((const byte*)patch + patch->columnofs[col]);
+
+            while (column->topdelta != 0xff)
+            {
+                const byte* source = (const byte*)column + 3;
+
+                for (int k = 0; k < column->length; k++)
+                    V_XBuddyOverlayPixel(x + col, y + column->topdelta + k, source[k]);
+
+                column = (const column_t*)((const byte*)column + column->length + 4);
+            }
+        }
+        return;
+    }
+#endif
 
     byte* desttop = (byte*)_g->screens[0].data;
     desttop += (ScreenYToOffset(y) << 1) + x;
