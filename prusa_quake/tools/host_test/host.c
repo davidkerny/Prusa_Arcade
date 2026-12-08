@@ -174,7 +174,7 @@ static int step(void)
                port_render_stats.max_spans, port_render_stats.span_overflows, r_outofsurfaces);
         memset(&port_render_stats, 0, sizeof port_render_stats);
         if (p->models_skipped || p->misses)
-            printf("*** %s: models skipped or stick reads while playing\n", sv.name);
+            printf("note %s: stick reads while playing (data not in the flash cache)\n", sv.name);
     }
     else
     {

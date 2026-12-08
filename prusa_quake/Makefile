@@ -69,9 +69,12 @@ $(HOST)/qhost: $(HOST_OBJS)
 
 host: $(HOST)/qhost
 
-host-test: $(HOST)/qhost $(BUILD)/pak0conv.pak
+# play.txt: every shareware map (walk, shoot, screenshots, "mem" lines); demos.txt: timedemos.
+# The flash cache region is emulated as on the printer (sectors 10-23, QHOST_REGION).
+SCRIPT ?= play.txt
+host-test: $(HOST)/qhost $(BUILD)/PAK0SLIM.PAK
 	rm -rf $(HOST)/shots && mkdir -p $(HOST)/shots
-	(cd $(HOST) && ASAN_OPTIONS=detect_leaks=0 $(RUN32) ./qhost ../pak0conv.pak shots ../../tools/host_test/play.txt > run.log 2>&1); s=$$?; \
+	(cd $(HOST) && ASAN_OPTIONS=detect_leaks=0 $(RUN32) ./qhost ../PAK0SLIM.PAK shots ../../tools/host_test/$(SCRIPT) > run.log 2>&1); s=$$?; \
 	    grep -E "^(level|snap|quit|OK|mem|\*\*\*)|runtime error|ERROR: AddressSanitizer" $(HOST)/run.log; \
 	    $(PYTHON) tools/host_test/contact_sheet.py $(HOST)/shots $(HOST)/contact-sheet.png; exit $$s
 

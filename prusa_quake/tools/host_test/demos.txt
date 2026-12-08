@@ -1,0 +1,9 @@
+cmd timedemo demo1
+wait 60
+mem
+cmd timedemo demo2
+wait 60
+mem
+cmd timedemo demo3
+wait 60
+mem

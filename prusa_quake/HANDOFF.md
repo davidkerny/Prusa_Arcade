@@ -1,6 +1,90 @@
-# prusa_quake handoff (work in progress)
+# prusa_quake handoff
 
-- PC host (`make host`, 32-bit, ASan/UBSan) runs start + e1m1..e1m8 from the converted pak; data via port/pcache.c (pak on USB stick, per-level copy into internal-flash cache).
-- 1280 KB cache: e1m2..e1m5 do not fit with all models; frames of the biggest models are streamed from the stick (slow).
-- ARM: engine ~581 KB code at -Os; 6 files do not compile yet; no board layer, no bbf.
-- Next: streaming fallback non-fatal, ARM build + board layer + USB host, boot diagnostics, controls, bbfs, docs.
+State 0.1.0: builds, PC test passes, **never run on a printer**. Memory and data numbers:
+DETAILS.md. Safety: SAFETY.md (flash cache needs Kerny's approval).
+
+## Build
+
+```bash
+make DATA=../../data/quake/id1 data      # build/PAK0SLIM.PAK (pakprep.py + pakconv)
+make bbf ; make bbf CACHE=off            # 5 printers x {game, -cacheoff}
+make unit-test
+# PC test: 32-bit (the engine assumes 32-bit pointers), ASan/UBSan. Needs gcc multilib or
+# the Arch packages lib32-glibc + lib32-gcc-libs extracted somewhere (bsdtar -xf), LIB32=that dir.
+make LIB32=~/Projects/prusa_arcade_work/ref/lib32 DATA=../../data/quake/id1 host-test
+make ... host-test SCRIPT=demos.txt      # timedemo demo1-3
+```
+
+PC test: `build/host/run.log` (`mem` line per map: engine flash, copied bytes, models,
+stick reads, zone free, renderer peaks), `build/host/shots`, `build/host/contact-sheet.png`.
+`QHOST_REGION=0x08020000` (hex) emulates a bigger cache; `QHOST_TRACE=file` logs every stick
+read (offset, length, playing).
+
+## Layout
+
+| Path | What |
+|---|---|
+| `engine/` | MG24Quake (`ref` commit in CHANGELOG of the import); runs its WIN32 (PC) paths on the printer too; changes marked `prusa_quake` |
+| `port/` | `sys_port.c` (Sys_/VID_/IN_ glue), `snd_beep.c`, `pcache.c` (flash cache + stick reads), `data_port.c` (what goes to flash), `plat.h` (platform API) |
+| `port/xbuddy/` | board (from prusa_wolf3d), `usb.c` (ZX 0.1.5), `xb_main.c` (main, display, controls, boot screen, qdbg, test screen), `flash_cache.c` + `flash_hal_stm32.c` (the only flash writer) |
+| `tools/` | `pakprep.py`, `pakconv/`, `pack_bbf.py`, `host_test/`, `unit_test/`, `level_sizes.py` (old log format) |
+
+## Printer test, in this order
+
+Report for each step: photo of the screen, and what the status lines say.
+
+1. **`-cacheoff` bbf** (no flash writes). Boot: status lines "heaters off ...", "touch:
+   GT911", "USB host on". Without stick: "No USB stick yet". With stick: "QUAKE/PAK0SLIM.PAK:
+   11568972 bytes", then "USB: sequential N KB/s, random 1 KB read M ms" -> **report N and
+   M** (decides how slow streamed data is). Test screen: knob count changes both ways,
+   button beeps, touch coordinates follow the left thumb (x 0..159). Hold knob 3 s ->
+   bootloader. Fans quiet, nothing heats.
+2. **Game bbf**, first start: "flash cache: 1280 KB ..." then sector erase messages (up to
+   ~25 s). If instead the test screen appears with a reason (e.g. "option bytes: ..."),
+   report the reason: the cache refused itself, nothing was written.
+3. Level load (start map): time from "loading level" to the first frame; any error screen
+   text.
+4. First frames: colours right (blue/brown, not swapped), 320x200 at the right of the
+   screen, status bar visible. Bottom part of the 3D view sometimes missing for a frame is
+   the known span overflow (DETAILS).
+5. fps: shown under the game every 5 s ("N fps stick reads M"): report in the start room
+   and in e1m1.
+6. Controls: joystick direction/speed, JUMP, WEAPON, MENU, knob turn speed (6 degrees per
+   detent), fire, menu navigation.
+7. Beeps on shots, pickups, pain, doors.
+8. Next maps (start -> e1m1 -> e1m2): load time, crashes ("stack overflow" fatal = RAM).
+9. Quit with knob 10 s, flash the official firmware, confirm the printer is normal.
+
+## SWD (optional, ST-Link)
+
+`uv venv && uv pip install pyocd`; target `stm32f427xx` (or stm32f407 family). Attach without
+reset (`pyocd commander -t stm32f427xx -O connect_mode=attach`). Address of the debug
+block: `arm-none-eabi-nm build/quake-xbuddy.elf | grep qdbg` (0.1.0: 0x200001a8), then
+`read32 0x200001a8 32`. Words: magic 'QDBG', stage (1 reset, 2 safe, 3 LCD, 4 USB, 5 stick,
+6 pak, 7 cache, 8 engine, 9 level, 10 playing, 0xEE fatal), error, ms, frames, fps x10,
+pak size, cache bytes, stick misses, stick reads, USB IRQs, flash erases, cache bytes free,
+last frame ms, last present ms, stack bytes never used, then 64 chars of the fatal message.
+Useful: stage + msg after a hang; fps/frame_ms/present_ms for speed; stack_free (< 1 KB =
+danger); usb_reads growth per second.
+
+## Known issues
+
+- Not run on hardware: USB timing, flash erase stalls (interrupts off up to ~2 s per 128 KB
+  sector; the IWDG is kicked from RAM), display speed are guesses.
+- The 1280 KB cache is too small for whole levels: model frames (and on start..e1m6 some
+  lightmap/texture pieces) are read from the stick while playing: expect low fps.
+- RAM: 256 KB vs MG24Quake's 276 KB. Cuts in DETAILS; 3.6 % of frames lose their bottom part
+  (span overflow); stack ~24 KB with ~0.5 KB margin by estimate (`qdbg.stack_free`).
+- Every level start erases and rewrites the level part of the cache (flash wear ~10 erases
+  per sector per level; STM32F4: 10 000 cycles).
+- No saves/settings, no USB keyboard (HID left out for RAM), no music.
+- Shareware only tested; the registered pak is untested.
+
+## Next steps
+
+1. Printer results -> fix boot/USB/display first.
+2. Shrink model frames in `tools/pakprep.py` (fewer frames or a frame step for the big
+   monsters, or 3-byte vertices) so models fit in flash; then fewer stick reads.
+3. Keep the cache between levels when the same data is needed (no erase if unchanged).
+4. Find RAM for MAXSPANS (span overflow) and the USB keyboard.
+5. Savegames on the stick (FatFs write) once reads are proven.

@@ -1,4 +1,189 @@
+cmd map start
+wait 1.5
+cmd god
+cmd impulse 9
+expect_map start
+shot start_a
+move 1 0 3
+key ctrl 1
+wait 6
+shot start_b
+move 1 0.5 -4
+wait 6
+key ctrl 0
+cmd impulse 7
+key ctrl 1
+move 1 0 2
+wait 4
+shot start_c
+key ctrl 0
+move 0 0 0
+mem
 cmd map e1m1
-wait 2
-shot e1m1_start
+wait 1.5
+cmd god
+cmd impulse 9
 expect_map e1m1
+shot e1m1_a
+move 1 0 3
+key ctrl 1
+wait 6
+shot e1m1_b
+move 1 0.5 -4
+wait 6
+key ctrl 0
+cmd impulse 7
+key ctrl 1
+move 1 0 2
+wait 4
+shot e1m1_c
+key ctrl 0
+move 0 0 0
+mem
+cmd map e1m2
+wait 1.5
+cmd god
+cmd impulse 9
+expect_map e1m2
+shot e1m2_a
+move 1 0 3
+key ctrl 1
+wait 6
+shot e1m2_b
+move 1 0.5 -4
+wait 6
+key ctrl 0
+cmd impulse 7
+key ctrl 1
+move 1 0 2
+wait 4
+shot e1m2_c
+key ctrl 0
+move 0 0 0
+mem
+cmd map e1m3
+wait 1.5
+cmd god
+cmd impulse 9
+expect_map e1m3
+shot e1m3_a
+move 1 0 3
+key ctrl 1
+wait 6
+shot e1m3_b
+move 1 0.5 -4
+wait 6
+key ctrl 0
+cmd impulse 7
+key ctrl 1
+move 1 0 2
+wait 4
+shot e1m3_c
+key ctrl 0
+move 0 0 0
+mem
+cmd map e1m4
+wait 1.5
+cmd god
+cmd impulse 9
+expect_map e1m4
+shot e1m4_a
+move 1 0 3
+key ctrl 1
+wait 6
+shot e1m4_b
+move 1 0.5 -4
+wait 6
+key ctrl 0
+cmd impulse 7
+key ctrl 1
+move 1 0 2
+wait 4
+shot e1m4_c
+key ctrl 0
+move 0 0 0
+mem
+cmd map e1m5
+wait 1.5
+cmd god
+cmd impulse 9
+expect_map e1m5
+shot e1m5_a
+move 1 0 3
+key ctrl 1
+wait 6
+shot e1m5_b
+move 1 0.5 -4
+wait 6
+key ctrl 0
+cmd impulse 7
+key ctrl 1
+move 1 0 2
+wait 4
+shot e1m5_c
+key ctrl 0
+move 0 0 0
+mem
+cmd map e1m6
+wait 1.5
+cmd god
+cmd impulse 9
+expect_map e1m6
+shot e1m6_a
+move 1 0 3
+key ctrl 1
+wait 6
+shot e1m6_b
+move 1 0.5 -4
+wait 6
+key ctrl 0
+cmd impulse 7
+key ctrl 1
+move 1 0 2
+wait 4
+shot e1m6_c
+key ctrl 0
+move 0 0 0
+mem
+cmd map e1m7
+wait 1.5
+cmd god
+cmd impulse 9
+expect_map e1m7
+shot e1m7_a
+move 1 0 3
+key ctrl 1
+wait 6
+shot e1m7_b
+move 1 0.5 -4
+wait 6
+key ctrl 0
+cmd impulse 7
+key ctrl 1
+move 1 0 2
+wait 4
+shot e1m7_c
+key ctrl 0
+move 0 0 0
+mem
+cmd map e1m8
+wait 1.5
+cmd god
+cmd impulse 9
+expect_map e1m8
+shot e1m8_a
+move 1 0 3
+key ctrl 1
+wait 6
+shot e1m8_b
+move 1 0.5 -4
+wait 6
+key ctrl 0
+cmd impulse 7
+key ctrl 1
+move 1 0 2
+wait 4
+shot e1m8_c
+key ctrl 0
+move 0 0 0
+mem
