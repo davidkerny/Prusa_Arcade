@@ -31,7 +31,11 @@
 #include "platform.h"
 #include "cache.h"
 #include "fixedPoint_math.h"
+#ifdef XBUDDY
+#include "global.h"
+#else
 #include "../../Game/src/global.h"
+#endif
 #include "strings.h"
 
 #if NOT_YET_IMPLEMENTED

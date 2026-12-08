@@ -4924,8 +4924,13 @@ int loadboard(const char  *filename, int32_t *daposx, int32_t *daposy,
             maxnumwalls = numwalls;
         printf("Numwalls is %d, max is %d\r\n", numwalls, maxnumwalls);
     #endif
+#ifdef XBUDDY // flash is precious: only this map's walls (nothing reads past numwalls)
+    walls = reserveInternalFlashSize((sizeof (walltype) * numwalls  + 3) & ~3 );
+    constwall = reserveInternalFlashSize((sizeof (const_walltype) * numwalls + 3) & ~3);
+#else
     walls = reserveInternalFlashSize((sizeof (walltype) * MAXWALLS  + 3) & ~3 );
     constwall = reserveInternalFlashSize((sizeof (const_walltype) * MAXWALLS + 3) & ~3);
+#endif
 
    // next-hack: I know it's horrible, but we need to reduce stack usage.
 #define MAXSTACK_WALLS 512

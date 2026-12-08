@@ -1264,6 +1264,10 @@ void VBE_setPalette(uint8_t  *palettebuffer)
 
 	SDL_CHECK_SUCCESS( SDL_SetPaletteColors(surface->format->palette, fmt_swap, 0, 256) );
 #else
+#ifdef XBUDDY
+    void xb_set_palette(const uint8_t *bgra); // port/duke_port.c: the display takes 6 bits per colour
+    xb_set_palette(palettebuffer);
+#endif
 
 	for (int i = 0; i < 256; i++)
 	{

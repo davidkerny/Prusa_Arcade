@@ -217,7 +217,11 @@ extern int32_t lastvisinc;
 
 struct player_struct;
 
+#ifdef XBUDDY
+#include "types.h"
+#else
 #include "../../Game/src/types.h"
+#endif
 #include "gamedefs.h"
 
 
@@ -245,7 +249,9 @@ extern int g_iTicksPerFrame; // the name of this variable is completely nonsense
 
 // #define GC (TICSPERFRAME*44)
 
-#if ATOMIC_EDITION
+#ifdef XBUDDY
+#include "con_defs.h" // NUM_SOUNDS, MAXSCRIPTSIZE, LABEL_CNT of the user's GAME.CON (tools/gen_con.py)
+#elif ATOMIC_EDITION
 #define NUM_SOUNDS 400
 #else
 #define NUM_SOUNDS 320 //450
@@ -302,7 +308,8 @@ extern int g_iTicksPerFrame; // the name of this variable is completely nonsense
 #define NUMOFFIRSTTIMEACTIVE 128
 
 #define MAXCYCLERS 112// was 256. The limit is 111
-#if !ATOMIC_EDITION
+#ifdef XBUDDY
+#elif !ATOMIC_EDITION
 #define MAXSCRIPTSIZE   12132
 #define LABEL_CNT       1245
 #else

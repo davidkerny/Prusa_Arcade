@@ -1089,6 +1089,10 @@ static inline int getWall_##fieldName(int index) \
 }
 static inline const sectortype *getSector(int index)
 {
+#ifdef XB_HOST // the renderer takes sector[-1] of one-sided walls before it checks; harmless on the MCU, ASan stops here
+    static const sectortype none;
+    if (index < 0) return &none;
+#endif
     int idx = ramsectorIdx[(index)];
     if (!idx) /*was modified ? */
         return (sectortype*) &sectors[index];
@@ -1501,7 +1505,7 @@ typedef union
     };
 
 } coo2D_t;
-#if WIN32 && REDUCE_PVWALLS
+#if (WIN32 || defined(XB_HOST)) && REDUCE_PVWALLS
 static inline int SSAT_N_BITS_VEC_DIST(int x)
 {
     if (x > ((1 << (N_BITS_VEC_DIST - 1)) - 1))

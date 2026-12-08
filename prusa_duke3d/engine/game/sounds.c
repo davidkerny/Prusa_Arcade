@@ -32,7 +32,11 @@ Prepared for public release: 03/21/2003 - Charlie Wiederhold, 3D Realms
 #include <stdlib.h>
 
 #include "duke3d.h"
+#ifdef XBUDDY
+#include "types.h"
+#else
 #include "../../Game/src/types.h"
+#endif
 #include "audiolib/fx_man.h"
 #include "audiolib/music.h"
 #include "audiolib/sndcards.h"

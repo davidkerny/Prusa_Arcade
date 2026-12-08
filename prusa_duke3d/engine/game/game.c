@@ -4735,7 +4735,11 @@ short spawn( short j, short pn )
                 break;
 
             case WATERDRIP:
+#ifdef XBUDDY // original reads sprite[-1] when spawned by the map (j = -1)
+                if(j >= 0 && (getSprite(j)->_statnum == 10 || getSprite(j)->_statnum == 1))
+#else
                 if((j >= 0 && getSprite(j)->_statnum == 10) || getSprite(j)->_statnum == 1)
+#endif
                 {
                     setSprite_shade(i, 32);
                     if(getSprite(j)->_pal != 1)

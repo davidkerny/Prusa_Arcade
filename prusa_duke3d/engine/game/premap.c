@@ -724,7 +724,11 @@ void prelevel_wallSectorId(void)
             stackWallSectorId[j]= i;
         }
      }
+#ifdef XBUDDY // only this map's walls
+     wallSectorId = storeToInternalFlash(stackWallSectorId, numwalls * sizeof(stackWallSectorId[0]));
+#else
      wallSectorId = storeToInternalFlash(stackWallSectorId, sizeof(stackWallSectorId));
+#endif
 }
 void prelevel(uint8_t  g)
 {
@@ -1108,7 +1112,18 @@ void prelevel(uint8_t  g)
 #endif // WIN32
     isLoadingLevel = 0;
     //  store sprites to flash. These were in the frame buffer, but we need it now
+#ifdef XBUDDY
+    {   // Flash holds the sprites recorded by tools/cachegen (one skill); what this skill spawned
+        // differently becomes RAM sprites, as if the game had changed them.
+        const spritetype *loaded = sprites;
+        sprites = xb_store_base(loaded, MAXSPRITES * sizeof(spritetype));
+        for (i = 0; i < MAXSPRITES; i++)
+            if (memcmp(&sprites[i], &loaded[i], sizeof(spritetype)))
+                memcpy(allocateNewRamSprite(i), &loaded[i], sizeof(spritetype));
+    }
+#else
     sprites = storeToInternalFlash(sprites, MAXSPRITES * sizeof(spritetype));
+#endif
 #if WIN32 && 0
     uint8_t tilesLoaded[MAXTILES] = {0};
     int flatSize = 0;
@@ -1187,11 +1202,22 @@ void prelevel(uint8_t  g)
            hittypes[i].otherdata_idx = 0;
        }
    }
+#ifdef XBUDDY
+    {   // as the sprites above: the recorded hittypes in flash, this skill's differences in RAM
+        const struct weaponhit *loaded = hittypes;
+        hittypes = xb_store_base_at(loaded, hittypeRsvdRomPtr, sizeof(*hittypes) * MAXSPRITES);
+        for (int i = 0; i < MAXSPRITES; i++)
+            if (memcmp(&hittypes[i], &loaded[i], sizeof(*hittypes)))
+                memcpy(&hittypeRamPtr[allocateNewHittype(i)], &loaded[i], sizeof(*hittypes));
+    }
+#else
    hittypes = storeToInternalFlashAtPointer(hittypes, hittypeRsvdRomPtr, sizeof(*hittypes) * MAXSPRITES);
+#endif
 #if WIN32
     memcpy(initial_hittype, hittypes, MAXSPRITES * sizeof(hittypes[0]));
 #endif
 #endif // USE_RAM_HITTYPE
+#ifndef XBUDDY // xBuddy: the tiles are in internal flash already (data pack), nothing to cache
     // next-hack: we are now collecting all the floor/ceiling tiles, so that we can
     // cache them as much as possible in internal flash. We want to cache bigger tiles first
     // so that in case of cache miss, we don't have to load a huge tile.
@@ -1313,6 +1339,7 @@ void prelevel(uint8_t  g)
     }
 #endif
     storeToInternalFlashAtPointer(getDisplayFrameBuffer(0), pageAlignedDataStart, pageAlignedDataStop - pageAlignedDataStart);
+#endif
     tileData = extMemTileData;
 #if WIN32
     // copy data to test who is modifying them!

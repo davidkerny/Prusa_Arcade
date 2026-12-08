@@ -1,8 +1,7 @@
 # prusa_duke3d: Duke Nukem 3D for Prusa printers (scaffold)
 
-**Status 0.0.1: scaffold, the game does not run yet.** The `.bbf` built from here is a board
-test: it boots, shows the board, touch and fan state, and echoes knob and touch input. Hold
-the knob 10 s to go back to the bootloader.
+**Status 0.0.2: work in progress, no playable build yet.** Menus and E1L1 have rendered on a
+PC and under qemu-arm; the printer build is not finished. See [HANDOFF.md](HANDOFF.md).
 
 Plan: next-hack's Duke Nukem 3D port that runs in 256 KB RAM
 ([MGM240_DukeNukem3D](https://github.com/next-hack/MGM240_DukeNukem3D)) on the xBuddy /

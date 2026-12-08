@@ -46,6 +46,19 @@ SECTIONS
     .init_array    : { PROVIDE_HIDDEN(__init_array_start = .); KEEP(*(SORT(.init_array.*))) KEEP(*(.init_array*)) PROVIDE_HIDDEN(__init_array_end = .); } > FLASH
     .fini_array    : { PROVIDE_HIDDEN(__fini_array_start = .); KEEP(*(SORT(.fini_array.*))) KEEP(*(.fini_array*)) PROVIDE_HIDDEN(__fini_array_end = .); } > FLASH
 
+    /* Game data header, before .data so it stays in the code's load segment (qemu-arm loads this
+       ELF for tools/cachegen). tools/attach_data.py finds it by its magic, fills in version and
+       length and appends the data pack at duke_data, the first 32-byte boundary after the image. */
+    .gamedata : ALIGN(32)
+    {
+        duke_data_header = ABSOLUTE(.);
+        LONG(0x454B5544) LONG(0x442D4433) LONG(0x2D415441) LONG(0x21524448) /* "DUKE3D-DATA-HDR!" */
+        LONG(0) /* version */
+        LONG(0) /* length */
+        LONG(0)
+        LONG(0)
+    } > FLASH
+
     _sidata = LOADADDR(.data);
     .data :
     {
@@ -55,6 +68,20 @@ SECTIONS
         . = ALIGN(4);
         _edata = .;
     } > RAM AT > FLASH
+
+    /* CCM: CPU-only memory (no DMA). Framebuffer and other big CPU-only buffers. */
+    .ccm (NOLOAD) :
+    {
+        . = ALIGN(4);
+        _sccm = .;
+        *(.ccm .ccm.*)
+        /* the engine's biggest CPU-only arrays (-fdata-sections names them) */
+        *(.bss.ramHittype) *(.bss.ramsprites)
+        . = ALIGN(4);
+        _eccm = .;
+    } > CCM
+    /* before .bss: the first matching rule takes an input section */
+    ASSERT(_eccm + _min_stack <= _estack, "CCM overflow: less than 12 KB left for the stack")
 
     .bss (NOLOAD) :
     {
@@ -70,31 +97,9 @@ SECTIONS
     _heap_start = _ebss;
     _heap_end = ORIGIN(RAM) + LENGTH(RAM);
 
-    /* CCM: CPU-only memory (no DMA). Framebuffer and other big CPU-only buffers. */
-    .ccm (NOLOAD) :
-    {
-        . = ALIGN(4);
-        _sccm = .;
-        *(.ccm .ccm.*)
-        . = ALIGN(4);
-        _eccm = .;
-    } > CCM
-    ASSERT(_eccm + _min_stack <= _estack, "CCM overflow: less than 12 KB left for the stack")
 
-    /* Game data header, last thing in the image. tools/attach_data.py finds it by its
-       magic, fills in version and length and appends the data pack after it. */
     __flash_used = LOADADDR(.data) + SIZEOF(.data);
-    .gamedata ALIGN(__flash_used, 32) :
-    {
-        duke_data_header = ABSOLUTE(.);
-        LONG(0x454B5544) LONG(0x442D4433) LONG(0x2D415441) LONG(0x21524448) /* "DUKE3D-DATA-HDR!" */
-        LONG(0) /* version */
-        LONG(0) /* length */
-        LONG(0)
-        LONG(0)
-        duke_data = ABSOLUTE(.);
-    } > FLASH
-
+    duke_data = ALIGN(__flash_used, 32);
     __flash_end = ORIGIN(FLASH) + LENGTH(FLASH);
 
 }

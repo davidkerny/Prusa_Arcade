@@ -1,0 +1,4 @@
+#ifndef BOARDS_H
+#define BOARDS_H
+#define BOARD_THEGAMEPAD_ARDUINONANOMATTER 6
+#endif
