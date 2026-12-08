@@ -13,9 +13,9 @@ Git tags `v0.1.0` and later mark each version.
 
 ## 0.7.0 (2026-12-08)
 
-- Experimental hi-res build, `prusa_doomed-hires-<printer>-0.7.0.bbf` (version `0.7.0-hires`
-  in the game): the 3D view at the display's full 480 x 256, like prusa_wolf3d. Not yet
-  tested on a printer. How it works: DETAILS.md.
+- Hi-res build, `prusa_doomed-hires-<printer>-0.7.0.bbf` (version `0.7.0-hires` in the
+  game): the 3D view at the display's full 480 x 256, like prusa_wolf3d. Tested on the MK4.
+  How it works: DETAILS.md.
 - The normal build is 0.6.2's code: built with 0.6.2's version and date, it gives 0.6.2's
   `.bbf` files byte for byte.
 - Reproducible builds: the date compiled in is the last commit's, not the build's.

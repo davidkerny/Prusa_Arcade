@@ -13,7 +13,7 @@
 #                                -> plays the firmware's engine + WAD on the PC (smoke test)
 #   make WAD=processed.wad bbf   -> same with a WAD already converted by tools/gba_wad.py
 #   make HIRES=1 IWAD=doom1.wad bbf (or host-test)
-#                                -> the experimental hi-res build in build-hires/ (DETAILS.md)
+#                                -> the hi-res build in build-hires/ (DETAILS.md)
 #
 # MAPS=E1M1,E1M9 by default: two maps are what fits next to the engine (see README.md).
 # FACE=prusa by default: the status bar face gets Josef Prusa's cap, glasses and beard;
@@ -28,7 +28,7 @@ PYTHON  ?= python3
 
 BUILD   := build
 VERSION := $(shell cat VERSION)
-# HIRES=1: the experimental hi-res build, the 3D view at the display's 480 x 256 (DETAILS.md),
+# HIRES=1: the hi-res build, the 3D view at the display's 480 x 256 (DETAILS.md),
 # into build-hires/: prusa_doomed-hires-<printer>-<version>.bbf, version <version>-hires in game.
 ifdef HIRES
 BUILD      := build-hires

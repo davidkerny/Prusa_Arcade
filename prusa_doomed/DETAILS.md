@@ -97,7 +97,7 @@ firmware set them again. `leds.c`. Not tested on a printer yet;
 `make IWAD=doom1.wad CFLAGS_EXTRA=-DLEDS=0 bbf` builds without any LED write (the backlight
 then stays as the bootloader set it).
 
-## Hi-res build (experimental)
+## Hi-res build
 
 `make HIRES=1` (`-DXB_HIRES`, into `build-hires/`) draws the 3D view at the display's 480 x 256
 pixels instead of 120 double-width columns x 128 rows scaled up 2x. A 123 KB frame buffer
@@ -119,7 +119,7 @@ columns of the display before the next one is drawn (`R_RenderPlayerViewStrips` 
   view is 70 ms of SPI (42 MHz), the whole screen 88 ms.
 - Memory: 3.9 KB more RAM for the bigger tables (3.9 KB less zone heap, the PC test caps it
   so too), 4 KB less flash.
-- Not measured on a printer yet: 4x the pixels may lower the frame rate (logged as `fps N`
+- Tested on the MK4: it plays well. The frame rate is not measured (logged as `fps N`
   every second, see the error screen). With `HIRES` unset every `XB_HIRES` part is left out.
 
 ## Memory: why only two maps

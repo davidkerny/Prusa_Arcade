@@ -30,9 +30,9 @@ Still, each model needs its own file: the bootloader checks the printer model wr
 `.bbf` header and refuses another model's file (Prusa-Firmware-Buddy `CMakeLists.txt`: MK4
 1.4.0, MK3.5 1.3.5, CORE One 7, CORE One L 8). The XL (XLBuddy board) has its own build.
 
-**Hi-res (experimental):** `prusa_doomed-hires-<printer>-<version>.bbf` draws the 3D view at
-the display's full 480 x 256 (4x the pixels, sharper far away), not yet tested on a printer:
-it may run slower. Build: `make HIRES=1 IWAD=doom1.wad bbf`, details in [DETAILS.md](DETAILS.md).
+**Hi-res:** `prusa_doomed-hires-<printer>-<version>.bbf` draws the 3D view at the display's
+full 480 x 256 (4x the pixels, sharper far away). Tested on the MK4, not yet on the others.
+Build: `make HIRES=1 IWAD=doom1.wad bbf`, details in [DETAILS.md](DETAILS.md).
 
 ## Run it on the printer
 
