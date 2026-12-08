@@ -27,12 +27,7 @@
  */
 #ifndef INTERNAL_FLASH_H
 #define INTERNAL_FLASH_H
-#define PAGE_SIZE 8192
-#if WIN32
-  #define APP_SIZE    (((78*8192) + PAGE_SIZE - 1) & ~(PAGE_SIZE - 1))
-#else
-    #define APP_SIZE    (((FLASH_CODE_SIZE & (0xFFFFFF))  + PAGE_SIZE - 1)  & ~(PAGE_SIZE - 1))
-#endif
+// prusa_quake: implemented on port/pcache.c (see internalFlash.c)
 void eraseInternalFlash(int sections);
 void *getCurrentInternalFlashPtr(void);
 void *reserveInternalFlashSize(int size);
@@ -41,11 +36,9 @@ void internalFlashInit(void);
 void internalFlashSetCommonZone(void);
 void * storeToInternalFlashAtPointer(void *buffer, void *flashPos, int size);
 int getInternalFlashRemaningSize(void);
-#if WIN32
-void * storeToInternalFlash2(void *buffer, int size, char *function, int line);
-#define storeToInternalFlash(b, s) storeToInternalFlash2(b, s, __FUNCTION__, __LINE__)
-#define __flashSize  APP_SIZE
-#else
 void * storeToInternalFlash(const void *buffer, int size);
+#ifdef XB_HOST   // the PC test logs every store (tools/level_sizes.py adds them up)
+void * storeToInternalFlashLog(const void *buffer, int size, const char *function);
+#define storeToInternalFlash(b, s) storeToInternalFlashLog(b, s, __FUNCTION__)
 #endif
 #endif // INTERNAL_FLASH_H

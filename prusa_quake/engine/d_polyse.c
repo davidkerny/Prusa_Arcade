@@ -1016,14 +1016,14 @@ else
        return;
     }
 #endif
-#if WIN32
-   byte *lptex = _g->d_ptex;
-   while(lcount--)
-   {
-     drawPolysetPixel();
-   }
-#else
+#if 1
+// prusa_quake: the WIN32 loop (drawPolysetPixel) added APPROX_X a second time and read one
+// column past the triangle's offsets; use MG24Quake's C loop on the PC, its asm on ARM.
+#ifdef __arm__
 #define C_POLYSET_CODE 0
+#else
+#define C_POLYSET_CODE 1
+#endif
 #if C_POLYSET_CODE
    int lstepx = _g->r_lstepx;
    byte *lptex = _g->d_ptex;

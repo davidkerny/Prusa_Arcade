@@ -32,7 +32,7 @@ RUN32   :=
 endif
 
 ENGINE_SRC := $(wildcard engine/*.c)
-PORT_SRC   := port/sys_port.c port/snd_beep.c
+PORT_SRC   := port/sys_port.c port/snd_beep.c port/pcache.c port/data_port.c
 
 # --- data -------------------------------------------------------------------------------
 PAKCONV := $(BUILD)/pakconv

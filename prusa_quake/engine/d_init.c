@@ -41,7 +41,7 @@ cvar_t	d_mipscale = {"d_mipscale", "1"};
 #endif
 surfcache_t *d_initial_rover;
 qboolean d_roverwrapped;
-int d_minmip;
+int d_minmip = 1;   // prusa_quake: tools/pakprep.py drops mip 0 of non-turbulent textures
 #if 0
 float			d_scalemip[NUM_MIPS-1];
 

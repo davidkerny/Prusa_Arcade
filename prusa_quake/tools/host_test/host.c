@@ -67,6 +67,7 @@ void plat_present(const uint8_t *view, const uint8_t *bottom, const uint8_t *pal
         memcpy(screen + 320 * 152, bottom, 320 * 48);
     memcpy(screen_pal, pal, 768);
     frames++;
+    pcache_playing(_g->cls.signon == SIGNONS && sv.active);
 }
 
 static void write_shot(const char *name)
@@ -163,7 +164,15 @@ static int step(void)
             fails++;
     }
     else if (!strcmp(line, "mem"))
-        host_report_memory();
+    {
+        extern int getZoneRemainingSize(void);
+        pcache_stats_t *p = &pcache_stats;
+        printf("mem %s zone_free %d engine_flash %d level_free %d resident %u usb %u reads %u misses %u/%u B models %u skipped %u erases %u\n",
+               sv.name, getZoneRemainingSize(), pcache_engine_used(), pcache_level_free(), p->resident_bytes,
+               p->usb_bytes, p->usb_reads, p->misses, p->miss_bytes, p->models_loaded, p->models_skipped, p->erases);
+        if (p->models_skipped || p->misses)
+            printf("*** %s: models skipped or stick reads while playing\n", sv.name);
+    }
     else
     {
         printf("*** bad script line: %s\n", line);
@@ -180,7 +189,8 @@ int main(int argc, char **argv)
         return 2;
     }
     setvbuf(stdout, NULL, _IOLBF, 0);
-    host_pak_open(argv[1]);
+    void port_data_init(uint32_t pak_size);
+    port_data_init(host_pak_open(argv[1]));
     shot_dir = argv[2];
     script = fopen(argv[3], "r");
     if (!script)

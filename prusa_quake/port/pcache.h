@@ -1,0 +1,41 @@
+// prusa_quake: game data cache (port/pcache.c). GPL v2 or later.
+#pragma once
+#include <stdint.h>
+
+#define EXT_BASE 0x90000000u   // "external" address of pak offset 0 (nothing mapped there)
+
+#ifndef PCACHE_BUF_SECTION
+#define PCACHE_BUF_SECTION
+#endif
+
+typedef struct
+{
+    uint32_t levels, erases, conflicts, no_space;
+    uint32_t programmed, resident_bytes, usb_bytes, usb_reads;
+    uint32_t misses, miss_bytes;     // stick reads while playing (should stay 0)
+    uint32_t models_loaded, models_skipped;
+    uint32_t engine_common, pak_common;  // bytes used in the common zones
+} pcache_stats_t;
+extern pcache_stats_t pcache_stats;
+
+// flash sectors of the cache region, ascending and contiguous
+typedef struct { uint8_t *base; uint32_t size; int num; } pflash_sector_t;   // num: STM32 sector 0..23
+
+void pcache_init(uint32_t pak_size, const char *version);
+void pcache_set_common(void);
+void pcache_level_reset(void);
+void pcache_playing(int on);
+void pcache_level_loaded(void);
+int pcache_level_free(void);
+
+void pcache_read(uint32_t off, void *dst, uint32_t len);
+const uint8_t *pcache_flash_ptr(uint32_t off, uint32_t len);
+int pcache_make_resident(uint32_t off, uint32_t len, int common);
+int pcache_file_of(uint32_t off, uint32_t *start, uint32_t *len);
+uint32_t pcache_find_file(const char *name, uint32_t *len);   // 0xFFFFFFFF = none
+
+uint8_t *pcache_engine_alloc(uint32_t size);
+uint8_t *pcache_engine_ptr(void);
+int pcache_engine_free(void);
+int pcache_engine_used(void);
+void pcache_engine_write(uint8_t *dst, const void *src, uint32_t len);

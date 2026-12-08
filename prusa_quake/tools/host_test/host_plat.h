@@ -1,4 +1,5 @@
-// prusa_quake PC test: the converted pak in RAM, the NVM window in a file.
+// prusa_quake PC test: the converted pak as the "USB stick", flash emulation.
 #pragma once
-void host_pak_open(const char *path);
-void host_report_memory(void);
+#include <stdint.h>
+uint32_t host_pak_open(const char *path);   // returns the pak size
+extern uint64_t host_usb_bytes;

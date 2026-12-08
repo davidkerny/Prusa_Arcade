@@ -1,65 +1,107 @@
 /*
- prusa_quake PC test: game data and NVM for the host build.
- The converted pak is read into one read-only mapping, so a write into game data crashes the
- test as it would fault... (flash is read-only on the printer too).
- Every file the engine asks for is logged per level ("file <level> <name> <size>"), which is
- what tools/level_sizes.py adds up.
+ prusa_quake PC test: the platform's data and flash calls on a PC.
+ - plat_data_read: the converted pak file (as the USB stick on the printer);
+ - the flash cache region: RAM with the printer's sector layout from FLASH_REGION_START
+   (env QHOST_REGION, hex; default 0x080C0000 = the first free sector after a 640 KB
+   firmware) to the end of the 2 MB flash; programming only erased words, as the hardware.
+   It starts filled with 0x00 (not erased), so the first start erases it, as on a printer
+   that ran the official firmware before.
+ - the NVM window (settings, savegames): a file in the working directory.
  Copyright (C) 2026 prusa_quake. GPL v2 or later.
  */
 #include "plat.h"
 #include "host_plat.h"
+#include "extMemoryWin32.h"
 #include <stdio.h>
 #include <stdlib.h>
 #include <string.h>
 #include <stdint.h>
 #include <sys/mman.h>
-#include <sys/stat.h>
-#include <fcntl.h>
-#include <unistd.h>
-#include "extMemoryWin32.h"
 
-typedef struct { char name[56]; int32_t pos, len; } pakfile_t;
-static const uint8_t *pak;
-static const pakfile_t *dir;
-static int nfiles;
-static char level[64] = "boot";
+static FILE *pak;
+static uint32_t pak_size;
 
-void host_pak_open(const char *path)
+// STM32F427 2 MB: sectors 0-3 16K, 4 64K, 5-11 128K, 12-15 16K, 16 64K, 17-23 128K
+static const uint32_t sector_kb[24] = {16, 16, 16, 16, 64, 128, 128, 128, 128, 128, 128, 128,
+                                       16, 16, 16, 16, 64, 128, 128, 128, 128, 128, 128, 128};
+static pflash_sector_t sectors[24];
+static int nsectors;
+static uint8_t *region;
+
+uint32_t host_pak_open(const char *path)
 {
-    // Nothing may be mapped at the NVM window (engine/extMemoryWin32.h): reserve it.
+    // Nothing may be mapped at the NVM window and at the "external" pak addresses: reserve.
     if (mmap((void *) NVM_BASE, NVM_SIZE, PROT_NONE, MAP_PRIVATE | MAP_ANONYMOUS | MAP_FIXED_NOREPLACE, -1, 0)
         != (void *) NVM_BASE)
         plat_fatal("cannot reserve the NVM window");
-    int fd = open(path, O_RDONLY);
-    struct stat st;
-    if (fd < 0 || fstat(fd, &st))
+    pak = fopen(path, "rb");
+    if (!pak)
         plat_fatal("cannot open the pak");
-    pak = mmap(NULL, st.st_size, PROT_READ, MAP_PRIVATE, fd, 0);
-    if (pak == MAP_FAILED || memcmp(pak, "PACK", 4))
-        plat_fatal("not a pak");
-    int32_t ofs, len;
-    memcpy(&ofs, pak + 4, 4);
-    memcpy(&len, pak + 8, 4);
-    dir = (const pakfile_t *) (pak + ofs);
-    nfiles = len / sizeof(pakfile_t);
+    fseek(pak, 0, SEEK_END);
+    pak_size = ftell(pak);
+    if (mmap((void *) EXT_BASE, pak_size, PROT_NONE, MAP_PRIVATE | MAP_ANONYMOUS | MAP_FIXED_NOREPLACE, -1, 0)
+        != (void *) EXT_BASE)
+        plat_fatal("cannot reserve the external address range");
+    // flash region
+    const char *e = getenv("QHOST_REGION");
+    uint32_t start = e ? strtoul(e, 0, 16) : 0x080C0000u, addr = 0x08000000u, total = 0;
+    for (int i = 0; i < 24; i++)
+    {
+        if (addr >= start)
+            total += sector_kb[i] * 1024;
+        addr += sector_kb[i] * 1024;
+    }
+    region = malloc(total);
+    memset(region, 0x00, total);
+    addr = 0x08000000u;
+    uint32_t pos = 0;
+    for (int i = 0; i < 24; i++)
+    {
+        if (addr >= start)
+        {
+            sectors[nsectors].base = region + pos;
+            sectors[nsectors].num = i;
+            sectors[nsectors++].size = sector_kb[i] * 1024;
+            pos += sector_kb[i] * 1024;
+        }
+        addr += sector_kb[i] * 1024;
+    }
+    printf("flash region %u KB from 0x%08x\n", total / 1024, start);
+    return pak_size;
 }
 
-const uint8_t *plat_pak_file(const char *name, unsigned *size)
+int plat_data_read(uint32_t off, void *dst, uint32_t len)
 {
-    for (int i = 0; i < nfiles; i++)
-        if (!strcmp(dir[i].name, name))
-        {
-            *size = dir[i].len;
-            printf("file %s %s %d\n", level, name, dir[i].len);
-            return pak + dir[i].pos;
-        }
+    host_usb_bytes += len;
+    if (fseek(pak, off, SEEK_SET) || fread(dst, 1, len, pak) != len)
+        return -1;
     return 0;
 }
 
-void plat_level_reset(const char *mapname)
+int plat_flash_sectors(const pflash_sector_t **s)
 {
-    snprintf(level, sizeof level, "%s", mapname);
-    printf("level_reset %s\n", level);
+    *s = sectors;
+    return nsectors;
+}
+
+void plat_flash_erase(int i)
+{
+    memset(sectors[i].base, 0xFF, sectors[i].size);
+}
+
+void plat_flash_program(uint8_t *dst, const uint8_t *src, uint32_t len)
+{
+    for (uint32_t i = 0; i < len; i++)
+    {
+        if (dst[i] != 0xFF)
+            plat_fatal("flash: programming a word that is not erased");
+        dst[i] = src[i];
+    }
+}
+
+void plat_flash_invalidate(void)
+{
+    memset(region, 0, 16);
 }
 
 // --- NVM (settings, savegames): a file in the working directory --------------------------
@@ -99,15 +141,10 @@ void port_nvm_erase(uint32_t offset, unsigned length)
         port_nvm_write(offset + done, ff, length - done < sizeof ff ? length - done : sizeof ff);
 }
 
-void host_report_memory(void)
-{
-    extern int getZoneRemainingSize(void);
-    extern int getInternalFlashRemaningSize(void);
-    printf("mem zone_free %d flash_free %d\n", getZoneRemainingSize(), getInternalFlashRemaningSize());
-}
-
 void plat_beep(const uint8_t *seq, unsigned len, int id)
 {
     if (len)
         printf("beep %d\n", id);
 }
+
+uint64_t host_usb_bytes;

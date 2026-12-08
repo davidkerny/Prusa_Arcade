@@ -667,7 +667,7 @@ int calculateTriangleOffsets(coord16_t *coords, mtriangleOffsetData_t **tod, uin
     offsetv = *offset_;
     uint32_t *offset = &offsetv;
     if (offsetv  >= 65536)
-        while(1) FIXME("Error: vertical offset is larger than 65535");
+        FATAL("Error: vertical offset is larger than 65535");
     int r;
     // find how is our triangle
     uint16_t minS = coords[0].s;
@@ -1022,8 +1022,7 @@ void* Mod_LoadAliasModel2 (model_t *mod, void *buffer, 	disk_aliashdr_t	*poldHea
 		}
 		else
 		{
-		    while(1)
-		        FIXME("SKINGROUP: I thought these were not present!");
+		    FATAL("SKINGROUP: I thought these were not present!");
 #if 0 // DISABLED. I did not find SKINGROUP
 		    int skin;
 		    if (!poldHeader)
@@ -1080,8 +1079,7 @@ void* Mod_LoadAliasModel2 (model_t *mod, void *buffer, 	disk_aliashdr_t	*poldHea
     if (pmodel->skinheight * pmodel->skinheight > 65535)
     {
         printf("Skin too big: %d %d\r\n", pmodel->skinwidth, pmodel->skinheight);
-        while(1)
-            system("pause");
+        FATAL("see above");
     }
     uint32_t offset = 0;
     int tringlePixData = 0;
@@ -1146,19 +1144,17 @@ void* Mod_LoadAliasModel2 (model_t *mod, void *buffer, 	disk_aliashdr_t	*poldHea
         if (todOffset > 32767 * 4 || (todOffset & 3))
         {
             printf("todOffset > 32767 * 4 %u. OldHeader %p, offset &3 is %d\r\n", todOffset, poldHeader, todOffset & 3);
-            while (1) FIXME("OFFSET TOO BIG");
+            FATAL("OFFSET TOO BIG");
         }
         ptri[i].triangleOffsetDataPos = todOffset >> 2;     // word aligned
         ptri[i].triangleOffsetNumber = numberOfOffsets;
         if (numberOfOffsets > 255)
         {
-            while(1)
-                FIXME("Too many offsets!");
+            FATAL("Too many offsets!");
         }
         if (tridatasize > 4096)
         {
-            while(1)
-                FIXME("triangle data size too large!");
+            FATAL("triangle data size too large!");
 
         }
         static int maxTridataSize = 0;
@@ -1175,13 +1171,13 @@ void* Mod_LoadAliasModel2 (model_t *mod, void *buffer, 	disk_aliashdr_t	*poldHea
           if (ttod->offsetS > 320)
           {
             printf("ttod->offsetS > 320, %d. The expected is %d\r\n", ttod->offsetS, tod->offsetS);
-            system("pause");
+            ;
           }
 #else
           if (ptri[i].offsetS > 320)
           {
             printf("ptri[i].offsetS > 320, %d. The expected is %d\r\n",ptri[i].offsetS, ptri[i].offsetS);
-            system("pause");
+            ;
           }
 
 #endif
@@ -1465,7 +1461,7 @@ void Mod_LoadNodes (lump_t *l, byte *data, int *newSize)
 		p = in.planenum;
         out->plane_idx = p;
         if (p > 32767 || p < -32768)
-            while(1) FIXME("BAD planenum");
+            FATAL("BAD planenum");
         out->node_idx = i;
 		out->firstsurface = in.firstface;
 		out->numsurfaces = in.numfaces;

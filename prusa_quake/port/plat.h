@@ -1,7 +1,8 @@
-// prusa_quake: what the engine glue (port/sys_port.c) needs from a platform:
+// prusa_quake: what the engine glue (port/*.c) needs from a platform:
 // the xBuddy board (port/xbuddy/) or the PC test (tools/host_test/).
 #pragma once
 #include <stdint.h>
+#include "pcache.h"
 
 // time since start, microseconds
 uint32_t plat_time_us(void);
@@ -11,7 +12,7 @@ uint32_t plat_time_us(void);
 void plat_present(const uint8_t *view, const uint8_t *bottom, const uint8_t *pal);
 
 // Input since the last call: key events go to plat_key_cb (Quake key codes, down 1/0);
-// analog movement adds to *forward, *side (-1..1 each) and *yaw (degrees to turn).
+// analog movement sets *forward, *side (-1..1 each) and adds to *yaw (degrees to turn).
 typedef void (*plat_key_cb)(int key, int down);
 void plat_input(plat_key_cb cb, float *forward, float *side, float *yaw);
 
@@ -19,15 +20,26 @@ void plat_input(plat_key_cb cb, float *forward, float *side, float *yaw);
 void plat_fatal(const char *msg) __attribute__((noreturn));
 // Quit from the menu
 void plat_quit(void) __attribute__((noreturn));
-// Log line (no newline needed)
+// Log line
 void plat_log(const char *msg);
-
-// Game data: the converted pak. Returns a pointer to the file's bytes (readable memory,
-// stays valid until plat_level_reset) or 0 if missing.
-const uint8_t *plat_pak_file(const char *name, unsigned *size);
-// A new level starts loading: the per-level data area may be reused.
-void plat_level_reset(const char *mapname);
 
 // Beeper: a tone sequence in Doom's PC speaker format (u16 0, u16 count, one tone index per
 // 1/140 s); 0/0 = stop. id = the effect (for logs).
 void plat_beep(const uint8_t *seq, unsigned len, int id);
+
+// Game data: the converted pak (on the USB stick). Read len bytes at off; 0 = ok.
+int plat_data_read(uint32_t off, void *dst, uint32_t len);
+
+// Internal flash cache region (port/pcache.c): its sectors, erase one, program words (dst
+// erased), and mark the region invalid (rebuilt at the next start) after a write conflict.
+int plat_flash_sectors(const pflash_sector_t **sectors);
+void plat_flash_erase(int sector);
+void plat_flash_program(uint8_t *dst, const uint8_t *src, uint32_t len);
+void plat_flash_invalidate(void);
+
+// --- port/data_port.c, called by the engine ---
+// A new level starts loading: the per-level data area starts over.
+void port_level_reset(const char *mapname);
+// An alias model is about to be drawn: 0 = its data is in flash, draw it.
+struct model_s;
+int port_model_ready(struct model_s *m, void *paliashdr);

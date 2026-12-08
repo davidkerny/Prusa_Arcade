@@ -830,7 +830,7 @@ void CL_ParseServerInfo(void)
             FIXME("Check how much we have free!");
 #endif // WIN32
 
-#if CACHE_SKINS_TO_FLASH && CACHEABLE_SKIN
+#if 0 && CACHE_SKINS_TO_FLASH && CACHEABLE_SKIN   // prusa_quake: skins are put in flash when first drawn (port_model_ready)
     // cache to most common to less common. This shall be map dependent
     // FIXME: find a decent way to figure episode and map!
     const char *mapname = (char*) getStringFromIndex(_g->cl.worldmodel->nameIdx) + sizeof("maps/") - 1;  // sizeof includes null terminator

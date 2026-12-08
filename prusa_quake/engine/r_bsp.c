@@ -1108,7 +1108,7 @@ void R_RenderWorld(void)
 #endif
     //
 #if !SURF_HAS_VISFRAME
-    uint32_t stackSurfMarked[(MAX_SURFACES + 31) / 32];
+    static uint32_t stackSurfMarked[(MAX_SURFACES + 31) / 32];   // prusa_quake: was on the stack, used after return (brush entities)
     fastMemclear32(stackSurfMarked, sizeof(stackSurfMarked) / 4);
     _g->surfMarked = stackSurfMarked;
 #endif

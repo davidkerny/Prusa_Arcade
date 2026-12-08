@@ -28,6 +28,7 @@
  */
 // sv_main.c -- server main program
 #include "quakedef.h"
+#include "plat.h"
 #if RETAIL_QUAKE_PAK_SUPPORT
 //#pragma GCC optimize("Os") //
 #endif
@@ -1534,6 +1535,7 @@ void SV_SpawnServer(char *server, qboolean forceReload)
     }
     else
     {
+        port_level_reset(server);   // prusa_quake: the per-level data area starts over
         resetTempModKnown(&smb, &mpb);
         //
         // tell all connected clients that we are going to a new level

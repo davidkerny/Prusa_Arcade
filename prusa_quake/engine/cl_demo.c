@@ -28,6 +28,7 @@
  */
 
 #include "quakedef.h"
+#include "plat.h"
 #if WIN32
 #include "extMemoryWin32.h"
 #else
@@ -402,6 +403,7 @@ void CL_PlayDemo_f(void)
 
     if (neg)
         _g->cls.forcetrack = -_g->cls.forcetrack;
+    port_level_reset("demo");   // prusa_quake: the per-level data area starts over
     resetTempModKnown(NULL, NULL);
     //
     //

@@ -3,7 +3,9 @@
  Copyright (C) 2023-2024 Nicola Wrachien (next-hack), 2026 prusa_quake. GPL v2 or later.
  */
 #include "extMemoryWin32.h"
+#include "pcache.h"
 
+uint8_t *ext_lo, *ext_hi;   // EXT_BASE .. + pak size (port/data_port.c)
 static uint8_t *currentAddress;
 static uint8_t dmaByte;
 
@@ -14,7 +16,9 @@ void extMemSetCurrentAddress(void *address)
 
 void *extMemGetDataFromAddress(void *dest, void *source, unsigned int length)
 {
-    if (isNvm(source))
+    if (isOnExternalFlash(source))
+        pcache_read((uint32_t) (uintptr_t) source - EXT_BASE, dest, length);
+    else if (isNvm(source))
         port_nvm_read((uint32_t) (uintptr_t) source - NVM_BASE, dest, length);
     else
         memcpy(dest, source, length);

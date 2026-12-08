@@ -38,10 +38,13 @@ void extMemWaitAsynchDataRead(void);
 int extMemHasAsynchDataReadFinished(void);
 void extMemAsynchReadByteFromAddress(void *address);
 uint8_t extMemGetDMAByte(void);
+// The pak's files ("external flash" for MG24Quake) are in [ext_lo, ext_hi): the engine copies
+// what it needs from there into small RAM buffers through the calls below, as it did from SPI
+// flash. Its own internal-flash cache (internalFlash.c) must lie outside this range.
+extern uint8_t *ext_lo, *ext_hi;
 static inline int isOnExternalFlash(void *address)
 {
-    (void) address;
-    return 0;   // all data is directly readable
+    return (uintptr_t) address - (uintptr_t) ext_lo < (uintptr_t) (ext_hi - ext_lo);
 }
 static inline int extMemGetRemainingBytes(void)
 {

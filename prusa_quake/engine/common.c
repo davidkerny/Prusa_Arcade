@@ -1793,13 +1793,13 @@ byte *COM_LoadFile (char *path, int usehunk)
 	return buf;
 }
 #endif
-// prusa_quake: every pak file comes from the platform (port/plat.h), which keeps it in
-// readable memory. No config.cfg is stored.
-#include "plat.h"
+// prusa_quake: pak files are found by port/data_port.c, which also decides what of them is
+// copied to flash. No config.cfg is stored.
+byte *port_pak_file(const char *name, unsigned *size);
 byte* getExtMemPointerToFileInPak(char *filename, unsigned int *fileSize)
 {
     unsigned size = 0;
-    byte *b = (byte *) plat_pak_file(filename, &size);
+    byte *b = port_pak_file(filename, &size);
     if (fileSize)
         *fileSize = size;
     if (!b)

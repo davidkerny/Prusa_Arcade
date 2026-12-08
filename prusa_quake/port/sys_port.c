@@ -29,9 +29,16 @@ void Sys_Error(char *error, ...)
 
 void port_fixme(const char *reason, int line, const char *file)
 {
-    static int count;
-    Sys_Printf("FIXME %s at %s:%d\n", reason, file, line);
-    if (++count > 50)   // MG24Quake parks in while (1) FIXME(...) on fatal errors
+    // MG24Quake parks in while (1) FIXME(...) on fatal errors: the same place many times in a
+    // row is fatal; anything else is a warning.
+    static const char *last_file;
+    static int last_line, repeats;
+    repeats = (file == last_file && line == last_line) ? repeats + 1 : 0;
+    last_file = file;
+    last_line = line;
+    if (repeats < 3)
+        Sys_Printf("FIXME %s at %s:%d\n", reason, file, line);
+    if (repeats > 1000)
         Sys_Error("%s (%s:%d)", reason, file, line);
 }
 
@@ -76,9 +83,11 @@ char *Sys_ConsoleInput(void)
 // --- video ------------------------------------------------------------------------------
 void VID_SetPalette(unsigned char *palette)
 {
-    if (memcmp(cur_palette, palette, sizeof cur_palette))
+    static byte pal[768];
+    extMemGetDataFromAddress(pal, palette, sizeof pal);   // the base palette is in the pak
+    if (memcmp(cur_palette, pal, sizeof cur_palette))
     {
-        memcpy(cur_palette, palette, sizeof cur_palette);
+        memcpy(cur_palette, pal, sizeof cur_palette);
         Sbar_Changed();   // the status bar is sent only when it changed: resend it
     }
 }

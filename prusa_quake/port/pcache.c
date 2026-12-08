@@ -1,0 +1,497 @@
+/*
+ prusa_quake: the game data cache (shared by the printer and the PC test).
+
+ MG24Quake reads its PAK from 64 MB of SPI flash. The printer has only its 2 MB internal flash,
+ so the converted pak stays on the USB stick and this file gives the engine:
+
+ - "External" addresses: EXT_BASE + offset in the pak. Nothing is mapped there (the PC test
+   reserves the range, the MCU faults), so only extMem*() can read them: pcache_read().
+ - A cache region in internal flash: every sector from the first one after the firmware to
+   the end of flash (the platform's sector table), in three zones:
+     engine common (sectors 12-14, 48 KB): the engine's own data made at boot;
+     pak common (sectors 15-16, 80 KB): pak ranges needed always (directory, palette);
+     level (all other sectors, in up to two pieces): per map; the engine's data
+       (internalFlash.c) grows up from the lowest address, pak ranges copied from the stick
+       grow down from the highest (map textures and lightmaps, gfx.wad, models when first
+       drawn, sprites).
+ - Reads of resident ranges are memcpy from flash; anything else comes from the stick through
+   a 4 KB buffer (fine while loading; counted as a miss while playing).
+ - A new map erases the level part (whole sectors between the two commons).
+ - The commons are written once: a header at the region start records what they were made
+   from; while it matches, a boot writes the same bytes again (no-ops); otherwise the whole
+   region is erased first.
+ Copyright (C) 2026 prusa_quake. GPL v2 or later.
+ */
+#include "pcache.h"
+#include "plat.h"
+#include <string.h>
+#include <stdio.h>
+
+#define MAX_RANGES 128
+typedef struct { uint32_t off, len; const uint8_t *flash; } range_t;
+
+static range_t ranges[MAX_RANGES];
+static int nranges;
+static uint32_t pak_size;
+static const pflash_sector_t *sec;
+static int nsec;
+static uint8_t *reg_lo;                    // first sector: holds the header
+// zones: 0 = engine common, 1 = pak common, 2.. = level pieces (ascending)
+#define MAX_PIECES 4
+typedef struct { uint8_t *lo, *hi; } piece_t;
+static piece_t ecom, pcom, piece[MAX_PIECES];
+static int npieces;
+static uint8_t *eng_ptr, *pak_ptr, *pcom_ptr;   // current allocation pointers
+static int booting = 1;
+static int playing;                        // misses count only while playing
+pcache_stats_t pcache_stats __attribute__((used));
+
+typedef struct { uint32_t magic, pak_size, pak_sum, version_sum; } header_t;
+#define HDR_MAGIC 0x51434831u   // "QCH1"
+
+static uint32_t sum32(const void *p, unsigned n, uint32_t h)
+{
+    const uint8_t *b = p;
+    while (n--)
+        h = (h ^ *b++) * 16777619u;
+    return h;
+}
+
+// --- flash -------------------------------------------------------------------------------
+static void erase_range(uint8_t *lo, uint8_t *hi)   // whole sectors inside [lo, hi)
+{
+    for (int i = 0; i < nsec; i++)
+        if (sec[i].base >= lo && sec[i].base + sec[i].size <= hi)
+        {
+            const uint32_t *w = (const uint32_t *) sec[i].base;
+            unsigned n = sec[i].size / 4;
+            while (n && *w == 0xFFFFFFFFu)
+                w++, n--;
+            if (n)   // not blank yet
+            {
+                plat_flash_erase(i);
+                pcache_stats.erases++;
+            }
+        }
+}
+
+// Write words: skip equal ones, program erased ones; anything else is a conflict.
+static int flash_write(uint8_t *dst, const void *src, uint32_t len)
+{
+    const uint8_t *s = src;
+    for (uint32_t i = 0; i < len; i += 4)
+    {
+        uint32_t want, have;
+        memcpy(&want, s + i, 4);
+        memcpy(&have, dst + i, 4);
+        if (want == have)
+            continue;
+        if (have != 0xFFFFFFFFu)
+        {
+            pcache_stats.conflicts++;
+            return -1;
+        }
+        plat_flash_program(dst + i, (const uint8_t *) &want, 4);
+        pcache_stats.programmed += 4;
+    }
+    return 0;
+}
+
+// --- data from the stick -------------------------------------------------------------------
+// Two 2 KB buffers, least recently used one refilled: the loader alternates between lumps.
+#define RB 2048
+static uint8_t rbuf[2][RB] PCACHE_BUF_SECTION;
+static uint32_t rbuf_off[2] = {0xFFFFFFFFu, 0xFFFFFFFFu}, rbuf_len[2];
+static int rbuf_last;
+
+#ifdef XB_HOST
+#include <stdlib.h>
+static FILE *trace;
+#endif
+static void source_read(uint32_t off, void *dst, uint32_t len)
+{
+#ifdef XB_HOST
+    if (!trace && getenv("QHOST_TRACE"))
+        trace = fopen(getenv("QHOST_TRACE"), "w");
+    if (trace)
+        fprintf(trace, "%u %u %d\n", off, len, playing);
+#endif
+    if (len > RB / 2)
+    {
+        if (plat_data_read(off, dst, len))
+            plat_fatal("USB read failed");
+        pcache_stats.usb_bytes += len;
+        pcache_stats.usb_reads++;
+        return;
+    }
+    int b;
+    for (b = 0; b < 2; b++)
+        if (off >= rbuf_off[b] && off + len <= rbuf_off[b] + rbuf_len[b])
+            break;
+    if (b == 2)
+    {
+        b = 1 - rbuf_last;
+        rbuf_off[b] = off & ~(uint32_t) (RB / 2 - 1);   // aligned, so that off + len fits
+        rbuf_len[b] = pak_size - rbuf_off[b] < RB ? pak_size - rbuf_off[b] : RB;
+        if (plat_data_read(rbuf_off[b], rbuf[b], rbuf_len[b]))
+            plat_fatal("USB read failed");
+        pcache_stats.usb_bytes += rbuf_len[b];
+        pcache_stats.usb_reads++;
+    }
+    rbuf_last = b;
+    memcpy(dst, rbuf[b] + (off - rbuf_off[b]), len);
+}
+
+// --- allocation --------------------------------------------------------------------------
+// The engine stores arrays in pieces and expects consecutive stores to be contiguous: it gets
+// the largest level piece alone, from its bottom. Pak ranges (each one contiguous) fill the
+// other pieces first, then the top of the engine's piece.
+static int eidx;                       // the engine's piece
+static int porder[MAX_PIECES], pidx;   // pak pieces in the order they are used, current
+
+static void alloc_reset(void)
+{
+    eidx = 0;
+    for (int i = 1; i < npieces; i++)
+        if (piece[i].hi - piece[i].lo > piece[eidx].hi - piece[eidx].lo)
+            eidx = i;
+    int n = 0;
+    for (int i = npieces - 1; i >= 0; i--)
+        if (i != eidx)
+            porder[n++] = i;
+    porder[n] = eidx;
+    pidx = 0;
+    pak_ptr = piece[porder[0]].hi;
+    eng_ptr = piece[eidx].lo;
+}
+
+static uint8_t *alloc_engine(uint32_t size)
+{
+    uint8_t *top = booting ? ecom.hi : porder[pidx] == eidx ? pak_ptr : piece[eidx].hi;
+    if ((uint32_t) (top - eng_ptr) < size)
+        return 0;
+    eng_ptr += size;
+    return eng_ptr - size;
+}
+
+static uint8_t *alloc_pak(uint32_t size, int common)
+{
+    if (common)
+    {
+        if ((uint32_t) (pcom_ptr - pcom.lo) < size || !booting)
+            return 0;
+        pcom_ptr -= size;
+        return pcom_ptr;
+    }
+    for (;;)
+    {
+        int p = porder[pidx];
+        uint8_t *bottom = p == eidx && !booting ? eng_ptr : piece[p].lo;
+        if (p == eidx && booting)
+            bottom = piece[p].lo;
+        if ((uint32_t) (pak_ptr - bottom) >= size)
+        {
+            pak_ptr -= size;
+            return pak_ptr;
+        }
+        if (p == eidx)
+            return 0;
+        pak_ptr = piece[porder[++pidx]].hi;
+    }
+}
+
+static uint32_t free_bytes(void)
+{
+    uint32_t n = 0;
+    for (int k = pidx; k < npieces; k++)
+    {
+        int p = porder[k];
+        uint8_t *hi = k == pidx ? pak_ptr : piece[p].hi;
+        uint8_t *lo = p == eidx ? (booting ? piece[p].lo : eng_ptr) : piece[p].lo;
+        n += hi - lo;
+    }
+    return n;
+}
+
+// --- ranges ----------------------------------------------------------------------------------
+static const range_t *find(uint32_t off)
+{
+    int lo = 0, hi = nranges - 1;
+    while (lo <= hi)
+    {
+        int mid = (lo + hi) / 2;
+        if (off < ranges[mid].off)
+            hi = mid - 1;
+        else if (off >= ranges[mid].off + ranges[mid].len)
+            lo = mid + 1;
+        else
+            return &ranges[mid];
+    }
+    return 0;
+}
+
+void pcache_read(uint32_t off, void *dst, uint32_t len)
+{
+    uint8_t *d = dst;
+    if (off + len > pak_size)
+        plat_fatal("read past the end of the pak");
+    while (len)
+    {
+        const range_t *r = find(off);
+        uint32_t n;
+        if (r)
+        {
+            n = r->off + r->len - off;
+            if (n > len)
+                n = len;
+            memcpy(d, r->flash + (off - r->off), n);
+        }
+        else
+        {
+            // up to the next resident range
+            n = len;
+            for (int i = 0; i < nranges; i++)
+                if (ranges[i].off > off && ranges[i].off - off < n)
+                    n = ranges[i].off - off;
+            source_read(off, d, n);
+            if (playing)
+            {
+                pcache_stats.misses++;
+                pcache_stats.miss_bytes += n;
+            }
+        }
+        off += n;
+        d += n;
+        len -= n;
+    }
+}
+
+const uint8_t *pcache_flash_ptr(uint32_t off, uint32_t len)
+{
+    const range_t *r = find(off);
+    return r && off + len <= r->off + r->len ? r->flash + (off - r->off) : 0;
+}
+
+// Copy [off, off + len) from the stick into flash. Parts already resident are kept.
+int pcache_make_resident(uint32_t off, uint32_t len, int common)
+{
+    if (off + len > pak_size)
+        return -1;
+    const range_t *r = find(off);
+    if (r && off + len <= r->off + r->len)
+        return 0;   // already
+    if (r || nranges == MAX_RANGES)
+        return -1;  // shortcut: ranges never overlap partly in this port (whole lumps/files)
+    for (int i = 0; i < nranges; i++)
+        if (ranges[i].off > off && ranges[i].off < off + len)
+            return -1;
+    uint32_t size = (len + 3) & ~3u;
+    uint8_t *saved_ptr = pak_ptr;
+    int saved_pidx = pidx;
+    uint8_t *dst = alloc_pak(size, common);
+    if (!dst)
+    {
+        pak_ptr = saved_ptr;
+        pidx = saved_pidx;
+        pcache_stats.no_space++;
+        return -1;
+    }
+    static uint8_t chunk[512];
+    for (uint32_t done = 0; done < size; done += sizeof chunk)
+    {
+        uint32_t n = size - done < sizeof chunk ? size - done : sizeof chunk;
+        uint32_t avail = len > done ? len - done : 0;
+        memset(chunk, 0, sizeof chunk);
+        if (avail)
+            source_read(off + done, chunk, avail < n ? avail : n);
+        if (flash_write(dst + done, chunk, n))
+        {
+            if (common)
+                return -2;  // caller rebuilds the region
+            plat_fatal("flash cache: write over old data");
+        }
+    }
+    int i = nranges++;
+    while (i > 0 && ranges[i - 1].off > off)
+    {
+        ranges[i] = ranges[i - 1];
+        i--;
+    }
+    ranges[i] = (range_t) {off, len, dst};
+    pcache_stats.resident_bytes += size;
+    return 0;
+}
+
+// --- engine flash (internalFlash.c) ----------------------------------------------------------
+uint8_t *pcache_engine_alloc(uint32_t size)
+{
+    return alloc_engine((size + 3) & ~3u);
+}
+
+uint8_t *pcache_engine_ptr(void)
+{
+    return eng_ptr;
+}
+
+int pcache_engine_free(void)
+{
+    return booting ? ecom.hi - eng_ptr : free_bytes();
+}
+
+static uint32_t eng_level_used;
+int pcache_engine_used(void)
+{
+    return eng_level_used;
+}
+
+void pcache_engine_write(uint8_t *dst, const void *src, uint32_t len)
+{
+    if (flash_write(dst, src, len))
+    {
+        if (booting)   // the region holds data of another build: rebuilt at the next start
+            plat_flash_invalidate();
+        plat_fatal("engine flash: write over old data");
+    }
+}
+
+// --- lifecycle -----------------------------------------------------------------------------------
+static header_t header;
+
+void pcache_init(uint32_t size, const char *version)
+{
+    pak_size = size;
+    nsec = plat_flash_sectors(&sec);
+    reg_lo = sec[0].base;
+    // zones by sector number (sec[i].num)
+    ecom.lo = pcom.lo = 0;
+    npieces = 0;
+    for (int i = 0; i < nsec; i++)
+    {
+        uint8_t *lo = sec[i].base, *hi = lo + sec[i].size;
+        piece_t *z = sec[i].num >= 12 && sec[i].num <= 14 ? &ecom : sec[i].num >= 15 && sec[i].num <= 16 ? &pcom : 0;
+        if (!z)
+        {
+            if (npieces && piece[npieces - 1].hi == lo)
+                piece[npieces - 1].hi = hi;
+            else if (npieces < MAX_PIECES)
+                piece[npieces++] = (piece_t) {lo, hi};
+            continue;
+        }
+        if (!z->lo)
+            z->lo = lo;
+        z->hi = hi;
+    }
+    if (!ecom.lo || !pcom.lo || !npieces)
+        plat_fatal("flash cache: sectors 12-16 missing");
+    // what the commons are made of: the pak (size + directory position) and the version
+    uint8_t h[12];
+    if (plat_data_read(0, h, sizeof h))
+        plat_fatal("cannot read the pak");
+    uint32_t dirofs, dirlen;
+    memcpy(&dirofs, h + 4, 4);
+    memcpy(&dirlen, h + 8, 4);
+    header.magic = HDR_MAGIC;
+    header.pak_size = size;
+    header.pak_sum = sum32(h, sizeof h, 2166136261u);
+    header.version_sum = sum32(version, strlen(version), 2166136261u);
+    if (memcmp(ecom.lo, &header, sizeof header))
+    {
+        erase_range(ecom.lo, ecom.hi);
+        erase_range(pcom.lo, pcom.hi);
+        flash_write(ecom.lo, &header, sizeof header);
+    }
+    booting = 1;
+    pcom_ptr = pcom.hi;
+    alloc_reset();
+    eng_ptr = ecom.lo + sizeof header;
+    for (int i = 0; i < npieces; i++)   // the level zone is used from the start (gfx.wad)
+        erase_range(piece[i].lo, piece[i].hi);
+    nranges = 0;
+    // the pak directory, for pcache_find_file()
+    if (pcache_make_resident(dirofs, dirlen, 1))
+        plat_flash_invalidate();
+}
+
+void pcache_set_common(void)   // boot data is in: what follows is per level
+{
+    booting = 0;
+    pcache_stats.engine_common = eng_ptr - ecom.lo;
+    pcache_stats.pak_common = pcom.hi - pcom_ptr;
+    eng_ptr = piece[eidx].lo;
+}
+
+void pcache_level_reset(void)
+{
+    if (booting)
+        return;
+    int k = 0;   // keep the common ranges
+    for (int i = 0; i < nranges; i++)
+        if (ranges[i].flash >= pcom.lo && ranges[i].flash < pcom.hi)
+            ranges[k++] = ranges[i];
+    nranges = k;
+    alloc_reset();
+    playing = 0;
+    pcache_stats.levels++;
+    for (int i = 0; i < npieces; i++)
+        erase_range(piece[i].lo, piece[i].hi);
+}
+
+void pcache_level_loaded(void)   // what the engine stored for this level
+{
+    eng_level_used = eng_ptr - piece[eidx].lo;
+}
+
+void pcache_playing(int on)
+{
+    if (on && !playing)
+        pcache_level_loaded();
+    playing = on;
+}
+
+int pcache_level_free(void)
+{
+    return free_bytes();
+}
+
+// The pak file holding offset off: its start and length (directory is resident).
+int pcache_file_of(uint32_t off, uint32_t *start, uint32_t *len)
+{
+    uint8_t h[12];
+    pcache_read(0, h, sizeof h);
+    uint32_t dirofs, dirlen;
+    memcpy(&dirofs, h + 4, 4);
+    memcpy(&dirlen, h + 8, 4);
+    for (uint32_t i = 0; i < dirlen / 64; i++)
+    {
+        int32_t pos_len[2];
+        pcache_read(dirofs + i * 64 + 56, pos_len, 8);
+        if (off >= (uint32_t) pos_len[0] && off < (uint32_t) (pos_len[0] + pos_len[1]))
+        {
+            *start = pos_len[0];
+            *len = pos_len[1];
+            return 0;
+        }
+    }
+    return -1;
+}
+
+uint32_t pcache_find_file(const char *name, uint32_t *len)
+{
+    uint8_t h[12];
+    pcache_read(0, h, sizeof h);
+    uint32_t dirofs, dirlen;
+    memcpy(&dirofs, h + 4, 4);
+    memcpy(&dirlen, h + 8, 4);
+    for (uint32_t i = 0; i < dirlen / 64; i++)
+    {
+        const uint8_t *e = pcache_flash_ptr(dirofs + i * 64, 64);
+        if (e && !strncmp((const char *) e, name, 56))
+        {
+            int32_t pos_len[2];
+            memcpy(pos_len, e + 56, 8);
+            *len = pos_len[1];
+            return pos_len[0];
+        }
+    }
+    return 0xFFFFFFFFu;
+}
