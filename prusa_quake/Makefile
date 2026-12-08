@@ -75,11 +75,34 @@ host-test: $(HOST)/qhost $(BUILD)/pak0conv.pak
 	    grep -E "^(level|snap|quit|OK|mem|\*\*\*)|runtime error|ERROR: AddressSanitizer" $(HOST)/run.log; \
 	    $(PYTHON) tools/host_test/contact_sheet.py $(HOST)/shots $(HOST)/contact-sheet.png; exit $$s
 
+# --- PC unit tests: the flash cache driver's range checks; fans, LEDs, safe state ----------
+UNIT     := $(BUILD)/unit
+UNIT_CC  := $(HOSTCC) -O1 -g -Wall -Wextra -Iport '-DOTP_BASE=((unsigned long)fake_otp)'
+unit-test:
+	@mkdir -p $(UNIT)/src
+	$(HOSTCC) -O1 -g -Wall -Wextra -Iport/xbuddy -o $(UNIT)/flash_test tools/unit_test/flash_test.c \
+	    port/xbuddy/flash_cache.c
+	$(UNIT)/flash_test
+	cp tools/unit_test/platform_test.c tools/unit_test/fake/board.h tools/unit_test/fake/touch.h \
+	    port/xbuddy/fans.c port/xbuddy/fans.h port/xbuddy/otp.c port/xbuddy/otp.h port/xbuddy/safe_state.c \
+	    port/xbuddy/leds.c port/xbuddy/leds.h port/xbuddy/lcd.h $(UNIT)/src/
+	$(UNIT_CC) -DXB_XL=0 -Dboard_safe_state=board_safe_state_xbuddy -Dboard_describe=board_describe_xbuddy \
+	    -c $(UNIT)/src/safe_state.c -o $(UNIT)/safe_xbuddy.o
+	$(UNIT_CC) -DXB_XL=1 -Dboard_safe_state=board_safe_state_xl -Dboard_describe=board_describe_xl \
+	    -c $(UNIT)/src/safe_state.c -o $(UNIT)/safe_xl.o
+	$(UNIT_CC) -o $(UNIT)/platform_test $(UNIT)/src/platform_test.c \
+	    $(UNIT)/src/fans.c $(UNIT)/src/otp.c $(UNIT)/src/leds.c $(UNIT)/safe_xbuddy.o $(UNIT)/safe_xl.o
+	$(UNIT)/platform_test
+
 # --- printer firmware -------------------------------------------------------------------
 # One image for the xBuddy printers (MK4/MK4S/MK3.9, MK3.5, CORE One, CORE One L) and one for
 # the XL (XLBuddy: other safe state, buzzer, fans); the game data stays on the USB stick.
+# CACHE=off: no flash writer at all (flash_cache.c / flash_hal_stm32.c left out): a hardware
+# test screen (display, knob, touch, beeper, USB stick speed) instead of the game.
+CACHE     ?= on
 TUSB      := third_party/tinyusb/src
-ARM_SRC   := $(ENGINE_SRC) $(PORT_SRC) $(wildcard port/xbuddy/*.c) \
+XB_SRC    := $(if $(filter off,$(CACHE)),$(filter-out port/xbuddy/flash_%,$(wildcard port/xbuddy/*.c)),$(wildcard port/xbuddy/*.c))
+ARM_SRC   := $(ENGINE_SRC) $(PORT_SRC) $(XB_SRC) \
              third_party/fatfs/ff.c third_party/fatfs/ffunicode.c \
              $(TUSB)/tusb.c $(TUSB)/common/tusb_fifo.c $(TUSB)/host/usbh.c $(TUSB)/host/hub.c \
              $(TUSB)/class/hid/hid_host.c $(TUSB)/class/msc/msc_host.c \
@@ -90,36 +113,39 @@ CPU       := -mcpu=cortex-m4 -mthumb -mfpu=fpv4-sp-d16 -mfloat-abi=hard
 # ints and pointers (32-bit). Renderer files -O2, the rest -Os (flash below the cache region).
 ARM_FLAGS := $(CPU) -std=gnu99 -g -w -fpermissive -ffunction-sections -fdata-sections -fno-common \
              -fno-strict-aliasing -ffile-prefix-map=$(CURDIR)=. -DWIN32=1 -DSTM32F427xx -DPRUSA_QUAKE \
-             -DXB_VERSION=\"$(VERSION)\" -Iengine -Iport -Iport/xbuddy -Ithird_party/cmsis \
+             -DXB_VERSION=\"$(VERSION)\" $(if $(filter off,$(CACHE)),-DQUAKE_CACHE_OFF) \
+             -Iengine -Iport -Iport/xbuddy -Ithird_party/cmsis \
              -Ithird_party/fatfs -I$(TUSB)
 ARM_LD    := $(CPU) -T port/xbuddy/xbuddy.ld -nostartfiles --specs=nano.specs -Wl,--gc-sections \
              -Wl,--no-warn-rwx-segments -Wl,--print-memory-usage
 FAST      := $(wildcard engine/d_*.c engine/r_*.c)
-ARM_XB    := $(patsubst %.c,$(BUILD)/arm/%.o,$(ARM_SRC))
-ARM_XL    := $(patsubst %.c,$(BUILD)/arm-xl/%.o,$(ARM_SRC))
+ARMDIR    := $(BUILD)/arm$(if $(filter off,$(CACHE)),-cacheoff)
+SUFFIX    := $(if $(filter off,$(CACHE)),-cacheoff)
+ARM_XB    := $(patsubst %.c,$(ARMDIR)/xbuddy/%.o,$(ARM_SRC))
+ARM_XL    := $(patsubst %.c,$(ARMDIR)/xl/%.o,$(ARM_SRC))
 
-$(BUILD)/arm/%.o: %.c
+$(ARMDIR)/xbuddy/%.o: %.c
 	@mkdir -p $(dir $@)
 	$(CC) $(ARM_FLAGS) $(if $(filter $<,$(FAST)),-O2,-Os) -MMD -MP -c $< -o $@
-$(BUILD)/arm-xl/%.o: %.c
+$(ARMDIR)/xl/%.o: %.c
 	@mkdir -p $(dir $@)
 	$(CC) $(ARM_FLAGS) -DXB_XL=1 $(if $(filter $<,$(FAST)),-O2,-Os) -MMD -MP -c $< -o $@
 
-$(BUILD)/quake-xbuddy.elf: $(ARM_XB) port/xbuddy/xbuddy.ld
+$(BUILD)/quake-xbuddy$(SUFFIX).elf: $(ARM_XB) port/xbuddy/xbuddy.ld
 	$(CC) $(ARM_LD) -Wl,-Map=$(@:.elf=.map) $(ARM_XB) -lm -o $@
 	$(SIZE) $@
-$(BUILD)/quake-xl.elf: $(ARM_XL) port/xbuddy/xbuddy.ld
+$(BUILD)/quake-xl$(SUFFIX).elf: $(ARM_XL) port/xbuddy/xbuddy.ld
 	$(CC) $(ARM_LD) -Wl,-Map=$(@:.elf=.map) $(ARM_XL) -lm -o $@
 	$(SIZE) $@
 %.bin: %.elf
 	$(OBJCOPY) -O binary $< $@
 
-fw: $(BUILD)/quake-xbuddy.bin $(BUILD)/quake-xl.bin
+fw: $(BUILD)/quake-xbuddy$(SUFFIX).bin $(BUILD)/quake-xl$(SUFFIX).bin
 
 bbf: fw
-	rm -f $(BUILD)/*.bbf
-	$(PYTHON) tools/pack_bbf.py $(BUILD)/quake-xbuddy.bin $(BUILD) $(VERSION) mk4 mk3.5 coreone coreonel
-	$(PYTHON) tools/pack_bbf.py $(BUILD)/quake-xl.bin $(BUILD) $(VERSION) xl
+	rm -f $(BUILD)/*$(VERSION)$(SUFFIX).bbf
+	$(PYTHON) tools/pack_bbf.py $(BUILD)/quake-xbuddy$(SUFFIX).bin $(BUILD) $(VERSION)$(SUFFIX) mk4 mk3.5 coreone coreonel
+	$(PYTHON) tools/pack_bbf.py $(BUILD)/quake-xl$(SUFFIX).bin $(BUILD) $(VERSION)$(SUFFIX) xl
 
 clean:
 	rm -rf $(BUILD)

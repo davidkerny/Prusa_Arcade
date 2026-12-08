@@ -1,5 +1,5 @@
 #!/usr/bin/env python3
-"""Pack the Wolfenstein 3D image into unsigned .bbf files for the Prusa bootloader.
+"""Pack the Quake image into unsigned .bbf files for the Prusa bootloader.
 
 Format as in Prusa-Firmware-Buddy utils/pack_fw.py (BBF version 2):
   [64 B signature = zeros][32 B SHA-256 of header+image][480 B header][image]
@@ -10,9 +10,9 @@ Unsigned firmware is only accepted after the "appendix" on the xBuddy / XLBuddy 
 broken off. The version (from the file VERSION) stays below 1.0 on purpose, so every
 official firmware counts as newer: going back is then an ordinary upgrade in the bootloader.
 
-  python3 tools/pack_bbf.py build/wolf-xbuddy-data.bin outdir 0.1.0 mk4 mk3.5 coreone coreonel
-  python3 tools/pack_bbf.py build/wolf-xl-data.bin outdir 0.1.0 xl
-      -> outdir/prusa_wolf3d-<printer>-0.1.0.bbf
+  python3 tools/pack_bbf.py build/quake-xbuddy.bin outdir 0.1.0 mk4 mk3.5 coreone coreonel
+  python3 tools/pack_bbf.py build/quake-xl.bin outdir 0.1.0 xl
+      -> outdir/prusa_quake-<printer>-0.1.0[-cacheoff].bbf
 """
 import hashlib
 import sys
@@ -30,7 +30,7 @@ PRINTERS = {
 }
 
 BUILD = 1
-PRERELEASE = b"wolf"
+PRERELEASE = b"quake"
 
 
 def parse_version(text):
@@ -55,7 +55,8 @@ def main():
         sys.exit(f"usage: {sys.argv[0]} image.bin outdir version printer... ({', '.join(PRINTERS)})")
     image = Path(sys.argv[1]).read_bytes()
     out = Path(sys.argv[2])
-    version = parse_version(sys.argv[3])
+    vtext_arg, _, suffix = sys.argv[3].partition("-")   # "0.1.0-cacheoff": a variant name
+    version = parse_version(vtext_arg)
     names = sys.argv[4:]
     for name in names:
         if name not in PRINTERS:
@@ -64,7 +65,7 @@ def main():
     out.mkdir(parents=True, exist_ok=True)
     for name in names:
         t, v, s = PRINTERS[name]
-        p = out / f"prusa_wolf3d-{name}-{vtext}.bbf"
+        p = out / f"prusa_quake-{name}-{vtext}{'-' + suffix if suffix else ''}.bbf"
         p.write_bytes(pack(image, t, v, s, version))
         print(f"{p}  (firmware {vtext}; printer type {t}, version {v}, subversion {s})")
 

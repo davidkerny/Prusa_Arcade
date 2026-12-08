@@ -55,6 +55,8 @@ SECTIONS
         _edata = .;
     } > RAM AT > FLASH
     __flash_used_end = LOADADDR(.data) + SIZEOF(.data);
+    __cache_start = 0x080C0000;   /* sector 10: the flash cache (port/xbuddy/flash_cache.c) */
+    ASSERT(__flash_used_end <= __cache_start, "firmware image reaches into the flash cache region")
 
     /* CCM: CPU-only memory (no DMA). */
     .ccm (NOLOAD) :

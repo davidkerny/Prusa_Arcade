@@ -1,4 +1,5 @@
-// Board support for Doom on Prusa printers with an xBuddy or XLBuddy board.
+// Board support for prusa_quake (copied from prusa_wolf3d) on Prusa printers with an xBuddy or
+// XLBuddy board.
 //
 //   XB_XL=0 (default): xBuddy  -> MK3.5, MK3.9, MK4, MK4S, CORE One, CORE One L
 //   XB_XL=1:           XLBuddy -> XL (one or more toolheads)
@@ -12,7 +13,8 @@
 //   - never touches SPI5 (external W25X flash),
 //   - never writes GT911 configuration registers (0x8040..0x8100),
 //   - never writes backup SRAM or the bootloader's DXRAM (except the update flag on "quit"),
-//   - never erases or writes internal flash (the bootloader does all flashing),
+//   - erases/writes internal flash ONLY in the game data cache, sectors 10-23
+//     (0x080C0000-0x081FFFFF), and only through port/xbuddy/flash_cache.c (SAFETY.md),
 //   - keeps heaters off and stepper drivers disabled for the whole session,
 //   - XL: never talks to the toolheads or the modular bed (RS485 "puppies"),
 //   - only reads the OTP area (board BOM id) and, on the xBuddy, the nozzle thermistor

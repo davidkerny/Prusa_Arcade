@@ -26,6 +26,7 @@
 #include "leds.h"
 #include "touch.h"
 #include "usb.h"
+extern uint8_t textureCacheBuffer[];
 
 #include "plat.h"
 
@@ -444,6 +445,11 @@ void plat_input(plat_key_cb cb, float *forward, float *side, float *yaw)
     }
 }
 
+static bool knob_held(uint32_t ms)
+{
+    return btn_state && g_ms - btn_press_ms > ms;
+}
+
 // ---------------------------------------------------------------------------
 // Game data: the pak on the stick
 // ---------------------------------------------------------------------------
@@ -459,10 +465,6 @@ int plat_data_read(uint32_t off, void *dst, uint32_t len)
     return 0;
 }
 
-static bool knob_held(uint32_t ms)
-{
-    return btn_state && g_ms - btn_press_ms > ms;
-}
 
 static uint32_t open_pak(void)
 {
@@ -506,115 +508,141 @@ static uint32_t open_pak(void)
 }
 
 // ---------------------------------------------------------------------------
-// Flash cache region: sectors 10..23 (0x080C0000..0x081FFFFF) or from CACHE_FIRST_SECTOR.
-// The only internal flash this firmware ever erases or programs; every call checks it.
+// Flash cache region: everything goes through flash_cache.c (the only flash writer, with
+// its own checks). A refusal or failure stops the game (error screen), never the printer.
+// CACHE=off builds have no flash writer at all.
 // ---------------------------------------------------------------------------
-#ifndef CACHE_FIRST_SECTOR
-#define CACHE_FIRST_SECTOR 10
-#endif
-#define CACHE_END 0x08200000u
-extern const uint8_t __flash_used_end[];   // xbuddy.ld: end of this firmware's image
 static pflash_sector_t sectors[24];
 static int nsectors;
 
-static uint32_t sector_base(int n)
-{
-    static const uint16_t kb[24] = {16, 16, 16, 16, 64, 128, 128, 128, 128, 128, 128, 128,
-                                    16, 16, 16, 16, 64, 128, 128, 128, 128, 128, 128, 128};
-    uint32_t a = 0x08000000u;
-    for (int i = 0; i < n; i++)
-        a += kb[i] * 1024u;
-    return a;
-}
-
-static void cache_region_check(uint32_t lo, uint32_t hi)
-{
-    if (lo < sector_base(CACHE_FIRST_SECTOR) || hi > CACHE_END || lo >= hi || lo < (uint32_t) __flash_used_end)
-        plat_fatal("flash write outside the cache region refused");
-}
+#ifndef QUAKE_CACHE_OFF
+#include "flash_cache.h"
+extern const uint8_t __cache_start[], __flash_used_end[];   // xbuddy.ld
 
 int plat_flash_sectors(const pflash_sector_t **s)
 {
     if (!nsectors)
-        for (int i = CACHE_FIRST_SECTOR; i < 24; i++)
+    {
+        const fc_sector_t *f;
+        const int n = fc_cache_sectors(&f);
+        for (int i = 0; i < n; i++)
         {
-            sectors[nsectors].base = (uint8_t *) sector_base(i);
-            sectors[nsectors].size = sector_base(i + 1) - sector_base(i);
-            sectors[nsectors++].num = i;
+            sectors[i].base = (uint8_t *) f[i].base;
+            sectors[i].size = f[i].size;
+            sectors[i].num = f[i].num;
         }
+        nsectors = n;
+    }
     *s = sectors;
     return nsectors;
 }
 
-static void flash_unlock(void)
-{
-    if (FLASH->CR & FLASH_CR_LOCK)
-    {
-        FLASH->KEYR = 0x45670123u;
-        FLASH->KEYR = 0xCDEF89ABu;
-    }
-    FLASH->SR = FLASH_SR_EOP | FLASH_SR_WRPERR | FLASH_SR_PGAERR | FLASH_SR_PGPERR | FLASH_SR_PGSERR;
-}
-
-// In RAM: the CPU must not fetch from flash while a sector is erased (interrupts off).
-__attribute__((section(".ramfunc"), noinline)) static void flash_wait_ram(void)
-{
-    while (FLASH->SR & FLASH_SR_BSY)
-        IWDG->KR = 0xAAAA;
-}
-
 void plat_flash_erase(int i)
 {
-    if (i < 0 || i >= nsectors || sectors[i].num < CACHE_FIRST_SECTOR)
-        plat_fatal("flash erase outside the cache region refused");
-    const uint32_t base = (uint32_t) sectors[i].base;
-    cache_region_check(base, base + sectors[i].size);
-    const int n = sectors[i].num, snb = n < 12 ? n : 16 + (n - 12);
+    if (i < 0 || i >= nsectors)
+        plat_fatal("flash erase refused (bad index); the printer is not affected");
     char s[48];
-    snprintf(s, sizeof s, "erasing flash sector %d   ", n);
+    snprintf(s, sizeof s, "erasing flash sector %d   ", sectors[i].num);
     lcd_text(GAME_X, 50, s, 0x808080, 0x000000, 1);
-    flash_unlock();
-    __disable_irq();
-    FLASH->CR = FLASH_CR_PSIZE_1 | FLASH_CR_SER | ((uint32_t) snb << FLASH_CR_SNB_Pos);
-    FLASH->CR |= FLASH_CR_STRT;
-    flash_wait_ram();
-    FLASH->CR = FLASH_CR_LOCK;
-    __enable_irq();
-    // drop stale data from the flash data cache
-    FLASH->ACR &= ~FLASH_ACR_DCEN;
-    FLASH->ACR |= FLASH_ACR_DCRST;
-    FLASH->ACR &= ~FLASH_ACR_DCRST;
-    FLASH->ACR |= FLASH_ACR_DCEN;
-    if (FLASH->SR & (FLASH_SR_WRPERR | FLASH_SR_PGSERR))
+    const int r = fc_erase(sectors[i].num);
+    if (r == -1)
+        plat_fatal("flash erase refused by the range check; the printer is not affected");
+    if (r)
         plat_fatal("flash erase failed");
 }
 
 void plat_flash_program(uint8_t *dst, const uint8_t *src, uint32_t len)
 {
-    cache_region_check((uint32_t) dst, (uint32_t) dst + len);
-    if (((uint32_t) dst | len) & 3)
-        plat_fatal("flash program not word aligned");
-    flash_unlock();
-    FLASH->CR = FLASH_CR_PSIZE_1 | FLASH_CR_PG;
-    for (uint32_t i = 0; i < len; i += 4)
-    {
-        uint32_t w;
-        memcpy(&w, src + i, 4);
-        *(volatile uint32_t *) (dst + i) = w;
-        __DSB();
-        while (FLASH->SR & FLASH_SR_BSY)
-            ;
-    }
-    FLASH->CR = FLASH_CR_LOCK;
-    if (FLASH->SR & (FLASH_SR_WRPERR | FLASH_SR_PGAERR | FLASH_SR_PGPERR | FLASH_SR_PGSERR))
-        plat_fatal("flash program failed");
+    const int r = fc_program((uint32_t) dst, src, len);
+    if (r == -1)
+        plat_fatal("flash write refused by the range check; the printer is not affected");
+    if (r)
+        plat_fatal("flash write failed");
 }
 
 void plat_flash_invalidate(void)
 {
-    // the header word at the region start: programming zeros over it is always allowed
-    static const uint8_t zero[4];
-    plat_flash_program(sectors[0].base, zero, 4);
+    static const uint8_t zero[4];   // the header word: programming zeros is always possible
+    if (nsectors)
+        plat_flash_program(sectors[0].base, zero, 4);
+}
+#else
+int plat_flash_sectors(const pflash_sector_t **s)
+{
+    *s = sectors;
+    return 0;
+}
+void plat_flash_erase(int i)
+{
+    (void) i;
+    plat_fatal("CACHE=off build: no flash writes");
+}
+void plat_flash_program(uint8_t *dst, const uint8_t *src, uint32_t len)
+{
+    (void) dst, (void) src, (void) len;
+    plat_fatal("CACHE=off build: no flash writes");
+}
+void plat_flash_invalidate(void)
+{
+}
+#endif
+
+// ---------------------------------------------------------------------------
+// Hardware test screen: CACHE=off builds, or when the flash cache is disabled. Knob, touch,
+// beeper, USB stick read speed; nothing is written anywhere.
+// ---------------------------------------------------------------------------
+static void test_screen(const char *why) __attribute__((noreturn));
+static void test_screen(const char *why)
+{
+    stage(0, "%s", why);
+    stage(0, "Hardware test (no game): turn/press the knob, touch the left side.");
+    stage(0, "Hold the knob 3 s: back to the bootloader.");
+    // USB read speed: 256 KB sequential, 100 random 1 KB reads
+    static uint8_t *buf;
+    buf = textureCacheBuffer;
+    uint32_t t0 = g_ms, n = 0;
+    for (uint32_t off = 0; off < 256 * 1024 && off + 4096 <= qdbg.pak_size; off += 4096, n += 4096)
+        if (plat_data_read(off, buf, 4096))
+            plat_fatal("USB read failed");
+    const uint32_t seq_ms = g_ms - t0 ? g_ms - t0 : 1;
+    t0 = g_ms;
+    uint32_t r = 12345;
+    for (int i = 0; i < 100; i++)
+    {
+        r = r * 1103515245u + 12345u;
+        if (plat_data_read((r >> 8) % (qdbg.pak_size - 1024), buf, 1024))
+            plat_fatal("USB read failed");
+    }
+    const uint32_t rnd_ms = g_ms - t0;
+    stage(0, "USB: sequential %lu KB/s, random 1 KB read %lu.%02lu ms", (unsigned long) (n / seq_ms),
+          (unsigned long) (rnd_ms / 100), (unsigned long) (rnd_ms % 100));
+    qdbg.frame_ms = rnd_ms / 100;   // test mode: random read ms
+    qdbg.present_ms = n / seq_ms;   // test mode: sequential KB/s
+    int32_t last_q = enc_quarters;
+    bool last_b = false;
+    for (;;)
+    {
+        usb_task();
+        board_kick_watchdog();
+        static touch_point_t pts[5];
+        int k = touch_present() ? touch_poll(pts, 5) : -1;
+        char s[96];
+        snprintf(s, sizeof s, "knob %5ld  button %d  touch %d: %3d,%3d      ", (long) enc_quarters, btn_state,
+                 k < 0 ? 0 : k, k > 0 ? pts[0].x : 0, k > 0 ? pts[0].y : 0);
+        lcd_text(4, 300, s, 0xFFFF00, 0x000000, 1);
+        if (btn_state != last_b || enc_quarters != last_q)
+        {
+            static const uint8_t beep[] = {0, 0, 4, 0, 60, 60, 60, 60};
+            if (btn_state && !last_b)
+                sfx_play(beep, sizeof beep, 15);
+            last_b = btn_state;
+            last_q = enc_quarters;
+        }
+        if (knob_held(3000))
+            plat_quit();
+        qdbg.ms = g_ms;
+        board_delay_ms(20);
+    }
 }
 
 // ---------------------------------------------------------------------------
@@ -648,9 +676,13 @@ int main(void)
     usb_init();
     stage(ST_USB_VBUS, "USB host on, port power on");
     const uint32_t size = open_pak();
-    stage(ST_CACHE, "flash cache: %luK at 0x%08lx (first start: erasing, up to ~20 s)",
-          (unsigned long) ((CACHE_END - sector_base(CACHE_FIRST_SECTOR)) / 1024),
-          (unsigned long) sector_base(CACHE_FIRST_SECTOR));
+#ifdef QUAKE_CACHE_OFF
+    test_screen("CACHE=off build: no flash cache, so no game");
+#else
+    if (!fc_init((uint32_t) __cache_start, (uint32_t) __flash_used_end))
+        test_screen(fc_status());   // the cache stays off: no flash writes at all
+    stage(ST_CACHE, "flash cache: 1280 KB at 0x080C0000 (first start: erasing, up to ~25 s)");
+#endif
     port_data_init(size);
     stage(ST_ENGINE, "engine init");
     Z_Init();
