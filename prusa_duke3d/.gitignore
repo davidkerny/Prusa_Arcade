@@ -1,0 +1,17 @@
+build/
+__pycache__/
+# No game data and no firmware files: the build takes the data from GRP=...
+*.[gG][rR][pP]
+*.[cC][oO][nN]
+*.[aA][rR][tT]
+*.[mM][aA][pP]
+*.[vV][oO][cC]
+*.[mM][iI][dD]
+*.[aA][nN][mM]
+*.[dD][mM][oO]
+*.[rR][tT][sS]
+*.pack
+*.bbf
+# generated from the GRP by the build
+engine/game/con_file.h
+engine/buildengine/tables.h
