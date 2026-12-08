@@ -7,7 +7,7 @@ back. It never touches the printer's settings, calibration or external flash: ch
 the code, and build it yourself from your own game files.
 
 A fan homage, not affiliated with Prusa Research or id Software. Part of
-[prusa_arcade](../README.md). Status: 0.1.0, tested on a PC only, not yet on a printer
+[prusa_arcade](../README.md). Status: 0.1.0, tested on the MK4, MK3.5 and CORE One; not yet on the XL
 ([HANDOFF.md](HANDOFF.md)).
 
 ## Printers

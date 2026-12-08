@@ -5,7 +5,7 @@ It stays below 1.0, so every official firmware counts as newer.
 
 ## 0.1.0
 
-First version. Tested on a PC only.
+First version. Tested on the MK4, MK3.5 and CORE One (2026-12-08).
 
 - Wolfenstein 3D (Wolf4SDL `dc8b250`) on the xBuddy (MK4, MK4S, MK3.9, MK3.5, CORE One,
   CORE One L) and the XLBuddy (XL), on prusa_doomed's board code.
