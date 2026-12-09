@@ -349,6 +349,9 @@ int loadpics(char  *filename, char * gamedir)
                 //tiles[i].data = p + offscount;
                 tempTileData[i] = p +offscount;
                 dasiz = tempTiles[i].dim.width*tempTiles[i].dim.height;
+#ifdef XBUDDY // pixels the data pack stores raw: read in place, no copy (port/duke_port.c)
+                tempTileData[i] = (uint8_t *)xb_tile_data(tempTileData[i], dasiz > 0 ? dasiz : 0);
+#endif
          //       printf("pic %d siz %d %d %d total %d. Data %p. Offs %d\r\n", i, tempTiles[i].dim.width, tempTiles[i].dim.height, dasiz, artsize, tempTileData[i], offscount );
 #if WIN32
             static int maxSize;

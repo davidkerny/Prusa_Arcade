@@ -11,7 +11,11 @@
 // The code is full of fallthrough cases...
 #pragma GCC diagnostic ignored "-Wimplicit-fallthrough"
 //
+#ifdef XBUDDY
+#include "level_defs.h" // ATOMIC_EDITION from the user's GRP, map limits (tools/gen_level.py)
+#else
 #define ATOMIC_EDITION                  1
+#endif
 #define LOAD_FROM_CON_FILE              0
 #define MAX_STATIC_ZONE                 1048576
 #define LOAD_TABLES                     0
@@ -81,7 +85,13 @@
 #else
 #define FIXME(...) do {printf("FIXME AT LINE: %d, file %s, function %s\r\n", __LINE__, __FILE__, __FUNCTION__); printf (__VA_ARGS__); ;} while(0)
 #define WARNING(...) do {printf("WARNING AT LINE: %d, file %s, function %s\r\n", __LINE__, __FILE__, __FUNCTION__); printf (__VA_ARGS__); } while(0)
+#ifdef XBUDDY
+void xb_engine_error(void) __attribute__((noreturn)); // port/duke_port.c: the error screen, not a frozen one
+void xb_quit(void) __attribute__((noreturn));         // port: the menu's Quit
+#define EXIT(n) do {printf("EXIT %d AT LINE: %d, file %s, function %s\r\n", n, __LINE__, __FILE__, __FUNCTION__); xb_engine_error();} while(0)
+#else
 #define EXIT(n) do {printf("EXIT %d AT LINE: %d, file %s, function %s\r\n", n, __LINE__, __FILE__, __FUNCTION__); while(1);} while(0)
+#endif
 
 #endif
 #define CHECK_SPRITE(s) do { if (((s) & ~0xC000) >= MAXSPRITES) FIXME("TOO LARGE\r\n"); }while(0)

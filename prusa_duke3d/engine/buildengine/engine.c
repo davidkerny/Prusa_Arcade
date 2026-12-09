@@ -1024,6 +1024,12 @@ static void scansector (short sectnum)
 //  next-hack:  different sectors do not share same walls.
         startwall = constsector[sectnum].wallptr;
         endwall = startwall + constsector[sectnum].wallnum;
+#ifdef XBUDDY
+        // no room for all of this sector's walls (pvWalls and the bunch lists hold MAXWALLSB):
+        // leave the sector out of the view, as if it were behind us
+        if (numscans + (endwall - startwall) > MAXWALLSB)
+            endwall = startwall;
+#endif
         scanfirst = numscans;
         for(z=startwall,wal=getWall(z); z<endwall; z++,wal=getWall(z))
         {
@@ -1057,6 +1063,9 @@ static void scansector (short sectnum)
                         //(x2-x1)*(x2-x1)+(y2-y1)*(y2-y1) is the squared length of the wall
                         // ??? What is this test ?? How acute the angle is ?
                         if (mulscale5(tempint,tempint) <= (x2-x1)*(x2-x1)+(y2-y1)*(y2-y1))
+#ifdef XBUDDY
+                            if (numSectorsToVisit < (short) (sizeof sectorsToVisit / sizeof sectorsToVisit[0]))
+#endif
                             sectorsToVisit[numSectorsToVisit++] = nextsectnum;
                     }
                 }
@@ -1423,6 +1432,10 @@ static void ceilscan (int32_t x1, int32_t x2, int32_t sectnum)
     globalbufplc = tileData[globalpicnum];
     int tileSize;
     tileSize = tiles[globalpicnum].dim.height *tiles[globalpicnum].dim.width;
+#ifdef XBUDDY
+    if (XB_FLAT_TOO_BIG(globalbufplc, tileSize))
+        return;
+#endif
     if (isOnExternalFlash(globalbufplc))
     {
     #if WIN32
@@ -1684,6 +1697,10 @@ static void florscan (int32_t x1, int32_t x2, int32_t sectnum)
     globalbufplc = tileData[globalpicnum];
     int tileSize;
     tileSize = tiles[globalpicnum].dim.height *tiles[globalpicnum].dim.width;
+#ifdef XBUDDY
+    if (XB_FLAT_TOO_BIG(globalbufplc, tileSize))
+        return;
+#endif
     if (isOnExternalFlash(globalbufplc))
     {
     #if WIN32
@@ -3110,6 +3127,10 @@ static void grouscan (int32_t dax1, int32_t dax2, int32_t sectnum, uint8_t  dast
     globvis = mulscale16(globvis,xdimscale);
     j = (intptr_t) palookup[globalpal];
     const uint8_t *tilebuffer = tileData[globalpicnum];
+#ifdef XBUDDY
+    if (XB_FLAT_TOO_BIG(tilebuffer, tiles[globalpicnum].dim.width * tiles[globalpicnum].dim.height))
+        return;
+#endif
     if (isOnExternalFlash(tilebuffer))
     {
             int size = tiles[globalpicnum].dim.width * tiles[globalpicnum].dim.height;
@@ -3151,7 +3172,13 @@ static void grouscan (int32_t dax1, int32_t dax2, int32_t sectnum, uint8_t  dast
             y1 = max(umost[x],dplc[x]);
             y2 = dmost[x]-1;
         }
+#ifdef XBUDDY
+        // next-hack's slopalookup[] has 640 rows (Build: 16384): seen at a grazing angle, the rows
+        // of a slope run off it (stack writes and wild reads); those columns are left undrawn
+        if (y1 <= y2 && y1+(shoffs>>15) >= 0 && y2+(shoffs>>15) < SLOPEALOOKUP_SIZE)
+#else
         if (y1 <= y2)
+#endif
         {
             nptr1 = (intptr_t *)&slopalookup[y1+(shoffs>>15)];
             nptr2 = (intptr_t *)&slopalookup[y2+(shoffs>>15)];
@@ -4264,7 +4291,11 @@ void drawrooms(int32_t daposx, int32_t daposy, int32_t daposz,short daang, int32
 
     //Build the list of potentially visible wall in to "bunches".
     scansector(globalcursectnum);
-    if (inpreparemirror)
+    if (inpreparemirror
+#ifdef XBUDDY
+        && numbunches > 0 // else nothing in view behind the mirror: completemirror() skips it (Build drew bunch 0, read bunch -1)
+#endif
+       )
     {
         inpreparemirror = 0;
         mirrorsx1 = xdimen-1;
@@ -4370,6 +4401,13 @@ void drawrooms(int32_t daposx, int32_t daposy, int32_t daposz,short daang, int32
         bunchlast[closest] = bunchlast[numbunches];
     }
   //  printf("numscans: %d\r\n", numscans);
+#ifdef XB_HOST // the host test reports the peaks: MAXWALLSB is sized on them
+    {
+        extern int xb_peak_scans, xb_peak_bunches;
+        if (numscans > xb_peak_scans) xb_peak_scans = numscans;
+        if (numbunches > xb_peak_bunches) xb_peak_bunches = numbunches;
+    }
+#endif
 
 #if TEST_STACK
     bunchfirst = NULL;
@@ -4821,7 +4859,12 @@ int loadboard(const char  *filename, int32_t *daposx, int32_t *daposy,
 
 
     //const_sectortype stack_constsector[MAXSECTORS] = {0};
+#ifdef XBUDDY // MAXSECTORS is this map's: the buffer must still hold the 512 walls below
+#define XB_STACK_WALLS_SIZE (512 * (sizeof (walltype) + sizeof (const_walltype)))
+    uint8_t stack_sectors[MAXSECTORS * sizeof (sectortype) > XB_STACK_WALLS_SIZE ? MAXSECTORS * sizeof (sectortype) : XB_STACK_WALLS_SIZE] = {0};
+#else
     uint8_t stack_sectors[MAXSECTORS * sizeof (sectortype)] = {0};
+#endif
     printf("Numsectors %d", numsectors);
     constsector = getCurrentInternalFlashPtr();
     const_sectortype scs[2] = {0};
@@ -5791,6 +5834,10 @@ static void dorotatesprite (int32_t sx, int32_t sy, int32_t z, short a, short pi
 
     pvWall_t pvWalls[16];   // TBD: enough?
     #endif // STACK_PVWALLS
+#ifdef XBUDDY
+    if (!xb_tile_kept(picnum)) // left out of the data pack: transparent anyway
+        return;
+#endif
     tileWidht = tiles[picnum].dim.width;
     tileHeight = tiles[picnum].dim.height;
 
@@ -6179,6 +6226,10 @@ static void dorotatesprite (int32_t sx, int32_t sy, int32_t z, short a, short pi
             {
                 bufplc = tempRamTileData;
             }
+#ifdef XBUDDY
+            if (XB_FLAT_TOO_BIG(bufplc, tiles[picnum].dim.width * tiles[picnum].dim.height))
+                return;
+#endif
             if (isOnExternalFlash(bufplc))
             {
  
@@ -7486,6 +7537,10 @@ static void drawsprite (int32_t snum)
 
         if ((tiles[tilenum].dim.width <= 0) || (tiles[tilenum].dim.height <= 0) || (spritenum < 0))
             return;
+#ifdef XBUDDY
+        if (!xb_tile_kept(tilenum)) // left out of the data pack: transparent anyway
+            return;
+#endif
     }
     if ((tspr->xrepeat <= 0) || (tspr->yrepeat <= 0)) return;
 
@@ -8335,6 +8390,10 @@ static void drawsprite (int32_t snum)
 
         setgotpic(globalpicnum);
         globalbufplc = tileData[globalpicnum];
+#ifdef XBUDDY
+        if (XB_FLAT_TOO_BIG(globalbufplc, tiles[globalpicnum].dim.height * tiles[globalpicnum].dim.width))
+            return;
+#endif
         if (isOnExternalFlash(globalbufplc))
         {
             int size = tiles[globalpicnum].dim.height * tiles[globalpicnum].dim.width;
@@ -10267,9 +10326,17 @@ int pushmove(int32_t *x, int32_t *y, int32_t *z, short *sectnum,
             if (dir > 0)
                 startwall = constsector[clipsectorlist[clipsectcnt]].wallptr, endwall = startwall + constsector[clipsectorlist[clipsectcnt]].wallnum;
             else
+#ifdef XBUDDY // the sector's walls backwards (Build took wallptr+1 .. wallptr+wallnum: past the last wall of the map's last sector)
+                endwall = constsector[clipsectorlist[clipsectcnt]].wallptr - 1, startwall = endwall + constsector[clipsectorlist[clipsectcnt]].wallnum;
+#else
                 endwall = constsector[clipsectorlist[clipsectcnt]].wallptr, startwall = endwall + constsector[clipsectorlist[clipsectcnt]].wallnum;
+#endif
 
+#ifdef XBUDDY // wal in the test: the increment read wall endwall too (-1 or numwalls)
+            for(i=startwall; i!=endwall && (wal=getWall(i), 1); i+=dir)
+#else
             for(i=startwall,wal=getWall(startwall); i!=endwall; i+=dir,wal = getWall(i))
+#endif
                 if (clipinsidebox(*x,*y,i,walldist-4) == 1)
                 {
                     j = 0;
@@ -11959,6 +12026,10 @@ void drawmapview(int32_t dax, int32_t day, int32_t zoome, int16_t ang)
             tileSize = tiles[globalpicnum].dim.height *tiles[globalpicnum].dim.width;
 
             globalbufplc = tileData[globalpicnum];
+#ifdef XBUDDY
+            if (XB_FLAT_TOO_BIG(globalbufplc, tileSize))
+                continue;
+#endif
             if (oldglobalbufplc != globalbufplc)
             {
                 tilebufpos = globalbufplc;

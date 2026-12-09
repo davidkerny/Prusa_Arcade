@@ -5,8 +5,9 @@
 #                     -> build/prusa_duke3d-<printer>-<version>.bbf: firmware + data pack (one
 #                        level, MAP=E1L1) + the precomputed flash cache (tools/cachegen)
 #   make GRP=... host-test
-#                     -> the engine on a PC (ASan/UBSan) scripted through MAP, screenshots and a
-#                        contact sheet in build/host, the tile-use log the pack is cut with
+#                     -> the engine on a PC (ASan/UBSan) scripted through MAP: a walk, the level's
+#                        end, a death, a tour of every sector, quit; screenshots, contact sheets,
+#                        logs in build/host
 #   make unit-test    -> knob, touch, fans, LEDs and safe state on a PC (from prusa_wolf3d)
 #   make GRP=... grp-report
 #
@@ -58,7 +59,10 @@ $(GEN)/con_file.h $(GEN)/con_defs.h &: $(GEN)/grp-config.txt $(GEN)/compilecons 
 $(GEN)/tables.h: $(GEN)/grp-config.txt tools/gen_tables.py
 	$(PYTHON) tools/gen_tables.py $(GRP) $@
 
-GENERATED := $(GEN)/con_file.h $(GEN)/con_defs.h $(GEN)/tables.h
+$(GEN)/level_defs.h: $(GEN)/grp-config.txt tools/gen_level.py
+	$(PYTHON) tools/gen_level.py $(GRP) $(MAP) $@
+
+GENERATED := $(GEN)/con_file.h $(GEN)/con_defs.h $(GEN)/tables.h $(GEN)/level_defs.h
 
 # Pack with all tiles: the host test reads it and logs which tiles it needed.
 $(GEN)/full.pack: $(GEN)/grp-config.txt tools/duke_pack.py
@@ -83,15 +87,24 @@ $(HOST)/obj/%.o: %.c $(GENERATED) $(HOST)/cflags.txt
 	$(HOST_CC) -MMD -MP -c $< -o $@
 
 $(HOST)/duke-host: $(HOST_OBJS)
-	$(HOSTCC) $(SAN) -no-pie $^ -lpthread -o $@
+	$(HOSTCC) $(SAN) -no-pie $^ -lpthread -lm -o $@
 
-host-test: $(HOST)/duke-host $(GEN)/full.pack tools/host_test/e1l1.txt
-	rm -rf $(HOST)/shots && mkdir -p $(HOST)/shots
-	ASAN_OPTIONS=detect_leaks=0:detect_stack_use_after_return=0 UBSAN_OPTIONS=print_stacktrace=1 \
-	    $(HOST)/duke-host $(GEN)/full.pack tools/host_test/e1l1.txt $(HOST)/shots > $(HOST)/run.log 2>&1 \
-	    || { tail -30 $(HOST)/run.log; exit 1; }
-	tail -3 $(HOST)/run.log
-	$(PYTHON) tools/host_test/contact_sheet.py $(HOST)/shots $(HOST)/contact-sheet.png
+# Scripts: e1l1 (walk, menus), eol (level end, E1L1 again), die (death, restart), tour (every
+# sector, 4 views each), quit (main menu > QUIT ends the run).
+# HOST_PACK=build/xbuddy-data.work/data-nocache.pack: the tiles the printer has (after make bbf).
+HOST_PACK ?= $(GEN)/full.pack
+HOST_RUN  := ASAN_OPTIONS=detect_leaks=0:detect_stack_use_after_return=0 UBSAN_OPTIONS=print_stacktrace=1 \
+             $(HOST)/duke-host $(HOST_PACK)
+HOST_TESTS := e1l1 eol die tour quit
+host-test: $(HOST)/duke-host $(HOST_PACK) $(HOST_TESTS:%=tools/host_test/%.txt)
+	rm -rf $(HOST)/shots && mkdir -p $(HOST_TESTS:%=$(HOST)/shots/%)
+	@for t in $(HOST_TESTS); do \
+	    echo "host-test: $$t"; \
+	    $(HOST_RUN) tools/host_test/$$t.txt $(HOST)/shots/$$t > $(HOST)/$$t.log 2>&1 \
+	        || { tail -30 $(HOST)/$$t.log; exit 1; }; \
+	    grep "^host: end\|^host: quit\|^tour: [0-9]" $(HOST)/$$t.log; \
+	    $(PYTHON) tools/host_test/contact_sheet.py $(HOST)/shots/$$t $(HOST)/$$t-sheet.png; \
+	done
 
 # --- firmware -------------------------------------------------------------------------------
 CPU     := -mcpu=cortex-m4 -mthumb -mfpu=fpv4-sp-d16 -mfloat-abi=hard
@@ -108,8 +121,8 @@ $(BUILD)/cflags.txt: FORCE
 	@mkdir -p $(BUILD)
 	@echo "$(CFLAGS)" | cmp -s - $@ || echo "$(CFLAGS)" > $@
 
-# Game logic (tics, menus) at -Os: 260 KB less flash; the renderer and game.c stay at -O2.
-OS_FILES := $(filter-out engine/game/game.c,$(wildcard engine/game/*.c))
+# Game logic (tics, menus, game.c) at -Os: 300 KB less flash; the renderer (engine/buildengine) stays at -O2.
+OS_FILES := $(wildcard engine/game/*.c)
 $(BUILD)/arm/%.o: %.c $(BUILD)/cflags.txt $(GENERATED)
 	@mkdir -p $(dir $@)
 	$(CC) $(CFLAGS) $(if $(filter $<,$(OS_FILES)),-Os) -MMD -MP -c $< -o $@
@@ -128,6 +141,25 @@ $(BUILD)/duke-xl.elf: $(ARM_GAME) $(ARM_XL) platform/xbuddy/xbuddy.ld
 
 %.bin: %.elf
 	$(OBJCOPY) -O binary $< $@
+
+# --- data pack and .bbf ------------------------------------------------------------------
+# tools/make_data.py: the pack of one image (xBuddy and XLBuddy images differ, so do their
+# flash caches): tiles by tools/tiles.txt within what the image leaves of the flash, the
+# flash cache recorded by that ELF under qemu-arm, then verify runs as on the printer (the
+# cache script, then the level's end, a death and the sector tour: every store must match).
+VERIFY_TESTS := eol die tour
+$(BUILD)/%-data.pack: $(BUILD)/duke-%.elf $(GEN)/grp-config.txt tools/make_data.py tools/duke_pack.py \
+                      tools/grp_report.py tools/tiles.txt tools/cachegen.txt $(VERIFY_TESTS:%=tools/host_test/%.txt)
+	$(PYTHON) tools/make_data.py --elf $< --grp $(GRP) --map $(MAP) --out $@ --qemu $(QEMU) \
+	    --objcopy $(OBJCOPY) --nm $(CROSS)nm --verify $(VERIFY_TESTS:%=tools/host_test/%.txt)
+
+$(BUILD)/%-full.bin: $(BUILD)/duke-%.bin $(BUILD)/%-data.pack tools/attach_data.py
+	$(PYTHON) tools/attach_data.py $(BUILD)/duke-$*.bin $(BUILD)/$*-data.pack $@
+
+bbf: $(BUILD)/xbuddy-full.bin $(BUILD)/xl-full.bin tools/pack_bbf.py
+	$(PYTHON) tools/pack_bbf.py $(BUILD)/xbuddy-full.bin $(BUILD) $(VERSION) mk4 mk3.5 coreone coreonel
+	$(PYTHON) tools/pack_bbf.py $(BUILD)/xl-full.bin $(BUILD) $(VERSION) xl
+	@sha256sum $(BUILD)/*.bbf
 
 grp-report:
 	@test -n "$(GRP)" || { echo "Set GRP=<path to DUKE3D.GRP>"; exit 1; }
@@ -155,5 +187,6 @@ clean:
 
 FORCE:
 
+.SECONDARY:
 .PHONY: all bbf clean grp-report host-test unit-test FORCE
 -include $(HOST_OBJS:.o=.d) $(ARM_GAME:.o=.d) $(ARM_XBUDDY:.o=.d) $(ARM_XL:.o=.d)

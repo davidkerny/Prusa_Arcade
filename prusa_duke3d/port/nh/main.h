@@ -29,6 +29,7 @@
 unsigned int I_GetTimeMicrosecs(void);
 #include <assert.h>
 void xb_engine_error(void) __attribute__((noreturn)); // the engine's Error(): message already printed
+#undef NVIC_SystemReset // CMSIS's, when core_cm4.h came first
 #define NVIC_SystemReset() xb_engine_error()
 // display.c reads TICK_TIMER->CNT: a 1 MHz counter here (I_GetTimeMicrosecs).
 typedef struct { uint32_t CNT; } xb_tick_timer_t;

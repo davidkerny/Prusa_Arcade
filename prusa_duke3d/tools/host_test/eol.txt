@@ -1,0 +1,21 @@
+# The level's end (port/script.c "cmd eol"): bonus screen, then E1L1 again (the data pack has
+# no E1L2). Frames are virtual 33 ms.
+300 - shot menu
+310 ENTER
+315 -
+350 ENTER
+355 -
+390 ENTER
+395 -
+480 - shot level_start
+500 - cmd eol
+600 - shot bonus
+700 ENTER
+705 -
+760 - shot bonus_all
+800 ENTER
+805 -
+900 - shot after_bonus
+1000 UP shot level_again
+1100 - shot level_again2
+1110 end

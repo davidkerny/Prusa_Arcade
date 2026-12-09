@@ -1,8 +1,12 @@
 // prusa_duke3d: scripted test run, shared by the PC host test (port/host_main.c) and the
 // ARM run under qemu-arm (port/xb_main.c, cache generator): keys per frame, screenshots.
 //
-// Script: one line per step, "FRAME KEYS [shot NAME]": from frame FRAME on hold KEYS (names
-// joined by '+', '-' for none); "FRAME end" stops the run.
+// Script: one line per step, "FRAME KEYS [shot NAME] [cmd COMMAND]": from frame FRAME on hold
+// KEYS (names joined by '+', '-' for none); "FRAME end" stops the run. Commands:
+//   eol   end the level, as its exit button
+//   die   the player's health to 0
+//   tour  visit every sector of the level, 4 views each (god mode), log the pack blocks each
+//         view inflates, a screenshot of one view in TOUR_SHOT_EVERY; ends the run when done
 #include <stdio.h>
 #include <stdlib.h>
 #include <string.h>
@@ -10,9 +14,16 @@
 #include "duke_port.h"
 #include "script.h"
 
+#ifdef XB_HOST
+#define xb_printf printf
+#else
+int xb_printf(const char *fmt, ...); // port/xb_main.c: the log (stdout under qemu)
+#endif
+
 #define MAX_STEPS 512
+#define TOUR_SHOT_EVERY 16
 // in memory from script_mem(): the firmware never runs a script and keeps its RAM
-static struct step { unsigned frame; uint16_t keys; uint8_t end; char shot[40]; } *steps;
+static struct step { unsigned frame; uint16_t keys; uint8_t end; char shot[40], cmd[8]; } *steps;
 static uint8_t *ppm;
 static int nsteps, next_step;
 static unsigned frame_no;
@@ -46,10 +57,14 @@ void script_load(char *text)
                 if (i == sizeof key_names / sizeof key_names[0]) xb_error("script: unknown key");
                 steps[nsteps].keys |= key_names[i].bit;
             }
-        char *w = strtok_r(0, " \t\r", &sw);
-        if (w && !strcmp(w, "shot")) {
+        for (char *w; (w = strtok_r(0, " \t\r", &sw));) {
             char *n = strtok_r(0, " \t\r", &sw);
-            snprintf(steps[nsteps].shot, sizeof steps[nsteps].shot, "%s", n ? n : "shot");
+            if (!strcmp(w, "shot"))
+                snprintf(steps[nsteps].shot, sizeof steps[nsteps].shot, "%s", n ? n : "shot");
+            else if (!strcmp(w, "cmd") && n && (!strcmp(n, "eol") || !strcmp(n, "tour") || !strcmp(n, "die")))
+                snprintf(steps[nsteps].cmd, sizeof steps[nsteps].cmd, "%s", n);
+            else
+                xb_error("script: bad step");
         }
         nsteps++;
     }
@@ -63,22 +78,78 @@ static void shot(const char *name, const uint8_t *fb, const uint8_t *pal)
     int n = snprintf((char *)ppm, 16, "P6\n320 240\n255\n");
     uint8_t *d = ppm + n;
     for (int i = 0; i < 320 * 240; i++) {
-        const uint8_t *c = pal + 4 * fb[i];
-        *d++ = (uint8_t)(c[2] << 2 | c[2] >> 4);
-        *d++ = (uint8_t)(c[1] << 2 | c[1] >> 4);
-        *d++ = (uint8_t)(c[0] << 2 | c[0] >> 4);
+        const uint8_t *c = pal + 3 * fb[i];
+        *d++ = (uint8_t)(c[0] | c[0] >> 6);
+        *d++ = (uint8_t)(c[1] | c[1] >> 6);
+        *d++ = (uint8_t)(c[2] | c[2] >> 6);
     }
     char file[64];
     snprintf(file, sizeof file, "%05u-%s.ppm", frame_no, name);
     script_write_file(file, ppm, (uint32_t)(d - ppm));
 }
 
+// The tour: each view is shown twice (the move, then in place) and the second frame measured.
+static struct {
+    int on, sect, view, wait, views, skipped, worst_sect, worst_view;
+    uint32_t inflates, worst, total;
+} tour;
+
+static int tour_frame(const uint8_t *fb, const uint8_t *pal) // 1: done
+{
+    const uint32_t inf = xb_test_inflates(), d = inf - tour.inflates; // during the frame just shown
+    tour.inflates = inf;
+    if (tour.wait && --tour.wait) return 0;
+    if (tour.view >= 0) {
+        xb_printf("tour: sector %d view %d: %u inflates\n", tour.sect, tour.view, (unsigned)d);
+        if (d > tour.worst) {
+            tour.worst = d;
+            tour.worst_sect = tour.sect;
+            tour.worst_view = tour.view;
+        }
+        tour.total += d;
+        if (tour.views++ % TOUR_SHOT_EVERY == 0) {
+            char name[24];
+            snprintf(name, sizeof name, "tour-s%03d-v%d", tour.sect, tour.view);
+            shot(name, fb, pal);
+        }
+        if (++tour.view == 4) {
+            tour.view = 0;
+            tour.sect++;
+        }
+    } else
+        tour.view = 0;
+    const int n = xb_test_sectors();
+    while (tour.sect < n && !xb_test_place(tour.sect, tour.view * 512)) {
+        tour.skipped++;
+        tour.sect++;
+        tour.view = 0;
+    }
+    if (tour.sect < n) {
+        tour.wait = 2;
+        return 0;
+    }
+    xb_printf("tour: %d views in %d sectors (%d sectors without room), %u inflates per view on average, "
+              "%u at most (sector %d view %d)\n",
+              tour.views, n - tour.skipped, tour.skipped, (unsigned)(tour.views ? tour.total / tour.views : 0),
+              (unsigned)tour.worst, tour.worst_sect, tour.worst_view);
+    return 1;
+}
+
 int script_frame(const uint8_t *fb, const uint8_t *pal)
 {
     frame_no++;
+    if (tour.on && tour_frame(fb, pal)) return 1;
     while (next_step < nsteps && steps[next_step].frame <= frame_no) {
         keys_now = steps[next_step].keys;
         if (steps[next_step].shot[0]) shot(steps[next_step].shot, fb, pal);
+        if (!strcmp(steps[next_step].cmd, "eol")) xb_test_end_level();
+        if (!strcmp(steps[next_step].cmd, "die")) xb_test_die();
+        if (!strcmp(steps[next_step].cmd, "tour") && !tour.on) {
+            if (!xb_test_sectors()) xb_error("script: tour outside a game");
+            tour.on = 1;
+            tour.view = -1;
+            tour.inflates = xb_test_inflates();
+        }
         if (steps[next_step].end) return 1;
         next_step++;
     }

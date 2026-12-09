@@ -1205,7 +1205,7 @@ void prelevel(uint8_t  g)
 #ifdef XBUDDY
     {   // as the sprites above: the recorded hittypes in flash, this skill's differences in RAM
         const struct weaponhit *loaded = hittypes;
-        hittypes = xb_store_base_at(loaded, hittypeRsvdRomPtr, sizeof(*hittypes) * MAXSPRITES);
+        hittypes = (struct weaponhit *)xb_store_base_at(loaded, hittypeRsvdRomPtr, sizeof(*hittypes) * MAXSPRITES);
         for (int i = 0; i < MAXSPRITES; i++)
             if (memcmp(&hittypes[i], &loaded[i], sizeof(*hittypes)))
                 memcpy(&hittypeRamPtr[allocateNewHittype(i)], &loaded[i], sizeof(*hittypes));
@@ -1696,6 +1696,19 @@ void genspriteremaps(void)
     {
         extMemGetDataFromCurrentAddress ((int8_t *)&look_pos,1);
         extMemGetDataFromCurrentAddress(tempbuf,256);
+#ifdef XBUDDY
+        // Palette lookups E1L1 can use: the map's, GAME.CON's spritepal, the code's constants,
+        // HUD text colours, the player (9). The others would cost 8 KB of flash cache each:
+        // they alias the normal one.
+        if (look_pos < 0 || look_pos > 31 || !((1u << 1 | 1u << 2 | 1u << 3 | 1u << 4 | 1u << 6 | 1u << 7 |
+            1u << 8 | 1u << 9 | 1u << 16 | 1u << 17 | 1u << 21 | 1u << 22 | 1u << 23) >> look_pos & 1))
+        {
+            const void *p0 = palookup[0];
+            if (look_pos >= 0 && look_pos < MAXPALOOKUPS)
+                storeToInternalFlashAtPointer(&p0, &palookup[look_pos], sizeof p0);
+            continue;
+        }
+#endif
         printf("Making lookup %d. Address %p\r\n", look_pos, palookup[look_pos]);
         makepalookup((int32_t)look_pos,(uint8_t*)tempbuf,0,0,0,1);
     }
@@ -1904,6 +1917,16 @@ void enterlevel(uint8_t  g)
     char text[128];
 
     KB_ClearKeyDown(sc_Pause); // avoid entering in pause mode.
+
+#ifdef XBUDDY
+    // The data pack holds the maps of MAP only: a level that is not there (the next one at the
+    // exit button, a secret one) starts E1L1 again.
+    if (!kGetExtMemAddress(level_file_names[(ud.volume_number*11)+ud.level_number], NULL))
+    {
+        ud.volume_number = ud.m_volume_number = 0;
+        ud.level_number = ud.m_level_number = 0;
+    }
+#endif
 
     if( (g&MODE_DEMO) != MODE_DEMO ) ud.recstat = ud.m_recstat;
     ud.respawn_monsters = ud.m_respawn_monsters;
@@ -2134,10 +2157,12 @@ if (!VOLUMEONE)
      ud.mapCRC[myconnectindex] = mapCRC;
 #endif
     printf(">>>>AFTER ENTER\r\n");
+#ifndef XBUDDY // no savegames on the printer: after a death the level is loaded again
     if (numplayers < 2)
     {
         saveplayer(MAX_SAVEGAMES);  // let's save to the MAX_SAVEGAMES+1 -th slot, to speed up reloading after death
     }
+#endif
     // next-hack: added because otherwise when having a new game the buffering engine will speed up...
     sampletimer();
     ototalclock = totalclock;

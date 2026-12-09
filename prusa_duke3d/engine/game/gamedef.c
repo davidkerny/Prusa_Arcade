@@ -69,7 +69,11 @@ void lotsofpaper(const spritetype *s, short n);
 #if LOAD_FROM_CON_FILE
 static char tempbuf[512];
 #endif // LOAD_FROM_CON_FILE
+#ifdef XBUDDY
+static const uint8_t *freeableSprites = NULL; // one bit per tile: as uint16_t, 8 bits per word, tiles past MAXTILES/2 read beyond the table
+#else
 static uint16_t *freeableSprites = NULL;
+#endif
 static const uint16_t freeableSpriteList[] =
 {
     BLOODSPLAT1,
@@ -516,16 +520,24 @@ void initFreeableSprites(void)
     #if !USE_OLD_FREE_METHOD
     // use the display buffer to hold the array, whose size is not known.
     // the display buffer is so large we don't really care, it could hold 600k tiles flags!
+#ifdef XBUDDY
+    uint8_t *bits = getDisplayFrameBuffer(0);
+#else
     freeableSprites = (uint16_t *) getDisplayFrameBuffer(0);
+#define bits freeableSprites
+#endif
     // clear the buffer, taking care we want to round up to 4 bytes.
     int size = ((MAXTILES + 31) / 32) * 4;
-    memset(freeableSprites, 0, size);
+    memset(bits, 0, size);
     for (unsigned int i = 0; i < sizeof (freeableSpriteList) / sizeof(freeableSpriteList[0]); i++)
     {
         int pn = freeableSpriteList[i];
-        freeableSprites[pn / 8] |= 1 << (pn % 8);
+        bits[pn / 8] |= 1 << (pn % 8);
     }
-    freeableSprites = storeToInternalFlash(freeableSprites, size);
+    freeableSprites = storeToInternalFlash(bits, size);
+#ifndef XBUDDY
+#undef bits
+#endif
     #endif
 }
 void resetAllHittypeData(void)

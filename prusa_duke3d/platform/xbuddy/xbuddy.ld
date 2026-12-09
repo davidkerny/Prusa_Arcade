@@ -1,11 +1,12 @@
 /*
- * Linker script for Doom on Prusa xBuddy (STM32F427ZI) behind the Prusa bootloader.
+ * Linker script for Duke Nukem 3D on Prusa xBuddy / XLBuddy (STM32F427ZI) behind the Prusa
+ * bootloader (prusa_doomed's, with the data header and the memory split of this game).
  *
  * Layout taken from Prusa-Firmware-Buddy src/device/stm32f4/linker/stm32f42x_boot.ld
  * and stm32f4_platform.ld:
  *   0x08000000-0x0801FFFF  Prusa bootloader       -- never touched
  *   0x08020000-0x080201FF  firmware descriptor    -- written by the bootloader from the .bbf
- *   0x08020200-...         this firmware, then the processed IWAD appended after .iwad
+ *   0x08020200-...         this firmware, then the data pack (tools/attach_data.py) at duke_data
  *   0x20000000-0x20000063  DXRAM shared with the bootloader -- kept out of our RAM region
  *   0x40024000             backup SRAM (power panic data) -- not mapped, never touched
  */
@@ -20,7 +21,9 @@ MEMORY
 }
 
 _estack = ORIGIN(CCM) + LENGTH(CCM);   /* main stack at the top of CCM */
-_min_stack = 12K;
+/* The engine keeps big buffers on the stack (displayrooms 22 KB, flats 8 KB): tools/cachegen
+   measured 38 KB (see DETAILS.md); port/xb_main.c stops with an error if it ever comes near. */
+_min_stack = 40K;
 
 SECTIONS
 {
@@ -69,19 +72,19 @@ SECTIONS
         _edata = .;
     } > RAM AT > FLASH
 
-    /* CCM: CPU-only memory (no DMA). Framebuffer and other big CPU-only buffers. */
+    /* CCM: CPU-only memory (no DMA): the stack and a few CPU-only buffers below it. */
     .ccm (NOLOAD) :
     {
         . = ALIGN(4);
         _sccm = .;
         *(.ccm .ccm.*)
-        /* the engine's biggest CPU-only arrays (-fdata-sections names them) */
-        *(.bss.ramHittype) *(.bss.ramsprites)
+        /* the engine's biggest CPU-only array (-fdata-sections names it) */
+        *(.bss.ramHittype)
         . = ALIGN(4);
         _eccm = .;
     } > CCM
     /* before .bss: the first matching rule takes an input section */
-    ASSERT(_eccm + _min_stack <= _estack, "CCM overflow: less than 12 KB left for the stack")
+    ASSERT(_eccm + _min_stack <= _estack, "CCM overflow: less than _min_stack left for the stack")
 
     .bss (NOLOAD) :
     {

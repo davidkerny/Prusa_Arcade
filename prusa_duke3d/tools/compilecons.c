@@ -568,7 +568,11 @@ void compilecons(void)
 
     //int16_t  actorsscridx[MAXTILES]
     printf("const int16_t  actorscridx[MAXTILES] =\r\n{\r\n");
-    for (int i = 0; i < MAXTILES; i++)
+    // prusa_duke3d: up to the last actor only (C zero-fills the rest): the engine's MAXTILES
+    // is smaller than this tool's for the shareware/1.3d GRP
+    int last = MAXTILES;
+    while (last > 0 && !actorscridx[last - 1]) last--;
+    for (int i = 0; i < last; i++)
     {
         printf("0x%04X, ", actorscridx[i]);
         if (i % MAX_SHORTS_PER_LINE == MAX_SHORTS_PER_LINE - 1)
@@ -580,7 +584,9 @@ void compilecons(void)
     // uint8_t  actortype[MAXTILES];
     printf("#if USE_ACTORTYPE_ARRAY\r\n");
     printf("const uint8_t  actortype[MAXTILES] =\r\n{\r\n");
-    for (int i = 0; i < MAXTILES; i++)
+    last = MAXTILES;
+    while (last > 0 && !actortype[last - 1]) last--;
+    for (int i = 0; i < last; i++)
     {
         printf("0x%02X, ", actortype[i]);
         if (i % MAX_BYTES_PER_LINE == MAX_BYTES_PER_LINE - 1)

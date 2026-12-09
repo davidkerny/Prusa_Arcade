@@ -32,7 +32,11 @@
 
 #else
     #define MAXWALLS_TEMP_BUFF      4096
+#ifdef XBUDDY // only the maps this image carries (tools/gen_level.py)
+    #define MAXWALLS                XB_MAXWALLS
+#else
     #define MAXWALLS                5472//5500// 5471//8192 (crashes at Lunar apocalypse with only 2048)
+#endif
 #if !ATOMIC_EDITION
     #define MAXTILES                3842//6144 //9216
     #define MAXSECTORS              744
@@ -42,8 +46,28 @@
     #define MAXTILES                5200
     #define MAXSECTORS              856//  (739 max for 1.3d)
 #endif
+#ifdef XBUDDY
+    #undef MAXSECTORS
+    #define MAXSECTORS              XB_MAXSECTORS
+#if !ATOMIC_EDITION
+    // 1.3d's GAME.CON spawns FRAMEEFFECT1_13CON (3999), actors.c FRAMEEFFECT1 (4095): the
+    // per-tile tables must reach them (with 3842, actorscridx[3999] was read out of bounds and
+    // the effect ran garbage as its CON script). Costs flash cache only; MAXTILES-2 (4094, the
+    // screen tilt tile) is POOP, never spawned in 1.3d.
+    #undef MAXTILES
+    #define MAXTILES                4096
 #endif
+#endif
+#endif
+#ifdef XBUDDY
+#define MAXWALLSB 512 // potentially visible walls; scansector() stops at it (the host test logs the peak)
+// A flat (floor, ceiling, floor sprite, rotated sprite) from the compressed data pack is copied
+// whole into an 8 KB stack buffer: a bigger one must be stored raw (tools/duke_pack.py does
+// that for the level's flats), else it is not drawn.
+#define XB_FLAT_TOO_BIG(p, size) (isOnExternalFlash(p) && (size) > MAX_RAM_FLAT_SIZE)
+#else
 #define MAXWALLSB 600//512 //2048 TO BE TWEAKED!. Moved from engine.c
+#endif
 
 #define MAXRAMWALLS             700      // ouch ouch ouch!
 #define MAXRAMSPRITES           500      // let's hope it is enough!

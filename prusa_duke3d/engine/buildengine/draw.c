@@ -1294,7 +1294,11 @@ void slopevlin(intptr_t dest, uint32_t i2, intptr_t* slopalookup, uint32_t index
     esi = fixed_x1 + low32((int64_t)lx3 * (int64_t)(i2<<3));
     edi = fixed_y1 + low32((int64_t)ly3 * (int64_t)(i2<<3));
 
+#ifdef XBUDDY
+    intptr_t dest_minus_bytes_per_line = draws.dest_minus_bytes_per_line; // negative: uint32_t only worked on 32-bit CPUs
+#else
     uint32_t dest_minus_bytes_per_line = draws.dest_minus_bytes_per_line;
+#endif
     const uint8_t *texture = draws.textureSetup;
     uint32_t slopemach_ah1 = draws.slopemach_ah1;
     uint32_t slopemach_ah2 = (uint32_t) draws.slopemach_ah2;

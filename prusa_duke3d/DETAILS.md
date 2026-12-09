@@ -1,7 +1,7 @@
-# Details: plan, memory budget, measurements
+# Details: memory, flash, measurements
 
-State 0.0.1: scaffold. Nothing of Duke Nukem 3D runs yet; this page is the plan and the
-numbers it rests on.
+State 0.1.0: E1L1 plays on a PC and under qemu-arm; numbers below are from those runs and
+the linker. Nothing has run on a printer yet.
 
 ## Source
 
@@ -12,10 +12,9 @@ write-up <https://next-hack.com/index.php/2025/11/14/duke-nukem-3d-on-the-arduin
 Full engine (slopes, mirrors, cameras, destructible sectors), 320x240, ~37 fps on E1L1,
 saves, OPL2 music, 8-channel sound, radio multiplayer.
 
-The one thing it has that xBuddy doesn't: **the whole DUKE3D.GRP memory-mapped in 2x32 MB
-external SPI flash** (`engine/mgm240_port/i_memory.h`, `EXT_FLASH_BASE 0x40000000`); the
-renderer reads tiles straight from it. Our external flash belongs to the official firmware
-(rules), so the data must fit in internal flash.
+The one thing it has that xBuddy doesn't: **the whole DUKE3D.GRP in 2x32 MB external SPI
+flash**, read through `extMem*()` at virtual addresses from `0x40000000`. Our external flash
+belongs to the official firmware (rules), so the data must fit in internal flash.
 
 ## Hardware comparison
 
@@ -24,7 +23,7 @@ renderer reads tiles straight from it. Our external flash belongs to the officia
 | CPU | Cortex-M33, 136.5 MHz (overclocked) | Cortex-M4F, 168 MHz |
 | RAM | 256 KB | 191.75 KB SRAM (DMA) + 64 KB CCM (CPU only) |
 | Flash for code + data | 1.5 MB + 64 MB external | 1919 KB in total |
-| Display | 320x240 parallel-ish SPI | 480x320 ILI9488, SPI6 RGB666: 320x240 = ~35 ms, 480x320 = ~70 ms |
+| Display | 320x240 parallel-ish SPI | 480x320 ILI9488, SPI6 RGB666: 320x240 = ~35 ms |
 | Sound | 2 ch 8-bit DAC-ish | beeper on TIM2 (square wave) |
 
 ## Shareware GRP measured (`make GRP=... grp-report`)
@@ -40,47 +39,49 @@ renderer reads tiles straight from it. Our external flash belongs to the officia
 | music (7 MID) | 182 KB |
 | CON scripts, palette/lookup/tables | 260 KB |
 
-Tiles referenced by each map itself (floors, walls, sprites + animation frames; lower bound:
-actors, weapons, HUD, menus come on top):
+The whole episode does not fit in 1919 KB, so a build carries one level (`MAP`, E1L1): its
+map, its tiles and as many of the common tiles (weapons, enemies, effects, menus) as fit.
+Sounds and music are dropped (the beeper can't play them).
 
-| Map | Map file | Its tiles raw | zlib |
-|---|---|---|---|
-| E1L1 | 100 KB | 765 KB | 285 KB |
-| E1L2 | 102 KB | 829 KB | |
-| E1L3 | 153 KB | 775 KB | |
-| E1L4 | 180 KB | 593 KB | |
-| E1L5 | 165 KB | 877 KB | |
-| E1L6 | 105 KB | 479 KB | |
+## Flash (0.1.0, E1L1)
 
-Union of all maps' own tiles: 657 tiles, 2203 KB. Tiles no map references (HUD, weapons,
-enemies' frames, effects, fonts, menus): 1031 tiles, 4446 KB.
+| Part | xBuddy | XLBuddy |
+|---|---|---|
+| firmware image | 535 808 B | 535 552 B |
+| data pack: GRP directory, CON, palettes, E1L1, 786-787 of 1605 tiles | 1 122 580 B | 1 122 836 B |
+| next-hack's flash cache (tables and level data his engine writes to flash at run time) | 306 532 B | 306 532 B |
+| total, of 1 965 056 B | 136 B free | 136 B free |
 
-## What this means
+- Pack (`tools/duke_pack.py`): next-hack's converted GRP image in 4 KB blocks: all-zero
+  blocks cost nothing, the others are raw or deflate; a tile left out is all 0xFF
+  (transparent, an enemy's missing view shows its front view). The firmware inflates
+  blocks into 3 RAM slots (`XB_SLOTS`, round robin); raw tiles (big floors, the sky panels
+  seen most, the most used floors) are read in place.
+- Tiles: `tools/tiles.txt` lists them in priority order; `tools/make_data.py` takes them
+  while the pack fits what the image and the recorded cache leave. Left out at 0.1.0: 38 of
+  162 enemy rotations, 76 of 116 Duke sprites, sky panels 92/93, splashes, the 3D Realms
+  logo and the help/info screens.
+- Flash cache: the firmware ELF runs under qemu-arm (`tools/cachegen.txt`: the menus, then
+  E1L1) and records the stores at the addresses the printer will use; the printer compares
+  every store with it. Each image has its own (xBuddy and XLBuddy code differ).
 
-- The whole shareware episode does not fit in 1919 KB, not even with every tile compressed
-  (2.4 MB of tiles alone), before code (~0.5 MB) and maps.
-- One level can: its map, its tiles and the common set the game actually draws there. The
-  common set is unknown until a tile-use log from a PC run exists; per-column compression
-  (next-hack already copies a column into `MAX_COL_BUF` before drawing it) is the fallback.
-- Digitized sounds (2.8 MB) don't fit and the beeper can't play them: dropped, as in
-  prusa_wolf3d. Music (MIDI 182 KB) through the doom/wolf square-wave player is possible.
-- USB stick as data source: USB FS (~1 MB/s), and the renderer needs random access to
-  ~0.5-1 MB of tiles per scene with no RAM left for a cache. Not viable for the renderer;
-  maybe for loading a level into... nothing (no RAM). Ruled out for now.
+## RAM (linker, qemu)
 
-## Memory plan (to be confirmed by the first link)
-
-| Region | Planned use |
+| Region | Use |
 |---|---|
-| SRAM 191.75 KB | engine state as next-hack lays it out, 320x240 8-bit frame buffer (75 KB) |
-| CCM 64 KB | big CPU-only tables (`XB_CCM`), stack |
-| freed vs. next-hack | multiplayer (radio, packet queue, 4-player state), 8-channel mixer buffers, console heap, FatFs |
+| SRAM 196 352 B (192 KB minus DXRAM) | 194 216 B (XL 194 240): frame buffer + display DMA lines 77 832 B, next-hack's engine state (sprites, walls, sectors), inflate state 7 300 B, block slots 12 288 B; heap 2 136 B (XL 2 112), 92 B used |
+| CCM 64 KB | 24 008 B (`ramHittype`, logs), the rest is the stack: 41 528 B, peak 37 772 B (sector tour) |
 
-next-hack used all 256 KB; we have 255.75 KB minus the board layer's ~4 KB, so the freed
-parts above must cover that.
+The engine keeps big buffers on the stack (`displayrooms` 22 KB, a compressed flat 8 KB);
+`port/xb_main.c` checks the free stack every frame and stops on the error screen below 512 B.
 
-## Display
+## Speed (PC and qemu counts; no printer yet)
 
-Render 320x240 (next-hack's native, status bar included) and push it 1:1 centred: ~35 ms SPI
-per frame, DMA in parallel with the next frame -> ~28 fps cap. A 1.5x upscale to 480x320
-costs ~70 ms per frame (~14 fps cap); option for later.
+Sector tour (`tools/host_test/tour.txt`): 4 views in each of E1L1's 257 sectors (60 have no
+room to stand), 1028 views. Blocks inflated per view with the printer's pack: 17 on average,
+132 at most (sector 232). With every tile compressed (host full pack): 42 / 175. Slots:
+2 = 21, 3 = 17, 4 = 16, 6 = 13 per view; 3 was the most RAM allowed.
+
+Display: 320x240 pushed 1:1, centred, through the palette, by DMA half a line at a time:
+~35 ms per frame (~28 fps cap) while the CPU converts the next half line. The frame rate on a
+printer is not known yet.

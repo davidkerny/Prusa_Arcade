@@ -3,7 +3,7 @@
 #define SCRIPT_H
 #include <stdint.h>
 void script_load(char *text);                       // modifies text
-int script_frame(const uint8_t *fb, const uint8_t *pal_bgra); // per frame; 1 = end of script
+int script_frame(const uint8_t *fb, const uint8_t *pal); // per frame; 1 = end of script (pal as xb_frame)
 uint16_t script_keys(void);
 unsigned script_frame_no(void);
 void *script_mem(uint32_t size);                    // the platform's

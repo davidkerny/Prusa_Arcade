@@ -35,7 +35,7 @@ static bool in_qemu;            // tools/cachegen run
 // Log ring buffer, shown on the error screen (stdout and the engine's printf go here).
 // ---------------------------------------------------------------------------
 #define LOG_SIZE 1024
-static char log_buf[LOG_SIZE];
+static char log_buf[LOG_SIZE] XB_CCM;
 static unsigned log_pos;
 static long sys_call(long n, long a, long b, long c, long d, long e, long f);
 
@@ -86,7 +86,7 @@ static void error_screen(const char *title, const char *msg)
     lcd_fill(0, 0, LCD_W, LCD_H, 0x400000);
     lcd_text(8, 8, title, 0xFFFF00, 0x400000, 2);
     lcd_text(8, 32, msg, 0xFFFFFF, 0x400000, 1);
-    static char tail[600];
+    static char tail[600] XB_CCM;
     log_tail(tail, 14, sizeof tail);
     lcd_text(8, 100, tail, 0xC0C0C0, 0x400000, 1);
     lcd_text(8, 300, "Click: restart into the bootloader (flash firmware from USB)", 0xFFFF00, 0x400000, 1);
@@ -122,6 +122,12 @@ static void quit_to_bootloader(void)
     lcd_text(16, 150, "Restarting into the bootloader...", 0xFFFFFF, 0x000000, 2);
     board_delay_ms(500);
     board_reboot_to_bootloader();
+}
+
+void xb_quit(void) // the menu's Quit, as the other prusa_arcade games
+{
+    if (in_qemu) xb_error("quit");
+    quit_to_bootloader();
 }
 
 // ---------------------------------------------------------------------------
@@ -199,19 +205,42 @@ void xb_sound(int num, int distance)
 }
 
 // ---------------------------------------------------------------------------
-// Video: 320 x rows of 8-bit pixels, centred on the 480x320 display, through the 6-bit
-// palette into two half-line buffers (next-hack's DMA line buffers in displayData, SRAM:
-// DMA can't read CCM); the CPU converts one while DMA sends the other.
+// Video: 320 x rows of 8-bit pixels, centred on the 480x320 display, through the palette
+// (RGB666 as the display takes it) into two half-line buffers (next-hack's DMA line buffers
+// in displayData, SRAM: DMA can't read CCM); the CPU converts one while DMA sends the other.
 // ---------------------------------------------------------------------------
 #define FB_W 320
 #define FB_H 240
 #define FB_X ((LCD_W - FB_W) / 2)
 #define FB_Y ((LCD_H - FB_H) / 2)
-static uint8_t pal666[256][3];
 static uint32_t fps_frames, fps_t0;
+
+// Stack check: the stack sits at the top of CCM, above the CCM variables (xbuddy.ld). Its free
+// part is painted at start; once per frame the painted words still left at its bottom are
+// counted, and the game stops with an error before the stack could reach the variables.
+#define STACK_PAINT 0xA5A5A5A5u
+#define STACK_GUARD 512
+extern uint32_t _eccm[], _estack[];
+static unsigned stack_low = ~0u;
+
+static void stack_paint(void)
+{
+    volatile uint32_t here = 0;
+    for (volatile uint32_t *w = _eccm; (uintptr_t)w < (uintptr_t)&here - 256; w++) *w = STACK_PAINT;
+}
+
+static unsigned stack_free(void) // bytes never used since stack_paint()
+{
+    const uint32_t *w = _eccm;
+    while (w < _estack && *w == STACK_PAINT) w++;
+    const unsigned n = (unsigned)((uintptr_t)w - (uintptr_t)_eccm);
+    if (n < stack_low) stack_low = n;
+    return n;
+}
 
 void xb_frame(const uint8_t *fb, const uint8_t *pal, int rows)
 {
+    if (stack_free() < STACK_GUARD) xb_error("stack overflow: CCM nearly full");
     if (in_qemu) {
         qemu_us += 33333;
         if (script_frame(fb, pal)) {
@@ -222,18 +251,13 @@ void xb_frame(const uint8_t *fb, const uint8_t *pal, int rows)
         return;
     }
     board_kick_watchdog();
-    for (int i = 0; i < 256; i++) {
-        pal666[i][0] = (uint8_t)(pal[4 * i + 2] << 2);
-        pal666[i][1] = (uint8_t)(pal[4 * i + 1] << 2);
-        pal666[i][2] = (uint8_t)(pal[4 * i] << 2);
-    }
     lcd_set_window(FB_X, FB_Y, FB_W, (uint16_t)rows);
     int buf = 0;
     for (int h = 0; h < rows * 2; h++) { // half lines: 480 B each
         const uint8_t *s = fb + h * (FB_W / 2);
         uint8_t *line = (uint8_t *)displayData.displayDmaLineBuffer[buf], *d = line;
         for (int i = 0; i < FB_W / 2; i++) {
-            const uint8_t *c = pal666[s[i]];
+            const uint8_t *c = pal + 3 * s[i];
             d[0] = c[0];
             d[1] = c[1];
             d[2] = c[2];
@@ -249,7 +273,7 @@ void xb_frame(const uint8_t *fb, const uint8_t *pal, int rows)
     if (input_take_quit_prompt()) quit_to_bootloader(); // knob held 10 s
     fps_frames++;
     if (g_ms - fps_t0 >= 5000) {
-        xb_printf("fps %u.%u\n", (unsigned)(fps_frames / 5), (unsigned)(fps_frames * 2 % 10));
+        xb_printf("fps %u.%u, stack free %u B\n", (unsigned)(fps_frames / 5), (unsigned)(fps_frames * 2 % 10), stack_low);
         fps_frames = 0;
         fps_t0 = g_ms;
     }
@@ -277,6 +301,7 @@ static void start(uint8_t *cache_ram, int record)
 
 int main(void)
 {
+    stack_paint();
     pin_setup(GPIOD, 13, PIN_IN_PU, 0); // knob pull-ups before anything reads them
     pin_setup(GPIOD, 12, PIN_IN_PU, 0);
     pin_setup(GPIOG, 3, PIN_IN_PU, 0);
@@ -298,8 +323,9 @@ int main(void)
 
 // ---------------------------------------------------------------------------
 // tools/cachegen under qemu-arm: Linux system calls, no hardware.
-//   argv: PACK SCRIPT OUTDIR MODE   (MODE: record | verify)
-// record writes OUTDIR/cache.bin; both modes write the screenshots.
+//   argv: PACK SCRIPT OUTDIR MODE [probe]   (MODE: record | verify)
+// record writes OUTDIR/cache.bin; both modes write the screenshots. probe: the stack gets
+// 256 KB more room above CCM, to measure how deep the engine really goes.
 // ---------------------------------------------------------------------------
 static long sys_call(long n, long a, long b, long c, long d, long e, long f)
 {
@@ -318,6 +344,7 @@ enum { SYS_READ = 3, SYS_WRITE = 4, SYS_OPEN = 5, SYS_CLOSE = 6, SYS_MPROTECT = 
 static const char *q_outdir;
 static uint8_t *q_cache;
 static bool q_record;
+static uintptr_t q_stack_top;
 
 static long q_open(const char *path, int flags) { return sys_call(SYS_OPEN, (long)path, flags, 0644, 0, 0, 0); }
 
@@ -356,13 +383,13 @@ void *script_mem(uint32_t size) // qemu only: fresh pages outside the board's me
 
 void xb_cachegen_done(void)
 {
-    extern uint32_t _eccm[], _estack[];
-    extern char _heap_start[];
+    extern char _heap_start[], _heap_end[];
     extern void *_sbrk(int);
     const uint32_t *w = _eccm;
-    while (*w == 0xA5A5A5A5u) w++;
-    xb_printf("cachegen: stack used %u B (of %u), heap used %u B\n", (unsigned)((uintptr_t)_estack - (uintptr_t)w),
-              (unsigned)((uintptr_t)_estack - (uintptr_t)_eccm), (unsigned)((char *)_sbrk(0) - _heap_start));
+    while (*w == STACK_PAINT) w++;
+    xb_printf("cachegen: stack used %u B (of %u on the printer), heap used %u B (of %u)\n",
+              (unsigned)(q_stack_top - (uintptr_t)w), (unsigned)((uintptr_t)_estack - (uintptr_t)_eccm),
+              (unsigned)((char *)_sbrk(0) - _heap_start), (unsigned)(_heap_end - _heap_start));
     if (q_record) {
         q_write("cache.bin", q_cache, xb_flash_used());
     }
@@ -383,6 +410,11 @@ static int q_main(int argc, char **argv)
     if (sys_call(SYS_MMAP2, (long)page, (long)(end - page), 3, 0x32, -1, 0) != (long)page)
         xb_error("mmap flash");
     q_read_all(argv[1], (uint8_t *)duke_data, (uint32_t)(end - (uintptr_t)duke_data));
+    if (!q_record) { // as in the printer's flash: a write to the pack or its flash cache faults
+        const uintptr_t ro = (uintptr_t)duke_data & ~4095u;
+        if (sys_call(SYS_MPROTECT, (long)ro, (long)(end - ro), 5, 0, 0, 0)) // PROT_READ | PROT_EXEC
+            xb_error("mprotect");
+    }
     uint8_t *script_text = script_mem(65536);
     script_text[q_read_all(argv[2], script_text, 65535)] = 0;
     script_load((char *)script_text);
@@ -414,10 +446,8 @@ static char **q_argv;
 
 static __attribute__((noreturn, used)) void q_on_ccm_stack(void)
 {
-    extern uint32_t _eccm[];
-    volatile uint32_t here = 0;
-    for (volatile uint32_t *w = _eccm; (uintptr_t)w < (uintptr_t)&here - 256; w++) *w = 0xA5A5A5A5u; // stack paint
-    q_main(q_argc, q_argv);
+    stack_paint();
+    q_main(q_argc > 5 ? 5 : q_argc, q_argv);
     sys_call(248, 1, 0, 0, 0, 0, 0);
     for (;;) {}
 }
@@ -425,13 +455,17 @@ static __attribute__((noreturn, used)) void q_on_ccm_stack(void)
 __attribute__((noreturn, used)) void xb_cachegen_c(int argc, char **argv)
 {
     extern char _ebss[];
-    extern uint32_t _eccm[];
     // qemu maps only what the ELF holds: add the heap (rest of SRAM) and the rest of CCM
     const uintptr_t ram = ((uintptr_t)_ebss + 4095) & ~4095u, ccm = ((uintptr_t)_eccm + 4095) & ~4095u;
     if (ram < 0x20030000u) sys_call(SYS_MMAP2, (long)ram, (long)(0x20030000u - ram), 3, 0x32, -1, 0);
     if (ccm < 0x10010000u) sys_call(SYS_MMAP2, (long)ccm, (long)(0x10010000u - ccm), 3, 0x32, -1, 0);
     q_argc = argc;
     q_argv = argv;
-    __asm volatile("ldr r3, =_estack \n mov sp, r3 \n b q_on_ccm_stack \n");
+    q_stack_top = (uintptr_t)_estack;
+    if (argc == 6 && !strcmp(argv[5], "probe")) {
+        q_stack_top = 0x10050000u;
+        sys_call(SYS_MMAP2, 0x10010000, 0x40000, 3, 0x32, -1, 0);
+    }
+    __asm volatile("mov sp, %0 \n b q_on_ccm_stack \n" : : "r"(q_stack_top));
     for (;;) {}
 }

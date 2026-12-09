@@ -1,0 +1,20 @@
+# Main menu > QUIT, confirmed: the port's xb_quit() (printer: restart into the bootloader) ends
+# the run before "end". Frames are virtual 33 ms.
+300 - shot menu
+310 DOWN
+312 -
+314 DOWN
+316 -
+318 DOWN
+320 -
+322 DOWN
+324 -
+326 DOWN
+328 -
+340 - shot quit_selected
+350 ENTER
+355 -
+380 - shot quit_question
+390 ENTER
+395 -
+500 end

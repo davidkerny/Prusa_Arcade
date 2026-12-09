@@ -1,12 +1,13 @@
-# prusa_duke3d: Duke Nukem 3D for Prusa printers (scaffold)
+# prusa_duke3d: Duke Nukem 3D for Prusa printers
 
-**Status 0.0.2: work in progress, no playable build yet.** Menus and E1L1 have rendered on a
-PC and under qemu-arm; the printer build is not finished. See [HANDOFF.md](HANDOFF.md).
+**Status 0.1.0: first playable build, not tried on a printer yet.** E1L1 (Hollywood
+Holocaust) from your own `DUKE3D.GRP`, built into the firmware. On a PC and under qemu-arm it
+plays from the menus to the level's end; limits below.
 
-Plan: next-hack's Duke Nukem 3D port that runs in 256 KB RAM
+next-hack's Duke Nukem 3D port that runs in 256 KB RAM
 ([MGM240_DukeNukem3D](https://github.com/next-hack/MGM240_DukeNukem3D)) on the xBuddy /
-XLBuddy board layer of [prusa_wolf3d](../prusa_wolf3d/). The hard part is storage, not RAM:
-the numbers are in [DETAILS.md](DETAILS.md), state and next steps in [HANDOFF.md](HANDOFF.md).
+XLBuddy board layer of [prusa_wolf3d](../prusa_wolf3d/). Numbers in [DETAILS.md](DETAILS.md),
+state and next steps in [HANDOFF.md](HANDOFF.md).
 
 A fan homage, not affiliated with Prusa Research, 3D Realms or Gearbox. Part of
 [prusa_arcade](../README.md).
@@ -24,24 +25,52 @@ A fan homage, not affiliated with Prusa Research, 3D Realms or Gearbox. Part of
 Flashing and the way back are the same as prusa_wolf3d's README (appendix broken off,
 official `.bbf` on the USB stick to go back). Safety: [SAFETY.md](SAFETY.md).
 
+## Controls
+
+| | Game | Menus |
+|---|---|---|
+| knob turn | turn | up / down |
+| knob click | fire and open / use (dead: restart) | select |
+| knob held 1 s | menu | back |
+| knob held 10 s | restart into the bootloader | |
+| touch, left half, top / bottom | walk forward / backward | |
+| touch, right half, tap | next weapon | |
+
+Always run is on. Main menu > QUIT restarts into the bootloader too.
+
+## Limits (0.1.0)
+
+- One level, E1L1: its exit starts E1L1 again.
+- Silent: no sound effects, no music.
+- No jump, crouch or strafe on the controls yet.
+- Nothing is saved (the firmware never writes flash): SAVE GAME, LOAD GAME and SAVE OPTIONS
+  are greyed out, a death restarts the level. MULTIPLAYER is greyed out (no radio).
+- Left out to fit the flash: some rotations of the enemies (they show their front view),
+  most of Duke's own sprites (holoduke, mirrors), two sky panels, a few effects, the 3D Realms
+  logo, the help and info screens.
+- Frame rate unknown: never run on a printer.
+
 ## Build
 
 ```bash
-make bbf                               # build/prusa_duke3d-<printer>-<VERSION>.bbf (board test)
+make GRP=path/to/DUKE3D.GRP bbf        # build/prusa_duke3d-<printer>-<VERSION>.bbf
+make GRP=path/to/DUKE3D.GRP host-test  # the engine on a PC: walk, level end, death, sector tour, quit
 make unit-test                         # board logic on a PC
-make GRP=path/to/DUKE3D.GRP grp-report # what of the GRP would have to fit in flash
+make GRP=path/to/DUKE3D.GRP grp-report # what the GRP holds
 ```
 
-Toolchain: arm-none-eabi-gcc (16.2.0 here), Python 3. Two clean builds give byte-identical
-`.bbf` files.
+Toolchain: arm-none-eabi-gcc (13.2.1 here), Python 3, qemu-arm-static (records next-hack's
+flash cache, then plays the game in the printer's verify mode), gcc with ASan/UBSan for
+`host-test`. Two clean builds give byte-identical `.bbf` files.
 
 ## Game data
 
-None in this repository, none in the `.bbf`. The port will take your own `DUKE3D.GRP`
-(`make GRP=... bbf`). Tested with the 1.3d shareware GRP from `3dduke13.zip`, SHA-256
+None in this repository. `make GRP=... bbf` packs what E1L1 needs from your own
+`DUKE3D.GRP` into the `.bbf`, so the `.bbf` files hold game data and are not in git either.
+Tested with the 1.3d shareware GRP from `3dduke13.zip`, SHA-256
 `f943d0c2e2a0803a644a2107c81ea897dec87596d9dd1a6a432131ad6f5818d6`.
 next-hack's `con_file.h` (compiled GAME.CON) and `tables.h` (TABLES.DAT) were removed from
-the vendored source for that reason; the build will generate them from the GRP.
+the vendored source for that reason; the build generates them from the GRP.
 
 ## Licence
 

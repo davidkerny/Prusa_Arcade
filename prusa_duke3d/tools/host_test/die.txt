@@ -1,0 +1,20 @@
+# The player dies (port/script.c "cmd die") and restarts: E1L1 is loaded again (no savegame on
+# the printer). Frames are virtual 33 ms.
+300 - shot menu
+310 ENTER
+315 -
+350 ENTER
+355 -
+390 ENTER
+395 -
+480 - shot level_start
+520 UP
+560 - cmd die
+600 - shot dying
+700 - shot dead
+720 USE
+725 -
+800 - shot restarted
+840 UP shot walk
+900 - shot walk2
+910 end

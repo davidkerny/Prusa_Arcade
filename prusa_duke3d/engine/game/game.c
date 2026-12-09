@@ -2531,6 +2531,10 @@ void gameexit(const char  *msg)
 #endif
     unlink("duke3d.tmp");
 #endif
+#ifdef XBUDDY // the menu's Quit (message " "): the port restarts into the bootloader, not the error screen
+    if (msg[0] == ' ' && msg[1] == 0)
+        xb_quit();
+#endif
     Error(EXIT_SUCCESS, msg);
 
 }
@@ -2791,6 +2795,10 @@ void displayrest(int32_t smoothratio)
 
     i = pp->cursectnum;
 
+#ifdef XBUDDY
+    if (i >= 0) // -1 out of the map: Build set a bit before show2dsector[] and read constsector[-1]
+    {
+#endif
     show2dsector[i>>3] |= (1<<(i&7));
     int wallIdx = constsector[i].wallptr;
     for(j=constsector[i].wallnum;j>0;j--, wallIdx++)
@@ -2803,6 +2811,9 @@ void displayrest(int32_t smoothratio)
         if (getSector(i)->ceilingz >= getSector(i)->floorz) continue;
         show2dsector[i>>3] |= (1<<(i&7));
     }
+#ifdef XBUDDY
+    }
+#endif
 
     if(ud.camerasprite == -1)
     {
@@ -6348,6 +6359,13 @@ void animatesprites(int32_t x,int32_t y,short a,int32_t smoothratio)
                 }
 
                 t->picnum += k + (*decodescriptptr(t4)) + l * t3;
+#ifdef XBUDDY
+                if (k && !xb_tile_kept(t->picnum)) // this view is not in the data pack: the front one
+                {
+                    t->picnum -= k;
+                    t->cstat &= ~4;
+                }
+#endif
 
                 if(l > 0)
                     while(tiles[t->picnum].dim.width == 0 && t->picnum > 0 )
@@ -10023,7 +10041,15 @@ int dn3dmain(int argc,char  **argv)
             // next-hack: added the following lines to speedup level reload
             if ((ps[myconnectindex].gm  & MODE_RESTART) && (ps[myconnectindex].gm & MODE_RELOAD_FROM_DEAD))
             {
+#ifdef XBUDDY // no savegames on the printer (flash is never written): load the level again, as Duke3D did
+                if (loadplayer(MAX_SAVEGAMES) < 0)
+                {
+                    ps[myconnectindex].gm &= ~MODE_RELOAD_FROM_DEAD;
+                    enterlevel(ps[myconnectindex].gm);
+                }
+#else
                 loadplayer(MAX_SAVEGAMES);
+#endif
             }
             else
             {

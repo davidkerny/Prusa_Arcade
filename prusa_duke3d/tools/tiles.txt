@@ -1,0 +1,39 @@
+# What the data pack carries besides the level itself (its walls, floors, ceilings, sky and the
+# sprites placed in it, each with its animation frames: always in), in priority order.
+# tools/duke_pack.py --budget takes item after item (one tile with its animation frames) while
+# the pack still fits the flash; an item that does not fit is skipped. Tile numbers: the
+# shareware/registered DUKE3D.GRP (names from engine/game/names.h).
+#
+#   must RANGES    tiles the game needs whatever the budget (an error if they do not fit)
+#   tiles RANGES   the pixels of these tiles; a tile left out is transparent, a left-out
+#                  rotation of an actor shows its front view instead
+#   raw RANGES     store these tiles uncompressed: the renderer reads them in place, no inflate
+#   raw @flats     ... the level's floors and ceilings, most used first (a compressed flat is
+#                  inflated whole every frame it is seen); @flats:N the first N
+#   raw @bigflats  ... those bigger than 8 KB: compressed, they are not drawn at all
+#   raw @sky       ... the panels of the level's parallax sky, most seen first
+
+must 2462 2472-2481 2452-2455 2458 2460-2471 2523          # status bar, digits, icons, crosshair
+must 2440-2441 2446-2447 2457 2482-2484 2487 2489 2494-2499 2813-2821  # menu bits, title logo
+must 1141                                                  # menu background (BIGHOLE, tiled)
+must 2822-2915 2939-3009 3010-3026 3072-3163               # small, big, 3x5 and mini fonts
+
+tiles 2493                                                 # title screen background
+tiles 2521-2522 2524-2535 2595-2598                        # kick, pistol, shells, hit sparks
+tiles 2613-2619 2536-2546 2570-2577 2605-2611              # shotgun, chaingun, RPG, pipe bombs
+tiles 1680 1685 1690 1695 1715 1720 1725 1744 1749 1730-1734 1738-1740 1754 1759  # trooper front
+tiles 2000 2005 2010 2015 2025 2030 2035 2040 2045 2050 2055-2061                 # pig cop front
+tiles 2360-2369 621-625 1267-1271                          # turret, security camera, rat
+tiles 1625-1629 1620-1623 1226 2296-2308                   # trooper laser, blood
+raw @bigflats                                              # big floors: drawn only if raw
+raw @sky:2                                                 # the sky panels seen most
+tiles 1890-1909 2219-2239                                  # explosions
+tiles 2245-2295 1768-1779                                  # gibs
+tiles 2329-2332 2390-2419 2270-2285 2310-2323 1031-1033 952  # smoke, debris, fire, glass, holes
+raw @flats:16                                              # speed: the most used floors
+tiles 1680-1779 2000-2061                                  # the other rotations of the enemies
+raw @flats                                                 # speed: the other floors
+raw @sky                                                   # speed: the rest of the sky
+tiles 1380-1384 2324-2327                                  # water splash, knuckle crack
+tiles 1405-1520                                            # Duke (holoduke, mirrors)
+tiles 2492 2456 2445 3280-3281 3290                        # logo, help and info screens

@@ -2240,6 +2240,9 @@ void menus(void)
                             break;
                         case 1: cmenu(MENU_OPTIONS);break;
                         case 2:
+#ifdef XBUDDY // no savegames on the printer (flash is never written): LOAD GAME greyed out
+                            break;
+#endif
                             if ((movesperpacket == 4 && connecthead != myconnectindex) || numplayers > 1)
                                 break;
                             cmenu(MENU_LOAD_GAME);
@@ -2247,7 +2250,9 @@ void menus(void)
                         case 3: KB_FlushKeyboardQueue();cmenu(MENU_HELP0);break;  // help
                         case 4: cmenu(MENU_CREDITS0);break;  // credit
                         case 5: cmenu(MENU_QUIT);break;  // quit
+#ifndef XBUDDY // no radio on the printer: MULTIPLAYER greyed out
                         case 6: cmenu(MENU_MULTI_SETUP); break;
+#endif
 
                     }
                 }
@@ -2274,9 +2279,13 @@ void menus(void)
 
             menutext(c,67+16,SHX(-3),PHX(-3),"OPTIONS");
 
+#ifdef XBUDDY
+            menutext(c,67+16+16,SHX(-4),1,"LOAD GAME");
+#else
             if(movesperpacket == 4 && connecthead != myconnectindex)
                 menutext(c,67+16+16,SHX(-4),1,"LOAD GAME");
             else menutext(c,67+16+16,SHX(-4),numplayers > 1,"LOAD GAME");
+#endif
 
             if(VOLUMEONE)
             menutext(c,67+16+16+16,SHX(-5),PHX(-5),"HOW TO ORDER");
@@ -2289,7 +2298,11 @@ void menus(void)
 
             menutext(c,67+16+16+16+16+16,SHX(-7),PHX(-7),"QUIT");
 
+#ifdef XBUDDY
+            menutext(c,67+16+16+16+16+16+16,SHX(-8),1,"MULTIPLAYER");
+#else
             menutext(c,67+16+16+16+16+16+16,SHX(-8),PHX(-8),"MULTIPLAYER");
+#endif
 
 
             break;
@@ -2314,6 +2327,9 @@ void menus(void)
                     }
                     break;
                 case 1:
+#ifdef XBUDDY // no savegames on the printer: SAVE GAME and LOAD GAME greyed out
+                    break;
+#endif
                     if((movesperpacket == 4 && connecthead != myconnectindex) || numplayers > 1)
                         break;
                     if(ud.recstat != 2)
@@ -2324,6 +2340,9 @@ void menus(void)
                     }
                     break;
                 case 2:
+#ifdef XBUDDY
+                    break;
+#endif
                     if((movesperpacket == 4 && connecthead != myconnectindex) || numplayers > 1)
                         break;
                     last_fifty = 2;
@@ -2371,8 +2390,13 @@ void menus(void)
             else
             {
                 menutext(c,67+16*0 ,SHX(-2),PHX(-2),"NEW GAME");
+#ifdef XBUDDY
+                menutext(c,67+16*1 ,SHX(-3),1,"SAVE GAME");
+                menutext(c,67+16*2 ,SHX(-4),1,"LOAD GAME");
+#else
                 menutext(c,67+16*1 ,SHX(-3), numplayers > 1 ,"SAVE GAME");
                 menutext(c,67+16*2 ,SHX(-4), numplayers > 1,"LOAD GAME");
+#endif
             }
 
             menutext(c,67+16*3 ,SHX(-5),PHX(-5),"OPTIONS");
@@ -2658,7 +2682,9 @@ void menus(void)
 #endif
                     break;
                 case 6:
+#ifndef XBUDDY // settings are not kept on the printer (flash is never written): greyed out
                     cmenu(MENU_SAVE_OPTIONS_CONFIRM);
+#endif
                     break;
 				//case -7:
 				//	gametext(320>>1,43+16*6,"*** DISABLED. WILL BE FIXED SOON***",0,2+8+16); // center-i
@@ -2694,7 +2720,11 @@ void menus(void)
                 menutext(c,43+16+16+16+16+16,SHX(-10),1,"RECORD");
                 menutext(c+160+40,43+16+16+16+16+16,SHX(-10),1,"OFF");
 #endif
+#ifdef XBUDDY
+            menutext(c,43+16+16+16+16+16+16,SHX(-8),1,"SAVE OPTIONS");
+#else
             menutext(c,43+16+16+16+16+16+16,SHX(-8),PHX(-8),"SAVE OPTIONS");
+#endif
 
             break;
         case MENU_SAVE_OPTIONS_CONFIRM:
