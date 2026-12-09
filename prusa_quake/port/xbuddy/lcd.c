@@ -181,21 +181,21 @@ static inline void put_rgb(uint8_t *p, uint32_t rgb) {
     p[2] = (rgb >> 16) & 0xFC;
 }
 
-#ifdef PRUSA_QUAKE   // RAM: the engine's texture buffer is free whenever the display is drawn
-extern uint8_t textureCacheBuffer[];
-#define fill_buf (textureCacheBuffer + 4096)
-#else
-static uint8_t fill_buf[480 * 3];
-#endif
+// prusa_quake: 32 pixels (RAM is full); rows are sent in pieces, the window continues.
+#define FILL_PX 32
+static uint8_t fill_buf[FILL_PX * 3];
 
 void lcd_fill(uint16_t x, uint16_t y, uint16_t w, uint16_t h, uint32_t rgb) {
     lcd_wait_dma();
-    for (unsigned i = 0; i < w; i++)
+    for (unsigned i = 0; i < FILL_PX; i++)
         put_rgb(&fill_buf[i * 3], rgb);
     lcd_set_window(x, y, w, h);
     for (unsigned r = 0; r < h; r++) {
-        lcd_write_bytes_dma(fill_buf, w * 3u);
-        lcd_wait_dma();
+        for (unsigned done = 0; done < w; done += FILL_PX) {
+            const unsigned n = w - done < FILL_PX ? w - done : FILL_PX;
+            lcd_write_bytes_dma(fill_buf, n * 3u);
+            lcd_wait_dma();
+        }
     }
     lcd_end_write();
 }
@@ -208,6 +208,7 @@ void lcd_text(uint16_t x, uint16_t y, const char *s, uint32_t fg, uint32_t bg, u
         if (x + cw > LCD_W) { x = 8; y += ch; }
         if (y + ch > LCD_H) return;
         const unsigned c = (*s < 0x20 || *s > 0x7E) ? '?' - 0x20 : *s - 0x20;
+        if (cw > FILL_PX) return;   // scale 1..5
         lcd_set_window(x, y, cw, ch);
         for (unsigned row = 0; row < ch; row++) {
             for (unsigned col = 0; col < cw; col++) {

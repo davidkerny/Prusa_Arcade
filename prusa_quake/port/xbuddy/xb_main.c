@@ -63,6 +63,99 @@ typedef struct {
 __attribute__((used)) volatile qdbg_t qdbg = { .magic = 0x47424451 };
 
 // ---------------------------------------------------------------------------
+// Breadcrumb: survives a reset (.noinit, CCM). The next boot shows where this one died.
+// ---------------------------------------------------------------------------
+typedef struct {
+    uint32_t magic, sum;
+    uint32_t boots, stage, progress, ms;
+    const char *step;        // a string in this firmware's flash
+    uint32_t fault, cfsr, hfsr, mmfar, bfar, pc, lr;
+} crumb_t;
+#define CRUMB_MAGIC 0x51434231u   // 'QCB1'
+__attribute__((section(".noinit"))) static crumb_t crumb;
+static crumb_t last;   // the previous boot's, read at start
+static uint32_t reset_cause;
+
+static uint32_t crumb_sum(const crumb_t *c)
+{
+    const uint32_t *w = (const uint32_t *) c;
+    uint32_t s = 0x1234567u;
+    for (unsigned i = 2; i < sizeof *c / 4; i++)
+        s = (s ^ w[i]) * 16777619u;
+    return s;
+}
+
+static void crumb_set(uint32_t stage_id, const char *step, uint32_t progress)
+{
+    if (stage_id)
+        crumb.stage = stage_id;
+    if (step)
+        crumb.step = step;
+    crumb.progress = progress;
+    crumb.ms = g_ms;
+    crumb.sum = crumb_sum(&crumb);
+}
+
+void fault_note(uint32_t which, const uint32_t *old_sp)
+{
+    crumb.fault = which + 1;
+    crumb.cfsr = SCB->CFSR;
+    crumb.hfsr = SCB->HFSR;
+    crumb.mmfar = SCB->MMFAR;
+    crumb.bfar = SCB->BFAR;
+    const uint32_t sp = (uint32_t) old_sp;
+    const bool ok = (sp >= 0x10000000u && sp + 32 <= 0x10010000u) || (sp >= 0x20000100u && sp + 32 <= 0x20030000u);
+    crumb.pc = ok ? old_sp[6] : 0;
+    crumb.lr = ok ? old_sp[5] : 0;
+    crumb_set(0, 0, crumb.progress);
+}
+
+static const char *step_name(const char *s)   // a pointer from the last boot: only if in our flash
+{
+    extern const uint8_t __flash_used_end[];
+    return (uint32_t) s >= 0x08020200u && (uint32_t) s < (uint32_t) __flash_used_end ? s : "?";
+}
+
+static void crumb_boot(void)
+{
+    reset_cause = RCC->CSR;
+    RCC->CSR |= RCC_CSR_RMVF;
+    if (crumb.magic == CRUMB_MAGIC && crumb.sum == crumb_sum(&crumb))
+        last = crumb;
+    else
+        memset(&last, 0, sizeof last);
+    const uint32_t boots = last.magic ? last.boots + 1 : 1;
+    memset(&crumb, 0, sizeof crumb);
+    crumb.magic = CRUMB_MAGIC;
+    crumb.boots = boots;
+    crumb_set(ST_RESET, "reset", 0);
+}
+
+static const char *reset_text(uint32_t csr)
+{
+    static char s[64];
+    snprintf(s, sizeof s, "%s%s%s%s%s%s%s", csr & RCC_CSR_IWDGRSTF ? "IWDG " : "", csr & RCC_CSR_WWDGRSTF ? "WWDG " : "",
+             csr & RCC_CSR_SFTRSTF ? "software " : "", csr & RCC_CSR_PORRSTF ? "power-on " : "",
+             csr & RCC_CSR_PINRSTF ? "pin " : "", csr & RCC_CSR_BORRSTF ? "brown-out " : "",
+             csr & RCC_CSR_LPWRRSTF ? "low-power " : "");
+    return s;
+}
+
+// MPU: 32 bytes below the stack, no access: an overflow faults (MemManage) at once instead of
+// overwriting the zone; the fault handler then switches to a fresh stack.
+static void stack_guard(void)
+{
+    extern uint32_t _sguard[];
+    MPU->RNR = 0;
+    MPU->RBAR = (uint32_t) _sguard;
+    MPU->RASR = MPU_RASR_XN_Msk | (0u << MPU_RASR_AP_Pos) | (4u << MPU_RASR_SIZE_Pos) | MPU_RASR_ENABLE_Msk; // 2^(4+1)=32 B
+    MPU->CTRL = MPU_CTRL_PRIVDEFENA_Msk | MPU_CTRL_ENABLE_Msk;
+    SCB->SHCSR |= SCB_SHCSR_MEMFAULTENA_Msk | SCB_SHCSR_BUSFAULTENA_Msk | SCB_SHCSR_USGFAULTENA_Msk;
+    __DSB();
+    __ISB();
+}
+
+// ---------------------------------------------------------------------------
 // Text log (boot screen, error screen)
 // ---------------------------------------------------------------------------
 #define LOG_SIZE 256
@@ -80,6 +173,7 @@ static void stage(uint32_t st, const char *fmt, ...)
     if (st)
         qdbg.stage = st;
     qdbg.ms = g_ms;
+    crumb_set(st, 0, 0);
     for (const char *s = line; *s; s++)
         log_buf[log_pos++ % LOG_SIZE] = *s;
     log_buf[log_pos++ % LOG_SIZE] = '\n';
@@ -111,6 +205,19 @@ void port_nvm_write(uint32_t offset, const void *src, unsigned length)
 void port_nvm_erase(uint32_t offset, unsigned length)
 {
     (void) offset, (void) length;
+}
+
+// Engine init steps (Host_Init ...): breadcrumb + a status line while booting.
+void plat_step(const char *name, uint32_t progress)
+{
+    board_kick_watchdog();
+    crumb_set(0, name, progress);
+    if (boot_line >= 0 && boot_line < 36)   // one line, rewritten (the next stage line replaces it)
+    {
+        char s[80];
+        snprintf(s, sizeof s, "  step: %s %lu                              ", name, (unsigned long) progress);
+        lcd_text(4, (uint16_t) (4 + 9 * boot_line), s, 0x808080, 0x000000, 1);
+    }
 }
 
 void plat_log(const char *msg)
@@ -189,6 +296,7 @@ static void error_screen(const char *title, const char *msg)
     fans_fault();
     qdbg.stage = ST_FATAL;
     qdbg.error = 1;
+    crumb_set(ST_FATAL, 0, crumb.progress);   // keep the step it died in
     strncpy((char *) qdbg.msg, msg, sizeof qdbg.msg - 1);
     lcd_select();
     lcd_fill(0, 0, LCD_W, LCD_H, 0x400000);
@@ -654,12 +762,14 @@ int main(void)
 {
     {   // paint the free stack, for qdbg.stack_free
         extern uint32_t _sstack[];
-        uint32_t *p = _sstack, *sp;
+        uint32_t *p = _sstack, *sp;   // above the MPU guard
         __asm volatile("mov %0, sp" : "=r"(sp));
         while (p < sp - 16)
             *p++ = 0x5354434Bu;
     }
     qdbg.stage = ST_RESET;
+    crumb_boot();
+    stack_guard();
     pin_setup(GPIOD, 13, PIN_IN_PU, 0);   // knob
     pin_setup(GPIOD, 12, PIN_IN_PU, 0);
     pin_setup(GPIOG, 3, PIN_IN_PU, 0);
@@ -669,7 +779,17 @@ int main(void)
     lcd_fill(0, 0, LCD_W, LCD_H, 0x000000);
     leds_init();
     boot_line = 0;
-    stage(ST_LCD, "prusa_quake " XB_VERSION " (%s)", board_describe());
+    stage(ST_LCD, "prusa_quake " XB_VERSION " (%s), boot %lu, reset: %s", board_describe(), (unsigned long) crumb.boots,
+          reset_text(reset_cause));
+    if (last.magic)
+    {
+        stage(0, "previous boot ended at stage %lu, step '%s' %lu, %lu ms after start", (unsigned long) last.stage,
+              step_name(last.step), (unsigned long) last.progress, (unsigned long) last.ms);
+        if (last.fault)
+            stage(0, "  fault %lu CFSR %08lx HFSR %08lx MMFAR %08lx BFAR %08lx PC %08lx LR %08lx",
+                  (unsigned long) last.fault, (unsigned long) last.cfsr, (unsigned long) last.hfsr,
+                  (unsigned long) last.mmfar, (unsigned long) last.bfar, (unsigned long) last.pc, (unsigned long) last.lr);
+    }
     stage(0, "heaters off, steppers disabled, fans: %s", fans_describe());
     const bool has_touch = touch_init();
     stage(0, "touch: %s", has_touch ? "GT911" : "none (knob only)");
@@ -685,10 +805,12 @@ int main(void)
 #endif
     port_data_init(size);
     stage(ST_ENGINE, "engine init");
+    plat_step("Z_Init", 0);
     Z_Init();
-    rand();
+    plat_step("Cvar_Init", 0);
     Cvar_Init();
     memset(_g, 0, sizeof(global_data_t));
+    plat_step("Host_Init", 0);
     Host_Init(NULL);
     stage(ST_LEVEL, "loading level (copying it to flash)");
     boot_line = -1;

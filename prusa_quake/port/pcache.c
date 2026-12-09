@@ -69,6 +69,7 @@ static void erase_range(uint8_t *lo, uint8_t *hi)   // whole sectors inside [lo,
                 w++, n--;
             if (n)   // not blank yet
             {
+                plat_step("erase flash sector", sec[i].num);
                 plat_flash_erase(i);
                 pcache_stats.erases++;
             }
@@ -309,6 +310,8 @@ int pcache_make_resident(uint32_t off, uint32_t len, int common)
     static uint8_t chunk[256];
     for (uint32_t done = 0; done < size; done += sizeof chunk)
     {
+        if (!(done & 0x3FFF))
+            plat_step("copy to flash KB", (pcache_stats.resident_bytes + done) >> 10);
         uint32_t n = size - done < sizeof chunk ? size - done : sizeof chunk;
         uint32_t avail = len > done ? len - done : 0;
         memset(chunk, 0, sizeof chunk);

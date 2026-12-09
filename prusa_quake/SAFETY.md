@@ -43,6 +43,7 @@ The `-cacheoff` builds contain no flash writer at all (see claim 3c).
 | 10 | Fans as an idle official firmware (xBuddy); hotend fan on at a crash. | `port/xbuddy/fans.c` | `make unit-test` |
 | 11 | The USB stick is never written: FatFs read-only, no `disk_write`. | `third_party/fatfs/ffconf.h`, `port/xbuddy/usb.c` | `grep -n "define FF_FS_READONLY" third_party/fatfs/ffconf.h` (1); `grep -rnE "disk_write\|tuh_msc_write10\|f_write" port engine`: nothing |
 | 12 | Clocks turned on: GPIO, DMA2, CCM, PWR, ADC1 (read only), SPI6, TIM2, OTG_HS. Nothing else is driven. XL: no UART (toolheads never addressed). | `board.c`, `lcd.c`, `audio.c`, `usb.c` | `grep -rn "RCC->A[HP]B[12]ENR" port`; `grep -rnE "USART\|UART[0-9]" port engine`: nothing |
+| 13a | **No silent resets.** `_exit()`/`abort()`/`assert()` and every fault show the error screen (faults on a fresh stack; MPU guard below the stack); the only resets are the user's quit and the click on the error screen. No heap: `malloc` is not linked. | `port/xbuddy/syscalls.c`, `board.c` `FAULT()`, `xb_main.c` `stack_guard()` | `grep -rnE "NVIC_SystemReset\|board_reboot" port`: `board.c` and two calls in `xb_main.c` (error screen click, `plat_quit`); `arm-none-eabi-nm build/quake-xbuddy.elf \| grep -cE " (malloc\|abort\|__assert_func)$"` prints 0 |
 | 13 | USB-A port power: PD8 (xBuddy) / PF13 (XL), low = on, as Prusa's `usbh_conf.cpp`. | `port/xbuddy/usb.c` | `grep -n "VBUS_P" port/xbuddy/usb.c` |
 
 All greps above were run on commit `HEAD` of this folder (see CHANGELOG); results as stated.
@@ -67,7 +68,7 @@ All greps above were run on commit `HEAD` of this folder (see CHANGELOG); result
 ## Not trusting the binary
 
 Build it yourself (README). Two clean builds from the same commit with arm-none-eabi-gcc
-16.2.0 give byte-identical `.bbf` files (checked for all ten files of 0.1.0).
+16.2.0 give byte-identical `.bbf` files (checked for all ten files of 0.1.1).
 
 ## Tests
 

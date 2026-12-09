@@ -13,6 +13,20 @@ static byte cur_palette[768];
 
 port_render_stats_t port_render_stats;
 
+// prusa_quake: newlib-nano's rand() mallocs its state on first use and asserts when that
+// fails; the printer has no heap (0.1.0 boot loop). Same LCG as newlib's, no allocation.
+static unsigned long long rand_next = 1;
+int rand(void)
+{
+    rand_next = rand_next * 6364136223846793005ULL + 1;
+    return (int) ((rand_next >> 32) & 0x7fffffff);
+}
+
+void srand(unsigned seed)
+{
+    rand_next = seed;
+}
+
 void port_check_sizes(void)
 {
     STATIC_ASSERT(sizeof(nvmData_t) <= NVM_SIZE);

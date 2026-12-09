@@ -28,6 +28,7 @@
  */
 // host.c -- coordinates spawning and killing of local servers
 #include "quakedef.h"
+#include "plat.h"
 #include "r_local.h"
 #if WIN32
 #include "extMemoryWin32.h"
@@ -972,28 +973,44 @@ void Host_Init(quakeparms_t *parms)
 {
     com_argc = 0;
     com_argv = NULL;
+    plat_step("internalFlashInit", 0);
     internalFlashInit();
+    plat_step("Cbuf_Init", 0);
     Cbuf_Init();
+    plat_step("Cmd_Init", 0);
     Cmd_Init();
+    plat_step("V_Init", 0);
     V_Init();
+    plat_step("Chase_Init", 0);
     Chase_Init();
+    plat_step("Host_InitVCR", 0);
     Host_InitVCR(parms);
     if (parms)
         COM_Init(parms->basedir);
     else
         COM_Init(NULL);
+    plat_step("Host_InitLocal", 0);
     Host_InitLocal();
+    plat_step("W_LoadWadFile", 0);
     W_LoadWadFile("gfx.wad");
+    plat_step("Key_Init", 0);
     Key_Init();
+    plat_step("Con_Init", 0);
     Con_Init();
+    plat_step("M_Init", 0);
     M_Init();
+    plat_step("PR_Init", 0);
     PR_Init();
+    plat_step("Mod_Init", 0);
     Mod_Init();
+    plat_step("NET_Init", 0);
     NET_Init();
+    plat_step("SV_Init", 0);
     SV_Init();
 
     Con_Printf("prusa_quake " XB_VERSION "\n");   // prusa_quake: no build time (reproducible builds)
     Con_Printf("%d bytes zone memory\n", MAX_STATIC_ZONE);
+    plat_step("R_InitTextures", 0);
     R_InitTextures();		// needed even for dedicated servers
     printf("R Init_Textures\r\n");
     if (_g->cls.state != ca_dedicated)
@@ -1003,6 +1020,7 @@ void Host_Init(quakeparms_t *parms)
 #else
         host_basepal = (byte*) COM_LoadFileFromExtMem("gfx/palette.lmp", NULL);
 #endif
+        plat_step("palette, colormap", 0);
         if (!host_basepal)
             Sys_Error("Couldn't load gfx/palette.lmp");
 #if !USE_EXT_MEMORY
@@ -1020,16 +1038,25 @@ void Host_Init(quakeparms_t *parms)
         IN_Init();
 #endif
         printf("Before Vid_init\r\n");
+        plat_step("VID_Init", 0);
         VID_Init(host_basepal);
         printf("Vid Init\r\n");
+        plat_step("Draw_Init", 0);
         Draw_Init();       // will store chars in internal memory
+        plat_step("SCR_Init", 0);
         SCR_Init();
+        plat_step("R_Init", 0);
         R_Init();
         printf("R init");
+        plat_step("Sbar_Init", 0);
         Sbar_Init();
+        plat_step("S_Init", 0);
         S_Init();         // will store sound data to internal memory
+        plat_step("internalFlashSetCommonZone", 0);
         internalFlashSetCommonZone();
+        plat_step("CDAudio_Init", 0);
         CDAudio_Init();
+        plat_step("CL_Init", 0);
         CL_Init();
 #ifdef _WIN32 // on non win32, mouse comes before video for security reasons
 		IN_Init ();

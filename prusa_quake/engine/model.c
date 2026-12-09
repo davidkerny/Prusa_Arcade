@@ -2020,8 +2020,11 @@ void Mod_LoadBrushModel(model_t *mod, void *buffer)
     int numClipNodes;
     Mod_LoadClipnodes(&header->lumps[LUMP_CLIPNODES], &numClipNodes);         //xx
     Mod_LoadEntities(&header->lumps[LUMP_ENTITIES]);               //xx this is loaded and parsed directly from extmem when needed
-    uint8_t subModelBuffer[16384]; // 256 submodels
-    Mod_LoadSubmodels(&header->lumps[LUMP_MODELS], subModelBuffer, sizeof(subModelBuffer));
+    // prusa_quake: 16 KB were on the stack (CCM stack overflow, 0.1.1). The texture buffer is
+    // free while a map loads, after CL_ParseServerInfo's names (2 KB) and model list (1 KB).
+    uint8_t *subModelBuffer = (uint8_t *) getTextureCacheBuffer() + 3072;
+    STATIC_ASSERT(MAX_TEXTURE_SIZE >= 3072 + 16384);
+    Mod_LoadSubmodels(&header->lumps[LUMP_MODELS], subModelBuffer, 16384);
 
     //
 #if TEST_LIGHTING_REDUCTION && WIN32

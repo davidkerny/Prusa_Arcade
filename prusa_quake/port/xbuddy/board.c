@@ -223,12 +223,22 @@ __attribute__((noreturn, used)) void reset_c(void) {
     board_reboot_to_bootloader();
 }
 
-void HardFault_Handler(void) { fatal_fault("HardFault"); }
-void MemManage_Handler(void) { fatal_fault("MemManage"); }
-void BusFault_Handler(void) { fatal_fault("BusFault"); }
-void UsageFault_Handler(void) { fatal_fault("UsageFault"); }
-void Default_Handler(void) { fatal_fault("Unexpected IRQ"); }
-void NMI_Handler(void) { fatal_fault("NMI"); }
+// Faults: first a fresh stack at the top of CCM (the crashed code never resumes), so even a
+// stack overflow (MPU guard, xb_main.c) reaches the error screen instead of a lockup.
+__attribute__((used, noreturn)) static void fault_c(uint32_t which, const uint32_t *old_sp) {
+    static const char *const names[] = {"HardFault", "MemManage", "BusFault", "UsageFault", "Unexpected IRQ", "NMI"};
+    extern void fault_note(uint32_t which, const uint32_t *old_sp); // xb_main.c: into the breadcrumb
+    fault_note(which, old_sp);
+    fatal_fault(names[which < 6 ? which : 4]);
+}
+#define FAULT(name, n) __attribute__((naked)) void name(void) { \
+    __asm volatile("mrs r1, msp \n ldr r2, =_estack \n msr msp, r2 \n movs r0, #" #n " \n b fault_c \n"); }
+FAULT(HardFault_Handler, 0)
+FAULT(MemManage_Handler, 1)
+FAULT(BusFault_Handler, 2)
+FAULT(UsageFault_Handler, 3)
+FAULT(Default_Handler, 4)
+FAULT(NMI_Handler, 5)
 
 void DMA2_Stream5_IRQHandler(void) __attribute__((weak, alias("Default_Handler")));
 void TIM2_IRQHandler(void) __attribute__((weak, alias("Default_Handler"))); // audio.c on old XL boards

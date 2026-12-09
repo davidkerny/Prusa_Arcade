@@ -58,6 +58,13 @@ SECTIONS
     __cache_start = 0x080C0000;   /* sector 10: the flash cache (port/xbuddy/flash_cache.c) */
     ASSERT(__flash_used_end <= __cache_start, "firmware image reaches into the flash cache region")
 
+    /* Breadcrumb of the last boot (xb_main.c): never cleared at reset. */
+    .noinit (NOLOAD) :
+    {
+        KEEP(*(.noinit .noinit.*))
+        . = ALIGN(8);
+    } > CCM
+
     /* CCM: CPU-only memory (no DMA). */
     .ccm (NOLOAD) :
     {
@@ -66,9 +73,11 @@ SECTIONS
         *(.ccm .ccm.*)
         *(.bss.staticZone)
         *(.bss.ranges)   /* port/pcache.c, CPU only */
-        . = ALIGN(8);
+        . = ALIGN(32);
         _eccm = .;
-        _sstack = .;   /* the stack grows down to here: an overflow runs into the zone */
+        _sguard = .;   /* 32 bytes, no access (MPU): a stack overflow faults here */
+        . = . + 32;
+        _sstack = .;   /* the stack grows down to here */
     } > CCM
 
 

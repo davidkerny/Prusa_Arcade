@@ -1,6 +1,9 @@
 # prusa_quake handoff
 
-State 0.1.0: builds, PC test passes, **never run on a printer**. Memory and data numbers:
+State 0.1.1: builds, PC test passes, MINI404 runs the demo (with the cache check forced on).
+On a printer (MK4, Kerny): 0.1.0 `-cacheoff` all OK (USB 821 KB/s sequential, 3.01 ms per
+random 1 KB read); 0.1.0 game reset-looped after "engine init" (rand() -> malloc -> assert ->
+_exit -> reboot to bootloader; fixed in 0.1.1, see CHANGELOG). Memory and data numbers:
 DETAILS.md. Safety: SAFETY.md (flash cache needs Kerny's approval).
 
 ## Build
@@ -29,10 +32,31 @@ read (offset, length, playing).
 | `port/xbuddy/` | board (from prusa_wolf3d), `usb.c` (ZX 0.1.5), `xb_main.c` (main, display, controls, boot screen, qdbg, test screen), `flash_cache.c` + `flash_hal_stm32.c` (the only flash writer) |
 | `tools/` | `pakprep.py`, `pakconv/`, `pack_bbf.py`, `host_test/`, `unit_test/`, `level_sizes.py` (old log format) |
 
+## Boot diagnostics (0.1.1)
+
+First status line: version, board, boot number, cause of the previous reset (IWDG, software,
+power-on, pin, brown-out). Then, if the previous boot left a breadcrumb: "previous boot ended
+at stage S, step 'X' N, T ms after start" and, after a crash, the fault registers (CFSR,
+HFSR, MMFAR, BFAR, PC, LR). Stage numbers as `qdbg.stage` below. During engine init a grey
+"step:" line names each Host_Init step; flash erase/copy show their progress.
+Look up a PC: `arm-none-eabi-addr2line -f -e build/quake-xbuddy.elf 0x<PC>` (same commit).
+
+## MINI404 (boot smoke test without a printer)
+
+Not in git (sim-only changes): see PROGRESS_quake.md for the rig in
+`~/.hermes/cache/scratch/simq` (`simpatch.py`: polled SPI instead of DMA, 512-byte USB
+bulk packets, flash size/option byte checks skipped; `mkstick` makes a FAT32 image with
+`QUAKE/PAK0SLIM.PAK`; `~/Projects/prusa_arcade_work/sim_zx/run.py` + `device_add
+usb-storage,drive=usbstick`). Read `qdbg` / `crumb` (0x10000000) with `pmemsave`. The screen
+does not render; it is very slow (a map load takes minutes).
+
 ## Printer test, in this order
 
 Report for each step: photo of the screen, and what the status lines say.
 
+0. **0.1.1 game bbf** first (0.1.0 `-cacheoff` passed). Photo of the boot screen, especially
+   the first lines (reset cause, "previous boot ended at ...") and the last "step:" line,
+   if it stops or resets again.
 1. **`-cacheoff` bbf** (no flash writes). Boot: status lines "heaters off ...", "touch:
    GT911", "USB host on". Without stick: "No USB stick yet". With stick: "QUAKE/PAK0SLIM.PAK:
    11568972 bytes", then "USB: sequential N KB/s, random 1 KB read M ms" -> **report N and
@@ -59,8 +83,9 @@ Report for each step: photo of the screen, and what the status lines say.
 
 `uv venv && uv pip install pyocd`; target `stm32f427xx` (or stm32f407 family). Attach without
 reset (`pyocd commander -t stm32f427xx -O connect_mode=attach`). Address of the debug
-block: `arm-none-eabi-nm build/quake-xbuddy.elf | grep qdbg` (0.1.0: 0x200001a8), then
-`read32 0x200001a8 32`. Words: magic 'QDBG', stage (1 reset, 2 safe, 3 LCD, 4 USB, 5 stick,
+block: `arm-none-eabi-nm build/quake-xbuddy.elf | grep qdbg` (0.1.1: 0x200001c4), then
+`read32 0x200001c4 32`. Breadcrumb: `read32 0x10000000 16` (magic 'QCB1', sum, boots, stage,
+progress, ms, step string address, fault number, CFSR, HFSR, MMFAR, BFAR, PC, LR). Words: magic 'QDBG', stage (1 reset, 2 safe, 3 LCD, 4 USB, 5 stick,
 6 pak, 7 cache, 8 engine, 9 level, 10 playing, 0xEE fatal), error, ms, frames, fps x10,
 pak size, cache bytes, stick misses, stick reads, USB IRQs, flash erases, cache bytes free,
 last frame ms, last present ms, stack bytes never used, then 64 chars of the fatal message.
@@ -69,8 +94,11 @@ danger); usb_reads growth per second.
 
 ## Known issues
 
-- Not run on hardware: USB timing, flash erase stalls (interrupts off up to ~2 s per 128 KB
-  sector; the IWDG is kicked from RAM), display speed are guesses.
+- Game not yet seen running on hardware: flash erase stalls (interrupts off up to ~2 s per
+  128 KB sector; the IWDG is kicked from RAM), display speed are guesses.
+- Stack: 24 KB in CCM. MINI404 overflowed it during a map load before the sub-model buffer
+  moved; now the MPU guard turns any overflow into a MemManage error screen (MMFAR in the
+  guard, just below `_sstack`).
 - The 1280 KB cache is too small for whole levels: model frames (and on start..e1m6 some
   lightmap/texture pieces) are read from the stick while playing: expect low fps.
 - RAM: 256 KB vs MG24Quake's 276 KB. Cuts in DETAILS; 3.6 % of frames lose their bottom part

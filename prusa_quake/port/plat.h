@@ -27,6 +27,8 @@ void plat_fatal(const char *msg) __attribute__((noreturn));
 void plat_quit(void) __attribute__((noreturn));
 // Log line
 void plat_log(const char *msg);
+// Progress of a long step (boot): breadcrumb for the next boot after a reset, status line.
+void plat_step(const char *name, uint32_t progress);
 
 // Beeper: a tone sequence in Doom's PC speaker format (u16 0, u16 count, one tone index per
 // 1/140 s); 0/0 = stop. id = the effect (for logs).

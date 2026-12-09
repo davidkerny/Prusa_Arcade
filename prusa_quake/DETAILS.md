@@ -1,15 +1,15 @@
 # Details
 
-Numbers for 0.1.0 (arm-none-eabi-gcc 16.2.0, shareware pak0.pak 1.06).
+Numbers for 0.1.1 (arm-none-eabi-gcc 16.2.0, shareware pak0.pak 1.06).
 
 ## Memory (KB)
 
 | Region | Size | Used | What |
 |---|---|---|---|
-| Flash, firmware | 639.5 (0x08020200-0x080BFFFF) | 620.3 (ends 0x080BB358) | engine 590 (QuakeC compiled to C: 300), board, TinyUSB, FatFs |
+| Flash, firmware | 639.5 (0x08020200-0x080BFFFF) | 619.6 (ends 0x080BAFB8) | engine 590 (QuakeC compiled to C: 300), board, TinyUSB, FatFs |
 | Flash, data cache | 1280 (sectors 10-23, 0x080C0000-0x081FFFFF) | per level, below | common 64 (sectors 12-15): engine boot data 37.7, pak directory + palette 10.1; level 1216 |
-| SRAM (DMA) | 191.75 | 191.4 | z-buffer + status bar rows + net/temp buffers 95.0, 3D view 320x152 47.5, texture buffer 20.0 (also the display line and fill buffers), engine/USB/FatFs/rest 28.9 |
-| CCM (CPU only) | 64 | 39.9 + stack 24.1 | zone 37.6 (edicts, entities, models' RAM part), pak ranges 2.3; stack (painted, `qdbg.stack_free`) |
+| SRAM (DMA) | 191.75 | 191.6 | z-buffer + status bar rows + net/temp buffers 95.0, 3D view 320x152 47.5, texture buffer 20.0 (also the display line and fill buffers), engine/USB/FatFs/rest 28.9 |
+| CCM (CPU only) | 64 | 39.9 + stack 24.1 | breadcrumb 0.06, zone 37.6 (edicts, entities, models' RAM part), pak ranges 2.3, MPU guard 0.03; stack (painted, `qdbg.stack_free`) |
 
 RAM cuts against MG24Quake (it has 276 KB, the xBuddy 256 KB): zone 48.4 -> 37.6 KB,
 particles 512 -> 64, NUMSTACKSURFACES 600 -> 400, MAXSPANS 3650 -> 1700 (render stack

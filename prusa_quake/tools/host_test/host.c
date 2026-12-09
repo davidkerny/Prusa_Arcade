@@ -42,6 +42,11 @@ uint32_t plat_time_us(void)
     return now_us;
 }
 
+void plat_step(const char *name, uint32_t progress)
+{
+    (void) name, (void) progress;
+}
+
 void plat_log(const char *msg)
 {
     fputs(msg, stdout);

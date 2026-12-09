@@ -2,7 +2,7 @@
 
 Quake (shareware episode 1) as a standalone firmware for Prusa printers with an xBuddy board
 (MK4, MK4S, MK3.9, MK3.5, CORE One, CORE One L) or an XLBuddy board (XL). Alpha, version
-0.1.0: not yet run on a printer.
+0.1.1. 0.1.0 booted on an MK4 but reset-looped after "engine init" (fixed in 0.1.1).
 
 Engine: [MG24Quake](https://github.com/next-hack/MG24Quake) by Nicola Wrachien (next-hack),
 Quake for 276 KB of RAM, from id Software's Quake source. Board code from prusa_wolf3d /
@@ -21,8 +21,8 @@ game data (the other games never write flash). The `-cacheoff` builds do not.
 
 | File | What |
 |---|---|
-| `prusa_quake-<printer>-0.1.0-cacheoff.bbf` | hardware test only, no flash writes: display, knob, touch, beeper, USB stick speed. Flash this first. |
-| `prusa_quake-<printer>-0.1.0.bbf` | the game |
+| `prusa_quake-<printer>-0.1.1-cacheoff.bbf` | hardware test only, no flash writes: display, knob, touch, beeper, USB stick speed. Flash this first. |
+| `prusa_quake-<printer>-0.1.1.bbf` | the game |
 | `PAK0SLIM.PAK` | the converted game data, to `QUAKE/PAK0SLIM.PAK` on the stick |
 
 `<printer>`: `mk4` (MK4/MK4S/MK3.9), `mk3.5`, `coreone`, `coreonel`, `xl`.
@@ -33,8 +33,8 @@ game data (the other games never write flash). The `-cacheoff` builds do not.
 # Quake 1.06 shareware: quake106.zip (sha256 ec6c9d34b1ae0252ac0066045b6611a7919c2a0d78a3a66d9387a8f597553239)
 # contains id1/pak0.pak (sha256 35a9c55e5e5a284a159ad2a62e0e8def23d829561fe2f54eb402dbc0a9a946af)
 make DATA=path/to/id1 data   # -> build/PAK0SLIM.PAK (sha256 f92b0daf...a7c7, 11 568 972 B)
-make bbf                     # -> build/prusa_quake-<printer>-0.1.0.bbf
-make bbf CACHE=off           # -> build/prusa_quake-<printer>-0.1.0-cacheoff.bbf
+make bbf                     # -> build/prusa_quake-<printer>-0.1.1.bbf
+make bbf CACHE=off           # -> build/prusa_quake-<printer>-0.1.1-cacheoff.bbf
 make unit-test               # flash driver range checks, fans, LEDs, safe state
 make LIB32=<lib32 root> DATA=path/to/id1 host-test   # the engine on a PC, see HANDOFF.md
 ```
@@ -50,7 +50,7 @@ level part again (~10-20 s). Status lines show each step.
 - Knob: turn = turn, press = fire, hold 1 s = menu, hold 10 s = back to the bootloader.
 - Menus: knob turn = up/down, press = select.
 
-No saved games and no saved settings in 0.1.0. No sound except beeps.
+No saved games and no saved settings in 0.1.1. No sound except beeps.
 
 ## Licence
 
