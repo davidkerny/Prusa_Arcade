@@ -20,6 +20,7 @@ An unofficial community project, not affiliated with Prusa Research.
 | [prusa_wolf3d](prusa_wolf3d/) | **Wolfenstein 3D**: episode 1 (10 levels) from the shareware data, 480×256 3D view. | MK4, MK4S, MK3.9, MK3.5, CORE One, CORE One L, XL | 0.1.0: MK4, MK3.5, CORE One |
 | [ZX_Spectrum_Emulator](ZX_Spectrum_Emulator/) | **ZX Spectrum** 48K/128K emulator: games (.tap, .tzx, .z80, .sna) from a USB drive; knob, touch, USB keyboard, mouse and gamepad. | MK4, MK3.5, CORE One, CORE One L | 0.1.6: runs on xBuddy (USB drive, hub, keyboard, mouse) |
 | [prusa_duke3d](prusa_duke3d/) | **Duke Nukem 3D**: level E1L1 (Hollywood Holocaust) best with a USB mouse and keyboard through a hub, touch and knob work too. | MK4, MK4S, MK3.9, MK3.5, CORE One, CORE One L | 0.2.0: runs on xBuddy, fairly playable frame rates |
+| [prusa_quake](prusa_quake/) | **Quake**: shareware episode 1 in 256 KB of RAM. Game data from a USB stick, slow to load. **Experimental:** the `-xflash` builds write a level cache to the printer's external flash (see below). | MK4, MK4S, MK3.9, MK3.5, CORE One, CORE One L, XL (no `-xflash`) | 0.2.0 alpha: MK4 (`-xflash`) |
 
 Ready-made `.bbf` files are on the [Releases](../../releases) page. 
 
@@ -38,7 +39,8 @@ CORE One L) or **XLBuddy** (XL).
 | Sound | the printer's beeper |
 
 For scale: DOOM (1993) asked for a 386 with 4 MB of RAM, Duke Nukem 3D (1996) for a 486 with
-8 MB.
+8 MB, Quake (1996) for a Pentium with 8 MB. Quake here runs in 256 KB, 20 KB less than
+MG24Quake (276 KB), the port it builds on and the smallest Quake we knew of.
 
 ## Before you flash any game
 
@@ -57,7 +59,10 @@ Each game's `SAFETY.md` shows every rule in its code, with a command to check it
 - **Nothing heats, nothing moves.** First thing after reset: heaters off, stepper drivers
   disabled, fans as on an idle printer.
 - **Nothing the official firmware keeps is overwritten:** the settings EEPROM, the external
-  flash, the bootloader, the option bytes.
+  flash, the bootloader, the option bytes. **One exception:** the `-xflash` builds of
+  prusa_quake write one file, `/quake/cache.bin`, into the official firmware's file system on
+  the external flash. Tested: the official firmware flashed back afterwards and lost nothing.
+  Still experimental; the other prusa_quake builds keep this rule.
 - **Version below 4.0**, so the bootloader always sees the official firmware as newer.
 - **No licensed game data and no firmware files in this repository** (no `.wad`, no game
   ROMs, no `.bbf`). Each game builds them from data you provide.
@@ -72,10 +77,11 @@ Each game's `SAFETY.md` shows every rule in its code, with a command to check it
 | `prusa_wolf3d/` | Wolfenstein 3D: engine (Wolf4SDL), board layer copied from prusa_doomed, data tools, PC tests |
 | `ZX_Spectrum_Emulator/` | ZX Spectrum: emulator core (z80emu), USB host (TinyUSB + FatFs), board layer for xBuddy, PC tests |
 | `prusa_duke3d/` | Duke Nukem 3D: engine (next-hack 256 KB RAM port), board layer from prusa_wolf3d, USB host from ZX_Spectrum_Emulator, GRP tools, PC and qemu tests |
+| `prusa_quake/` | Quake: engine (MG24Quake by next-hack), board layer from prusa_wolf3d / prusa_doomed, USB host from ZX_Spectrum_Emulator, littlefs for the xFLASH cache, PAK tools, PC tests |
 
 Each game folder has `README.md` (flash it, controls), `SAFETY.md`, `VERSION` and a
 `Makefile` with `make bbf` and PC tests. For further development,
-`prusa_wolf3d` and `prusa_duke3d` also have `AGENTS.md` (project context) and `HANDOFF.md`
+`prusa_wolf3d`, `prusa_duke3d` and `prusa_quake` also have `AGENTS.md` (project context) and `HANDOFF.md`
 (current state).
 
 Open questions:
@@ -91,3 +97,5 @@ Each folder has its own (see its README):
 - `ZX_Spectrum_Emulator`: GNU GPL v3.
 - `prusa_duke3d`: GNU GPL v3; the game code GPL v2 or later, the Build engine files under Ken
   Silverman's BUILD licence (non-commercial).
+- `prusa_quake`: GNU GPL v3; MG24Quake and the Quake engine GPL v2 or later, littlefs
+  BSD-3-Clause.
