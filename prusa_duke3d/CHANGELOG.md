@@ -1,7 +1,10 @@
 # Changelog
 
-## 0.2.0 (USB mouse and keyboard, double tap = jump; not tried on a printer yet)
+## 0.2.0 (USB mouse and keyboard, double tap = jump)
 
+- Printer test (first report): runs at fairly playable frame rates; best with a mouse and a
+  keyboard through a USB hub, touch and knob work too. Known: the player sometimes stays
+  crouched until a key or a right click (HANDOFF.md, Next steps). Merged into main.
 - 0.1.2 runs on a printer; "the mouse doesn't": there was no USB code yet.
 - USB host on the xBuddy's USB-A port (MK3.5, MK3.9, MK4, CORE One): TinyUSB host + hub + HID
   from ZX_Spectrum_Emulator (`third_party/tinyusb`, the files the build uses),

@@ -1,7 +1,8 @@
 # Details: memory, flash, measurements
 
-State 0.2.0: E1L1 plays on a PC and under qemu-arm; numbers below are from those runs and
-the linker. 0.1.0 and 0.1.2 ran on a printer (smooth enough); 0.2.0's USB host has not yet.
+State 0.2.0: E1L1 runs on a printer (fairly playable frame rates, USB mouse and keyboard
+through a hub) and plays on a PC and under qemu-arm; numbers below are from those runs and
+the linker.
 
 ## Source
 
@@ -86,8 +87,8 @@ Display: 320x240 pushed 1:1, centred, through the palette, by DMA half a line at
 while the CPU converts the next half line. SPI6 runs at APB2/2 = 42 MHz, the fastest it can,
 and the ILI9488 takes only 3 bytes per pixel over SPI: 230 400 B = 44 ms per frame (at most
 ~22 fps, less the drawing time; the push does not overlap the drawing: no RAM for a second
-frame buffer). On a printer (0.1.0, first report) it plays smoothly enough; fps not measured
-(the log ring prints it every 5 s, shown on the error screen only).
+frame buffer). On a printer: smooth enough (0.1.0), fairly playable (0.2.0, with the USB
+host); fps not measured (the log ring prints it every 5 s, shown on the error screen only).
 
 ## Resolution: options for a larger picture
 

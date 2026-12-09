@@ -1,10 +1,10 @@
 # prusa_duke3d: Duke Nukem 3D for Prusa printers
 
 **Status 0.2.0: playable build of E1L1** (Hollywood Holocaust) from your own `DUKE3D.GRP`,
-built into the firmware. 0.1.2 runs on a printer with the knob and the touch screen. New in
-0.2.0, not yet tried on a printer: a USB mouse and keyboard on the USB-A port (MK3.5, MK3.9,
-MK4, CORE One; not the XL yet) and a jump by a double tap forward. On a PC and under qemu-arm
-it plays from the menus to the level's end; limits below.
+built into the firmware. **Runs on a printer at fairly playable frame rates. Best played with
+a USB mouse and keyboard through a USB hub** on the USB-A port (MK3.5, MK3.9, MK4, CORE One;
+not the XL yet); the touch screen and the knob work too, less comfortably. On a PC and under
+qemu-arm it plays from the menus to the level's end; limits below.
 
 next-hack's Duke Nukem 3D port that runs in 256 KB RAM
 ([MGM240_DukeNukem3D](https://github.com/next-hack/MGM240_DukeNukem3D)) on the xBuddy /
@@ -29,7 +29,8 @@ official `.bbf` on the USB stick to go back). Safety: [SAFETY.md](SAFETY.md).
 
 ## Controls
 
-A USB mouse with the touch screen is the main set; the knob alone is enough to play.
+Recommended: a USB mouse and keyboard through a USB hub (tested on a printer). Touch and knob
+alone are enough to play, less comfortably.
 
 | | Game | Menus |
 |---|---|---|
@@ -71,7 +72,9 @@ the official firmware does.
 - Left out to fit the flash: some rotations of the enemies (they show their front view),
   most of Duke's own sprites (holoduke, mirrors), two sky panels, a few effects, the 3D Realms
   logo, the help and info screens.
-- Frame rate not measured; smooth enough on a printer (first report). The picture is
+- The player sometimes stays crouched until a key or a right click stands him up (first
+  printer report; cause not confirmed, leads in HANDOFF.md).
+- Frame rate not measured; fairly playable on a printer (0.2.0 report). The picture is
   320x240 in the middle of the 480x320 display (larger: see DETAILS.md, Resolution).
 
 ## Build

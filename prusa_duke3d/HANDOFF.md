@@ -1,11 +1,11 @@
 # HANDOFF: prusa_duke3d
 
-Branch `prusa_duke3d` (pushed to origin, not merged to main). Version 0.2.0 (`VERSION`):
-**playable build, E1L1.** 0.1.0 ran on a printer (smooth enough; the knob did not turn the
-player, fixed in 0.1.1), 0.1.2 runs on a printer ("the game runs, the mouse doesn't": there
-was no mouse code yet). 0.2.0 adds a USB mouse and keyboard (xBuddy printers) and the double
-tap forward = jump; not yet tried on a printer. Read AGENTS.md (rules), DETAILS.md (numbers)
-and SAFETY.md (claims and their checks) too.
+In main since 0.2.0 (merged from branch `prusa_duke3d`, Dec 2026). Version 0.2.0
+(`VERSION`): **playable build, E1L1, runs on a printer** at fairly playable frame rates, best
+with a USB mouse and keyboard through a hub; touch and knob work too (first report of 0.2.0).
+Earlier: 0.1.0 ran (the knob did not turn the player, fixed in 0.1.1), 0.1.2 ran (no mouse
+code yet). Read AGENTS.md (rules), DETAILS.md (numbers) and SAFETY.md (claims and their
+checks) too.
 
 ## Approach
 
@@ -103,27 +103,46 @@ the engine's 127 * 2 per tic on to the next tics. 960 B of SRAM from `lcd.c`'s f
 
 ## Next steps
 
-1. Run 0.2.0 on a printer with a mouse: does it enumerate (the log ring prints "USB: n mouse,
-   n keyboard interfaces"; it shows on the error screen only), turning speed
-   (`CONTROLS_MOUSE_TURN`), the wheel (boot protocol: byte 3 on most mice), the double tap's
-   timing (`TAP_MS`, `GAP_MS` in `port/controls.c`), a keyboard, a hub, fps.
-2. If a mouse's wheel or side buttons don't work in the boot protocol: the report protocol
+1. **Stuck crouch** (first printer report of 0.2.0): the player sometimes stays crouched; some
+   key presses, sometimes a right click, stand him up. Crouch comes only from the mouse's middle
+   button, C and left Ctrl (`port/controls.c`, which keeps just the last report of each
+   device); the engine's key state follows the bit (`engine/game/keyboard.c` `keyhandler()`;
+   nothing else sets a key down). Neither latches. Two leads:
+   - Duke's own rule: the eye stays 4 units under the lowest ceiling within the player's
+     radius (`player.c`: `getzrange(..., 163L, ...)`, `p->posz = cz+(4<<8)`), and a door's
+     auto-close timer waits only while the player is inside the door's sector (`actors.c`,
+     SE 10 "door auto close"). At the door's edge it closes onto him and keeps him low until
+     he walks away or opens it (right click); turning does not help. Duke reopens a door that
+     squeezes the player only when he stands in the door's sector (`player.c`,
+     `isanunderoperator()`); fix idea (`#ifdef XBUDDY`): the same for the sector
+     `getzrange()` gives as the ceiling (`hz`).
+     Half-open doors and vents keep him low too (vanilla).
+   - A lost "released" report (low-speed devices behind the hub): crouch stays until that
+     device's next report (for the mouse: the next movement). Fix idea: SET_IDLE so a keyboard
+     resends its state (e.g. every 100 ms); count transfer errors in the log.
+   To tell them apart: next to doors or in vents? Does turning the mouse, or tapping any key,
+   stand him up at once?
+2. Tune from players' reports: mouse turning speed (`CONTROLS_MOUSE_TURN`), the double tap's
+   timing (`TAP_MS`, `GAP_MS` in `port/controls.c`), fps (the log ring prints it every 5 s; it
+   shows on the error screen only).
+3. If a mouse's wheel or side buttons don't work in the boot protocol: the report protocol
    with a report descriptor parser (ZX_Spectrum_Emulator's `hidpad.c` parses gamepads).
-3. XL: its USB-A port (power PF13, over-current PG8 in Prusa's `hwio_pindef_XL.h`; PF13 and
+4. XL: its USB-A port (power PF13, over-current PG8 in Prusa's `hwio_pindef_XL.h`; PF13 and
    PG7 are on the unit test's never-touch list for the safe state), then link TinyUSB there.
-4. A larger picture: wanted later; options and costs in DETAILS.md, Resolution.
-5. Beeper effects: `xb_sound()` in `port/xb_main.c` is a stub.
-6. Speed if needed: more raw tiles cost flash; fewer inflates per frame need RAM for slots
+5. A larger picture: wanted later; options and costs in DETAILS.md, Resolution.
+6. Beeper effects: `xb_sound()` in `port/xb_main.c` is a stub.
+7. Speed if needed: more raw tiles cost flash; fewer inflates per frame need RAM for slots
    (DETAILS.md, Memory).
-7. Other maps (`MAP=E1L2`...): untested. The new-game fallback in `premap.c` `enterlevel()`
+8. Other maps (`MAP=E1L2`...): untested. The new-game fallback in `premap.c` `enterlevel()`
    goes to E1L1, `tools/cachegen.txt` starts E1L1, and `genspriteremaps()` keeps the palette
    lookups E1L1 uses only.
-8. Licence: `BUILDLIC.TXT` (Ken Silverman) for `engine/buildengine/`; confirm with Kerny.
+9. Licence: `BUILDLIC.TXT` (Ken Silverman) for `engine/buildengine/`; confirm with Kerny.
 
 ## Controls (plan Dec 2026, built in 0.2.0)
 
 A USB mouse + the touch screen are the main controls; the knob stays as the fallback for
-players without a mouse (the owner's choice after the first printer test).
+players without a mouse (the owner's choice after the first printer test). Printer test of
+0.2.0: a mouse and a keyboard through a USB hub play best; touch and knob work too.
 
 | Need | Action | Knob + touch | Mouse (+ touch) | Keyboard |
 |---|---|---|---|---|
@@ -154,8 +173,8 @@ Ideas kept on file:
 - A visible touch joystick strip (picture at x 160-479, a 160x320 strip on the left, same push
   time); a fullscreen picture (DETAILS.md, Resolution).
 
-## Suggested row for the top-level README games table
+## Top-level README
 
-```
-| [prusa_duke3d](prusa_duke3d/) | Duke Nukem 3D E1L1 (next-hack's 256 KB RAM port) | 0.2.0 | runs on a printer (0.1.2); USB mouse untested |
-```
+The games table there has a row for this folder (version, where it was tested), added at the
+merge into main; keep it in step with a release when the owner asks (AGENTS.md: this
+folder's work does not edit the top-level README otherwise).

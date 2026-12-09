@@ -81,4 +81,4 @@ with zlib 1.3, qemu-arm 8.2) and GRP give byte-identical `.bbf` files.
 What a PC cannot test: the display, touch, speaker, LED and USB hardware (TinyUSB and
 `usb.c` run only on a printer), the bootloader hand-over and the frame rate. 0.1.0 ran on a
 printer (plays smoothly enough; the knob did not turn the player, fixed in 0.1.1), so did
-0.1.2. 0.2.0's USB mouse and keyboard have not run on a printer yet.
+0.1.2 and 0.2.0 (a USB mouse and keyboard through a hub).
