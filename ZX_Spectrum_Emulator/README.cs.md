@@ -9,7 +9,7 @@ Na platformě vychází z projektu DOOM pro MK4.
 > 2. Do kořene flashky dej `zx-mk4-0.1.6.bbf` a nahraj ho jako firmware. Tiskárna musí mít odlomený „appendix“.
 > 3. Hraj. Menu otevřeš podržením knoflíku 1 s. Zpět k tisku: **Menu → Konec** a v bootloaderu nahraj oficiální `.bbf`.
 >
-> ⚠️ Na skutečné tiskárně to **zatím nebylo vyzkoušené**. Ověřené je jen na PC (11 automatických testů) a ve výkonovém měření v qemu (Cortex-M4).
+> Na tiskárně **běží** (MK4, 0.1.6): USB klávesnice i hry z flashky fungují, zbytek se ještě ověřuje. Na PC: 11 automatických testů; výkon změřený v qemu (Cortex-M4).
 
 ## Co to umí
 
@@ -127,7 +127,7 @@ Hledej třeba „Tetris“, „Sokoban“, „Tank“ nebo „Battle“. Stahuj 
 
 | Co | Proč / dopad |
 |---|---|
-| Netestováno na tiskárně | piny, časování i USB jsou převzaté z DOOMa a Prusa FW, ale ladit se bude na železe |
+| Na tiskárně zatím první testy | běží, USB klávesnice i flashka fungují; zbytek se ještě ověřuje na železe |
 | Obraz při celoobrazovkových změnách ~15 fps | SPI displej (42 MHz) víc nepřenese. Emulace i zvuk běží dál 50 Hz. Běžné hry mění jen část obrazu. |
 | Bez „contended memory“ | multicolor efekty a některá dema nemusí vypadat přesně; hry ano |
 | Nepodporováno | `.zip`, `.rzx`, `.dsk` (+3), +2A/+3, Timex, ULAplus, AY na 48K |

@@ -7,7 +7,7 @@ The platform layer comes from the DOOM-for-MK4 project.
 
 Full documentation (Czech): **[README.cs.md](README.cs.md)**. Safety rules: [SAFETY.md](SAFETY.md).
 
-> **Not yet tested on a real printer.** It is verified on a PC (`make test`, 11 tests) and its performance was measured on a Cortex-M4 under qemu.
+> **Runs on a printer** (MK4, 0.1.6): a USB keyboard and games from the USB drive work; the rest is still being checked. On a PC: `make test` (11 tests); performance measured on a Cortex-M4 under qemu.
 
 | Step | |
 |---|---|
