@@ -18,8 +18,8 @@ An unofficial community project, not affiliated with Prusa Research.
 |---|---|---|---|
 | [prusa_doomed](prusa_doomed/) | **DOOM**: Jo Prusa fights his way to a spool of Prusament that grants immortality. | MK4, MK4S, MK3.9, MK3.5, CORE One, CORE One L, XL | 0.7.0: MK4, CORE One, XL (hi-res: MK4) |
 | [prusa_wolf3d](prusa_wolf3d/) | **Wolfenstein 3D**: episode 1 (10 levels) from the shareware data, 480×256 3D view. | MK4, MK4S, MK3.9, MK3.5, CORE One, CORE One L, XL | 0.1.0: MK4, MK3.5, CORE One |
-| [ZX_Spectrum_Emulator](ZX_Spectrum_Emulator/) | **ZX Spectrum** 48K/128K emulator: games (.tap, .tzx, .z80, .sna) from a USB drive; knob, touch, USB keyboard, mouse and gamepad. | MK4, MK3.5, CORE One, CORE One L | 0.1.6: works on the printers (USB drive, hub, keyboard, mouse) |
-| [prusa_duke3d](prusa_duke3d/) | **Duke Nukem 3D**: level E1L1 (Hollywood Holocaust) built from your own `DUKE3D.GRP`; best with a USB mouse and keyboard through a hub, touch and knob work too. | MK4, MK4S, MK3.9, MK3.5, CORE One, CORE One L, XL (no USB mouse on the XL yet) | 0.2.0: runs on a printer, fairly playable frame rates |
+| [ZX_Spectrum_Emulator](ZX_Spectrum_Emulator/) | **ZX Spectrum** 48K/128K emulator: games (.tap, .tzx, .z80, .sna) from a USB drive; knob, touch, USB keyboard, mouse and gamepad. | MK4, MK3.5, CORE One, CORE One L | 0.1.6: runs on xBuddy (USB drive, hub, keyboard, mouse) |
+| [prusa_duke3d](prusa_duke3d/) | **Duke Nukem 3D**: level E1L1 (Hollywood Holocaust) best with a USB mouse and keyboard through a hub, touch and knob work too. | MK4, MK4S, MK3.9, MK3.5, CORE One, CORE One L | 0.2.0: runs on xBuddy, fairly playable frame rates |
 
 Ready-made `.bbf` files are on the [Releases](../../releases) page. Not for prusa_duke3d: its
 `.bbf` carries the game data, so you build it from your own `DUKE3D.GRP` (its README).
@@ -62,8 +62,8 @@ Each game's `SAFETY.md` shows every rule in its code, with a command to check it
 - **Version below 4.0**, so the bootloader always sees the official firmware as newer.
 - **No licensed game data and no firmware files in this repository** (no `.wad`, no game
   ROMs, no `.bbf`). Each game builds them from data you provide.
-- **One folder per game, self-contained:** its own engine, board code, tools, tests,
-  licence and docs. A game never changes another game's folder.
+- **One folder per game in this repository, self-contained:** its own engine, board code, tools, tests,
+  licence and docs. No shared files so far.
 
 ## Layout
 
@@ -72,7 +72,7 @@ Each game's `SAFETY.md` shows every rule in its code, with a command to check it
 | `prusa_doomed/` | DOOM: engine (GBADoom), board layer for xBuddy and XLBuddy, WAD tools, PC tests |
 | `prusa_wolf3d/` | Wolfenstein 3D: engine (Wolf4SDL), board layer copied from prusa_doomed, data tools, PC tests |
 | `ZX_Spectrum_Emulator/` | ZX Spectrum: emulator core (z80emu), USB host (TinyUSB + FatFs), board layer for xBuddy, PC tests |
-| `prusa_duke3d/` | Duke Nukem 3D: engine (next-hack's 256 KB RAM port), board layer copied from prusa_wolf3d, USB host (TinyUSB, from ZX_Spectrum_Emulator), GRP tools, PC and qemu tests |
+| `prusa_duke3d/` | Duke Nukem 3D: engine (next-hack 256 KB RAM port), board layer from prusa_wolf3d, USB host from ZX_Spectrum_Emulator, GRP tools, PC and qemu tests |
 
 Each game folder has `README.md` (flash it, controls), `SAFETY.md`, `VERSION` and a
 `Makefile` with `make bbf` and PC tests. For further development,
