@@ -682,7 +682,11 @@ void Draw_ConsoleBackground(int lines)
     qpic_t *conback;
     char ver[100];
 
+#ifndef PRUSA_QUAKE
     conback = Draw_CachePic("gfx/conback.lmp");
+#else
+    conback = 0;
+#endif
 
 // draw the pic
     dest = vid.conbuffer;
@@ -691,8 +695,14 @@ void Draw_ConsoleBackground(int lines)
     {
         waitForDisplayDMA(y);
         v = 200 - lines + y; //)*200/vid.conheight;
+#ifdef PRUSA_QUAKE
+        // prusa_quake: flat background (gfx/conback.lmp is 64 KB on the stick)
+        (void) picSrc, (void) conback;
+        memset(dest, 2, 320);
+#else
         picSrc = (byte*) conback->data + v * 320;
         extMemGetDataFromAddress(dest, picSrc, 320);
+#endif
 
         if (y == DRAW_BUFFER_HEIGHT - 1) // if we reached the limit, change to zbuffer
         {

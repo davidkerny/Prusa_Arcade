@@ -42,7 +42,10 @@ int plat_data_read(uint32_t off, void *dst, uint32_t len);
 int plat_flash_sectors(const pflash_sector_t **sectors);
 void plat_flash_erase(int sector);
 void plat_flash_program(uint8_t *dst, const uint8_t *src, uint32_t len);
-void plat_flash_invalidate(void);
+// The flash cache is not what it should be (old data under a write, a write or erase that
+// did not stick): erase it and start over (on the printer: restart, once; then the error
+// screen). Does not return.
+void plat_cache_heal(const char *why) __attribute__((noreturn));
 
 // --- port/data_port.c, called by the engine ---
 // A new level starts loading: the per-level data area starts over.

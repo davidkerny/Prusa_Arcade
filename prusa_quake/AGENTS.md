@@ -28,3 +28,17 @@ make LIB32=<lib32 root> DATA=../../data/quake/id1 host-test
 - RAM is full (SRAM 99.8 %, CCM stack ~24 KB): every new static buffer needs a cut elsewhere;
   DMA buffers must be in SRAM, CPU-only ones can go to CCM (`xbuddy.ld`).
 - Docs: English, terse; update CHANGELOG.md, DETAILS.md numbers, HANDOFF.md state.
+
+## xFLASH
+
+Kerny's decision: the data cache moves to the official firmware's littlefs on the external
+flash later. Read [XFLASH.md](XFLASH.md) before any xFLASH work. Until it is implemented and
+approved, the rule stands: never touch SPI5 / xFLASH. Keep the cache backend swappable
+behind `port/pcache.c` (`plat_flash_*`, `plat_cache_heal`).
+
+## Flash cache rules (0.1.2)
+
+- Rebuilt at every start; never trust old cache content. Commit marker (header) written
+  last. Any inconsistency -> `plat_cache_heal()` (restart once, then error screen), never a
+  silent reset and never a brick. Test: `make cache-test`.
+- The stick may disappear at any time: `plat_data_read` waits (pause screen), never fatal.

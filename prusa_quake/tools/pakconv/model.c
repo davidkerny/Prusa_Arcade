@@ -155,10 +155,26 @@ void * Mod_LoadAliasFrameChunk (void * pin, int *pframeindex, int numv,
 
 	pinframe = (trivertx_t *)(pdaliasframe + 1);
 
+    // prusa_quake: a frame equal to the one before (tools/pakprep.py frame step) shares its data
+    static disk_aliashdr_t *last_header;
+    static trivertx_t *last_in;
+    static int last_index, last_numv;
+    // (only the frame right before in the same file: its vertices end where this frame's type word starts)
+    if (pheader == last_header && numv == last_numv && last_in &&
+        (byte *)(last_in + numv) + sizeof(daliasframetype_t) == (byte *)pdaliasframe &&
+        !memcmp(last_in, pinframe, numv * sizeof(*pinframe)))
+    {
+        *pframeindex = last_index;
+        return (void *)(pinframe + numv);
+    }
     chunk_Align4();
 	pframe = chunk_AllocName (numv * sizeof(*pframe), loadname);
 
 	*pframeindex = (byte *)pframe - (byte *)pheader;
+    last_header = pheader;
+    last_in = pinframe;
+    last_index = *pframeindex;
+    last_numv = numv;
 
 	for (j=0 ; j<numv ; j++)
 	{

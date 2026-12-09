@@ -7,7 +7,11 @@
 - maps/*.bsp: the largest mip level (mip 0) of every texture is dropped, except the turbulent
   ones ("*water", "*lava", ...), which Quake always draws from mip 0. The engine draws from
   mip 1 at most (d_minmip 1): textures at half resolution, 1/4 of the bytes.
-- progs/*.mdl: skins at half resolution (every other pixel; texture coordinates halved).
+- progs/*.mdl: skins at 1/2 (weapons in the hand, v_*) or 1/4 resolution (the rest); models
+  with more than 16 frames (monsters, player): every second frame of each animation a copy of
+  the one before (pakconv stores it once): half the frame data, 5 animation steps per second.
+- gfx.wad: lumps reordered, status bar pictures first (all but WAD_LATER), so that the port
+  copies them to flash as one piece at start (port/data_port.c: up to the first WAD_LATER lump).
 - everything else unchanged.
 The output is a normal pak; tools/pakconv then makes the MCU layout of it.
 """
@@ -86,11 +90,11 @@ def shrink_bsp(body):
     return bytes(out)
 
 
-def shrink_mdl(body):
-    """Half-resolution skins: every other pixel and row, texture coordinates halved."""
+def shrink_mdl(body, f=2):
+    """Skins at 1/f resolution: every f-th pixel and row, texture coordinates divided by f."""
     hdr = bytearray(body[:84])
     numskins, sw, sh, numverts = struct.unpack('<4i', body[48:64])
-    nw, nh = sw // 2, sh // 2
+    nw, nh = sw // f, sh // f
     nw -= nw % 4                       # tools/pakconv wants a multiple of 4
     if nw < 4 or nh < 1:
         return body
@@ -109,13 +113,75 @@ def shrink_mdl(body):
         for _ in range(groups):
             skin = body[p:p + sw * sh]
             p += sw * sh
-            out += b''.join(bytes(skin[(2 * y) * sw + 2 * x] for x in range(nw)) for y in range(nh))
+            o = f // 2   # the middle texel of each f x f block
+            out += b''.join(bytes(skin[(f * y + o) * sw + f * x + o] for x in range(nw)) for y in range(nh))
     for _ in range(numverts):
         onseam, s, t = struct.unpack('<3i', body[p:p + 12])
-        out += struct.pack('<3i', onseam, s // 2, t // 2)
+        out += struct.pack('<3i', onseam, s // f, t // f)
         p += 12
     out += body[p:]
     return bytes(out)
+
+
+def frame_step(body):
+    """Half the animation frames: in every animation (frames named <name><number>) each second
+    frame becomes a copy of the one before; tools/pakconv stores a copy only once. Monsters
+    animate at 5 instead of 10 frames per second; only single frames (not groups)."""
+    numskins, sw, sh, numverts, numtris, numframes = struct.unpack('<6i', body[48:72])
+    p = 84
+    for _ in range(numskins):
+        t = struct.unpack('<i', body[p:p + 4])[0]
+        p += 4
+        groups = 1
+        if t != 0:
+            groups = struct.unpack('<i', body[p:p + 4])[0]
+            p += 4 + 4 * groups
+        p += groups * sw * sh
+    p += numverts * 12 + numtris * 16
+    out = bytearray(body)
+    fsize = 4 + 8 + 16 + 4 * numverts   # type, bboxmin+max, name, vertices
+    prev_name, prev_pos, count = None, None, 0
+    for _ in range(numframes):
+        t = struct.unpack('<i', body[p:p + 4])[0]
+        if t != 0:   # group: leave it, skip it
+            n = struct.unpack('<i', body[p + 4:p + 8])[0]
+            p += 4 + 4 + 8 + 4 * n + n * (8 + 16 + 4 * numverts)
+            prev_name = None
+            continue
+        name = body[p + 12:p + 28].split(b'\0')[0].rstrip(b'0123456789')
+        if name == prev_name:
+            count += 1
+            if count % 2:   # 2nd, 4th ... frame of the animation: copy of the one before
+                out[p + 4:p + fsize] = body[prev_pos + 4:prev_pos + fsize]
+                out[p + 12:p + 28] = body[p + 12:p + 28]   # keep its name
+        else:
+            count = 0
+        prev_name, prev_pos = name, p
+        p += fsize
+    assert p == len(body), 'mdl frame walk'
+    return bytes(out)
+
+
+WAD_LATER = ('CONCHARS', 'SCOREBAR', 'BACKTILE', 'RAM', 'NET', 'TURTLE')   # CONCHARS first
+
+
+def order_wad(body):
+    """Status bar pictures first, then WAD_LATER (CONCHARS first of these), directory last."""
+    n, dofs = struct.unpack('<ii', body[4:12])
+    lumps = []
+    for i in range(n):
+        e = body[dofs + i * 32:dofs + i * 32 + 32]
+        pos, disk = struct.unpack('<ii', e[:8])
+        name = e[16:32].split(b'\0')[0].decode()
+        lumps.append((name in WAD_LATER, WAD_LATER.index(name) if name in WAD_LATER else 0, i, e, body[pos:pos + disk]))
+    data, dir_ = bytearray(), bytearray()
+    for _, _, _, e, d in sorted(lumps, key=lambda x: x[:3]):
+        pad = (-len(data)) % 4
+        data += bytes(pad)
+        dir_ += struct.pack('<i', 12 + len(data)) + e[4:]
+        data += d
+    data += bytes((-len(data)) % 4)
+    return body[:4] + struct.pack('<ii', n, 12 + len(data)) + bytes(data) + bytes(dir_)
 
 
 def main():
@@ -128,8 +194,14 @@ def main():
             continue
         if name.startswith('maps/') and name.endswith('.bsp') and not keep_mip0:
             body = shrink_bsp(body)
-        elif name.endswith('.mdl') and not full_skins:
-            body = shrink_mdl(body)
+        elif name == 'gfx.wad':
+            body = order_wad(body)
+        elif name.endswith('.mdl'):
+            numframes = struct.unpack('<i', body[68:72])[0]
+            if numframes > 16:   # monsters, the player: not weapons or items
+                body = frame_step(body)
+            if not full_skins:   # weapons in the hand: half size, the rest a quarter
+                body = shrink_mdl(body, 2 if name.startswith('progs/v_') else 4)
         files.append((name, body))
     write_pak(args[1], files)
 

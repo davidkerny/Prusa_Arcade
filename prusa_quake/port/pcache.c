@@ -58,26 +58,35 @@ static uint32_t sum32(const void *p, unsigned n, uint32_t h)
 }
 
 // --- flash -------------------------------------------------------------------------------
+static int blank(const uint8_t *p, uint32_t size)
+{
+    const uint32_t *w = (const uint32_t *) p;
+    for (uint32_t n = size / 4; n; n--)
+        if (*w++ != 0xFFFFFFFFu)
+            return 0;
+    return 1;
+}
+
 static void erase_range(uint8_t *lo, uint8_t *hi)   // whole sectors inside [lo, hi)
 {
     for (int i = 0; i < nsec; i++)
         if (sec[i].base >= lo && sec[i].base + sec[i].size <= hi)
         {
-            const uint32_t *w = (const uint32_t *) sec[i].base;
-            unsigned n = sec[i].size / 4;
-            while (n && *w == 0xFFFFFFFFu)
-                w++, n--;
-            if (n)   // not blank yet
+            if (!blank(sec[i].base, sec[i].size))
             {
                 plat_step("erase flash sector", sec[i].num);
                 plat_flash_erase(i);
                 pcache_stats.erases++;
+                if (!blank(sec[i].base, sec[i].size))
+                    plat_cache_heal("flash sector not blank after erase");
             }
         }
 }
 
-// Write words: skip equal ones, program erased ones; anything else is a conflict.
-static int flash_write(uint8_t *dst, const void *src, uint32_t len)
+// Write words: skip equal ones, program erased ones. Anything else (old data, a write that
+// did not stick) means the cache is not what we think: plat_cache_heal() erases it all and
+// starts again (once; then the error screen).
+static void flash_write(uint8_t *dst, const void *src, uint32_t len)
 {
     const uint8_t *s = src;
     for (uint32_t i = 0; i < len; i += 4)
@@ -90,12 +99,14 @@ static int flash_write(uint8_t *dst, const void *src, uint32_t len)
         if (have != 0xFFFFFFFFu)
         {
             pcache_stats.conflicts++;
-            return -1;
+            plat_cache_heal("flash cache: write over old data");
         }
         plat_flash_program(dst + i, (const uint8_t *) &want, 4);
         pcache_stats.programmed += 4;
+        memcpy(&have, dst + i, 4);
+        if (have != want)
+            plat_cache_heal("flash cache: a write did not stick");
     }
-    return 0;
 }
 
 // --- data from the stick -------------------------------------------------------------------
@@ -123,6 +134,7 @@ static void source_read(uint32_t off, void *dst, uint32_t len)
             plat_fatal("USB read failed");
         pcache_stats.usb_bytes += len;
         pcache_stats.usb_reads++;
+        pcache_stats.play_fetches += playing;
         return;
     }
     int b;
@@ -138,6 +150,7 @@ static void source_read(uint32_t off, void *dst, uint32_t len)
             plat_fatal("USB read failed");
         pcache_stats.usb_bytes += rbuf_len[b];
         pcache_stats.usb_reads++;
+        pcache_stats.play_fetches += playing;
     }
     rbuf_last = b;
     memcpy(dst, rbuf[b] + (off - rbuf_off[b]), len);
@@ -317,12 +330,7 @@ int pcache_make_resident(uint32_t off, uint32_t len, int common)
         memset(chunk, 0, sizeof chunk);
         if (avail)
             source_read(off + done, chunk, avail < n ? avail : n);
-        if (flash_write(dst + done, chunk, n))
-        {
-            if (common == 1)
-                return -2;  // caller rebuilds the region
-            plat_fatal("flash cache: write over old data");
-        }
+        flash_write(dst + done, chunk, n);
     }
     int i = nranges++;
     if (nranges > (int) pcache_stats.max_ranges)
@@ -361,12 +369,7 @@ int pcache_engine_used(void)
 
 void pcache_engine_write(uint8_t *dst, const void *src, uint32_t len)
 {
-    if (flash_write(dst, src, len))
-    {
-        if (booting)   // the region holds data of another build: rebuilt at the next start
-            plat_flash_invalidate();
-        plat_fatal("engine flash: write over old data");
-    }
+    flash_write(dst, src, len);
 }
 
 // --- lifecycle -----------------------------------------------------------------------------------
@@ -383,7 +386,7 @@ void pcache_init(uint32_t size, const char *version)
     for (int i = 0; i < nsec; i++)
     {
         uint8_t *lo = sec[i].base, *hi = lo + sec[i].size;
-        piece_t *z = sec[i].num >= 12 && sec[i].num <= 15 ? &ecom : 0;
+        piece_t *z = sec[i].num >= 12 && sec[i].num <= 16 ? &ecom : 0;
         if (!z)
         {
             if (npieces && piece[npieces - 1].hi == lo)
@@ -397,7 +400,7 @@ void pcache_init(uint32_t size, const char *version)
         z->hi = hi;
     }
     if (!ecom.lo || !npieces)
-        plat_fatal("flash cache: sectors 12-15 missing");
+        plat_fatal("flash cache: sectors 12-16 missing");
     pcom = ecom;
     // what the commons are made of: the pak (size + directory position) and the version
     uint8_t h[12];
@@ -410,11 +413,10 @@ void pcache_init(uint32_t size, const char *version)
     header.pak_size = size;
     header.pak_sum = sum32(h, sizeof h, 2166136261u);
     header.version_sum = sum32(version, strlen(version), 2166136261u);
-    if (memcmp(ecom.lo, &header, sizeof header))
-    {
-        erase_range(ecom.lo, ecom.hi);
-        flash_write(ecom.lo, &header, sizeof header);
-    }
+    // Rebuilt at every start: nothing from an earlier start is trusted (a cut or crashed
+    // write, data of another build or another stick). The header is the commit marker,
+    // written last (pcache_set_common). Erasing skips sectors that are blank already.
+    erase_range(ecom.lo, ecom.hi);
     booting = 1;
     pcom_ptr = pcom.hi;
     alloc_reset();
@@ -424,12 +426,13 @@ void pcache_init(uint32_t size, const char *version)
     nranges = 0;
     // the pak directory, for pcache_find_file()
     if (pcache_make_resident(dirofs, dirlen, 1))
-        plat_flash_invalidate();
+        plat_fatal("pak directory does not fit the flash cache");
 }
 
 void pcache_set_common(void)   // boot data is in: what follows is per level
 {
     booting = 0;
+    flash_write(ecom.lo, &header, sizeof header);   // commit marker: last
     pcache_stats.engine_common = eng_ptr - ecom.lo;
     pcache_stats.pak_common = pcom.hi - pcom_ptr;
     eng_ptr = piece[eidx].lo;
@@ -447,7 +450,7 @@ void pcache_level_reset(void)
     alloc_reset();
     playing = 0;
     pcache_stats.levels++;
-    pcache_stats.not_resident = pcache_stats.misses = pcache_stats.miss_bytes = pcache_stats.model_bytes = pcache_stats.models_loaded = pcache_stats.models_streamed = pcache_stats.models_skipped = 0;
+    pcache_stats.play_fetches = pcache_stats.not_resident = pcache_stats.misses = pcache_stats.miss_bytes = pcache_stats.model_bytes = pcache_stats.models_loaded = pcache_stats.models_streamed = pcache_stats.models_skipped = 0;
     pcache_stats.resident_bytes = pcache_stats.pak_common;
     for (int i = 0; i < npieces; i++)
         erase_range(piece[i].lo, piece[i].hi);

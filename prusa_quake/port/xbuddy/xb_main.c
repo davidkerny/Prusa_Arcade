@@ -59,8 +59,11 @@ typedef struct {
     uint32_t present_ms;     // last frame: sending it to the display
     uint32_t stack_free;     // bytes of the stack never used so far (painted at boot)
     char msg[64];
+    uint32_t usb_errors;     // failed stick reads (each one waits for the stick: stick_wait)
+    uint32_t stick_waits;    // times the game paused for the stick
 } qdbg_t;
 __attribute__((used)) volatile qdbg_t qdbg = { .magic = 0x47424451 };
+static void stick_wait(void);
 
 // ---------------------------------------------------------------------------
 // Breadcrumb: survives a reset (.noinit, CCM). The next boot shows where this one died.
@@ -70,6 +73,7 @@ typedef struct {
     uint32_t boots, stage, progress, ms;
     const char *step;        // a string in this firmware's flash
     uint32_t fault, cfsr, hfsr, mmfar, bfar, pc, lr;
+    uint32_t heals;          // 1: this start retries after plat_cache_heal()
 } crumb_t;
 #define CRUMB_MAGIC 0x51434231u   // 'QCB1'
 __attribute__((section(".noinit"))) static crumb_t crumb;
@@ -128,6 +132,7 @@ static void crumb_boot(void)
     memset(&crumb, 0, sizeof crumb);
     crumb.magic = CRUMB_MAGIC;
     crumb.boots = boots;
+    crumb.heals = last.heals;   // cleared once a level runs
     crumb_set(ST_RESET, "reset", 0);
 }
 
@@ -381,8 +386,15 @@ void plat_present(const uint8_t *view, const uint8_t *bottom, const uint8_t *pal
         buf ^= 1;
     }
     lcd_end_write();
+    usb_task();
+    if (!usb_drive_ready())
+        stick_wait();   // paused until the same pak is back
     if (qdbg.stage < ST_PLAYING && pcache_stats.levels)
+    {
         qdbg.stage = ST_PLAYING;
+        crumb.heals = 0;   // the cache works
+        crumb_set(ST_PLAYING, "playing", 0);
+    }
     qdbg.present_ms = g_ms - t0;
     qdbg.frame_ms = g_ms - frame_t0;
     frame_t0 = g_ms;
@@ -564,13 +576,55 @@ static bool knob_held(uint32_t ms)
 static FIL pak;
 static DWORD clmt[64];   // fast seek map: up to 31 fragments
 
+static uint8_t pak_head[16];   // the pak's first bytes, to know it again after a re-plug
+static bool has_touch;
+static void draw_controls(void);
+
+// The stick is gone (or a read failed): wait until a stick with the same pak is back.
+// Pauses the game (the caller is in the middle of a frame or a level load; it continues
+// after the read). Holding the knob 3 s: bootloader.
+static void stick_wait(void)
+{
+    qdbg.stick_waits++;
+    lcd_select();
+    lcd_fill(0, LCD_H - 28, LCD_W, 28, 0x400000);
+    lcd_text(8, LCD_H - 22, "USB stick removed - plug it back (knob 3 s: quit)", 0xFFFF00, 0x400000, 1);
+    for (;;)
+    {
+        usb_task();
+        board_kick_watchdog();
+        if (knob_held(3000))
+            plat_quit();
+        if (!usb_drive_ready())
+            continue;
+        uint8_t h[sizeof pak_head];
+        UINT got;
+        f_close(&pak);
+        if (f_open(&pak, PAK_PATH, FA_READ) == FR_OK && f_size(&pak) == qdbg.pak_size &&
+            f_read(&pak, h, sizeof h, &got) == FR_OK && got == sizeof h && !memcmp(h, pak_head, sizeof h))
+            break;
+        lcd_text(8, LCD_H - 10, "stick there, but not the same " PAK_PATH "     ", 0xFFFFFF, 0x400000, 1);
+        board_delay_ms(500);
+    }
+    pak.cltbl = clmt;   // fast seek again (or off if too fragmented)
+    if (f_lseek(&pak, CREATE_LINKMAP) != FR_OK)
+        pak.cltbl = 0;
+    lcd_fill(0, LCD_H - 28, LCD_W, 28, 0x000000);
+    if (has_touch && boot_line < 0)
+        draw_controls();
+}
+
 int plat_data_read(uint32_t off, void *dst, uint32_t len)
 {
-    UINT got;
-    board_kick_watchdog();
-    if (f_lseek(&pak, off) != FR_OK || f_read(&pak, dst, len, &got) != FR_OK || got != len)
-        return -1;
-    return 0;
+    for (;;)
+    {
+        UINT got;
+        board_kick_watchdog();
+        if (usb_drive_ready() && f_lseek(&pak, off) == FR_OK && f_read(&pak, dst, len, &got) == FR_OK && got == len)
+            return 0;
+        qdbg.usb_errors++;
+        stick_wait();
+    }
 }
 
 
@@ -611,6 +665,9 @@ static uint32_t open_pak(void)
         stage(0, "pak file fragmented: fast seek off");
     }
     qdbg.pak_size = (uint32_t) f_size(&pak);
+    UINT got;
+    if (f_read(&pak, pak_head, sizeof pak_head, &got) != FR_OK || got != sizeof pak_head)
+        plat_fatal("cannot read " PAK_PATH);
     stage(ST_PAK, "%s: %lu bytes", PAK_PATH, (unsigned long) qdbg.pak_size);
     return qdbg.pak_size;
 }
@@ -656,7 +713,7 @@ void plat_flash_erase(int i)
     if (r == -1)
         plat_fatal("flash erase refused by the range check; the printer is not affected");
     if (r)
-        plat_fatal("flash erase failed");
+        plat_cache_heal("flash erase failed");
 }
 
 void plat_flash_program(uint8_t *dst, const uint8_t *src, uint32_t len)
@@ -665,14 +722,42 @@ void plat_flash_program(uint8_t *dst, const uint8_t *src, uint32_t len)
     if (r == -1)
         plat_fatal("flash write refused by the range check; the printer is not affected");
     if (r)
-        plat_fatal("flash write failed");
+        plat_cache_heal("flash write failed");
 }
 
-void plat_flash_invalidate(void)
+// Every cache sector that is not blank: erased (knob held at start, or a retry after
+// plat_cache_heal). Only through plat_flash_erase / flash_cache.c.
+static void cache_erase_all(const char *why)
 {
-    static const uint8_t zero[4];   // the header word: programming zeros is always possible
-    if (nsectors)
-        plat_flash_program(sectors[0].base, zero, 4);
+    const pflash_sector_t *s;
+    const int n = plat_flash_sectors(&s);
+    stage(0, "%s: erasing the whole flash cache", why);
+    for (int i = 0; i < n; i++)
+    {
+        const uint32_t *w = (const uint32_t *) s[i].base;
+        uint32_t k = s[i].size / 4;
+        while (k && *w == 0xFFFFFFFFu)
+            w++, k--;
+        if (k)
+            plat_flash_erase(i);
+        board_kick_watchdog();
+    }
+}
+
+void plat_cache_heal(const char *why)
+{
+    if (crumb.heals)   // this start was the retry already
+        plat_fatal(why);
+    crumb.heals = 1;
+    crumb_set(0, why, 0);
+    lcd_select();
+    lcd_fill(0, 0, LCD_W, LCD_H, 0x000040);
+    lcd_text(8, 8, "Flash cache rebuilt: restarting", 0xFFFF00, 0x000040, 2);
+    lcd_text(8, 40, why, 0xFFFFFF, 0x000040, 1);
+    board_delay_ms(2000);
+    board_reboot();   // the game again (no update flag): the next start erases the cache
+    for (;;)
+        ;
 }
 #else
 int plat_flash_sectors(const pflash_sector_t **s)
@@ -690,8 +775,9 @@ void plat_flash_program(uint8_t *dst, const uint8_t *src, uint32_t len)
     (void) dst, (void) src, (void) len;
     plat_fatal("CACHE=off build: no flash writes");
 }
-void plat_flash_invalidate(void)
+void plat_cache_heal(const char *why)
 {
+    plat_fatal(why);
 }
 #endif
 
@@ -791,7 +877,7 @@ int main(void)
                   (unsigned long) last.mmfar, (unsigned long) last.bfar, (unsigned long) last.pc, (unsigned long) last.lr);
     }
     stage(0, "heaters off, steppers disabled, fans: %s", fans_describe());
-    const bool has_touch = touch_init();
+    has_touch = touch_init();
     stage(0, "touch: %s", has_touch ? "GT911" : "none (knob only)");
     usb_init();
     stage(ST_USB_VBUS, "USB host on, port power on");
@@ -801,7 +887,11 @@ int main(void)
 #else
     if (!fc_init((uint32_t) __cache_start, (uint32_t) __flash_used_end))
         test_screen(fc_status());   // the cache stays off: no flash writes at all
-    stage(ST_CACHE, "flash cache: 1280 KB at 0x080C0000 (first start: erasing, up to ~25 s)");
+    stage(ST_CACHE, "flash cache: 1280 KB at 0x080C0000, rebuilt at every start (hold the knob: erase all)");
+    if (btn_state)
+        cache_erase_all("knob held");
+    else if (crumb.heals)
+        cache_erase_all("retry after a cache error");
 #endif
     port_data_init(size);
     stage(ST_ENGINE, "engine init");

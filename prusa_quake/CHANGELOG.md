@@ -1,5 +1,24 @@
 # Changelog
 
+## 0.1.2 (unreleased test build)
+
+- Flash cache can no longer get stuck: 0.1.1 reused the common part from an earlier start
+  and stopped with "engine flash: write over old data" on every start after a hub re-plug.
+  Now the cache is erased and rebuilt at every start, the header (commit marker) is written
+  last, every write and erase is verified; any inconsistency restarts the game once with the
+  whole cache erased ("Flash cache rebuilt: restarting"), a second one shows the error
+  screen. Holding the knob at the "flash cache" line erases the whole cache. PC test
+  `make cache-test`: power cuts at random points, garbage, a write that does not stick.
+- USB stick pulled while playing or loading: "USB stick removed - plug it back", the game
+  continues when the same pak is back (size and first 16 bytes checked). Hub support was
+  already on (4 devices).
+- Speed: status bar pictures in flash (common zone grown to 128 KB, sectors 12-16; level
+  zone 1152 KB), console background flat (not read from the stick), model frames halved
+  (`pakprep.py` frame step, `pakconv` stores repeated frames once), monster/item skins at
+  1/4 resolution, weapon view models first into flash. Stick reads while playing on the
+  PC test: -87 % to -100 % per map (DETAILS).
+- XFLASH.md: Kerny's research for moving the cache to xFLASH later (not implemented).
+
 ## 0.1.1 (unreleased test build)
 
 - Fix the boot loop after "engine init" (0.1.0 on an MK4): newlib-nano's `rand()` allocates

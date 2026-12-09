@@ -54,7 +54,7 @@ data: $(BUILD)/PAK0SLIM.PAK
 
 # --- PC test ----------------------------------------------------------------------------
 HOST       := $(BUILD)/host
-HOST_FLAGS := $(M32) -O1 -g -std=gnu99 -fpermissive -w -DWIN32=1 -DXB_HOST -DXB_VERSION=\"$(VERSION)\" \
+HOST_FLAGS := $(M32) -O1 -g -std=gnu99 -fpermissive -w -DWIN32=1 -DXB_HOST -DPRUSA_QUAKE -DXB_VERSION=\"$(VERSION)\" \
               -Iengine -Iport -Itools/host_test -fno-strict-aliasing -fno-common \
               -fsanitize=address,undefined -fno-sanitize=shift-base,alignment
 HOST_SRC   := $(ENGINE_SRC) $(PORT_SRC) tools/host_test/host.c tools/host_test/host_plat.c
@@ -68,6 +68,10 @@ $(HOST)/qhost: $(HOST_OBJS)
 	$(HOSTCC) $(M32) -fsanitize=address,undefined -o $@ $^ -lm
 
 host: $(HOST)/qhost
+
+# the flash cache heals itself after power cuts, garbage, failed writes (needs DATA=..., LIB32=...)
+cache-test: host $(BUILD)/PAK0SLIM.PAK
+	tools/host_test/cache_cut_test.sh 10
 
 # play.txt: every shareware map (walk, shoot, screenshots, "mem" lines); demos.txt: timedemos.
 # The flash cache region is emulated as on the printer (sectors 10-23, QHOST_REGION).

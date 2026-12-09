@@ -6,6 +6,11 @@
    firmware) to the end of the 2 MB flash; programming only erased words, as the hardware.
    It starts filled with 0x00 (not erased), so the first start erases it, as on a printer
    that ran the official firmware before.
+ - env QHOST_FLASH=file: the region is loaded from / saved to that file (a printer that
+   keeps its flash between starts); QHOST_CUT=n: power cut after n flash operations (each
+   erase or programmed word; an erase is cut half way: half the sector keeps old data),
+   exit code 3. QHOST_DIRT=n: n random words of the region set to random values first.
+   QHOST_STUCK=n: the n-th programmed word does not change (plat_cache_heal: exit code 4).
  - the NVM window (settings, savegames): a file in the working directory.
  Copyright (C) 2026 prusa_quake. GPL v2 or later.
  */
@@ -27,6 +32,30 @@ static const uint32_t sector_kb[24] = {16, 16, 16, 16, 64, 128, 128, 128, 128, 1
 static pflash_sector_t sectors[24];
 static int nsectors;
 static uint8_t *region;
+static uint32_t region_size;
+static long cut = -1;
+
+static void flash_save(void)
+{
+    const char *f = getenv("QHOST_FLASH");
+    FILE *o = f ? fopen(f, "wb") : 0;
+    if (o)
+    {
+        fwrite(region, 1, region_size, o);
+        fclose(o);
+    }
+}
+
+static void flash_op(void)
+{
+    if (cut >= 0 && cut-- == 0)
+    {
+        printf("*** power cut\n");
+        fflush(stdout);
+        flash_save();
+        _exit(3);
+    }
+}
 
 uint32_t host_pak_open(const char *path)
 {
@@ -52,7 +81,26 @@ uint32_t host_pak_open(const char *path)
         addr += sector_kb[i] * 1024;
     }
     region = malloc(total);
+    region_size = total;
     memset(region, 0x00, total);
+    const char *f = getenv("QHOST_FLASH");
+    FILE *in = f ? fopen(f, "rb") : 0;
+    if (in)
+    {
+        if (fread(region, 1, total, in) != total)
+            memset(region, 0x00, total);
+        fclose(in);
+    }
+    if (f)
+        atexit(flash_save);
+    if (getenv("QHOST_CUT"))
+        cut = strtol(getenv("QHOST_CUT"), 0, 0);
+    if (getenv("QHOST_DIRT"))
+    {
+        srand(strtoul(getenv("QHOST_DIRT"), 0, 0));
+        for (long n = strtol(getenv("QHOST_DIRT"), 0, 0); n > 0; n--)
+            ((uint32_t *) region)[(unsigned) rand() % (total / 4)] = (uint32_t) rand() * 2654435761u;
+    }
     addr = 0x08000000u;
     uint32_t pos = 0;
     for (int i = 0; i < 24; i++)
@@ -86,11 +134,20 @@ int plat_flash_sectors(const pflash_sector_t **s)
 
 void plat_flash_erase(int i)
 {
+    if (cut == 0)
+        memset(sectors[i].base, 0xFF, sectors[i].size / 2);   // cut half way
+    flash_op();
     memset(sectors[i].base, 0xFF, sectors[i].size);
 }
 
 void plat_flash_program(uint8_t *dst, const uint8_t *src, uint32_t len)
 {
+    flash_op();
+    static long stuck = -2;
+    if (stuck == -2)
+        stuck = getenv("QHOST_STUCK") ? strtol(getenv("QHOST_STUCK"), 0, 0) : -1;
+    if (stuck >= 0 && stuck-- == 0)
+        return;   // a write that does not stick
     for (uint32_t i = 0; i < len; i++)
     {
         if (dst[i] != 0xFF)
@@ -99,9 +156,11 @@ void plat_flash_program(uint8_t *dst, const uint8_t *src, uint32_t len)
     }
 }
 
-void plat_flash_invalidate(void)
+void plat_cache_heal(const char *why)
 {
-    memset(region, 0, 16);
+    printf("*** cache heal: %s\n", why);   // the next start rebuilds (exit code 4)
+    fflush(stdout);
+    exit(4);
 }
 
 // --- NVM (settings, savegames): a file in the working directory --------------------------

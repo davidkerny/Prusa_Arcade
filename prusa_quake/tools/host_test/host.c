@@ -172,12 +172,14 @@ static int step(void)
     {
         extern int getZoneRemainingSize(void);
         pcache_stats_t *p = &pcache_stats;
-        printf("mem %s zone_free %d engine_flash %d level_free %d resident %u models %u+%u streamed/%u B skipped %u usb %u reads %u misses %u/%u B erases %u commons %u+%u ranges %u/%u not_resident %u surfs %d spans %d overflows %d outofsurf %d\n",
+        printf("mem %s zone_free %d engine_flash %d level_free %d resident %u models %u+%u streamed/%u B skipped %u usb %u reads %u misses %u/%u B erases %u commons %u+%u ranges %u/%u not_resident %u surfs %d spans %d overflows %d outofsurf %d fetches %u\n",
                sv.name, getZoneRemainingSize(), pcache_engine_used(), pcache_level_free(), p->resident_bytes,
                p->models_loaded, p->models_streamed, p->model_bytes, p->models_skipped, p->usb_bytes, p->usb_reads, p->misses,
                p->miss_bytes, p->erases, p->engine_common, p->pak_common, p->max_ranges, p->no_ranges, p->not_resident, port_render_stats.max_surfaces,
-               port_render_stats.max_spans, port_render_stats.span_overflows, r_outofsurfaces);
+               port_render_stats.max_spans, port_render_stats.span_overflows, r_outofsurfaces, p->play_fetches);
         memset(&port_render_stats, 0, sizeof port_render_stats);
+        printf("need %s engine %u light %u tex %u models %u (frames %u skins %u) other_resident %u\n", sv.name,
+               pcache_engine_used(), p->need_light, p->need_tex, p->need_models, p->need_frames, p->need_skins, p->pak_common);
         if (p->models_skipped || p->misses)
             printf("note %s: stick reads while playing (data not in the flash cache)\n", sv.name);
     }

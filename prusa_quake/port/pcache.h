@@ -16,6 +16,8 @@ typedef struct
     uint32_t misses, miss_bytes;     // stick reads while playing (should stay 0)
     uint32_t models_loaded, models_streamed, models_skipped, model_bytes;
     uint32_t engine_common, pak_common;  // bytes used in the common zones
+    uint32_t play_fetches;   // stick reads (1 KB blocks or longer) while playing, this level
+    uint32_t need_models, need_frames, need_skins, need_tex, need_light;   // level: what all-resident would take
 } pcache_stats_t;
 extern pcache_stats_t pcache_stats;
 

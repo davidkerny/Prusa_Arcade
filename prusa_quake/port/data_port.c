@@ -1,9 +1,10 @@
 /*
  prusa_quake: what of the pak is copied to flash, and when (policy over port/pcache.c).
 
- - boot: the pak directory and gfx/palette.lmp (common zone, kept);
- - gfx.wad lumps read while playing (status bar pictures): into the level zone when first
-   read (other pictures are read from the stick: menus, loading screens);
+ - boot (common zone, sectors 12-16, rebuilt at every start): the pak directory,
+   gfx/palette.lmp, gfx.wad's directory and status bar pictures (see tools/pakprep.py);
+ - other gfx.wad lumps read while playing: into the level zone when first read (other
+   pictures are read from the stick: menus, loading screens);
  - a map (maps/<name>.bsp, not b_*): its texture and lightmap lumps, when it is opened;
    the rest of the BSP is read from the stick while loading: the engine keeps its own copy;
  - small brush models (maps/b_*.bsp) and sprites (*.spr): whole, when opened;
@@ -33,13 +34,7 @@ void port_data_init(uint32_t pak_size)
 // Into flash if it fits; else it stays on the stick (read on demand: slower, never fatal).
 static void resident_or_die(uint32_t off, uint32_t len, int common, const char *what)
 {
-    int r = pcache_make_resident(off, len, common);
-    if (r == -2)
-    {
-        plat_flash_invalidate();   // old data in the common part: rebuilt at the next start
-        Sys_Error("Flash cache was stale; restart");
-    }
-    if (r)
+    if (pcache_make_resident(off, len, common))
     {
         pcache_stats.not_resident++;
         Con_Printf("%s stays on the stick (%u KB, %d KB free)\n", what, len / 1024, pcache_level_free() / 1024);
@@ -61,8 +56,18 @@ byte *port_pak_file(const char *name, unsigned *size)
         wad_len = len;
         int32_t h[3];   // "WAD2", numlumps, infotableofs: header and directory in the common zone
         pcache_read(off, h, sizeof h);
-        resident_or_die(off, 12, 1, "wad header");
         resident_or_die(off + h[2], h[1] * 32, 1, "wad directory");
+        // status bar pictures: tools/pakprep.py puts them first, CONCHARS after them. One
+        // range (with the header) in the common zone; never read from the stick while playing.
+        uint32_t hud = len;
+        for (int i = 0; i < h[1]; i++)
+        {
+            const uint8_t *e = pcache_flash_ptr(off + h[2] + i * 32, 32);
+            if (e && !strncmp((const char *) e + 16, "CONCHARS", 16))
+                memcpy(&hud, e, 4);
+        }
+        if (hud > 128 * 1024 || pcache_make_resident(off, hud, 1))
+            resident_or_die(off, 12, 1, "wad header");   // unprepared pak: lumps when first read
     }
     else if (!strncmp(name, "maps/b_", 7) || strstr(name, ".spr"))
         resident_or_die(off, len, 0, name);
@@ -92,7 +97,7 @@ void port_level_reset(const char *mapname)
 // If that does not fit, the animation frames (the bulk) stay on the stick: read for every
 // draw (slower, counted as misses), the rest (skins, triangles) still in flash.
 
-typedef struct { uint32_t base, end, fmin, fmax, size, fsize; } mspan_t;
+typedef struct { uint32_t base, end, fmin, fmax, size, fsize, tmin, tmax, skins; } mspan_t;
 
 static void model_span(aliashdr_t *ph, mspan_t *s)
 {
@@ -125,9 +130,28 @@ static void model_span(aliashdr_t *ph, mspan_t *s)
             }
         }
     }
-    s->size = s->end - s->base;
+    // MG24Quake's per-triangle skin offsets ("mtod"): only used when the skin is not in
+    // internal flash; it always is here (model_load), so they stay out too.
+    s->tmin = 0xFFFFFFFFu;
+    s->tmax = 0;
+    for (int i = 0; i < pmdl->numtris; i++)
+    {
+        mtriangle_t t;
+        pcache_read(s->base + ph->triangles + i * sizeof t, &t, sizeof t);
+        const uint32_t lo = s->base + (t.triangleOffsetDataPos << 2);
+        const uint32_t hi = lo + ((sizeof(mtriangleOffsetData_t) + sizeof(uint16_t) * t.triangleOffsetNumber + 3) & ~3u);
+        s->tmin = lo < s->tmin ? lo : s->tmin;
+        s->tmax = hi > s->tmax ? hi : s->tmax;
+    }
+    if (s->tmax <= s->tmin)
+        s->tmin = s->tmax = 0;
+    s->size = s->end - s->base - (s->tmax - s->tmin);
+    s->skins = 0;
     for (int k = 0; k < pmdl->numskins; k++)
+    {
         s->size -= sd[k].originalSkin - sd[k].skin;
+        s->skins += pmdl->skinwidth * pmdl->skinheight;
+    }
     s->fsize = s->fmax > s->fmin ? s->fmax - s->fmin : 0;
 }
 
@@ -140,10 +164,10 @@ static int model_resident(aliashdr_t *ph, const mspan_t *s, uint32_t cut_lo, uin
     while (pos < s->end)
     {
         uint32_t cut = s->end, resume = s->end;
-        for (int k = 0; k <= pmdl->numskins; k++)   // next hole at or after pos
+        for (int k = 0; k <= pmdl->numskins + 1; k++)   // next hole at or after pos
         {
-            uint32_t lo = k < pmdl->numskins ? s->base + sd[k].skin : cut_lo;
-            uint32_t hi = k < pmdl->numskins ? s->base + sd[k].originalSkin : cut_hi;
+            uint32_t lo = k < pmdl->numskins ? s->base + sd[k].skin : k == pmdl->numskins ? cut_lo : s->tmin;
+            uint32_t hi = k < pmdl->numskins ? s->base + sd[k].originalSkin : k == pmdl->numskins ? cut_hi : s->tmax;
             if (lo < hi && hi > pos && lo < cut)
             {
                 cut = lo > pos ? lo : pos;
@@ -202,13 +226,31 @@ int port_model_ready(struct model_s *m, void *hdr)
 // stick, read on demand): 1. every alias model but the player (never drawn in single
 // player) without its frames: skins, triangles (small, used for every draw); 2. map
 // lightmaps; 3. map textures; 4. model frames, smallest first.
-#define WAD_RESERVE (48 * 1024)
+#define WAD_RESERVE (8 * 1024)   // status bar pictures are in the common zone; this is for other lumps
+static int keep_reserve(uint32_t off, uint32_t len)   // level zone, WAD_RESERVE kept free
+{
+    if (pcache_level_free() < (int) (len + PCACHE_ENGINE_FLOOR + WAD_RESERVE))
+        return -1;
+    return pcache_make_resident(off, len, 0);
+}
+
+// Order into flash: lightmaps and textures first (PC test: with them on the stick, the
+// surface cache reads them ~20x more often than models' frames), then the frames: weapons in
+// the hand (drawn every frame) first, then the smaller models first.
+static uint32_t model_rank(model_t *m, uint32_t fsize)
+{
+    return strncmp(getStringFromIndex(m->nameIdx), "progs/v_", 8) ? fsize : 0;
+}
+
 void port_models_preload(model_t **list, int n)
 {
     // scratch: the surface-rendering buffer (rebuilt every frame; nothing is drawn while loading)
     extern uint8_t textureCacheBuffer[];
     mspan_t *span = (mspan_t *) textureCacheBuffer;
     uint8_t *pick = (uint8_t *) (span + MAX_MOD_KNOWN);
+    pcache_stats.need_light = map_lumps[1];
+    pcache_stats.need_tex = map_lumps[3];
+    pcache_stats.need_models = pcache_stats.need_frames = pcache_stats.need_skins = 0;
     for (int i = 1; i < n; i++)
     {
         model_t *m = list[i];
@@ -217,6 +259,21 @@ void port_models_preload(model_t **list, int n)
         {
             void *ph = Mod_Extradata(m);
             model_span(ph, &span[i]);
+            pcache_stats.need_models += span[i].size;
+            pcache_stats.need_frames += span[i].fsize;
+            pcache_stats.need_skins += span[i].skins;
+#ifdef XB_HOST
+            {
+                aliashdr_t *a = ph;
+                mdl_t *pm = (mdl_t *) ((byte *) a + a->model);
+                maliasskindesc_t *sk = (maliasskindesc_t *) ((byte *) a + a->skindesc);
+                printf("need %s %u frames %u [%x..%x) file %x..%x skin0 %x..%x orig %x (%dx%d x%d) stverts %x tris %x ntris %d nverts %d\n",
+                       getStringFromIndex(m->nameIdx), span[i].size, span[i].fsize, span[i].fmin - span[i].base,
+                       span[i].fmax - span[i].base, 0, span[i].end - span[i].base, sk[0].skin, sk[0].originalSkin,
+                       sk[0].originalSkin, pm->skinwidth, pm->skinheight, pm->numskins, a->stverts, a->triangles,
+                       pm->numtris, pm->numverts);
+            }
+#endif
             model_state[m - mod_known] = !model_load(m, ph, 1) ? M_STREAM : M_STICK;
             if (model_state[m - mod_known] == M_STICK)
                 pcache_stats.models_skipped++;
@@ -224,12 +281,12 @@ void port_models_preload(model_t **list, int n)
     }
     // lightmaps, textures: whole if they fit (one range each), else lightmaps in 8 KB pieces and
     // textures one by one, as much as fits
-    if (map_lumps[1] && !pcache_make_resident(map_lumps[0], map_lumps[1], 0))
+    if (map_lumps[1] && !keep_reserve(map_lumps[0], map_lumps[1]))
         map_lumps[1] = 0;
-    if (map_lumps[3] && !pcache_make_resident(map_lumps[2], map_lumps[3], 0))
+    if (map_lumps[3] && !keep_reserve(map_lumps[2], map_lumps[3]))
         map_lumps[3] = 0;
     for (uint32_t o = 0; o < map_lumps[1]; o += 8192)
-        if (pcache_make_resident(map_lumps[0] + o, map_lumps[1] - o < 8192 ? map_lumps[1] - o : 8192, 0))
+        if (keep_reserve(map_lumps[0] + o, map_lumps[1] - o < 8192 ? map_lumps[1] - o : 8192))
             pcache_stats.not_resident++;
     if (map_lumps[3])
     {
@@ -248,17 +305,16 @@ void port_models_preload(model_t **list, int n)
                 if (c > a && c < b)
                     b = c;
             }
-            if (pcache_make_resident(map_lumps[2] + a, b - a, 0))
+            if (keep_reserve(map_lumps[2] + a, b - a))
                 pcache_stats.not_resident++;
         }
     }
-    memset(map_lumps, 0, sizeof map_lumps);
     for (;;)
     {
         int best = 0;
         for (int i = 1; i < n; i++)
             if (pick[i] && model_state[list[i] - mod_known] == M_STREAM && span[i].fsize &&
-                (!best || span[i].fsize < span[best].fsize))
+                (!best || model_rank(list[i], span[i].fsize) < model_rank(list[best], span[best].fsize)))
                 best = i;
         // keep WAD_RESERVE for status bar pictures (port_data_miss)
         if (!best || pcache_level_free() < (int) (span[best].fsize + PCACHE_ENGINE_FLOOR + WAD_RESERVE) ||
@@ -269,6 +325,7 @@ void port_models_preload(model_t **list, int n)
         pcache_stats.models_streamed--;
         pcache_stats.model_bytes += span[best].fsize;
     }
+    memset(map_lumps, 0, sizeof map_lumps);
 }
 
 int port_data_miss(uint32_t off, uint32_t len)
