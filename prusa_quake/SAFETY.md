@@ -93,6 +93,25 @@ resources, translations, web UI, ESP/MMU firmware, phase-stepping calibration, E
   the whole chip (HANDOFF.md). Full restore without ST-Link: official Hard Reset with the
   official .bbf on USB (loses calibration/settings, XFLASH.md 3).
 
+### What the official firmware can restore by itself (and what not)
+
+If the xFLASH littlefs ever gets damaged, the official firmware does not repair it: on any
+mount error other than an IO error it FORMATS the whole littlefs (XFLASH.md). Afterwards:
+
+| Data in xFLASH | Restored by the official firmware? |
+|---|---|
+| GUI resources, fonts, translations, web UI (`/res`) | yes, reinstalled from the official .bbf on the USB stick |
+| Phase-stepping calibration (`/phase_step_*`) | no: run the calibration again |
+| Custom Connect CA certificate (`/connect/connect.der`, only if the user ever copied one from USB) | no: copy it from the USB stick again |
+| E2EE printer key (`/e2ee/`, only if generated in the menu) | no: the key is gone for good; a new one only on request in the menu |
+| Printer settings (network, language, offsets, Connect registration) | not in xFLASH (I2C EEPROM), the game never touches them |
+
+The game is built so this does not happen (X2-X6: never formats, writes only `/quake`,
+power-cut safe), but a damaged fs would cost the three "no" rows. Hence: ST-Link backup of
+the whole chip before the first `-xflash` start (HANDOFF.md, `tools/xflash_swd.py backup`,
+twice, compare); with the backup everything above is recoverable. A bare board outside a
+printer has no calibration and usually no E2EE key, so the risk there is small.
+
 ## Not trusting the binary
 
 Build it yourself (README). Two clean builds from the same commit with arm-none-eabi-gcc

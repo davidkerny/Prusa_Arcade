@@ -14,6 +14,9 @@ prusa_doomed, USB host from ZX_Spectrum_Emulator.
 a cache for the game data (the other games never write flash). The `-cacheoff` builds do not.
 The `-xflash` builds also write one file, `/quake/cache.bin`, into the official firmware's
 littlefs on the external flash (XFLASH.md); back it up first (HANDOFF.md, ST-Link).
+If that littlefs got damaged, the official firmware reformats it and restores only its GUI
+resources from the .bbf: phase-stepping calibration, a custom Connect CA certificate and the
+E2EE key (if any) would be lost (SAFETY.md, "What the official firmware can restore").
 
 ## What you need
 
