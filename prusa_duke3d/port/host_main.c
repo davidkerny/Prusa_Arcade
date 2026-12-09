@@ -173,7 +173,13 @@ static void write_tile_log(void)
 uint32_t xb_time_us(void) { now_us += 20; return (uint32_t)now_us; }
 void xb_wait_ms(uint32_t ms) { now_us += 1000ull * ms; }
 uint16_t xb_keys(void) { return script_keys(); }
-void xb_analog(int32_t *turn, int32_t *move, int32_t *strafe) { *turn = *move = *strafe = 0; }
+static int32_t turn_acc; // the script's knob turning the engine has not taken yet (as port/xb_main.c)
+void xb_analog(int32_t *turn, int32_t *move, int32_t *strafe)
+{
+    *move = *strafe = 0;
+    *turn = turn_acc;
+    turn_acc = 0;
+}
 void xb_sound(int num, int distance) { (void)num; (void)distance; }
 
 void xb_error(const char *msg)
@@ -214,6 +220,8 @@ void xb_frame(const uint8_t *fb, const uint8_t *pal, int rows)
         fflush(stdout);
         exit(0);
     }
+    if (xb_in_menu()) turn_acc = 0;
+    else turn_acc += script_turn();
 }
 
 // ---------------------------------------------------------------------------

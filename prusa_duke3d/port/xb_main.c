@@ -26,8 +26,6 @@
 #include "script.h"
 
 int dn3dmain(int argc, char **argv);
-int xb_in_menu(void);           // duke_port.c
-uint32_t xb_flash_used(void);
 
 static bool in_qemu;            // tools/cachegen run
 
@@ -159,7 +157,7 @@ void xb_wait_ms(uint32_t ms)
 //          touch left half top/bottom = walk forward/back, right half tap = next weapon
 // ---------------------------------------------------------------------------
 static uint16_t keys_now;
-static int32_t turn_now;
+static int32_t turn_acc; // knob (qemu: script) turning the engine has not taken yet, + = left
 static uint8_t fire_frames;
 
 static void update_input(void)
@@ -182,7 +180,9 @@ static void update_input(void)
         k |= XK_RUN;
     }
     keys_now = k;
-    turn_now = x.angleturn; // 65536 = 360 degrees, + = left
+    // 65536 = 360 degrees, + = left; summed until the engine takes it (a frame may have no tic)
+    if (menu) turn_acc = 0;
+    else turn_acc += x.angleturn;
 }
 
 uint16_t xb_keys(void) { return in_qemu ? script_keys() : keys_now; }
@@ -190,12 +190,8 @@ uint16_t xb_keys(void) { return in_qemu ? script_keys() : keys_now; }
 void xb_analog(int32_t *turn, int32_t *move, int32_t *strafe)
 {
     *move = *strafe = 0;
-    *turn = 0;
-    if (in_qemu) return;
-    // shortcut: knob turns reach the game through the joystick's turning axis, consumed
-    // once per read (Duke reads the axes once per game tic).
-    *turn = -turn_now / 8;
-    turn_now = 0;
+    *turn = turn_acc; // the joystick's turning axis (port/duke_port.c), read once per game tic
+    turn_acc = 0;
 }
 
 void xb_sound(int num, int distance)
@@ -248,6 +244,8 @@ void xb_frame(const uint8_t *fb, const uint8_t *pal, int rows)
             extern void xb_cachegen_done(void);
             xb_cachegen_done();
         }
+        if (xb_in_menu()) turn_acc = 0; // the script's knob, as update_input() the real one
+        else turn_acc += script_turn();
         return;
     }
     board_kick_watchdog();

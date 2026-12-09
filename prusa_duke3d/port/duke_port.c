@@ -313,13 +313,19 @@ unsigned int I_GetTimeMicrosecs(void) { return xb_time_us(); }
 void delay(uint32_t milliseconds) { xb_wait_ms(milliseconds); }
 void initKeyboard(void) {}
 void getKeys(uint16_t *keys) { *keys = xb_keys(); }
+// engine/game/control.c reads this once per game tic. The knob's turn (65536 = 360 degrees,
+// + = left) becomes the yaw axis: getinput() turns the player by axis * 16 (sensitivity) / 2
+// / 64 * 2 = axis / 4 in 2048ths of a turn, so axis = -turn / 8 turns exactly as far as the knob.
 void getAnalogInput(int32_t *lx, int32_t *ly, int32_t *rx, int32_t *ry)
 {
+    static int32_t rest; // what a read left of an eighth
     int32_t turn, move, strafe;
     xb_analog(&turn, &move, &strafe);
+    turn += rest;
+    rest = turn % 8;
     *lx = strafe;
     *ly = move;
-    *rx = turn;
+    *rx = -(turn / 8);
     *ry = 0;
 }
 int xb_in_menu(void)
@@ -333,6 +339,7 @@ void xb_engine_error(void) { xb_error("engine error (see log)"); }
 // Scripted test runs (port/script.c): the sector tour, the level's end
 // ---------------------------------------------------------------------------
 int xb_test_sectors(void) { return (ps[myconnectindex].gm & MODE_GAME) ? numsectors : 0; }
+int xb_test_angle(void) { return ps[myconnectindex].ang; }
 
 // A point inside the sector: the middle of its walls, else a point just off one of its walls.
 static int sector_point(int sect, int32_t *px, int32_t *py)

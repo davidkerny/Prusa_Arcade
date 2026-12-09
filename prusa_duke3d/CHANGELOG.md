@@ -1,5 +1,17 @@
 # Changelog
 
+## 0.1.1 (the knob turns the player)
+
+- 0.1.0 ran on a printer (first report): the picture is smooth enough, but turning the knob
+  did not turn the player. `CONTROL_GetInput()` asked the port once per axis and the first
+  ask took the knob's turn, so the turning axis always got 0; a frame without a game tic lost
+  its turn too. Now all axes are read at once (`engine/game/control.c`, `#ifdef XBUDDY`) and
+  the port adds up the knob until the engine takes it: the player turns exactly as far as the
+  knob (6 degrees per detent).
+- Scripts: `turn N` (the knob per frame), `ang A` (the test stops unless the player faces A).
+  New test `knob` in `host-test` and in the qemu verify runs of `make bbf`.
+- Flash: 72-80 B free, 786-789 of 1605 tiles.
+
 ## 0.1.0 (first playable build, not tried on a printer yet)
 
 - `make GRP=... bbf`: a `.bbf` per printer with E1L1 of your GRP. Firmware + data pack (tiles

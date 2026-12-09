@@ -25,6 +25,8 @@ enum {
 uint32_t xb_time_us(void);
 void xb_wait_ms(uint32_t ms);
 uint16_t xb_keys(void);
+// turn: the knob since the last call (65536 = 360 degrees, + = left), taken by the call;
+// move, strafe: engine axis values (0 for now). Read once per game tic.
 void xb_analog(int32_t *turn, int32_t *move, int32_t *strafe);
 // 320 x rows of 8-bit pixels; pal: 256 x R, G, B with 8 bits each (6 used, as the display)
 void xb_frame(const uint8_t *fb, const uint8_t *pal, int rows);
@@ -38,6 +40,7 @@ void xb_quit(void) __attribute__((noreturn));                        // the menu
 // there (the printer: the image comes in the pack, flash is never written).
 void xb_port_init(const uint8_t *pack, uint8_t *flash, uint32_t flash_size, int record);
 uint32_t xb_flash_used(void);
+int xb_in_menu(void);                 // a menu is open or no game runs
 
 // Scripted test runs (port/script.c) only, from the frame hook.
 int xb_test_sectors(void);            // sectors of the running level, 0 outside a game
@@ -45,4 +48,5 @@ int xb_test_place(int sect, int ang); // put the player in sect, looking at ang 
 void xb_test_end_level(void);         // as the level's exit button
 void xb_test_die(void);               // the player's health to 0
 uint32_t xb_test_inflates(void);      // pack blocks inflated so far
+int xb_test_angle(void);              // the player's angle (0-2047)
 #endif

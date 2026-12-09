@@ -1,8 +1,10 @@
 // prusa_duke3d: scripted test run, shared by the PC host test (port/host_main.c) and the
 // ARM run under qemu-arm (port/xb_main.c, cache generator): keys per frame, screenshots.
 //
-// Script: one line per step, "FRAME KEYS [shot NAME] [cmd COMMAND]": from frame FRAME on hold
-// KEYS (names joined by '+', '-' for none); "FRAME end" stops the run. Commands:
+// Script: one line per step, "FRAME KEYS [shot NAME] [cmd COMMAND] [turn N] [ang A]": from
+// frame FRAME on hold KEYS (names joined by '+', '-' for none) and turn the knob N per frame
+// (65536 = 360 degrees, + = left, as platform/xbuddy/input.c); ang: the player's angle must be
+// A (0-2047) when the step starts, else the run fails. "FRAME end" stops the run. Commands:
 //   eol   end the level, as its exit button
 //   die   the player's health to 0
 //   tour  visit every sector of the level, 4 views each (god mode), log the pack blocks each
@@ -23,11 +25,12 @@ int xb_printf(const char *fmt, ...); // port/xb_main.c: the log (stdout under qe
 #define MAX_STEPS 512
 #define TOUR_SHOT_EVERY 16
 // in memory from script_mem(): the firmware never runs a script and keeps its RAM
-static struct step { unsigned frame; uint16_t keys; uint8_t end; char shot[40], cmd[8]; } *steps;
+static struct step { unsigned frame; int32_t turn; int16_t ang; uint16_t keys; uint8_t end; char shot[40], cmd[8]; } *steps;
 static uint8_t *ppm;
 static int nsteps, next_step;
 static unsigned frame_no;
 static uint16_t keys_now;
+static int32_t turn_now;
 
 static const struct { const char *name; uint16_t bit; } key_names[] = {
     {"CROUCH", XK_CROUCH}, {"JUMP", XK_JUMP}, {"ESC", XK_ESC}, {"CONSOLE", XK_CONSOLE},
@@ -47,6 +50,7 @@ void script_load(char *text)
         if (!s || *s == '#') continue;
         if (nsteps == MAX_STEPS) xb_error("script too long");
         steps[nsteps].frame = (unsigned)strtoul(s, 0, 10);
+        steps[nsteps].ang = -1;
         char *k = strtok_r(0, " \t\r", &sw);
         if (!k) xb_error("script: no keys");
         if (!strcmp(k, "end")) steps[nsteps].end = 1;
@@ -63,6 +67,10 @@ void script_load(char *text)
                 snprintf(steps[nsteps].shot, sizeof steps[nsteps].shot, "%s", n ? n : "shot");
             else if (!strcmp(w, "cmd") && n && (!strcmp(n, "eol") || !strcmp(n, "tour") || !strcmp(n, "die")))
                 snprintf(steps[nsteps].cmd, sizeof steps[nsteps].cmd, "%s", n);
+            else if (!strcmp(w, "turn") && n)
+                steps[nsteps].turn = (int32_t)strtol(n, 0, 10);
+            else if (!strcmp(w, "ang") && n && strtol(n, 0, 10) >= 0 && strtol(n, 0, 10) < 2048)
+                steps[nsteps].ang = (int16_t)strtol(n, 0, 10);
             else
                 xb_error("script: bad step");
         }
@@ -71,6 +79,7 @@ void script_load(char *text)
 }
 
 uint16_t script_keys(void) { return keys_now; }
+int32_t script_turn(void) { return turn_now; }
 unsigned script_frame_no(void) { return frame_no; }
 
 static void shot(const char *name, const uint8_t *fb, const uint8_t *pal)
@@ -141,6 +150,16 @@ int script_frame(const uint8_t *fb, const uint8_t *pal)
     if (tour.on && tour_frame(fb, pal)) return 1;
     while (next_step < nsteps && steps[next_step].frame <= frame_no) {
         keys_now = steps[next_step].keys;
+        turn_now = steps[next_step].turn;
+        if (steps[next_step].ang >= 0) {
+            const int a = xb_test_angle();
+            xb_printf("script: angle %d at frame %u\n", a, frame_no);
+            if (a != steps[next_step].ang) {
+                char m[64];
+                snprintf(m, sizeof m, "script: angle %d, expected %d", a, steps[next_step].ang);
+                xb_error(m);
+            }
+        }
         if (steps[next_step].shot[0]) shot(steps[next_step].shot, fb, pal);
         if (!strcmp(steps[next_step].cmd, "eol")) xb_test_end_level();
         if (!strcmp(steps[next_step].cmd, "die")) xb_test_die();

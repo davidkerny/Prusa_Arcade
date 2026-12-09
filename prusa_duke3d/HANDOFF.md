@@ -1,8 +1,9 @@
 # HANDOFF: prusa_duke3d
 
-Branch `prusa_duke3d` (pushed to origin, not merged to main). Version 0.1.0 (`VERSION`):
-**first playable build, E1L1, never run on a printer.** Read AGENTS.md (rules), DETAILS.md
-(numbers) and SAFETY.md (claims and their checks) too.
+Branch `prusa_duke3d` (pushed to origin, not merged to main). Version 0.1.1 (`VERSION`):
+**playable build, E1L1.** 0.1.0 ran on Kerny's printer: the picture is smooth enough, but the
+knob did not turn the player (fixed in 0.1.1, not yet tried on a printer). Read AGENTS.md
+(rules), DETAILS.md (numbers) and SAFETY.md (claims and their checks) too.
 
 ## Approach
 
@@ -31,7 +32,7 @@ Branch `prusa_duke3d` (pushed to origin, not merged to main). Version 0.1.0 (`VE
    game logic -Os).
 2. `tools/make_data.py` per image: pack for a guessed cache size -> cachegen record -> if
    the cache came out another size, pack and record again -> pack + cache -> verify runs under
-   qemu (`tools/cachegen.txt`, `tools/host_test/{eol,die,tour}.txt`) with the pack read-only:
+   qemu (`tools/cachegen.txt`, `tools/host_test/{eol,die,tour,knob}.txt`) with the pack read-only:
    every store must match, stack and heap must fit. Work files in `build/<image>-data.work/`.
 3. `tools/attach_data.py` appends the pack after the image (header `DUKE3D-DATA-HDR!`);
    `tools/pack_bbf.py` writes the five `.bbf` files.
@@ -47,9 +48,11 @@ make -j16 GRP=$G HOST_PACK=build/xbuddy-data.work/data-nocache.pack host-test  #
 make unit-test
 ```
 
-Scripts (`port/script.c`): `FRAME KEYS [shot NAME] [cmd eol|tour|die]`, frames of a virtual
-33 ms, keys as in `port/duke_port.h` joined by `+`. `cmd eol` ends the level, `cmd die` kills
-the player, `cmd tour` visits every sector (4 views, a shot every 16 views, inflates logged).
+Scripts (`port/script.c`): `FRAME KEYS [shot NAME] [cmd eol|tour|die] [turn N] [ang A]`,
+frames of a virtual 33 ms, keys as in `port/duke_port.h` joined by `+`. `cmd eol` ends the
+level, `cmd die` kills the player, `cmd tour` visits every sector (4 views, a shot every 16
+views, inflates logged). `turn N` turns the knob by N per frame (65536 = 360 degrees, + = left)
+until the next step; `ang A` stops the test unless the player faces A (0-2047).
 Host test: ASan/UBSan, the pack read-only, 0x40000000-0x41FFFFFF no-access (SAFETY.md 14).
 
 ## Done in 0.1.0
@@ -60,15 +63,32 @@ the level's exit starts E1L1 again, QUIT restarts into the bootloader, save/load
 saving and multiplayer greyed out, the menu background in the pack, SAFETY greps over
 `engine/` and `port/`, two clean builds byte-identical.
 
+## Done in 0.1.1
+
+The knob turns the player: `CONTROL_GetInput()` asked the port once per axis and the first ask
+took the knob's turn (`engine/game/control.c` now reads all axes at once); the port sums the
+knob until a game tic takes it. Script options `turn`, `ang`; test `knob` (host and qemu).
+
 ## Next steps
 
-1. Run it on a printer (ask Kerny): what is shown, fps, knob direction and feel, touch.
-   The log ring (`xb_printf`) prints fps and free stack every 5 s; it shows on the error
+1. Run 0.1.1 on a printer (ask Kerny): knob direction (clockwise should turn right) and feel,
+   fps. The log ring (`xb_printf`) prints fps and free stack every 5 s; it shows on the error
    screen only.
-2. Controls: jump and crouch are not mapped (E1L1 may need them); strafe neither.
-   `platform/xbuddy/input.c` is shared board code with unit tests.
+2. Controls (Kerny asked: a USB mouse, or a virtual joystick on the left with the picture
+   moved right?). Jump, crouch, strafe and use are not mapped yet. Plan, in this order:
+   - Touch strip: picture at x 160-479 (same push time), the 160x320 strip on the left:
+     a walk/strafe stick and jump / crouch / use buttons; the right hand stays on the knob
+     (turn, fire). The GT911 reports up to 2 points (`platform/xbuddy/touch.c`), so the stick
+     and a button work together. `platform/xbuddy/input.c` is shared board code with unit
+     tests: add a raw-points path rather than changing its zones.
+   - USB mouse / keyboard: `ZX_Spectrum_Emulator/` has a TinyUSB host for xBuddy (OTG_HS with
+     the internal FS PHY on PB14/PB15, port power PD8 low = on, off 200 ms after reset like
+     the official firmware), not yet tried on a printer either. Costs flash (tiles drop out:
+     72-80 B free) and some RAM (SRAM 98.9 % used; slave-mode buffers could go to CCM, stack
+     peak 37.8 of 41.5 KB). New peripherals: SAFETY.md claim 11 and its greps change.
+   - Fullscreen: 2x the SPI time (DETAILS.md, Speed); maybe an option.
 3. Beeper effects: `xb_sound()` in `port/xb_main.c` is a stub.
-4. Speed if needed: more raw tiles cost flash (136 B free); fewer inflates per frame need
+4. Speed if needed: more raw tiles cost flash (72-80 B free); fewer inflates per frame need
    RAM for slots (heap 2.1 KB free).
 5. Other maps (`MAP=E1L2`...): untested. The new-game fallback in `premap.c` `enterlevel()`
    goes to E1L1, `tools/cachegen.txt` starts E1L1, and `genspriteremaps()` keeps the palette
@@ -78,5 +98,5 @@ saving and multiplayer greyed out, the menu background in the pack, SAFETY greps
 ## Suggested row for the top-level README games table
 
 ```
-| [prusa_duke3d](prusa_duke3d/) | Duke Nukem 3D E1L1 (next-hack's 256 KB RAM port), not tried on a printer | 0.1.0 | playable on PC/qemu |
+| [prusa_duke3d](prusa_duke3d/) | Duke Nukem 3D E1L1 (next-hack's 256 KB RAM port) | 0.1.1 | ran on a printer (0.1.0) |
 ```

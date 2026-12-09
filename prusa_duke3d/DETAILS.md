@@ -1,7 +1,7 @@
 # Details: memory, flash, measurements
 
-State 0.1.0: E1L1 plays on a PC and under qemu-arm; numbers below are from those runs and
-the linker. Nothing has run on a printer yet.
+State 0.1.1: E1L1 plays on a PC and under qemu-arm; numbers below are from those runs and
+the linker. 0.1.0 ran on a printer once (smooth enough, the knob did not turn: fixed in 0.1.1).
 
 ## Source
 
@@ -43,14 +43,14 @@ The whole episode does not fit in 1919 KB, so a build carries one level (`MAP`, 
 map, its tiles and as many of the common tiles (weapons, enemies, effects, menus) as fit.
 Sounds and music are dropped (the beeper can't play them).
 
-## Flash (0.1.0, E1L1)
+## Flash (0.1.1, E1L1)
 
 | Part | xBuddy | XLBuddy |
 |---|---|---|
-| firmware image | 535 808 B | 535 552 B |
-| data pack: GRP directory, CON, palettes, E1L1, 786-787 of 1605 tiles | 1 122 580 B | 1 122 836 B |
+| firmware image | 536 192 B | 535 872 B |
+| data pack: GRP directory, CON, palettes, E1L1, 786 / 789 of 1605 tiles | 1 122 252 B | 1 122 580 B |
 | next-hack's flash cache (tables and level data his engine writes to flash at run time) | 306 532 B | 306 532 B |
-| total, of 1 965 056 B | 136 B free | 136 B free |
+| total, of 1 965 056 B | 80 B free | 72 B free |
 
 - Pack (`tools/duke_pack.py`): next-hack's converted GRP image in 4 KB blocks: all-zero
   blocks cost nothing, the others are raw or deflate; a tile left out is all 0xFF
@@ -58,7 +58,7 @@ Sounds and music are dropped (the beeper can't play them).
   blocks into 3 RAM slots (`XB_SLOTS`, round robin); raw tiles (big floors, the sky panels
   seen most, the most used floors) are read in place.
 - Tiles: `tools/tiles.txt` lists them in priority order; `tools/make_data.py` takes them
-  while the pack fits what the image and the recorded cache leave. Left out at 0.1.0: 38 of
+  while the pack fits what the image and the recorded cache leave. Left out at 0.1.1: 38-39 of
   162 enemy rotations, 76 of 116 Duke sprites, sky panels 92/93, splashes, the 3D Realms
   logo and the help/info screens.
 - Flash cache: the firmware ELF runs under qemu-arm (`tools/cachegen.txt`: the menus, then
@@ -69,19 +69,26 @@ Sounds and music are dropped (the beeper can't play them).
 
 | Region | Use |
 |---|---|
-| SRAM 196 352 B (192 KB minus DXRAM) | 194 216 B (XL 194 240): frame buffer + display DMA lines 77 832 B, next-hack's engine state (sprites, walls, sectors), inflate state 7 300 B, block slots 12 288 B; heap 2 136 B (XL 2 112), 92 B used |
+| SRAM 196 352 B (192 KB minus DXRAM) | 194 232 B (XL 194 256): frame buffer + display DMA lines 77 832 B, next-hack's engine state (sprites, walls, sectors), inflate state 7 300 B, block slots 12 288 B; heap 2 120 B (XL 2 096), 92 B used |
 | CCM 64 KB | 24 008 B (`ramHittype`, logs), the rest is the stack: 41 528 B, peak 37 772 B (sector tour) |
 
 The engine keeps big buffers on the stack (`displayrooms` 22 KB, a compressed flat 8 KB);
 `port/xb_main.c` checks the free stack every frame and stops on the error screen below 512 B.
 
-## Speed (PC and qemu counts; no printer yet)
+## Speed
 
 Sector tour (`tools/host_test/tour.txt`): 4 views in each of E1L1's 257 sectors (60 have no
 room to stand), 1028 views. Blocks inflated per view with the printer's pack: 17 on average,
 132 at most (sector 232). With every tile compressed (host full pack): 42 / 175. Slots:
 2 = 21, 3 = 17, 4 = 16, 6 = 13 per view; 3 was the most RAM allowed.
 
-Display: 320x240 pushed 1:1, centred, through the palette, by DMA half a line at a time:
-~35 ms per frame (~28 fps cap) while the CPU converts the next half line. The frame rate on a
-printer is not known yet.
+Display: 320x240 pushed 1:1, centred, through the palette, by DMA half a line at a time
+while the CPU converts the next half line. SPI6 runs at APB2/2 = 42 MHz, the fastest it can,
+and the ILI9488 takes only 3 bytes per pixel over SPI: 230 400 B = 44 ms per frame (at most
+~22 fps, less the drawing time; the push does not overlap the drawing: no RAM for a second
+frame buffer). On a printer (0.1.0, first report) it plays smoothly enough; fps not measured
+(the log ring prints it every 5 s, shown on the error screen only).
+
+Fullscreen would cost: 427x320 (aspect kept) 409 920 B = 78 ms, 480x320 (stretched)
+460 800 B = 88 ms per frame, so roughly a third to half the frame rate. A touch strip beside
+the picture (picture at x 160-479) costs nothing.

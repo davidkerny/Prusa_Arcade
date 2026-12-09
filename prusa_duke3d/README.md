@@ -1,8 +1,9 @@
 # prusa_duke3d: Duke Nukem 3D for Prusa printers
 
-**Status 0.1.0: first playable build, not tried on a printer yet.** E1L1 (Hollywood
-Holocaust) from your own `DUKE3D.GRP`, built into the firmware. On a PC and under qemu-arm it
-plays from the menus to the level's end; limits below.
+**Status 0.1.1: playable build of E1L1** (Hollywood Holocaust) from your own `DUKE3D.GRP`,
+built into the firmware. 0.1.0 ran on a printer: smooth enough, but the knob did not turn the
+player; 0.1.1 fixes that (not yet tried on a printer). On a PC and under qemu-arm it plays from
+the menus to the level's end; limits below.
 
 next-hack's Duke Nukem 3D port that runs in 256 KB RAM
 ([MGM240_DukeNukem3D](https://github.com/next-hack/MGM240_DukeNukem3D)) on the xBuddy /
@@ -29,7 +30,7 @@ official `.bbf` on the USB stick to go back). Safety: [SAFETY.md](SAFETY.md).
 
 | | Game | Menus |
 |---|---|---|
-| knob turn | turn | up / down |
+| knob turn | turn (6 degrees per detent) | up / down |
 | knob click | fire and open / use (dead: restart) | select |
 | knob held 1 s | menu | back |
 | knob held 10 s | restart into the bootloader | |
@@ -38,7 +39,7 @@ official `.bbf` on the USB stick to go back). Safety: [SAFETY.md](SAFETY.md).
 
 Always run is on. Main menu > QUIT restarts into the bootloader too.
 
-## Limits (0.1.0)
+## Limits (0.1.1)
 
 - One level, E1L1: its exit starts E1L1 again.
 - Silent: no sound effects, no music.
@@ -48,13 +49,14 @@ Always run is on. Main menu > QUIT restarts into the bootloader too.
 - Left out to fit the flash: some rotations of the enemies (they show their front view),
   most of Duke's own sprites (holoduke, mirrors), two sky panels, a few effects, the 3D Realms
   logo, the help and info screens.
-- Frame rate unknown: never run on a printer.
+- Frame rate not measured; smooth enough on a printer (first report). The picture is
+  320x240 in the middle of the 480x320 display (fullscreen: see DETAILS.md, Speed).
 
 ## Build
 
 ```bash
 make GRP=path/to/DUKE3D.GRP bbf        # build/prusa_duke3d-<printer>-<VERSION>.bbf
-make GRP=path/to/DUKE3D.GRP host-test  # the engine on a PC: walk, level end, death, sector tour, quit
+make GRP=path/to/DUKE3D.GRP host-test  # the engine on a PC: walk, level end, death, sector tour, quit, knob
 make unit-test                         # board logic on a PC
 make GRP=path/to/DUKE3D.GRP grp-report # what the GRP holds
 ```

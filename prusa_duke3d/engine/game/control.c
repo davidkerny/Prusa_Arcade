@@ -728,6 +728,11 @@ void CONTROL_GetInput( ControlInfo *info )
     }
 #endif
 #else
+#ifdef XBUDDY // all axes in one read: the port's turn axis is the knob, taken when read (axis 0's read took it)
+    int32_t axes[MAXJOYAXES] = {0};
+    getAnalogInput(&axes[0], &axes[1], &axes[2], &axes[3]);
+#define _joystick_axis(i) axes[i]
+#endif
 
     for(int i = 0;  i < MAXJOYAXES; i++)
     {
@@ -756,6 +761,9 @@ void CONTROL_GetInput( ControlInfo *info )
                 break;
         }
     }
+#ifdef XBUDDY
+#undef _joystick_axis
+#endif
 #endif
 //    printf("Info: yaw, %d, pitch %d, dx %d, dz %d\r\n", info->dyaw,  info->dpitch, info->dx, info->dz);
 }
