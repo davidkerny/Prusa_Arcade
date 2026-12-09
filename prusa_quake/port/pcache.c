@@ -24,11 +24,25 @@
  */
 #include "pcache.h"
 #include "plat.h"
+#ifdef QUAKE_XFLASH
+#include "xcache.h"
+#endif
 #include <string.h>
 #include <stdio.h>
 
+#define XF_RANGES 176   // -xflash: big lumps go to the xFLASH file whole, CCM is short
+#if defined(QUAKE_XFLASH) && !defined(XB_HOST)
+#define MAX_RANGES XF_RANGES
+#else
 #define MAX_RANGES 192   // shareware maps need up to ~200 (8 KB lightmap pieces, textures, models)
+#endif
 typedef struct { uint32_t off, len; const uint8_t *flash; } range_t;
+// len bit 31: the range is in the xFLASH cache file (port/xcache.c); flash = file offset
+#define RX 0x80000000u
+#define RL(r) ((r).len & ~RX)
+#ifdef QUAKE_XFLASH
+static uint32_t xfile_len;   // planned bytes of the xFLASH file (this level)
+#endif
 
 static range_t ranges[MAX_RANGES];
 static int nranges;
@@ -239,7 +253,7 @@ static const range_t *find(uint32_t off)
         int mid = (lo + hi) / 2;
         if (off < ranges[mid].off)
             hi = mid - 1;
-        else if (off >= ranges[mid].off + ranges[mid].len)
+        else if (off >= ranges[mid].off + RL(ranges[mid]))
             lo = mid + 1;
         else
             return &ranges[mid];
@@ -258,9 +272,14 @@ void pcache_read(uint32_t off, void *dst, uint32_t len)
         uint32_t n;
         if (r)
         {
-            n = r->off + r->len - off;
+            n = r->off + RL(*r) - off;
             if (n > len)
                 n = len;
+#ifdef QUAKE_XFLASH
+            if (r->len & RX)
+                xcache_read((uint32_t) r->flash + (off - r->off), d, n);
+            else
+#endif
             memcpy(d, r->flash + (off - r->off), n);
         }
         else
@@ -288,7 +307,7 @@ void pcache_read(uint32_t off, void *dst, uint32_t len)
 const uint8_t *pcache_flash_ptr(uint32_t off, uint32_t len)
 {
     const range_t *r = find(off);
-    return r && off + len <= r->off + r->len ? r->flash + (off - r->off) : 0;
+    return r && !(r->len & RX) && off + len <= r->off + r->len ? r->flash + (off - r->off) : 0;
 }
 
 // Copy [off, off + len) from the stick into flash. Parts already resident are kept.
@@ -297,7 +316,7 @@ int pcache_make_resident(uint32_t off, uint32_t len, int common)
     if (off + len > pak_size)
         return -1;
     const range_t *r = find(off);
-    if (r && off + len <= r->off + r->len)
+    if (r && off + len <= r->off + RL(*r) && !(r->len & RX))
         return 0;   // already
     if (r)
         return -1;
@@ -305,7 +324,14 @@ int pcache_make_resident(uint32_t off, uint32_t len, int common)
     {
         pcache_stats.no_ranges++;
         return -1;
-    }  // shortcut: ranges never overlap partly in this port (whole lumps/files)
+    }
+#ifdef QUAKE_XFLASH
+    if (xcache.on && !booting && nranges >= XF_RANGES - 48)   // 48 kept for the xFLASH file
+    {
+        pcache_stats.no_ranges++;
+        return -1;
+    }
+#endif  // shortcut: ranges never overlap partly in this port (whole lumps/files)
     for (int i = 0; i < nranges; i++)
         if (ranges[i].off > off && ranges[i].off < off + len)
             return -1;
@@ -447,6 +473,9 @@ void pcache_level_reset(void)
         if (ranges[i].flash >= pcom.lo && ranges[i].flash < pcom.hi)
             ranges[k++] = ranges[i];
     nranges = k;
+#ifdef QUAKE_XFLASH
+    xfile_len = 0;
+#endif
     alloc_reset();
     playing = 0;
     pcache_stats.levels++;
@@ -515,3 +544,120 @@ uint32_t pcache_find_file(const char *name, uint32_t *len)
     }
     return 0xFFFFFFFFu;
 }
+
+// --- xFLASH cache file (port/xcache.c) -----------------------------------------------------
+void pcache_stick_read(uint32_t off, void *dst, uint32_t len)
+{
+    source_read(off, dst, len);
+}
+
+// A copy of src in the level zone (read-only data the policy needs while playing).
+const void *pcache_store(const void *src, uint32_t len)
+{
+    uint32_t size = (len + 3) & ~3u;
+    if (!size || free_bytes() < size + 4096)   // small (block map): may use the engine floor
+        return 0;
+    uint8_t *saved_ptr = pak_ptr;
+    int saved_pidx = pidx;
+    uint8_t *dst = alloc_pak(size, 2);
+    if (!dst)
+    {
+        pak_ptr = saved_ptr;
+        pidx = saved_pidx;
+        return 0;
+    }
+    static uint8_t tail[4];
+    flash_write(dst, src, len & ~3u);
+    if (len & 3)
+    {
+        memset(tail, 0, 4);
+        memcpy(tail, (const uint8_t *) src + (len & ~3u), len & 3);
+        flash_write(dst + (len & ~3u), tail, 4);
+    }
+    return dst;
+}
+
+#ifdef QUAKE_XFLASH
+// The parts of [off, off + len) not in internal flash: into the xFLASH file plan (as long as
+// it stays under limit and there are free ranges).
+void pcache_plan_x(uint32_t off, uint32_t len, uint32_t limit)
+{
+    const uint32_t end = off + len;
+    while (off < end)
+    {
+        const range_t *r = find(off);
+        if (r)   // covered: skip to its end
+        {
+            off = r->off + RL(*r);
+            continue;
+        }
+        uint32_t n = end - off;   // gap up to the next range
+        for (int i = 0; i < nranges; i++)
+            if (ranges[i].off > off && ranges[i].off - off < n)
+                n = ranges[i].off - off;
+        if (xfile_len + n > limit)
+            return;
+        int j = 0;   // the range just before off: extend it if it is the file's last one
+        while (j < nranges && ranges[j].off < off)
+            j++;
+        if (j && (ranges[j - 1].len & RX) && ranges[j - 1].off + RL(ranges[j - 1]) == off &&
+            (uint32_t) (uintptr_t) ranges[j - 1].flash + RL(ranges[j - 1]) == xfile_len)
+        {
+            ranges[j - 1].len += n;
+            xfile_len += n;
+            off += n;
+            continue;
+        }
+        if (nranges == XF_RANGES)
+            return;
+        int i = nranges++;
+        while (i > 0 && ranges[i - 1].off > off)
+        {
+            ranges[i] = ranges[i - 1];
+            i--;
+        }
+        ranges[i] = (range_t) {off, n | RX, (const uint8_t *) (uintptr_t) xfile_len};
+        xfile_len += n;
+        off += n;
+    }
+}
+
+static void drop_x(void)
+{
+    int k = 0;
+    for (int i = 0; i < nranges; i++)
+        if (!(ranges[i].len & RX))
+            ranges[k++] = ranges[i];
+    nranges = k;
+    xfile_len = 0;
+}
+
+// Write (or reuse) the planned file; on failure the planned ranges stay on the stick.
+int pcache_commit_x(void *scratch, uint32_t *ol, int max_items, uint32_t key)
+{
+    int n = 0;
+    for (uint32_t pos = 0; pos < xfile_len && n < max_items; n++)   // in file order
+    {
+        int k;
+        for (k = 0; k < nranges; k++)
+            if ((ranges[k].len & RX) && (uint32_t) (uintptr_t) ranges[k].flash == pos)
+                break;
+        if (k == nranges)
+            break;
+        ol[2 * n] = ranges[k].off;
+        ol[2 * n + 1] = RL(ranges[k]);
+        key = (key ^ ranges[k].off) * 16777619u;
+        key = (key ^ ranges[k].len) * 16777619u;
+        pos += RL(ranges[k]);
+    }
+    int r = xfile_len && n < max_items ? xcache_commit(scratch, ol, n, key, pcache_stick_read, pcache_store) : -1;
+#ifdef XB_HOST
+    printf("xplan %u B in %d ranges (of %d), commit %d: %s\n", xfile_len, n, nranges, r, xcache.msg);
+#endif
+    if (r)
+        drop_x();
+    pcache_stats.x_bytes = r ? 0 : xfile_len;
+    xfile_len = 0;
+    return r;
+}
+#endif

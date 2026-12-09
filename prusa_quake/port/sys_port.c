@@ -131,6 +131,10 @@ void VID_Shutdown(void)
 
 void VID_Update(vrect_t *r)
 {
+#ifdef QUAKE_XFLASH
+    if (_g->cls.signon == SIGNONS)
+        port_level_ready();   // textureCacheBuffer is free here (the frame is drawn, not sent)
+#endif
     pcache_playing(_g->cls.signon == SIGNONS && sv.active);   // stick reads from now on are misses
     plat_present(displayBuffer, r->height > DRAW_BUFFER_HEIGHT ? aux_buffer : 0, cur_palette);
 }

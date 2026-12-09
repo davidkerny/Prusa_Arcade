@@ -1,6 +1,6 @@
 # Details
 
-Numbers for 0.1.2 (arm-none-eabi-gcc 16.2.0, shareware pak0.pak 1.06).
+Numbers for 0.2.0 (arm-none-eabi-gcc 16.2.0, shareware pak0.pak 1.06).
 
 ## Memory (KB)
 
@@ -68,6 +68,32 @@ add ~56 KB to "Missing" for zero reads in every case. Biggest map (e1m4) needs ~
 0.1.1: the status bar was redrawn from the stick every frame (gfx.wad: 1-5 MB per map) and
 the console background (64 KB) on every console frame; both gone. What is left: lightmap and
 texture pieces (most), model frames. At ~3 ms per block read: +1 to +40 ms per frame.
+
+## `-xflash` builds (0.2.0)
+
+Memory: flash image 640.0 KB (ends 0x080C022C: sector 10 is code, internal cache sectors
+11-23 = 1152 KB: common 128, level 1024); SRAM 191.73 of 191.75 KB; CCM 39.9 KB (+ xcache
+0.1, xdump 0.02, ranges 2.06 instead of 2.25) + stack 24.1 KB. littlefs + xcache + SPI code:
+15.5 KB. littlefs state only while used, in `textureCacheBuffer`.
+
+PC scripted run (same script, `QHOST_REGION=0x080E0000`, `PAK0XF.PAK`, emulated W25Q64 with
+an official-like littlefs: 533 of 1981 blocks used, /res ~2 MB):
+
+| Map | xFLASH file KB | stick reads while playing | xFLASH reads per frame | KB per frame | est. ms per frame (SPI ~4 MB/s polled + 3 us per read) |
+|---|---|---|---|---|---|
+| start | 511 | 0 | 118 | 20.8 | 5.6 |
+| e1m1 | 519 | 0 | 50 | 17.0 | 4.4 |
+| e1m2 | 704 | 0 | 86 | 15.9 | 4.3 |
+| e1m3 | 750 | 0 | 44 | 20.1 | 5.1 |
+| e1m4 | 772 | 0 | 36 | 9.6 | 2.5 |
+| e1m5 | 725 | 0 | 46 | 18.9 | 4.9 |
+| e1m6 | 725 | 0 | 33 | 9.7 | 2.5 |
+| e1m7 | 361 | 0 | 2 | 0.6 | 0.2 |
+| e1m8 | 217 | 0 | 3 | 0.7 | 0.2 |
+
+(0.1.2 internal-only build with `PAK0SLIM.PAK`: 0-13 stick block reads per frame at ~3 ms
+each, DETAILS above.) Not measured on the chip yet: the SPI rate is an estimate from 42 MHz
+SCK, polled byte transfers.
 
 ## Display and controls
 

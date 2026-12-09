@@ -30,7 +30,11 @@ extern uint8_t textureCacheBuffer[];
 
 #include "plat.h"
 
+#ifdef QUAKE_XFLASH
+#define PAK_PATH "QUAKE/PAK0XF.PAK"   // full animation, skins 1/2 (tools/pakprep.py)
+#else
 #define PAK_PATH "QUAKE/PAK0SLIM.PAK"
+#endif
 #define GAME_X 160
 #define GAME_Y 60
 
@@ -326,10 +330,126 @@ void fatal_fault(const char *what)
     error_screen("prusa_quake " XB_VERSION ": crash", what);
 }
 
+#ifdef QUAKE_XFLASH
+#include "xflash.h"
+#include "xcache.h"
+static int xf_state = -1;   // -1 not tried, 0 W25Q64, 1 not
+int plat_xf_ids(uint8_t a[2], uint8_t b[3])
+{
+    static uint8_t sa[2], sb[3];
+    if (xf_state < 0)
+        xf_state = xf_init(sa, sb) ? 1 : 0;
+    memcpy(a, sa, 2);
+    memcpy(b, sb, 3);
+    return xf_state;
+}
+int plat_xf_read(uint32_t addr, void *dst, uint32_t len)
+{
+    return xf_read(addr, dst, len);
+}
+int plat_xf_program(uint32_t addr, const void *src, uint32_t len)
+{
+    const int r = xf_program(addr, src, len);
+    if (r == -1)
+        plat_fatal("xFLASH write refused by the range check (nothing written)");
+    return r;
+}
+int plat_xf_erase4k(uint32_t addr)
+{
+    const int r = xf_erase4k(addr);
+    if (r == -1)
+        plat_fatal("xFLASH erase refused by the range check (nothing erased)");
+    return r;
+}
+void plat_xcache_error(const char *msg)
+{
+    plat_log(msg);
+    plat_log("\n");
+    lcd_select();
+    lcd_fill(0, LCD_H - 40, LCD_W, 40, 0x400000);
+    lcd_text(8, LCD_H - 36, msg, 0xFFFF00, 0x400000, 1);
+    lcd_text(8, LCD_H - 22, "Official FW needs its .bbf on the USB stick to reinstall resources.", 0xFFFFFF, 0x400000, 1);
+    board_delay_ms(4000);
+}
+
+// SWD xFLASH backup/restore (tools/xflash_swd.py): the debugger sets xdump.magic and resets;
+// the game then only serves read/write commands: read: xFLASH -> textureCacheBuffer (16 KB
+// max); write: one 4 KB block from textureCacheBuffer, only through xflash.c (0x43000+:
+// blocks 0-66 are never written by the game, so a backup of them never needs restoring).
+typedef struct { uint32_t magic, cmd, addr, len, status, result; } xdump_t;
+__attribute__((section(".noinit"), used)) volatile xdump_t xdump;
+#define XDUMP_MAGIC 0x504D4458u   // "XDMP"
+static void xdump_mode(void)
+{
+    if (xdump.magic != XDUMP_MAGIC)
+        return;
+    xdump.magic = 0;
+    uint8_t a[2], b[3];
+    xdump.result = (uint32_t) plat_xf_ids(a, b);
+    xdump.cmd = 0;
+    xdump.status = 1;
+    stage(0, "SWD xFLASH backup/restore mode (tools/xflash_swd.py), chip %02X %02X: no game; power off to leave", a[0], a[1]);
+    for (;;)
+    {
+        board_kick_watchdog();
+        const uint32_t cmd = xdump.cmd, addr = xdump.addr, len = xdump.len;
+        if (!cmd)
+            continue;
+        int r = -1;
+        if (cmd == 1 && len <= 16384)
+            r = xf_read(addr, textureCacheBuffer, len);
+        else if (cmd == 2 && len == 4096)
+        {
+            r = xf_erase4k(addr);   // refuses below 0x43000
+            if (!r)
+                r = xf_program(addr, textureCacheBuffer, 4096);
+        }
+        xdump.result = (uint32_t) r;
+        xdump.cmd = 0;
+        xdump.status++;
+    }
+}
+
+// Quit: delete the xFLASH cache (default) or keep it. Knob turn: change, click: go.
+static void quit_xflash(void)
+{
+    if (xf_state != 0)
+        return;
+    while (btn_state)
+        board_kick_watchdog();
+    bool del = true;
+    int32_t q = enc_quarters;
+    const uint32_t t0 = g_ms;
+    lcd_fill(0, 0, LCD_W, LCD_H, 0x000000);
+    lcd_text(16, 100, "xFLASH level cache (/quake on the printer's file system):", 0xFFFFFF, 0x000000, 1);
+    lcd_text(16, 180, "Turn: change. Click: go. 15 s: delete.", 0x808080, 0x000000, 1);
+    while (!btn_state && g_ms - t0 < 15000)
+    {
+        board_kick_watchdog();
+        if (enc_quarters / 4 != q / 4)
+        {
+            del = !del;
+            q = enc_quarters;
+        }
+        lcd_text(16, 130, del ? "> DELETE it (clean exit)   " : "> keep it (faster next time)", 0xFFFF00, 0x000000, 2);
+        board_delay_ms(30);
+    }
+    if (del)
+    {
+        lcd_text(16, 220, "deleting /quake ...", 0xFFFFFF, 0x000000, 1);
+        lcd_text(16, 236, xcache_delete(textureCacheBuffer) ? "delete FAILED (see HANDOFF)" : "deleted", 0xFFFFFF, 0x000000, 1);
+        board_delay_ms(1500);
+    }
+}
+#endif
+
 void plat_quit(void)
 {
     audio_silence();
     leds_off();
+#ifdef QUAKE_XFLASH
+    quit_xflash();
+#endif
     lcd_fill(0, 0, LCD_W, LCD_H, 0x000000);
     lcd_text(16, 150, "Restarting into the bootloader...", 0xFFFFFF, 0x000000, 2);
     board_delay_ms(500);
@@ -877,6 +997,9 @@ int main(void)
                   (unsigned long) last.mmfar, (unsigned long) last.bfar, (unsigned long) last.pc, (unsigned long) last.lr);
     }
     stage(0, "heaters off, steppers disabled, fans: %s", fans_describe());
+#ifdef QUAKE_XFLASH
+    xdump_mode();   // only when the debugger asked for it
+#endif
     has_touch = touch_init();
     stage(0, "touch: %s", has_touch ? "GT911" : "none (knob only)");
     usb_init();
@@ -887,13 +1010,22 @@ int main(void)
 #else
     if (!fc_init((uint32_t) __cache_start, (uint32_t) __flash_used_end))
         test_screen(fc_status());   // the cache stays off: no flash writes at all
-    stage(ST_CACHE, "flash cache: 1280 KB at 0x080C0000, rebuilt at every start (hold the knob: erase all)");
-    if (btn_state)
+    stage(ST_CACHE, "flash cache: %lu KB at 0x%08lx, rebuilt at every start (hold the knob: erase all)",
+          (unsigned long) ((0x08200000u - (uint32_t) __cache_start) >> 10), (unsigned long) (uint32_t) __cache_start);
+    const bool knob = btn_state;
+    if (knob)
         cache_erase_all("knob held");
     else if (crumb.heals)
         cache_erase_all("retry after a cache error");
+#ifdef QUAKE_XFLASH
+    if (knob)
+        stage(0, "knob held: deleting the xFLASH cache /quake: %s", xcache_delete(textureCacheBuffer) ? "nothing to delete / failed" : "done");
+#endif
 #endif
     port_data_init(size);
+#ifdef QUAKE_XFLASH
+    stage(0, "%s", xcache.msg);
+#endif
     stage(ST_ENGINE, "engine init");
     plat_step("Z_Init", 0);
     Z_Init();

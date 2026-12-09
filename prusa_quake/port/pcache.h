@@ -16,6 +16,7 @@ typedef struct
     uint32_t misses, miss_bytes;     // stick reads while playing (should stay 0)
     uint32_t models_loaded, models_streamed, models_skipped, model_bytes;
     uint32_t engine_common, pak_common;  // bytes used in the common zones
+    uint32_t x_bytes;        // level data in the xFLASH file
     uint32_t play_fetches;   // stick reads (1 KB blocks or longer) while playing, this level
     uint32_t need_models, need_frames, need_skins, need_tex, need_light;   // level: what all-resident would take
 } pcache_stats_t;
@@ -46,3 +47,9 @@ uint8_t *pcache_engine_ptr(void);
 int pcache_engine_free(void);
 int pcache_engine_used(void);
 void pcache_engine_write(uint8_t *dst, const void *src, uint32_t len);
+
+// stick reads, flash copies for the xFLASH cache policy (port/data_port.c)
+void pcache_stick_read(uint32_t off, void *dst, uint32_t len);
+const void *pcache_store(const void *src, uint32_t len);
+void pcache_plan_x(uint32_t off, uint32_t len, uint32_t limit);
+int pcache_commit_x(void *scratch, uint32_t *off_len, int max_items, uint32_t key);

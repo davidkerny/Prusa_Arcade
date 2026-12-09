@@ -16,6 +16,7 @@
  */
 #include "quakedef.h"
 #include "plat.h"
+#include "xcache.h"
 #include "host_plat.h"
 #undef malloc
 #undef free
@@ -61,6 +62,11 @@ void plat_fatal(const char *msg)
 
 void plat_quit(void)
 {
+    if (getenv("QHOST_XDELETE"))   // the printer's "clean exit": delete the xFLASH cache
+    {
+        static uint32_t scratch[XCACHE_SCRATCH / 4];
+        printf("xflash delete: %d\n", xcache_delete(scratch));
+    }
     printf("quit\n");
     exit(fails ? 1 : 0);
 }
@@ -178,6 +184,13 @@ static int step(void)
                p->miss_bytes, p->erases, p->engine_common, p->pak_common, p->max_ranges, p->no_ranges, p->not_resident, port_render_stats.max_surfaces,
                port_render_stats.max_spans, port_render_stats.span_overflows, r_outofsurfaces, p->play_fetches);
         memset(&port_render_stats, 0, sizeof port_render_stats);
+        {
+            extern uint32_t host_xf_reads, host_xf_read_bytes, host_xf_progs, host_xf_erases;
+            printf("xflash %s: %s; level data %u B; play reads %u calls %u B; total reads %u / %u B, programs %u, erases %u\n",
+                   sv.name, xcache.msg, p->x_bytes, xcache.read_calls, xcache.read_bytes, host_xf_reads,
+                   host_xf_read_bytes, host_xf_progs, host_xf_erases);
+            xcache.read_calls = xcache.read_bytes = 0;
+        }
         printf("need %s engine %u light %u tex %u models %u (frames %u skins %u) other_resident %u\n", sv.name,
                pcache_engine_used(), p->need_light, p->need_tex, p->need_models, p->need_frames, p->need_skins, p->pak_common);
         if (p->models_skipped || p->misses)
@@ -212,6 +225,11 @@ int main(int argc, char **argv)
     Host_Init(NULL);
     while (step())
         ;
+    if (getenv("QHOST_XDELETE"))   // the printer's "clean exit": delete the xFLASH cache
+    {
+        static uint32_t scratch[XCACHE_SCRATCH / 4];
+        printf("xflash delete: %d\n", xcache_delete(scratch));
+    }
     printf("%s frames %u\n", fails ? "*** FAILED" : "OK", frames);
     return fails ? 1 : 0;
 }

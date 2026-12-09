@@ -50,14 +50,22 @@ $(BUILD)/pak0prep.pak: $(DATA)/pak0.pak tools/pakprep.py
 $(BUILD)/PAK0SLIM.PAK: $(PAKCONV) $(BUILD)/pak0prep.pak
 	$(PAKCONV) $(BUILD)/pak0prep.pak $@ > $(BUILD)/pakconv.log 2> $(BUILD)/pakconv.err
 
-data: $(BUILD)/PAK0SLIM.PAK
+# -xflash builds: full animation, skins at 1/2 (the level data goes to the xFLASH cache)
+$(BUILD)/pak0prepxf.pak: $(DATA)/pak0.pak tools/pakprep.py
+	$(PYTHON) tools/pakprep.py $< $@ --full-frames --half-skins
+$(BUILD)/PAK0XF.PAK: $(PAKCONV) $(BUILD)/pak0prepxf.pak
+	$(PAKCONV) $(BUILD)/pak0prepxf.pak $@ > $(BUILD)/pakconvxf.log 2> $(BUILD)/pakconvxf.err
+
+data: $(BUILD)/PAK0SLIM.PAK $(BUILD)/PAK0XF.PAK
 
 # --- PC test ----------------------------------------------------------------------------
 HOST       := $(BUILD)/host
-HOST_FLAGS := $(M32) -O1 -g -std=gnu99 -fpermissive -w -DWIN32=1 -DXB_HOST -DPRUSA_QUAKE -DXB_VERSION=\"$(VERSION)\" \
+LFS_FLAGS  := -Ithird_party/littlefs -DLFS_NO_MALLOC -DLFS_NO_DEBUG -DLFS_NO_WARN -DLFS_NO_ERROR
+LFS_SRC    := port/xcache.c port/lfs_glue.c third_party/littlefs/lfs_util.c
+HOST_FLAGS := $(M32) -O1 -g -std=gnu99 -fpermissive -w -DWIN32=1 -DXB_HOST -DPRUSA_QUAKE -DQUAKE_XFLASH $(LFS_FLAGS) -DXB_VERSION=\"$(VERSION)\" \
               -Iengine -Iport -Itools/host_test -fno-strict-aliasing -fno-common \
               -fsanitize=address,undefined -fno-sanitize=shift-base,alignment
-HOST_SRC   := $(ENGINE_SRC) $(PORT_SRC) tools/host_test/host.c tools/host_test/host_plat.c
+HOST_SRC   := $(ENGINE_SRC) $(PORT_SRC) $(LFS_SRC) tools/host_test/host.c tools/host_test/host_plat.c
 HOST_OBJS  := $(patsubst %.c,$(HOST)/%.o,$(HOST_SRC))
 
 $(HOST)/%.o: %.c
@@ -67,7 +75,14 @@ $(HOST)/%.o: %.c
 $(HOST)/qhost: $(HOST_OBJS)
 	$(HOSTCC) $(M32) -fsanitize=address,undefined -o $@ $^ -lm
 
-host: $(HOST)/qhost
+host: $(HOST)/qhost $(HOST)/mkxflash
+
+$(HOST)/mkxflash: tools/host_test/mkxflash.c third_party/littlefs/lfs.c third_party/littlefs/lfs_util.c
+	$(HOSTCC) -O1 -g -w -Ithird_party/littlefs -o $@ $^
+
+# the xFLASH cache on an emulated chip with an official-like littlefs (needs DATA=..., LIB32=...)
+xflash-test: host $(BUILD)/PAK0XF.PAK
+	tools/host_test/xflash_test.sh
 
 # the flash cache heals itself after power cuts, garbage, failed writes (needs DATA=..., LIB32=...)
 cache-test: host $(BUILD)/PAK0SLIM.PAK
@@ -90,6 +105,9 @@ unit-test:
 	$(HOSTCC) -O1 -g -Wall -Wextra -Iport/xbuddy -o $(UNIT)/flash_test tools/unit_test/flash_test.c \
 	    port/xbuddy/flash_cache.c
 	$(UNIT)/flash_test
+	$(HOSTCC) -O1 -g -Wall -Wextra -Iport/xbuddy -o $(UNIT)/xflash_test tools/unit_test/xflash_test.c \
+	    port/xbuddy/xflash.c
+	$(UNIT)/xflash_test
 	cp tools/unit_test/platform_test.c tools/unit_test/fake/board.h tools/unit_test/fake/touch.h \
 	    port/xbuddy/fans.c port/xbuddy/fans.h port/xbuddy/otp.c port/xbuddy/otp.h port/xbuddy/safe_state.c \
 	    port/xbuddy/leds.c port/xbuddy/leds.h port/xbuddy/lcd.h $(UNIT)/src/
@@ -106,10 +124,14 @@ unit-test:
 # the XL (XLBuddy: other safe state, buzzer, fans); the game data stays on the USB stick.
 # CACHE=off: no flash writer at all (flash_cache.c / flash_hal_stm32.c left out): a hardware
 # test screen (display, knob, touch, beeper, USB stick speed) instead of the game.
+# XFLASH=on: level data cache in a file of the official littlefs on the xBuddy's external
+# flash (port/xcache.c, port/xbuddy/xflash.c; XFLASH.md); xBuddy printers only (not XL).
 CACHE     ?= on
+XFLASH    ?= off
 TUSB      := third_party/tinyusb/src
-XB_SRC    := $(if $(filter off,$(CACHE)),$(filter-out port/xbuddy/flash_%,$(wildcard port/xbuddy/*.c)),$(wildcard port/xbuddy/*.c))
-ARM_SRC   := $(ENGINE_SRC) $(PORT_SRC) $(XB_SRC) \
+XB_ALL    := $(if $(filter on,$(XFLASH)),$(wildcard port/xbuddy/*.c),$(filter-out port/xbuddy/xflash%,$(wildcard port/xbuddy/*.c)))
+XB_SRC    := $(if $(filter off,$(CACHE)),$(filter-out port/xbuddy/flash_%,$(XB_ALL)),$(XB_ALL))
+ARM_SRC   := $(ENGINE_SRC) $(PORT_SRC) $(XB_SRC) $(if $(filter on,$(XFLASH)),$(LFS_SRC)) \
              third_party/fatfs/ff.c third_party/fatfs/ffunicode.c \
              $(TUSB)/tusb.c $(TUSB)/common/tusb_fifo.c $(TUSB)/host/usbh.c $(TUSB)/host/hub.c \
              $(TUSB)/class/hid/hid_host.c $(TUSB)/class/msc/msc_host.c \
@@ -121,13 +143,16 @@ CPU       := -mcpu=cortex-m4 -mthumb -mfpu=fpv4-sp-d16 -mfloat-abi=hard
 ARM_FLAGS := $(CPU) -std=gnu99 -g -w -fpermissive -ffunction-sections -fdata-sections -fno-common \
              -fno-strict-aliasing -ffile-prefix-map=$(CURDIR)=. -DWIN32=1 -DSTM32F427xx -DPRUSA_QUAKE \
              -DXB_VERSION=\"$(VERSION)\" $(if $(filter off,$(CACHE)),-DQUAKE_CACHE_OFF) \
+             $(if $(filter on,$(XFLASH)),-DQUAKE_XFLASH $(LFS_FLAGS) -DLFS_NO_ASSERT) \
              -Iengine -Iport -Iport/xbuddy -Ithird_party/cmsis \
              -Ithird_party/fatfs -I$(TUSB)
+# -xflash: littlefs needs ~16 KB more code: the internal flash cache starts one sector later
 ARM_LD    := $(CPU) -T port/xbuddy/xbuddy.ld -nostartfiles --specs=nano.specs -Wl,--gc-sections \
+             -Wl,--defsym=QUAKE_CACHE_START=$(if $(filter on,$(XFLASH)),0x080E0000,0x080C0000) \
              -Wl,--no-warn-rwx-segments -Wl,--print-memory-usage
 FAST      := $(wildcard engine/d_*.c engine/r_*.c)
-ARMDIR    := $(BUILD)/arm$(if $(filter off,$(CACHE)),-cacheoff)
-SUFFIX    := $(if $(filter off,$(CACHE)),-cacheoff)
+SUFFIX    := $(if $(filter off,$(CACHE)),-cacheoff)$(if $(filter on,$(XFLASH)),-xflash)
+ARMDIR    := $(BUILD)/arm$(SUFFIX)
 ARM_XB    := $(patsubst %.c,$(ARMDIR)/xbuddy/%.o,$(ARM_SRC))
 ARM_XL    := $(patsubst %.c,$(ARMDIR)/xl/%.o,$(ARM_SRC))
 
@@ -147,15 +172,21 @@ $(BUILD)/quake-xl$(SUFFIX).elf: $(ARM_XL) port/xbuddy/xbuddy.ld
 %.bin: %.elf
 	$(OBJCOPY) -O binary $< $@
 
-fw: $(BUILD)/quake-xbuddy$(SUFFIX).bin $(BUILD)/quake-xl$(SUFFIX).bin
+fw: $(BUILD)/quake-xbuddy$(SUFFIX).bin $(if $(filter on,$(XFLASH)),,$(BUILD)/quake-xl$(SUFFIX).bin)
 
 bbf: fw
 	rm -f $(BUILD)/*$(VERSION)$(SUFFIX).bbf
 	$(PYTHON) tools/pack_bbf.py $(BUILD)/quake-xbuddy$(SUFFIX).bin $(BUILD) $(VERSION)$(SUFFIX) mk4 mk3.5 coreone coreonel
-	$(PYTHON) tools/pack_bbf.py $(BUILD)/quake-xl$(SUFFIX).bin $(BUILD) $(VERSION)$(SUFFIX) xl
+	$(if $(filter on,$(XFLASH)),,$(PYTHON) tools/pack_bbf.py $(BUILD)/quake-xl$(SUFFIX).bin $(BUILD) $(VERSION)$(SUFFIX) xl)
+
+# all test builds: game, -cacheoff, -xflash
+bbf-all:
+	$(MAKE) bbf
+	$(MAKE) bbf CACHE=off
+	$(MAKE) bbf XFLASH=on
 
 clean:
 	rm -rf $(BUILD)
 
-.PHONY: data host host-test fw bbf unit-test clean
+.PHONY: data host host-test fw bbf bbf-all unit-test clean cache-test xflash-test
 -include $(HOST_OBJS:.o=.d) $(ARM_XB:.o=.d) $(ARM_XL:.o=.d)

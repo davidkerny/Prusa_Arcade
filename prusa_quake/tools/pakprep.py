@@ -1,7 +1,8 @@
 #!/usr/bin/env python3
 """Shrink Quake's pak0.pak to fit the printer's flash, before tools/pakconv converts it.
 
-  python3 tools/pakprep.py <pak0.pak> <out.pak> [--keep-mip0] [--full-skins]
+  python3 tools/pakprep.py <pak0.pak> <out.pak> [--keep-mip0] [--full-skins] [--full-frames] [--half-skins]
+  (PAK0XF.PAK for the -xflash builds: --full-frames --half-skins)
 
 - sound/*: dropped (the printer has a beeper; port/snd_beep.c maps sound names to beeps).
 - maps/*.bsp: the largest mip level (mip 0) of every texture is dropped, except the turbulent
@@ -188,6 +189,8 @@ def main():
     args = [a for a in sys.argv[1:] if not a.startswith('--')]
     keep_mip0 = '--keep-mip0' in sys.argv
     full_skins = '--full-skins' in sys.argv
+    full_frames = '--full-frames' in sys.argv   # -xflash builds (PAK0XF.PAK)
+    half_skins = '--half-skins' in sys.argv
     files = []
     for name, body in read_pak(args[0]):
         if name.startswith('sound/'):
@@ -198,10 +201,10 @@ def main():
             body = order_wad(body)
         elif name.endswith('.mdl'):
             numframes = struct.unpack('<i', body[68:72])[0]
-            if numframes > 16:   # monsters, the player: not weapons or items
+            if numframes > 16 and not full_frames:   # monsters, the player: not weapons or items
                 body = frame_step(body)
             if not full_skins:   # weapons in the hand: half size, the rest a quarter
-                body = shrink_mdl(body, 2 if name.startswith('progs/v_') else 4)
+                body = shrink_mdl(body, 2 if name.startswith('progs/v_') or half_skins else 4)
         files.append((name, body))
     write_pak(args[1], files)
 

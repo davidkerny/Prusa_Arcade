@@ -16,7 +16,7 @@ ENTRY(Reset_Handler)
 
 MEMORY
 {
-    FLASH (rx)  : ORIGIN = 0x08020200, LENGTH = 0x080C0000 - 0x08020200
+    FLASH (rx)  : ORIGIN = 0x08020200, LENGTH = QUAKE_CACHE_START - 0x08020200
     RAM   (rwx) : ORIGIN = 0x20000100, LENGTH = 192K - 0x100
     CCM   (rw)  : ORIGIN = 0x10000000, LENGTH = 64K
 }
@@ -55,7 +55,7 @@ SECTIONS
         _edata = .;
     } > RAM AT > FLASH
     __flash_used_end = LOADADDR(.data) + SIZEOF(.data);
-    __cache_start = 0x080C0000;   /* sector 10: the flash cache (port/xbuddy/flash_cache.c) */
+    __cache_start = QUAKE_CACHE_START;   /* sector 10 (-xflash: 11): the flash cache (port/xbuddy/flash_cache.c), Makefile --defsym */
     ASSERT(__flash_used_end <= __cache_start, "firmware image reaches into the flash cache region")
 
     /* Breadcrumb of the last boot (xb_main.c): never cleared at reset. */

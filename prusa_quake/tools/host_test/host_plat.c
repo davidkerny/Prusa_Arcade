@@ -207,3 +207,83 @@ void plat_beep(const uint8_t *seq, unsigned len, int id)
 }
 
 uint64_t host_usb_bytes;
+
+// --- xFLASH (QHOST_XFLASH=8 MB W25Q64 image, tools/host_test/mkxflash.c) ------------------
+// Same rules as port/xbuddy/xflash.c: writes and erases only at 0x43000..0x7FFFFF, NOR
+// programming (bits only cleared), 4 KB erase. Counts operations for the speed estimate.
+#include <fcntl.h>
+#include <unistd.h>
+static uint8_t *xf;
+uint32_t host_xf_reads, host_xf_read_bytes, host_xf_progs, host_xf_erases;
+static void xf_cut_check(void)   // QHOST_XCUT=n: power cut at the n-th xFLASH write/erase
+{
+    static long n = -2;
+    if (n == -2)
+        n = getenv("QHOST_XCUT") ? strtol(getenv("QHOST_XCUT"), 0, 0) : -1;
+    if (n >= 0 && n-- == 0)
+    {
+        printf("*** xFLASH power cut\n");
+        fflush(stdout);
+        msync(xf, 0x800000, MS_SYNC);
+        _exit(3);
+    }
+}
+
+int plat_xf_ids(uint8_t id90[2], uint8_t id9f[3])
+{
+    static int tried;
+    if (!tried++ && getenv("QHOST_XFLASH"))
+    {
+        int fd = open(getenv("QHOST_XFLASH"), O_RDWR);
+        if (fd >= 0 && lseek(fd, 0, SEEK_END) == 0x800000)
+            xf = mmap(0, 0x800000, PROT_READ | PROT_WRITE, MAP_SHARED, fd, 0);
+        if (xf == MAP_FAILED)
+            xf = 0;
+    }
+    const uint8_t a[2] = {0xEF, 0x16}, b[3] = {0xEF, 0x40, 0x17};
+    memcpy(id90, xf ? a : (const uint8_t[2]) {0xFF, 0xFF}, 2);
+    memcpy(id9f, xf ? b : (const uint8_t[3]) {0xFF, 0xFF, 0xFF}, 3);
+    return xf ? 0 : -1;
+}
+
+int plat_xf_read(uint32_t addr, void *dst, uint32_t len)
+{
+    if (!xf || addr >= 0x800000 || len > 0x800000 - addr)
+        return -1;
+    host_xf_reads++;
+    host_xf_read_bytes += len;
+    memcpy(dst, xf + addr, len);
+    return 0;
+}
+
+int plat_xf_program(uint32_t addr, const void *src, uint32_t len)
+{
+    if (!xf || addr < 0x43000 || addr >= 0x800000 || !len || len > 0x800000 - addr)
+        plat_fatal("xFLASH: program outside the littlefs region");
+    host_xf_progs++;
+    xf_cut_check();
+    static long ioerr = -2;   // QHOST_XIOERR=n: the n-th program fails (chip error)
+    if (ioerr == -2)
+        ioerr = getenv("QHOST_XIOERR") ? strtol(getenv("QHOST_XIOERR"), 0, 0) : -1;
+    if (ioerr >= 0 && ioerr-- == 0)
+        return -2;
+    const uint8_t *s = src;
+    for (uint32_t i = 0; i < len; i++)
+        xf[addr + i] &= s[i];
+    return 0;
+}
+
+int plat_xf_erase4k(uint32_t addr)
+{
+    if (!xf || addr < 0x43000 || addr >= 0x800000 || (addr & 4095))
+        plat_fatal("xFLASH: erase outside the littlefs region");
+    host_xf_erases++;
+    xf_cut_check();
+    memset(xf + addr, 0xFF, 4096);
+    return 0;
+}
+
+void plat_xcache_error(const char *msg)
+{
+    printf("*** %s\n", msg);
+}

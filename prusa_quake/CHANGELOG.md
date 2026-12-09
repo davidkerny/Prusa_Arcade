@@ -1,5 +1,21 @@
 # Changelog
 
+## 0.2.0 (unreleased test build)
+
+- `-xflash` builds (mk4, mk3.5, coreone, coreonel; not xl): level data that does not fit
+  the internal flash cache goes into `/quake/cache.bin` in the official firmware's littlefs
+  on the external W25Q64 (XFLASH.md option (a), approved by Kerny). littlefs 2.8.0 copied
+  unmodified from the official 8.0.3 tree, official config, never formats; one SPI5 writer
+  limited to 0x043000-0x7FFFFF, 4 KB erase + page program only; free-space rule; file
+  reused for the same level; power-cut safe (trailer last); delete on quit (default) or
+  knob at boot; lfs error -> off + `/resources_revision` removed (official firmware
+  reinstalls `/res` from its bbf). PC test: zero stick reads on all 9 shareware maps.
+- `-xflash` data `PAK0XF.PAK`: full monster animation, model skins at 1/2 again.
+- `-xflash`: internal flash cache from sector 11 (the image needs sector 10).
+- ST-Link backup/restore of the whole xFLASH: `tools/xflash_swd.py` + SWD mode in the game.
+- Tests: `make xflash-test` (emulated chip + official-like littlefs: `mkxflash`),
+  `xflash_test` unit test; flash cache unit test covers the sector-11 start.
+
 ## 0.1.2 (unreleased test build)
 
 - Flash cache can no longer get stuck: 0.1.1 reused the common part from an earlier start

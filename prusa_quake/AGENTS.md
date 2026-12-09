@@ -9,14 +9,14 @@ Start with HANDOFF.md (state, tests, printer checklist), SAFETY.md, DETAILS.md.
 
 ```bash
 make DATA=../../data/quake/id1 data
-make bbf ; make bbf CACHE=off
+make bbf-all                    # game, -cacheoff, -xflash
 make unit-test
-make LIB32=<lib32 root> DATA=../../data/quake/id1 host-test
+make LIB32=<lib32 root> DATA=../../data/quake/id1 host-test   # also cache-test, xflash-test
 ```
 
 ## Hard rules
 
-- Never touch: I2C2 EEPROM, SPI5 xflash, OTP writes, backup SRAM, GT911 config, DXRAM
+- Never touch: I2C2 EEPROM, SPI5 xflash (except the -xflash builds, rules below), OTP writes, backup SRAM, GT911 config, DXRAM
   (except the update flag on quit), option bytes (read only). Heaters off and steppers
   disabled first thing. Fans as the idle official firmware.
 - Internal flash: only through `port/xbuddy/flash_cache.c` (`fc_erase`/`fc_program`), only
@@ -29,12 +29,21 @@ make LIB32=<lib32 root> DATA=../../data/quake/id1 host-test
   DMA buffers must be in SRAM, CPU-only ones can go to CCM (`xbuddy.ld`).
 - Docs: English, terse; update CHANGELOG.md, DETAILS.md numbers, HANDOFF.md state.
 
-## xFLASH
+## xFLASH (-xflash builds, Kerny approved, xBuddy only, never XL/MINI)
 
-Kerny's decision: the data cache moves to the official firmware's littlefs on the external
-flash later. Read [XFLASH.md](XFLASH.md) before any xFLASH work. Until it is implemented and
-approved, the rule stands: never touch SPI5 / xFLASH. Keep the cache backend swappable
-behind `port/pcache.c` (`plat_flash_*`, `plat_cache_heal`).
+Reference: [XFLASH.md](XFLASH.md) (option (a)). Read it before touching any of this.
+- Only `port/xbuddy/xflash.c` talks to the chip (`xf_*`; SPI pins/mode in
+  `xflash_hal_stm32.c`). Erase/program only 0x043000-0x7FFFFF (blocks 0-66 never), only
+  4 KB erase (0x20) and page program (0x02), only after the W25Q64 IDs. `make unit-test`.
+- Only `port/xcache.c` uses littlefs: vendored v2.8.0 unmodified (`third_party/littlefs`,
+  compiled through `port/lfs_glue.c`), official config exactly. Never `lfs_format`; any
+  mount/stat/geometry doubt = cache off. Only `/quake` and `/quake/cache.bin` are written.
+  Free-space rule and the error rule (stop, remove `/resources_revision`) in xcache.c head.
+- After an lfs error: no further call on that mount (a close could write stale state).
+- Any change: `make unit-test xflash-test`, check `mkxflash check` says official files
+  unchanged; the SAFETY.md xFLASH greps.
+- Check a new official firmware release (XFLASH.md "Open points") before trusting the
+  layout: `w25x.hpp`, `littlefs_flash_device.hpp`, `lfs.h` version.
 
 ## Flash cache rules (0.1.2)
 

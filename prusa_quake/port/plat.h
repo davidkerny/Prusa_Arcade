@@ -47,6 +47,14 @@ void plat_flash_program(uint8_t *dst, const uint8_t *src, uint32_t len);
 // screen). Does not return.
 void plat_cache_heal(const char *why) __attribute__((noreturn));
 
+// xFLASH (-xflash builds, PC test): port/xbuddy/xflash.c / tools/host_test/host_plat.c.
+// The only xFLASH access; writes and erases only at 0x43000..0x7FFFFF (SAFETY.md).
+int plat_xf_ids(uint8_t id90[2], uint8_t id9f[3]);   // 0: W25Q64 (EF 16 / EF 40 17)
+int plat_xf_read(uint32_t addr, void *dst, uint32_t len);
+int plat_xf_program(uint32_t addr, const void *src, uint32_t len);
+int plat_xf_erase4k(uint32_t addr);
+void plat_xcache_error(const char *msg);   // shown on screen, the game goes on without it
+
 // --- port/data_port.c, called by the engine ---
 // A new level starts loading: the per-level data area starts over.
 void port_level_reset(const char *mapname);
@@ -54,6 +62,7 @@ void port_level_reset(const char *mapname);
 struct model_s;
 int port_model_ready(struct model_s *m, void *paliashdr);
 void port_models_preload(struct model_s **list, int n);
+void port_level_ready(void);   // -xflash: first frame of a level
 
 // Renderer peaks (PC test log, qdbg on the printer): for tuning NUMSTACKSURFACES / MAXSPANS.
 typedef struct { int max_surfaces, max_spans, span_overflows; } port_render_stats_t;

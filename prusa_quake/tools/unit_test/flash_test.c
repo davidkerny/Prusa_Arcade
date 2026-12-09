@@ -146,16 +146,33 @@ static void test_init(void)
     CHECK(fc_init(FC_CACHE_MIN, IMAGE_END) == 1, "good again");
 }
 
+// -xflash builds: cache from sector 11, image may fill sector 10
+static void test_sector11(void)
+{
+    m_erases = 0;
+    CHECK(fc_init(0x080E0000u, 0x080DFF00u) == 1, "cache from sector 11 refused");
+    const fc_sector_t *f;
+    int n = fc_cache_sectors(&f);
+    CHECK(n == 13 && f->num == 11 && f->base == 0x080E0000u, "sector list starts at %d (%d)", f->num, n);
+    CHECK(fc_erase(10) != 0, "sector 10 erased with the cache at sector 11");
+    CHECK(fc_program(0x080DFFF0u, (const uint8_t *) "abcdefgh", 8) != 0, "image area written");
+    CHECK(fc_erase(11) == 0 && fc_erase(23) == 0, "sectors 11/23 refused");
+    CHECK(fc_init(0x080E0000u, 0x080E0004u) == 0, "image into sector 11 accepted");
+    CHECK(fc_init(0x08100000u, IMAGE_END) == 0, "cache from sector 12 accepted");
+    CHECK(fc_init(FC_CACHE_MIN, IMAGE_END) == 1, "good again");
+}
+
 int main(void)
 {
     test_sectors();
     test_ranges();
     test_init();
+    test_sector11();
     if (failures)
     {
         printf("%d flash check(s) failed\n", failures);
         return 1;
     }
-    printf("OK: flash cache driver: only sectors 10-23 / 0x080C0000-0x081FFFFF, refuses when disabled\n");
+    printf("OK: flash cache driver: only sectors 10-23 / 0x080C0000-0x081FFFFF (-xflash: 11-23), refuses when disabled\n");
     return 0;
 }

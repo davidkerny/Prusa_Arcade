@@ -92,8 +92,8 @@ int fc_init(uint32_t cache_start, uint32_t image_end)
     if (a != FLASH_END_ADDR || fc_layout[12].base != 0x08100000u)
         return disable("flash layout table inconsistent");
     // linker symbols
-    if (cache_start != FC_CACHE_MIN)
-        return disable("cache start is not sector 10");
+    if (cache_start != FC_CACHE_MIN && cache_start != fc_layout[11].base)   // -xflash: sector 11
+        return disable("cache start is not sector 10 or 11");
     if (image_end == 0 || image_end > cache_start)
         return disable("firmware image reaches into the cache region");
     // the chip
@@ -149,6 +149,9 @@ int fc_cache_sectors(fc_sector_t const **first)
 {
     if (!enabled)
         return 0;
-    *first = &fc_layout[allowed_sectors[0]];
-    return (int) sizeof allowed_sectors;
+    unsigned k = 0;   // the first allowed sector at or above the cache start / image end
+    while (k < sizeof allowed_sectors && fc_layout[allowed_sectors[k]].base < lo_limit)
+        k++;
+    *first = &fc_layout[allowed_sectors[k]];
+    return (int) (sizeof allowed_sectors - k);
 }

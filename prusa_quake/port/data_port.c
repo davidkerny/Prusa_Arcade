@@ -17,6 +17,18 @@
  */
 #include "quakedef.h"
 #include "plat.h"
+#ifdef QUAKE_XFLASH
+#include "xcache.h"
+// textureCacheBuffer while a level loads: model table (port_models_preload), the xFLASH
+// file's range list, the littlefs state
+#define XLIST (10 * 1024)
+#define XSCRATCH (20 * 1024 - XCACHE_SCRATCH)
+extern uint8_t textureCacheBuffer[];
+static uint32_t ext_size;
+static uint32_t x_lumps[4];       // lighting off/len, textures off/len of the current level
+static uint32_t x_level = 0xFFFFFFFFu;
+extern short mod_numknown;
+#endif
 
 
 static uint32_t wad_off, wad_len;   // gfx.wad
@@ -29,6 +41,10 @@ void port_data_init(uint32_t pak_size)
     ext_lo = (uint8_t *) EXT_BASE;
     ext_hi = ext_lo + pak_size;
     pcache_init(pak_size, XB_VERSION);
+#ifdef QUAKE_XFLASH
+    ext_size = pak_size;
+    xcache_init(textureCacheBuffer + XSCRATCH);   // checks only, never writes
+#endif
 }
 
 // Into flash if it fits; else it stays on the stick (read on demand: slower, never fatal).
@@ -250,6 +266,8 @@ void port_models_preload(model_t **list, int n)
     uint8_t *pick = (uint8_t *) (span + MAX_MOD_KNOWN);
     pcache_stats.need_light = map_lumps[1];
     pcache_stats.need_tex = map_lumps[3];
+    const uint32_t lumps[4] = {map_lumps[0], map_lumps[1], map_lumps[2], map_lumps[3]};
+    (void) lumps;
     pcache_stats.need_models = pcache_stats.need_frames = pcache_stats.need_skins = 0;
     for (int i = 1; i < n; i++)
     {
@@ -285,6 +303,10 @@ void port_models_preload(model_t **list, int n)
         map_lumps[1] = 0;
     if (map_lumps[3] && !keep_reserve(map_lumps[2], map_lumps[3]))
         map_lumps[3] = 0;
+#ifdef QUAKE_XFLASH
+    if (xcache.on)   // what did not fit whole goes to the xFLASH file in one piece (few ranges)
+        map_lumps[1] = map_lumps[3] = 0;
+#endif
     for (uint32_t o = 0; o < map_lumps[1]; o += 8192)
         if (keep_reserve(map_lumps[0] + o, map_lumps[1] - o < 8192 ? map_lumps[1] - o : 8192))
             pcache_stats.not_resident++;
@@ -326,6 +348,9 @@ void port_models_preload(model_t **list, int n)
         pcache_stats.model_bytes += span[best].fsize;
     }
     memset(map_lumps, 0, sizeof map_lumps);
+#ifdef QUAKE_XFLASH
+    memcpy(x_lumps, lumps, sizeof x_lumps);   // the xFLASH file is made when the level runs
+#endif
 }
 
 int port_data_miss(uint32_t off, uint32_t len)
@@ -367,3 +392,39 @@ int port_data_miss(uint32_t off, uint32_t len)
     busy = 0;
     return r;
 }
+
+#ifdef QUAKE_XFLASH
+// The level is loaded and every model precached (first frame, before it is shown): what is
+// not in internal flash goes into the xFLASH file (port/xcache.c), reused when it is the same.
+void port_level_ready(void)
+{
+    if (!xcache.on || x_level == pcache_stats.levels)
+        return;
+    x_level = pcache_stats.levels;
+    const uint32_t lim = xcache.level_max;
+    pcache_plan_x(x_lumps[2], x_lumps[3], lim);   // textures
+    pcache_plan_x(x_lumps[0], x_lumps[1], lim);   // lightmaps
+    for (int pass = 0; pass < 2; pass++)          // frames first, then whole models
+        for (int i = 1; i < mod_numknown; i++)
+        {
+            model_t *m = &mod_known[i];
+            if (m->type != mod_alias || !strcmp(getStringFromIndex(m->nameIdx), "progs/player.mdl"))
+                continue;
+            mspan_t s;
+            model_span(Mod_Extradata(m), &s);
+            const int st = model_state[i];
+            if (pass == 0 && st == M_STREAM && s.fsize)
+                pcache_plan_x(s.fmin, s.fsize, lim);
+            if (pass == 1 && (st == M_STICK || st == M_UNTRIED))   // not drawn yet: whole file
+                pcache_plan_x(s.base, s.end - s.base, lim);
+        }
+    pcache_plan_x(wad_off, wad_len, lim);         // other wad pictures (CONCHARS ...)
+    uint32_t key = 2166136261u;
+    for (const char *v = XB_VERSION; *v; v++)
+        key = (key ^ (uint8_t) *v) * 16777619u;
+    key = (key ^ ext_size) * 16777619u;
+    if (pcache_commit_x(textureCacheBuffer + XSCRATCH, (uint32_t *) (textureCacheBuffer + XLIST),
+                        (XSCRATCH - XLIST) / 8, key))
+        Con_Printf("%s\n", xcache.msg);
+}
+#endif
