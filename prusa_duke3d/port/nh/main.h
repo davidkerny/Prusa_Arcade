@@ -21,7 +21,10 @@
 #define USE_SHARED_USART                  0
 #define ENABLE_MUSIC                      0
 #define MUSIC_NUM_SAMPLES                 1024
-#define BOARD                             0
+// next-hack's gamepad: its key table (engine/game/keyboard.c), bindings (_functio.h) and
+// joystick (game.c). Was 0 with BOARD_THEGAMEPAD_ARDUINONANOMATTER undefined (so 0 too).
+#include "boards.h"
+#define BOARD                             BOARD_THEGAMEPAD_ARDUINONANOMATTER
 #define SCREEN_WIDTH                      320
 #define SCREEN_HEIGHT                     240
 #define DRAW_BUFFER_HEIGHT                240

@@ -74,8 +74,8 @@ with zlib 1.3, qemu-arm 8.2) and GRP give byte-identical `.bbf` files.
 | Command | What it runs |
 |---|---|
 | `make unit-test` | the board logic and the safe state of both boards on a PC, compiled from the unchanged sources |
-| `make GRP=... host-test` | the engine on a PC under ASan/UBSan, the pack read-only and the game data's virtual addresses no-access: walk, level end, death, sector tour, quit, knob turning |
-| `make GRP=... bbf` | per board image: cachegen, then the firmware ELF under qemu-arm in the printer's verify mode (pack and flash cache read-only): cache script, level end, death, sector tour, knob turning; every flash store must match, stack and heap must fit the printer's |
+| `make GRP=... host-test` | the engine on a PC under ASan/UBSan (stops at the first error), the pack read-only and the game data's virtual addresses no-access: walk, level end, death, sector tour, quit, knob turning, weapons |
+| `make GRP=... bbf` | per board image: cachegen, then the firmware ELF under qemu-arm in the printer's verify mode (pack and flash cache read-only): cache script, level end, death, sector tour, knob turning, weapons; every flash store must match, stack and heap must fit the printer's |
 
 What a PC cannot test: the display, touch, speaker and LED hardware, the bootloader
 hand-over and the frame rate. 0.1.0 ran on a printer once (first report: plays smoothly

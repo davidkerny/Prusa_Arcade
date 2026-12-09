@@ -4,12 +4,25 @@
 #define DUKE_PORT_H
 #include <stdint.h>
 
-// next-hack's gamepad keys (engine/game/keyboard.c, BOARD_THEGAMEPAD_ARDUINONANOMATTER)
+// next-hack's gamepad keys: engine/game/keyboard.c makes them PC keys, engine/game/_functio.h
+// binds those (BOARD_THEGAMEPAD_ARDUINONANOMATTER). In a level / in the menus:
 enum {
-    XK_CROUCH = 0x0001, XK_JUMP = 0x0002, XK_ESC = 0x0004, XK_CONSOLE = 0x0008,
-    XK_DOWN = 0x0010, XK_LEFT = 0x0020, XK_UP = 0x0040, XK_RIGHT = 0x0080,
-    XK_FIRE = 0x0100, XK_RUN = 0x0200, XK_ENTER = 0x0400, XK_NEXTWEAPON = 0x0800,
-    XK_MAP = 0x1000, XK_USE = 0x2000, XK_QUOTE = 0x4000, XK_SEMICOLON = 0x8000,
+    XK_CROUCH = 0x0001,     // Z: crouch
+    XK_JUMP = 0x0002,       // A: jump
+    XK_ESC = 0x0004,        // Escape: menu / back
+    XK_CONSOLE = 0x0008,    // `: console
+    XK_DOWN = 0x0010,       // down arrow: walk backward / menu down
+    XK_LEFT = 0x0020,       // left arrow: strafe left
+    XK_UP = 0x0040,         // up arrow: walk forward / menu up
+    XK_RIGHT = 0x0080,      // right arrow: strafe right
+    XK_FIRE = 0x0100,       // right Ctrl: fire
+    XK_RUN = 0x0200,        // left Shift: run
+    XK_ENTER = 0x0400,      // Enter: use the inventory item / menu select
+    XK_INVNEXT = 0x0800,    // ]: next inventory item
+    XK_MAP = 0x1000,        // Tab: map
+    XK_USE = 0x2000,        // Space: open / use
+    XK_NEXTWEAPON = 0x4000, // ': next weapon
+    XK_PREVWEAPON = 0x8000, // ;: previous weapon
 };
 
 // Big CPU-only buffers: CCM on the printer (no DMA there), plain .bss on a PC.
@@ -47,6 +60,8 @@ int xb_test_sectors(void);            // sectors of the running level, 0 outside
 int xb_test_place(int sect, int ang); // put the player in sect, looking at ang (0-2047), god mode; 0: no room
 void xb_test_end_level(void);         // as the level's exit button
 void xb_test_die(void);               // the player's health to 0
+void xb_test_give(void);              // a shotgun, as its pickup
 uint32_t xb_test_inflates(void);      // pack blocks inflated so far
 int xb_test_angle(void);              // the player's angle (0-2047)
+int xb_test_weapon(void);             // the player's weapon (0 = kick, 1 = pistol, ...)
 #endif

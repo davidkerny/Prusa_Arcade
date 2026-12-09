@@ -1,9 +1,9 @@
 # prusa_duke3d: Duke Nukem 3D for Prusa printers
 
-**Status 0.1.1: playable build of E1L1** (Hollywood Holocaust) from your own `DUKE3D.GRP`,
+**Status 0.1.2: playable build of E1L1** (Hollywood Holocaust) from your own `DUKE3D.GRP`,
 built into the firmware. 0.1.0 ran on a printer: smooth enough, but the knob did not turn the
-player; 0.1.1 fixes that (not yet tried on a printer). On a PC and under qemu-arm it plays from
-the menus to the level's end; limits below.
+player and the weapon tap did not switch weapons; 0.1.2 fixes both (not yet tried on a
+printer). On a PC and under qemu-arm it plays from the menus to the level's end; limits below.
 
 next-hack's Duke Nukem 3D port that runs in 256 KB RAM
 ([MGM240_DukeNukem3D](https://github.com/next-hack/MGM240_DukeNukem3D)) on the xBuddy /
@@ -39,11 +39,12 @@ official `.bbf` on the USB stick to go back). Safety: [SAFETY.md](SAFETY.md).
 
 Always run is on. Main menu > QUIT restarts into the bootloader too.
 
-## Limits (0.1.1)
+## Limits (0.1.2)
 
 - One level, E1L1: its exit starts E1L1 again.
 - Silent: no sound effects, no music.
-- No jump, crouch or strafe on the controls yet.
+- No jump, crouch or strafe on the controls yet. Planned: a USB mouse + touch, the knob as the
+  fallback (HANDOFF.md, Controls plan).
 - Nothing is saved (the firmware never writes flash): SAVE GAME, LOAD GAME and SAVE OPTIONS
   are greyed out, a death restarts the level. MULTIPLAYER is greyed out (no radio).
 - Left out to fit the flash: some rotations of the enemies (they show their front view),
@@ -56,7 +57,7 @@ Always run is on. Main menu > QUIT restarts into the bootloader too.
 
 ```bash
 make GRP=path/to/DUKE3D.GRP bbf        # build/prusa_duke3d-<printer>-<VERSION>.bbf
-make GRP=path/to/DUKE3D.GRP host-test  # the engine on a PC: walk, level end, death, sector tour, quit, knob
+make GRP=path/to/DUKE3D.GRP host-test  # the engine on a PC: walk, level end, death, sector tour, quit, knob, weapons
 make unit-test                         # board logic on a PC
 make GRP=path/to/DUKE3D.GRP grp-report # what the GRP holds
 ```

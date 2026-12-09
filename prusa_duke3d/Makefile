@@ -6,7 +6,7 @@
 #                        level, MAP=E1L1) + the precomputed flash cache (tools/cachegen)
 #   make GRP=... host-test
 #                     -> the engine on a PC (ASan/UBSan) scripted through MAP: a walk, the level's
-#                        end, a death, a tour of every sector, quit, knob turning; screenshots,
+#                        end, a death, a tour of every sector, quit, knob, weapons; screenshots,
 #                        contact sheets, logs in build/host
 #   make unit-test    -> knob, touch, fans, LEDs and safe state on a PC (from prusa_wolf3d)
 #   make GRP=... grp-report
@@ -90,12 +90,13 @@ $(HOST)/duke-host: $(HOST_OBJS)
 	$(HOSTCC) $(SAN) -no-pie $^ -lpthread -lm -o $@
 
 # Scripts: e1l1 (walk, menus), eol (level end, E1L1 again), die (death, restart), tour (every
-# sector, 4 views each), quit (main menu > QUIT ends the run), knob (turning, angles checked).
+# sector, 4 views each), quit (main menu > QUIT ends the run), knob (turning, angles checked),
+# weapon (next / previous weapon keys). UBSan stops a test at its first error.
 # HOST_PACK=build/xbuddy-data.work/data-nocache.pack: the tiles the printer has (after make bbf).
 HOST_PACK ?= $(GEN)/full.pack
-HOST_RUN  := ASAN_OPTIONS=detect_leaks=0:detect_stack_use_after_return=0 UBSAN_OPTIONS=print_stacktrace=1 \
+HOST_RUN  := ASAN_OPTIONS=detect_leaks=0:detect_stack_use_after_return=0 UBSAN_OPTIONS=print_stacktrace=1:halt_on_error=1 \
              $(HOST)/duke-host $(HOST_PACK)
-HOST_TESTS := e1l1 eol die tour quit knob
+HOST_TESTS := e1l1 eol die tour quit knob weapon
 host-test: $(HOST)/duke-host $(HOST_PACK) $(HOST_TESTS:%=tools/host_test/%.txt)
 	rm -rf $(HOST)/shots && mkdir -p $(HOST_TESTS:%=$(HOST)/shots/%)
 	@for t in $(HOST_TESTS); do \
@@ -146,9 +147,9 @@ $(BUILD)/duke-xl.elf: $(ARM_GAME) $(ARM_XL) platform/xbuddy/xbuddy.ld
 # tools/make_data.py: the pack of one image (xBuddy and XLBuddy images differ, so do their
 # flash caches): tiles by tools/tiles.txt within what the image leaves of the flash, the
 # flash cache recorded by that ELF under qemu-arm, then verify runs as on the printer (the
-# cache script, then the level's end, a death, the sector tour and knob turning: every store
-# must match).
-VERIFY_TESTS := eol die tour knob
+# cache script, then the level's end, a death, the sector tour, knob turning and weapons:
+# every store must match).
+VERIFY_TESTS := eol die tour knob weapon
 $(BUILD)/%-data.pack: $(BUILD)/duke-%.elf $(GEN)/grp-config.txt tools/make_data.py tools/duke_pack.py \
                       tools/grp_report.py tools/tiles.txt tools/cachegen.txt $(VERIFY_TESTS:%=tools/host_test/%.txt)
 	$(PYTHON) tools/make_data.py --elf $< --grp $(GRP) --map $(MAP) --out $@ --qemu $(QEMU) \

@@ -340,6 +340,7 @@ void xb_engine_error(void) { xb_error("engine error (see log)"); }
 // ---------------------------------------------------------------------------
 int xb_test_sectors(void) { return (ps[myconnectindex].gm & MODE_GAME) ? numsectors : 0; }
 int xb_test_angle(void) { return ps[myconnectindex].ang; }
+int xb_test_weapon(void) { return ps[myconnectindex].curr_weapon; }
 
 // A point inside the sector: the middle of its walls, else a point just off one of its walls.
 static int sector_point(int sect, int32_t *px, int32_t *py)
@@ -394,6 +395,12 @@ void xb_test_die(void) // the player's health to 0: the game kills him
 {
     ud.god = 0;
     setSprite_extra(ps[myconnectindex].i, 0);
+}
+
+void xb_test_give(void) // a shotgun with 10 shells, as its pickup (the game switches to it)
+{
+    addammo(SHOTGUN_WEAPON, &ps[myconnectindex], 10);
+    addweapon(&ps[myconnectindex], SHOTGUN_WEAPON);
 }
 
 void xb_test_end_level(void) // sector.c, checkhitswitch(): lotag 65535

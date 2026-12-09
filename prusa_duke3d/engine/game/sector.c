@@ -2948,7 +2948,11 @@ void cheatkeys(short snum)
                     sb_snum |= 1<<19;
                     p->weapon_pos = -9;
                 }
+#ifdef XBUDDY // j is -1 with no weapon key (open, inventory keys): read gotweapon[-1]
+                else if(j >= 0 && j < MAX_WEAPONS && p->gotweapon[j] && p->curr_weapon != j ) switch(j)
+#else
                 else if(j < MAX_WEAPONS && p->gotweapon[j] && p->curr_weapon != j ) switch(j)
+#endif
                 {
                     case KNEE_WEAPON:
                         addweapon( p, KNEE_WEAPON );

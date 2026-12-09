@@ -1,5 +1,21 @@
 # Changelog
 
+## 0.1.2 (the weapon tap switches weapons)
+
+- Touch, right half tap switched the inventory item, not the weapon: next-hack's key 0x0800 is
+  `]` (Inventory_Right); the tap now sends 0x4000 (`'`, Next_Weapon). The key bits in
+  `port/duke_port.h` are named after their Duke binding; `port/nh/main.h` sets `BOARD` to
+  next-hack's gamepad explicitly (it held only because `boards.h` was not included; same
+  binary).
+- Engine fix (`#ifdef XBUDDY`): the weapon-change code read `gotweapon[-1]` on the open and
+  inventory keys (every knob click). UBSan reported it in the `e1l1` host test, which did not
+  stop on UBSan errors; now it does.
+- Tests: `weapon` (the inventory key keeps the weapon, next / previous weapon switch) in
+  `host-test` and the qemu verify runs; script command `give` (a shotgun), option `weapon W`.
+- Docs: controls plan (USB mouse + touch, the knob as the fallback; what a player needs) in
+  HANDOFF.md; options for a larger picture and where new bytes come from in DETAILS.md.
+- Flash: 120-216 B free, 787-788 of 1605 tiles.
+
 ## 0.1.1 (the knob turns the player)
 
 - 0.1.0 ran on a printer (first report): the picture is smooth enough, but turning the knob

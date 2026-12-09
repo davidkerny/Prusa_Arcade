@@ -1,7 +1,7 @@
 # Details: memory, flash, measurements
 
-State 0.1.1: E1L1 plays on a PC and under qemu-arm; numbers below are from those runs and
-the linker. 0.1.0 ran on a printer once (smooth enough, the knob did not turn: fixed in 0.1.1).
+State 0.1.2: E1L1 plays on a PC and under qemu-arm; numbers below are from those runs and
+the linker. 0.1.0 ran on a printer once (smooth enough; the knob did not turn, fixed in 0.1.1).
 
 ## Source
 
@@ -43,14 +43,14 @@ The whole episode does not fit in 1919 KB, so a build carries one level (`MAP`, 
 map, its tiles and as many of the common tiles (weapons, enemies, effects, menus) as fit.
 Sounds and music are dropped (the beeper can't play them).
 
-## Flash (0.1.1, E1L1)
+## Flash (0.1.2, E1L1)
 
 | Part | xBuddy | XLBuddy |
 |---|---|---|
-| firmware image | 536 192 B | 535 872 B |
-| data pack: GRP directory, CON, palettes, E1L1, 786 / 789 of 1605 tiles | 1 122 252 B | 1 122 580 B |
+| firmware image | 536 704 B | 536 448 B |
+| data pack: GRP directory, CON, palettes, E1L1, 787-788 of 1605 tiles | 1 121 700 B | 1 121 860 B |
 | next-hack's flash cache (tables and level data his engine writes to flash at run time) | 306 532 B | 306 532 B |
-| total, of 1 965 056 B | 80 B free | 72 B free |
+| total, of 1 965 056 B | 120 B free | 216 B free |
 
 - Pack (`tools/duke_pack.py`): next-hack's converted GRP image in 4 KB blocks: all-zero
   blocks cost nothing, the others are raw or deflate; a tile left out is all 0xFF
@@ -58,7 +58,7 @@ Sounds and music are dropped (the beeper can't play them).
   blocks into 3 RAM slots (`XB_SLOTS`, round robin); raw tiles (big floors, the sky panels
   seen most, the most used floors) are read in place.
 - Tiles: `tools/tiles.txt` lists them in priority order; `tools/make_data.py` takes them
-  while the pack fits what the image and the recorded cache leave. Left out at 0.1.1: 38-39 of
+  while the pack fits what the image and the recorded cache leave. Left out at 0.1.2: 38-39 of
   162 enemy rotations, 76 of 116 Duke sprites, sky panels 92/93, splashes, the 3D Realms
   logo and the help/info screens.
 - Flash cache: the firmware ELF runs under qemu-arm (`tools/cachegen.txt`: the menus, then
@@ -89,6 +89,47 @@ and the ILI9488 takes only 3 bytes per pixel over SPI: 230 400 B = 44 ms per fra
 frame buffer). On a printer (0.1.0, first report) it plays smoothly enough; fps not measured
 (the log ring prints it every 5 s, shown on the error screen only).
 
-Fullscreen would cost: 427x320 (aspect kept) 409 920 B = 78 ms, 480x320 (stretched)
-460 800 B = 88 ms per frame, so roughly a third to half the frame rate. A touch strip beside
-the picture (picture at x 160-479) costs nothing.
+## Resolution: options for a larger picture
+
+The link to the display sets the price: SPI6 at APB2/2 = 42 MHz is its fastest, and the ILI9488
+takes 18-bit colour only over SPI (3 bytes a pixel), so 5.25 MB/s. The push does not overlap
+the drawing (one frame buffer; a second 76.8 KB does not fit).
+
+| Picture on the display | Bytes a frame | SPI time a frame |
+|---|---|---|
+| 320x240, 1:1 (now) | 230 400 | 44 ms |
+| 400x300 (x1.25) | 360 000 | 69 ms |
+| 427x320 (full height, 4:3 kept) | 409 920 | 78 ms |
+| 480x320 (whole screen, stretched) | 460 800 | 88 ms |
+
+- A. Bigger, same detail: draw 320x240 as now and scale while converting to RGB666 (every
+  third pixel and line twice for 427x320). No RAM (the same 480-byte DMA pieces), little CPU,
+  only the SPI time: roughly a third to half fewer fps. The cheapest thing to try; could be a
+  menu option. Touch zones then lie over the picture (fine for mouse + touch).
+- B. More detail: draw at 427x320 or 480x320. The frame buffer would grow from 76.8 KB to
+  137-154 KB, the engine's column arrays (`umost`, `dmost`, `uwall`, ... about 8 KB at
+  `MAXXDIM` 320) by a half: no RAM for that. The way round is prusa_doomed's hi-res build
+  (main branch): its 480x256 view is drawn as 4 strips of 120x256, each a whole renderer pass
+  into its normal frame buffer, each sent before the next; tested on an MK4, "plays well".
+  For Build: per strip the clip window (`windowx1`/`windowx2`) with the whole view's
+  projection, `frameplace` / `bytesperline` of the strip, sprites and the weapon
+  (`rotatesprite`) cut per strip, the menus and status bar. 2-2.25x the pixels plus the scene
+  walked once a strip, and the 78-88 ms push: expect a fraction of today's frame rate. Much
+  engine work.
+- C. A touch strip beside the picture (picture at x 160-479): free, but only 320x240 fits
+  beside a 160-pixel strip.
+
+## Memory: where a new feature's bytes come from
+
+- Flash: 120-216 B free. The packer fills the rest with tiles in `tools/tiles.txt` order, so
+  each KB of code drops tiles from its end (enemy rotations, Duke's own sprites).
+- SRAM: 194.2 of 196.4 KB used, heap 2.1 KB free. Big items: frame buffer + DMA lines 77.8 KB,
+  block slots 12 KB (3 x 4 KB; 2 slots = 21 inflates per view instead of 17), inflate state
+  7.3 KB.
+- CCM: 24 KB of variables (`ramHittype`, the log ring), the stack 41.5 KB with a 37.8 KB peak
+  (512 B guard). CPU only: no DMA.
+- USB host for a mouse / keyboard (TinyUSB host + hub + HID, `ZX_Spectrum_Emulator/`'s config
+  without mass storage, 1 hub, 4 devices, -Os): about 22 KB of code before `--gc-sections`
+  (`usbh.c` 7.4 KB, `hcd_dwc2.c` 7.7 KB, `hid_host.c` 2.7 KB, `hub.c` 1.7 KB) and 2.2 KB of
+  RAM, plus the glue (ZX's `usb.c`: 2 KB of code). Slave mode (no USB DMA), so its buffers may
+  sit in CCM; else take a block slot (4 KB SRAM) or trim the log ring.
