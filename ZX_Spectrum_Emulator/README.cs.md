@@ -9,7 +9,7 @@ Na platformě vychází z projektu DOOM pro MK4.
 > 2. Do kořene flashky dej `zx-mk4-0.1.6.bbf` a nahraj ho jako firmware. Tiskárna musí mít odlomený „appendix“.
 > 3. Hraj. Menu otevřeš podržením knoflíku 1 s. Zpět k tisku: **Menu → Konec** a v bootloaderu nahraj oficiální `.bbf`.
 >
-> ⚠️ Na skutečné tiskárně to **zatím nebylo vyzkoušené**. Ověřené je jen na PC (11 automatických testů) a ve výkonovém měření v qemu (Cortex-M4).
+> ✅ Verze 0.1.6 běží na tiskárně: flashka, USB hub, klávesnice i myš fungují. Viz [Stav testování](#stav-testování).
 
 ## Co to umí
 
@@ -123,11 +123,43 @@ Joystick, knoflík a myš se pamatují pro každou hru zvlášť.
 
 Hledej třeba „Tetris“, „Sokoban“, „Tank“ nebo „Battle“. Stahuj jen to, co autor dovoluje šířit. Archivy `.zip` nejdřív rozbal na PC.
 
+## Stav testování
+
+| Co | Výsledek (0.1.6, na tiskárnách) |
+|---|---|
+| Start, obraz, menu | funguje |
+| Flashka (při startu i zastrčená později) | funguje |
+| USB hub | funguje |
+| USB klávesnice | funguje (Num Lock se po připojení rozsvítí) |
+| USB myš | funguje |
+| Enter na klávesnici | funguje (ověřeno `PRINT 7` + Enter). Hry ho ale k potvrzení většinou nepoužívají, viz níže. |
+| Gamepad, dotyk, knoflík ve hře | zatím bez zprávy |
+
+Historie oprav USB:
+
+| Verze | Problém | Oprava |
+|---|---|---|
+| 0.1.0–0.1.4 | port vidí zařízení (`p1`), ale nic se nepřipojí (`d0`), log: `Control transfer timed out` | — (diagnostika na displeji) |
+| 0.1.6 | TinyUSB přeložený bez `-fno-strict-aliasing`: fronta událostí kopíruje po 4 bajtech a při `-O2` přišlo „připojeno“ s portem 0 místo 1 | `-fno-strict-aliasing`; napájení portu (PD8) až po startu hostu jako Prusa FW; pojistka: když port po 1 s hlásí připojení bez enumerace, ohlásí ho emulátor sám |
+| 0.1.6 | česká klávesnice: Z/Y prohozené (USB posílá polohu klávesy) | výchozí QWERTZ, přepínatelné v menu |
+| 0.1.6 | šipky jen jako Kempston joystick | při Kempstonu šipky navíc = CAPS+5/6/7/8 |
+
+### Jak se hry ovládají (častý omyl)
+
+Hry pro Spectrum potvrzují většinou **jinou klávesou než Enter**: číslem z menu, `0`, mezerou nebo fire na joysticku. Na obrazovce hry obvykle stojí, co zmáčknout.
+
+| Hra | Ovládání |
+|---|---|
+| Knight Lore | v menu číslem vyber ovládání (Kempston = joystick, šipky, knoflík), hru spustí `0` |
+| Elite | hodně kláves, dobrý test klávesnice; leták s klávesami je v návodu ke hře |
+| Deathchase | výběr ovládání v menu, pak start podle nápisu na obrazovce |
+
+Myš: tyhle tři hry myš nepodporují. V menu „Myš → joystick“ jde myší hrát jako joystickem. Kempston myš přímo podporují kreslicí programy (např. OCP Art Studio).
+
 ## Omezení
 
 | Co | Proč / dopad |
 |---|---|
-| Netestováno na tiskárně | piny, časování i USB jsou převzaté z DOOMa a Prusa FW, ale ladit se bude na železe |
 | Obraz při celoobrazovkových změnách ~15 fps | SPI displej (42 MHz) víc nepřenese. Emulace i zvuk běží dál 50 Hz. Běžné hry mění jen část obrazu. |
 | Bez „contended memory“ | multicolor efekty a některá dema nemusí vypadat přesně; hry ano |
 | Nepodporováno | `.zip`, `.rzx`, `.dsk` (+3), +2A/+3, Timex, ULAplus, AY na 48K |

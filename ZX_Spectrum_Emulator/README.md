@@ -7,7 +7,7 @@ The platform layer comes from the DOOM-for-MK4 project.
 
 Full documentation (Czech): **[README.cs.md](README.cs.md)**. Safety rules: [SAFETY.md](SAFETY.md).
 
-> **Not yet tested on a real printer.** It is verified on a PC (`make test`, 11 tests) and its performance was measured on a Cortex-M4 under qemu.
+> **0.1.6 runs on the printers:** USB drive, hub, keyboard and mouse work. Most Spectrum games confirm with a number, `0`, Space or fire, not Enter. Test notes: [README.cs.md](README.cs.md#stav-testování).
 
 | Step | |
 |---|---|
