@@ -1,0 +1,20 @@
+# Knob turning ("turn N": the knob per frame, 65536 = 360 degrees, + = left): the player turns
+# exactly as far as the knob, checked by "ang". Frames are virtual 33 ms.
+300 - shot menu
+310 ENTER
+315 -
+350 ENTER
+355 -
+390 ENTER
+395 -
+480 - ang 422 shot level_start
+500 - turn 1024
+516 - shot turned_left
+530 - ang 1958
+540 - turn -2048
+556 -
+570 - ang 934 shot turned_right
+580 - turn 546
+640 -
+660 - ang 1960 shot detents
+670 end

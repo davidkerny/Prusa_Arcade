@@ -1,0 +1,22 @@
+# Weapons: the touch tap's key (NEXTWEAPON) and PREVWEAPON switch weapons; INVNEXT (the key
+# 0.1.1's tap sent) does not. "cmd give" hands over a shotgun. Frames are virtual 33 ms.
+300 - shot menu
+310 ENTER
+315 -
+350 ENTER
+355 -
+390 ENTER
+395 -
+480 - weapon 1 shot level_start
+490 INVNEXT
+494 -
+530 - weapon 1
+540 - cmd give
+580 - weapon 2 shot shotgun
+590 NEXTWEAPON
+594 -
+640 - weapon 1 shot next_pistol
+650 PREVWEAPON
+654 -
+700 - weapon 2 shot prev_shotgun
+710 end

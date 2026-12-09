@@ -1,0 +1,35 @@
+# A USB keyboard (port/controls.c; "kbd MODS,KEY..." is one boot-protocol report in hex, the keys
+# stay down until the next one): space jumps, right arrow turns (158 degrees a second), right
+# Ctrl fires, ' / ; step weapons, Esc opens and closes the menu, W / A / S / D walk and strafe
+# (Shift: slowly). Frames are virtual 33 ms.
+300 - shot menu
+310 ENTER
+315 -
+350 ENTER
+355 -
+390 ENTER
+395 -
+480 - air 0 ang 422 ammo 48 shot level_start
+500 - kbd 00,2c
+506 - air 1 kbd 00
+545 - air 0 shot landed
+550 - kbd 00,4f
+570 - kbd 00
+590 - ang 1016 shot turned_right
+600 - kbd 10
+602 - kbd 00
+630 - ammo 47
+640 - cmd give
+680 - weapon 2 kbd 00,34
+684 - kbd 00
+710 - weapon 1 kbd 00,33
+714 - kbd 00
+740 - weapon 2 kbd 00,29
+744 - kbd 00
+770 - menu 1 shot menu_open
+780 - kbd 00,29
+784 - kbd 00
+810 - menu 0 kbd 00,1a,04
+830 - kbd 02,16,07
+850 - kbd 00 shot walked
+870 end

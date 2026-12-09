@@ -1,0 +1,29 @@
+# Duke Nukem 3D E1L1 on the PC: frame keys [shot name]. Frames are virtual 33 ms.
+300 - shot menu
+310 ENTER
+315 -
+340 - shot after_newgame
+350 ENTER
+355 - 
+380 - shot after_2nd_enter
+390 ENTER
+395 -
+420 - shot after_3rd_enter
+480 - shot level_start
+520 UP shot walk1
+560 UP+RIGHT shot walk2
+600 UP shot walk3
+640 FIRE shot fire
+660 - shot after_fire
+700 LEFT shot turn
+760 UP shot walk4
+820 USE shot use
+840 - shot look
+900 UP shot walk5
+960 RIGHT shot turn2
+1000 UP shot walk6
+1060 - shot walk7
+1100 MAP shot map
+1110 - shot map2
+1200 - shot end
+1210 end

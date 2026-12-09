@@ -1,0 +1,60 @@
+# tools/cachegen: start E1L1 once per skill, so every skill's level data gets recorded.
+# frame keys [shot name]
+300 - shot menu
+310 ENTER
+315 -
+350 ENTER
+355 -
+380 UP shot skill_menu
+385 -
+390 UP
+395 -
+400 - shot skill0
+410 ENTER
+415 -
+470 - shot skill0_level
+480 ESC
+485 -
+500 ENTER shot g2_newgame
+505 -
+520 - shot g2_confirm
+530 ENTER
+535 -
+560 - shot g2_episode
+570 ENTER
+575 -
+600 DOWN shot g2_skillmenu
+605 -
+620 - shot skill1
+630 ENTER
+635 -
+700 - shot skill1_level
+710 ESC
+715 -
+730 ENTER
+735 -
+760 ENTER
+765 -
+800 ENTER
+805 -
+830 DOWN
+835 -
+850 - shot skill2
+860 ENTER
+865 -
+930 - shot skill2_level
+940 ESC
+945 -
+960 ENTER
+965 -
+990 ENTER
+995 -
+1030 ENTER
+1035 -
+1060 DOWN
+1065 -
+1080 - shot skill3
+1090 ENTER
+1095 -
+1160 - shot skill3_level
+1170 end

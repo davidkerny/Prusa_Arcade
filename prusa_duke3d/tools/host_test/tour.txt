@@ -1,0 +1,12 @@
+# Every sector of E1L1, 4 views each (port/script.c "cmd tour"): crashes, stack, pack blocks
+# inflated per view, one screenshot in 16 views. Frames are virtual 33 ms.
+300 - shot menu
+310 ENTER
+315 -
+350 ENTER
+355 -
+390 ENTER
+395 -
+480 - shot level_start
+500 - cmd tour
+20000 end

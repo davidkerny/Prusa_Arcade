@@ -1,0 +1,29 @@
+# The double tap forward on the touch screen (port/controls.c; UP = the forward zone): a short
+# touch, then the next one within 300 ms jumps forward, held while that touch lasts. A slow
+# double tap, or a long touch and then a short one, does not jump. Frames are virtual 33 ms.
+300 - shot menu
+310 ENTER
+315 -
+350 ENTER
+355 -
+390 ENTER
+395 -
+480 - air 0 shot level_start
+500 UP
+503 -
+506 UP
+512 UP air 1 shot jump
+545 UP air 0
+560 UP air 0 shot landed
+570 -
+600 UP
+603 -
+614 UP
+620 UP air 0
+625 -
+660 UP
+680 -
+683 UP
+690 UP air 0
+700 - air 0 shot end
+710 end
