@@ -39,7 +39,7 @@ CORE One L) or **XLBuddy** (XL).
 | Sound | the printer's beeper |
 
 For scale: DOOM (1993) asked for a 386 with 4 MB of RAM, Duke Nukem 3D (1996) for a 486 with
-8 MB, Quake (1996) for a Pentium with 8 MB. Quake here runs in 256 KB, 20 KB less than
+8 MB, Quake (1996) for a Pentium 75 MHz with 8 MB. Quake here runs in 256 KB, 20 KB less than
 MG24Quake (276 KB), the port it builds on and the smallest Quake we knew of.
 
 ## Before you flash any game
