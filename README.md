@@ -24,12 +24,32 @@ An unofficial community project, not affiliated with Prusa Research.
 Ready-made `.bbf` files are on the [Releases](../../releases) page. Not for prusa_duke3d: its
 `.bbf` carries the game data, so you build it from your own `DUKE3D.GRP` (its README).
 
+## What they run on
+
+The printer's own main board, nothing added: **xBuddy** (MK3.5, MK3.9, MK4, CORE One,
+CORE One L) or **XLBuddy** (XL).
+
+| | |
+|---|---|
+| MCU | STM32F427: one ARM Cortex-M4F core at 168 MHz |
+| RAM | 256 KB (192 KB + 64 KB for the CPU only), no external RAM |
+| Flash | 2 MB in the chip: the Prusa bootloader 128 KB, the game 1.9 MB, code and data together |
+| Display | 3.5" 480×320 colour LCD on SPI: a full screen takes 88 ms |
+| Controls | knob, touch screen where the printer has one, USB-A port (flash drive, keyboard, mouse, gamepad: the games that use them) |
+| Sound | the printer's beeper |
+
+For scale: DOOM (1993) asked for a 386 with 4 MB of RAM, Duke Nukem 3D (1996) for a 486 with
+8 MB.
+
 ## Before you flash any game
 
 1. **Break off the "appendix"** on the printer's main board, or the bootloader refuses
    unsigned firmware.
 2. Download the **official firmware `.bbf`** for your printer (help.prusa3d.com) to restore it back to original..
 3. Then follow the game's README.
+
+Flashing and playing is at your own risk: no warranty, and the authors take no responsibility
+for any damage.
 
 ## Rules for every game
 
