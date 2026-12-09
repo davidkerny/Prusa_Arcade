@@ -6,8 +6,8 @@
 #                        level, MAP=E1L1) + the precomputed flash cache (tools/cachegen)
 #   make GRP=... host-test
 #                     -> the engine on a PC (ASan/UBSan) scripted through MAP: a walk, the level's
-#                        end, a death, a tour of every sector, quit, knob, weapons; screenshots,
-#                        contact sheets, logs in build/host
+#                        end, a death, a tour of every sector, quit, knob, weapons, mouse,
+#                        keyboard, double tap; screenshots, contact sheets, logs in build/host
 #   make unit-test    -> knob, touch, fans, LEDs and safe state on a PC (from prusa_wolf3d)
 #   make GRP=... grp-report
 #
@@ -28,7 +28,8 @@ MAP     ?= E1L1
 
 ENGINE_SRC := $(filter-out engine/buildengine/dummy_multi.c,$(wildcard engine/buildengine/*.c)) \
               $(wildcard engine/game/*.c)
-PORT_SRC   := port/duke_port.c $(addprefix third_party/zlib/,inflate.c inftrees.c inffast.c zutil.c adler32.c)
+PORT_SRC   := port/duke_port.c port/controls.c \
+              $(addprefix third_party/zlib/,inflate.c inftrees.c inffast.c zutil.c adler32.c)
 PLAT_SRC   := $(wildcard platform/xbuddy/*.c)
 INC        := -Iport -Iport/nh -I$(GEN) -Iengine/buildengine -Iengine/game -Ithird_party/zlib -DZ_SOLO -DNO_GZIP
 WARN       := -Wall -Wno-unused -Wno-pointer-sign -Wno-parentheses -Wno-char-subscripts \
@@ -91,12 +92,13 @@ $(HOST)/duke-host: $(HOST_OBJS)
 
 # Scripts: e1l1 (walk, menus), eol (level end, E1L1 again), die (death, restart), tour (every
 # sector, 4 views each), quit (main menu > QUIT ends the run), knob (turning, angles checked),
-# weapon (next / previous weapon keys). UBSan stops a test at its first error.
+# weapon (next / previous weapon keys), mouse (turning, buttons, wheel, menus), keyboard, jump
+# (double tap forward). UBSan stops a test at its first error.
 # HOST_PACK=build/xbuddy-data.work/data-nocache.pack: the tiles the printer has (after make bbf).
 HOST_PACK ?= $(GEN)/full.pack
 HOST_RUN  := ASAN_OPTIONS=detect_leaks=0:detect_stack_use_after_return=0 UBSAN_OPTIONS=print_stacktrace=1:halt_on_error=1 \
              $(HOST)/duke-host $(HOST_PACK)
-HOST_TESTS := e1l1 eol die tour quit knob weapon
+HOST_TESTS := e1l1 eol die tour quit knob weapon mouse keyboard jump
 host-test: $(HOST)/duke-host $(HOST_PACK) $(HOST_TESTS:%=tools/host_test/%.txt)
 	rm -rf $(HOST)/shots && mkdir -p $(HOST_TESTS:%=$(HOST)/shots/%)
 	@for t in $(HOST_TESTS); do \
@@ -110,20 +112,26 @@ host-test: $(HOST)/duke-host $(HOST_PACK) $(HOST_TESTS:%=tools/host_test/%.txt)
 # --- firmware -------------------------------------------------------------------------------
 CPU     := -mcpu=cortex-m4 -mthumb -mfpu=fpv4-sp-d16 -mfloat-abi=hard
 CFLAGS   = $(CPU) -DXBUDDY -DSTM32F427xx -DXB_VERSION=\"$(VERSION)\" $(INC) -Iplatform/xbuddy \
-           -Ithird_party/cmsis $(WARN) -std=gnu11 -O2 -g -ffunction-sections -fdata-sections \
-           -fno-common -fno-strict-aliasing $(CFLAGS_EXTRA)
+           -Ithird_party/cmsis -Ithird_party/tinyusb/src $(WARN) -std=gnu11 -O2 -g -ffunction-sections \
+           -fdata-sections -fno-common -fno-strict-aliasing $(CFLAGS_EXTRA)
 LDFLAGS := $(CPU) -T platform/xbuddy/xbuddy.ld -nostartfiles --specs=nano.specs \
            -Wl,--gc-sections -Wl,--print-memory-usage -Wl,-u,xb_cachegen_entry
 ARM_GAME   := $(patsubst %.c,$(BUILD)/arm/%.o,$(ENGINE_SRC) $(PORT_SRC) port/script.c port/xb_main.c)
 ARM_XBUDDY := $(patsubst %.c,$(BUILD)/arm/%.o,$(PLAT_SRC))
 ARM_XL     := $(patsubst platform/xbuddy/%.c,$(BUILD)/arm/platform-xl/%.o,$(PLAT_SRC))
+# TinyUSB host for the xBuddy's USB-A port (platform/xbuddy/usb.c: mouse, keyboard). The XLBuddy
+# image has none (its port's pins are not used yet).
+USB_SRC    := $(addprefix third_party/tinyusb/src/,tusb.c common/tusb_fifo.c host/usbh.c host/hub.c \
+              class/hid/hid_host.c portable/synopsys/dwc2/hcd_dwc2.c portable/synopsys/dwc2/dwc2_common.c)
+ARM_USB    := $(patsubst %.c,$(BUILD)/arm/%.o,$(USB_SRC))
 
 $(BUILD)/cflags.txt: FORCE
 	@mkdir -p $(BUILD)
 	@echo "$(CFLAGS)" | cmp -s - $@ || echo "$(CFLAGS)" > $@
 
 # Game logic (tics, menus, game.c) at -Os: 300 KB less flash; the renderer (engine/buildengine) stays at -O2.
-OS_FILES := $(wildcard engine/game/*.c)
+# TinyUSB at -Os too.
+OS_FILES := $(wildcard engine/game/*.c) $(USB_SRC)
 $(BUILD)/arm/%.o: %.c $(BUILD)/cflags.txt $(GENERATED)
 	@mkdir -p $(dir $@)
 	$(CC) $(CFLAGS) $(if $(filter $<,$(OS_FILES)),-Os) -MMD -MP -c $< -o $@
@@ -132,8 +140,8 @@ $(BUILD)/arm/platform-xl/%.o: platform/xbuddy/%.c $(BUILD)/cflags.txt
 	@mkdir -p $(dir $@)
 	$(CC) $(CFLAGS) -DXB_XL=1 -MMD -MP -c $< -o $@
 
-$(BUILD)/duke-xbuddy.elf: $(ARM_GAME) $(ARM_XBUDDY) platform/xbuddy/xbuddy.ld
-	$(CC) $(LDFLAGS) -Wl,-Map=$(@:.elf=.map) $(ARM_GAME) $(ARM_XBUDDY) -lm -o $@
+$(BUILD)/duke-xbuddy.elf: $(ARM_GAME) $(ARM_XBUDDY) $(ARM_USB) platform/xbuddy/xbuddy.ld
+	$(CC) $(LDFLAGS) -Wl,-Map=$(@:.elf=.map) $(ARM_GAME) $(ARM_XBUDDY) $(ARM_USB) -lm -o $@
 	$(SIZE) $@
 
 $(BUILD)/duke-xl.elf: $(ARM_GAME) $(ARM_XL) platform/xbuddy/xbuddy.ld
@@ -147,9 +155,9 @@ $(BUILD)/duke-xl.elf: $(ARM_GAME) $(ARM_XL) platform/xbuddy/xbuddy.ld
 # tools/make_data.py: the pack of one image (xBuddy and XLBuddy images differ, so do their
 # flash caches): tiles by tools/tiles.txt within what the image leaves of the flash, the
 # flash cache recorded by that ELF under qemu-arm, then verify runs as on the printer (the
-# cache script, then the level's end, a death, the sector tour, knob turning and weapons:
-# every store must match).
-VERIFY_TESTS := eol die tour knob weapon
+# cache script, then the level's end, a death, the sector tour, knob turning, weapons, mouse,
+# keyboard and the double tap: every store must match).
+VERIFY_TESTS := eol die tour knob weapon mouse keyboard jump
 $(BUILD)/%-data.pack: $(BUILD)/duke-%.elf $(GEN)/grp-config.txt tools/make_data.py tools/duke_pack.py \
                       tools/grp_report.py tools/tiles.txt tools/cachegen.txt $(VERIFY_TESTS:%=tools/host_test/%.txt)
 	$(PYTHON) tools/make_data.py --elf $< --grp $(GRP) --map $(MAP) --out $@ --qemu $(QEMU) \
@@ -191,4 +199,4 @@ FORCE:
 
 .SECONDARY:
 .PHONY: all bbf clean grp-report host-test unit-test FORCE
--include $(HOST_OBJS:.o=.d) $(ARM_GAME:.o=.d) $(ARM_XBUDDY:.o=.d) $(ARM_XL:.o=.d)
+-include $(HOST_OBJS:.o=.d) $(ARM_GAME:.o=.d) $(ARM_XBUDDY:.o=.d) $(ARM_XL:.o=.d) $(ARM_USB:.o=.d)

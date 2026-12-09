@@ -181,22 +181,29 @@ static inline void put_rgb(uint8_t *p, uint32_t rgb) {
     p[2] = (rgb >> 16) & 0xFC;
 }
 
-static uint8_t fill_buf[480 * 3];
+// A third of a display line (480 B of SRAM, which the USB host needs): lcd_fill sends a row in
+// pieces, lcd_text's glyphs are at most 160 pixels wide (scale 26).
+#define FILL_PX 160
+static uint8_t fill_buf[FILL_PX * 3];
 
 void lcd_fill(uint16_t x, uint16_t y, uint16_t w, uint16_t h, uint32_t rgb) {
     lcd_wait_dma();
-    for (unsigned i = 0; i < w; i++)
+    for (unsigned i = 0; i < FILL_PX; i++)
         put_rgb(&fill_buf[i * 3], rgb);
     lcd_set_window(x, y, w, h);
     for (unsigned r = 0; r < h; r++) {
-        lcd_write_bytes_dma(fill_buf, w * 3u);
-        lcd_wait_dma();
+        for (unsigned n, left = w; left; left -= n) {
+            n = left < FILL_PX ? left : FILL_PX;
+            lcd_write_bytes_dma(fill_buf, n * 3u);
+            lcd_wait_dma();
+        }
     }
     lcd_end_write();
 }
 
 void lcd_text(uint16_t x, uint16_t y, const char *s, uint32_t fg, uint32_t bg, unsigned scale) {
     if (scale < 1) scale = 1;
+    if (scale > FILL_PX / 6) scale = FILL_PX / 6;
     const unsigned cw = 6 * scale, ch = 8 * scale;
     for (; *s; s++, x += cw) {
         if (*s == '\n') { y += ch; x = (uint16_t)(0 - cw + 8); continue; }

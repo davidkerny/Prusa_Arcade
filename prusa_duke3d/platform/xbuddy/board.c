@@ -232,6 +232,7 @@ void NMI_Handler(void) { fatal_fault("NMI"); }
 
 void DMA2_Stream5_IRQHandler(void) __attribute__((weak, alias("Default_Handler")));
 void TIM2_IRQHandler(void) __attribute__((weak, alias("Default_Handler"))); // audio.c on old XL boards
+void OTG_HS_IRQHandler(void) __attribute__((weak, alias("Default_Handler"))); // usb.c (xBuddy)
 
 #define V(x) (uint32_t)(x)
 __attribute__((section(".isr_vector"), used, aligned(512))) const uint32_t g_vectors[16 + 91] = {
@@ -249,4 +250,5 @@ __attribute__((section(".isr_vector"), used, aligned(512))) const uint32_t g_vec
     [16 ... 16 + 90] = V(Default_Handler),
     [16 + DMA2_Stream5_IRQn] = V(DMA2_Stream5_IRQHandler),
     [16 + TIM2_IRQn] = V(TIM2_IRQHandler),
+    [16 + OTG_HS_IRQn] = V(OTG_HS_IRQHandler),
 };

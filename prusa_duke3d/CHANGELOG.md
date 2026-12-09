@@ -1,5 +1,33 @@
 # Changelog
 
+## 0.2.0 (USB mouse and keyboard, double tap = jump; not tried on a printer yet)
+
+- 0.1.2 runs on a printer; "the mouse doesn't": there was no USB code yet.
+- USB host on the xBuddy's USB-A port (MK3.5, MK3.9, MK4, CORE One): TinyUSB host + hub + HID
+  from ZX_Spectrum_Emulator (`third_party/tinyusb`, the files the build uses),
+  `platform/xbuddy/usb.c`, `tusb_config.h`. Mice and keyboards in the boot protocol, up to 3
+  devices through one hub, plugged in at any time. Port power PD8 as the official firmware;
+  its over-current flag PD9 switches the port off for good and stops on the error screen.
+  XL: no USB yet (other pins; its image links no TinyUSB).
+- `port/controls.c`, the same on the printer, the PC and qemu. Mouse: turn, left = fire,
+  right = open / use, middle = crouch, wheel = previous / next weapon, side buttons = use /
+  next inventory item; menus: forward / back and the wheel move, left = select, right = back.
+  Keyboard: README.md, Controls.
+- Touch: a double tap forward (a tap of at most 0.3 s, the next touch within 0.3 s) jumps and
+  keeps walking: up onto the ledge in front; held, it swims or flies up.
+- Wheel notches wait until the game takes a weapon key (`xb_weapon_ready()`): the engine
+  drops a weapon key during a weapon change. Buttons and keys held across a menu switch do
+  nothing until let go.
+- `getAnalogInput()` passes a turn beyond the engine's 127 * 2 per tic on to the next tics: a
+  fast mouse flick turns the whole way.
+- SRAM for TinyUSB's 2 KB: `lcd.c`'s fill buffer is a third of a line (960 B), the heap
+  (2 120 -> 904 B).
+- Tests: `mouse`, `keyboard`, `jump` in `host-test` and the qemu verify runs; script options
+  `mouse`, `kbd`, checks `ammo`, `air`, `menu`. SAFETY.md: claim 11 covers OTG_HS, new claim
+  16 (USB-A port).
+- Flash: 72-144 B free; xBuddy 774, XL 784 of 1605 tiles (TinyUSB 19.4 KB of code: 11-12
+  fewer enemy rotations on xBuddy).
+
 ## 0.1.2 (the weapon tap switches weapons)
 
 - Touch, right half tap switched the inventory item, not the weapon: next-hack's key 0x0800 is

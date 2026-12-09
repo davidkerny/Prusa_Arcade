@@ -54,6 +54,7 @@ void xb_quit(void) __attribute__((noreturn));                        // the menu
 void xb_port_init(const uint8_t *pack, uint8_t *flash, uint32_t flash_size, int record);
 uint32_t xb_flash_used(void);
 int xb_in_menu(void);                 // a menu is open or no game runs
+int xb_weapon_ready(void);            // the game takes a weapon key now (cheatkeys(), sector.c)
 
 // Scripted test runs (port/script.c) only, from the frame hook.
 int xb_test_sectors(void);            // sectors of the running level, 0 outside a game
@@ -64,4 +65,6 @@ void xb_test_give(void);              // a shotgun, as its pickup
 uint32_t xb_test_inflates(void);      // pack blocks inflated so far
 int xb_test_angle(void);              // the player's angle (0-2047)
 int xb_test_weapon(void);             // the player's weapon (0 = kick, 1 = pistol, ...)
+int xb_test_ammo(void);               // ammo of that weapon
+int xb_test_air(void);                // 1: the player is in the air (jumping, falling)
 #endif

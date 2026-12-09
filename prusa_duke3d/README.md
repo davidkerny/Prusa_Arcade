@@ -1,9 +1,10 @@
 # prusa_duke3d: Duke Nukem 3D for Prusa printers
 
-**Status 0.1.2: playable build of E1L1** (Hollywood Holocaust) from your own `DUKE3D.GRP`,
-built into the firmware. 0.1.0 ran on a printer: smooth enough, but the knob did not turn the
-player and the weapon tap did not switch weapons; 0.1.2 fixes both (not yet tried on a
-printer). On a PC and under qemu-arm it plays from the menus to the level's end; limits below.
+**Status 0.2.0: playable build of E1L1** (Hollywood Holocaust) from your own `DUKE3D.GRP`,
+built into the firmware. 0.1.2 runs on a printer with the knob and the touch screen. New in
+0.2.0, not yet tried on a printer: a USB mouse and keyboard on the USB-A port (MK3.5, MK3.9,
+MK4, CORE One; not the XL yet) and a jump by a double tap forward. On a PC and under qemu-arm
+it plays from the menus to the level's end; limits below.
 
 next-hack's Duke Nukem 3D port that runs in 256 KB RAM
 ([MGM240_DukeNukem3D](https://github.com/next-hack/MGM240_DukeNukem3D)) on the xBuddy /
@@ -28,36 +29,56 @@ official `.bbf` on the USB stick to go back). Safety: [SAFETY.md](SAFETY.md).
 
 ## Controls
 
+A USB mouse with the touch screen is the main set; the knob alone is enough to play.
+
 | | Game | Menus |
 |---|---|---|
+| touch, left half, top / bottom | walk forward / backward | |
+| touch, left half, top: double tap | jump forward (held: swim / fly up) | |
+| touch, right half, tap | next weapon | |
+| mouse, left / right | turn (360 degrees in about 10 cm at 800 dpi) | |
+| mouse, forward / back | | up / down |
+| mouse, left button | fire | select |
+| mouse, right button | open / use (doors, switches, the level's exit) | back |
+| mouse, middle button (held) | crouch (vents; swim / fly down) | |
+| mouse, wheel | previous / next weapon | up / down |
+| mouse, side buttons | use / next inventory item | |
 | knob turn | turn (6 degrees per detent) | up / down |
 | knob click | fire and open / use (dead: restart) | select |
 | knob held 1 s | menu | back |
 | knob held 10 s | restart into the bootloader | |
-| touch, left half, top / bottom | walk forward / backward | |
-| touch, right half, tap | next weapon | |
 
-Always run is on. Main menu > QUIT restarts into the bootloader too.
+USB keyboard: W / S or arrows up / down walk, A / D strafe, arrows left / right turn, space
+jump, C or left Ctrl crouch, E open / use, right Ctrl fire, `'` / `;` next / previous weapon,
+Enter use the inventory item, `]` next item, Tab map, Esc menu, Shift walk slowly. In menus:
+arrows, Enter or space select, Esc back.
 
-## Limits (0.1.2)
+Always run is on. Main menu > QUIT restarts into the bootloader too. Mouse and keyboard work
+through a USB hub as well (one hub, three devices); plugged in before or while the game
+runs. Over-current on the USB port switches it off and stops on an error screen, as
+the official firmware does.
+
+## Limits (0.2.0)
 
 - One level, E1L1: its exit starts E1L1 again.
 - Silent: no sound effects, no music.
-- No jump, crouch or strafe on the controls yet. Planned: a USB mouse + touch, the knob as the
-  fallback (HANDOFF.md, Controls plan).
+- XL: no USB mouse or keyboard yet (its port has other pins); knob and touch only, so no
+  crouch or strafe there. The same with the knob alone on the other printers.
+- Mice run in the boot protocol (as a PC's BIOS uses them): buttons and movement work on
+  every mouse, the wheel and the side buttons on most.
 - Nothing is saved (the firmware never writes flash): SAVE GAME, LOAD GAME and SAVE OPTIONS
   are greyed out, a death restarts the level. MULTIPLAYER is greyed out (no radio).
 - Left out to fit the flash: some rotations of the enemies (they show their front view),
   most of Duke's own sprites (holoduke, mirrors), two sky panels, a few effects, the 3D Realms
   logo, the help and info screens.
 - Frame rate not measured; smooth enough on a printer (first report). The picture is
-  320x240 in the middle of the 480x320 display (fullscreen: see DETAILS.md, Speed).
+  320x240 in the middle of the 480x320 display (larger: see DETAILS.md, Resolution).
 
 ## Build
 
 ```bash
 make GRP=path/to/DUKE3D.GRP bbf        # build/prusa_duke3d-<printer>-<VERSION>.bbf
-make GRP=path/to/DUKE3D.GRP host-test  # the engine on a PC: walk, level end, death, sector tour, quit, knob, weapons
+make GRP=path/to/DUKE3D.GRP host-test  # the engine on a PC: walk, level end, death, sector tour, quit, knob, weapons, mouse, keyboard, jump
 make unit-test                         # board logic on a PC
 make GRP=path/to/DUKE3D.GRP grp-report # what the GRP holds
 ```
@@ -82,3 +103,4 @@ next-hack's port, GPL v3 (`engine/LICENSE-next-hack.txt`); the game code in `eng
 3D Realms' GPL v2-or-later release; the files in `engine/buildengine/` carry Ken Silverman's BUILD
 licence notice (`BUILDLIC.TXT`, referenced but not shipped by next-hack or Chocolate Duke3D;
 non-commercial use). The same mix every Duke3D source port ships with; see HANDOFF.md.
+`third_party/tinyusb`: TinyUSB, MIT.

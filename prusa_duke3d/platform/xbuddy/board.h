@@ -16,7 +16,9 @@
 //   - keeps heaters off and stepper drivers disabled for the whole session,
 //   - XL: never talks to the toolheads or the modular bed (RS485 "puppies"),
 //   - only reads the OTP area (board BOM id) and, on the xBuddy, the nozzle thermistor
-//     (ADC, so the hotend fan runs while the nozzle is still hot).
+//     (ADC, so the hotend fan runs while the nozzle is still hot),
+//   - xBuddy: uses the USB-A port only as a host for a mouse and a keyboard (usb.c: no
+//     mass storage, the port off for good on over-current).
 #pragma once
 
 #include <stdbool.h>

@@ -11,6 +11,7 @@
 #include <string.h>
 #include <sys/mman.h>
 
+#include "controls.h"
 #include "duke_port.h"
 #include "script.h"
 
@@ -172,8 +173,9 @@ static void write_tile_log(void)
 // ---------------------------------------------------------------------------
 uint32_t xb_time_us(void) { now_us += 20; return (uint32_t)now_us; }
 void xb_wait_ms(uint32_t ms) { now_us += 1000ull * ms; }
-uint16_t xb_keys(void) { return script_keys(); }
-static int32_t turn_acc; // the script's knob turning the engine has not taken yet (as port/xb_main.c)
+static uint16_t keys_now; // the script's keys through port/controls.c (as port/xb_main.c)
+uint16_t xb_keys(void) { return keys_now; }
+static int32_t turn_acc; // the script's knob and mouse turning the engine has not taken yet
 void xb_analog(int32_t *turn, int32_t *move, int32_t *strafe)
 {
     *move = *strafe = 0;
@@ -220,8 +222,10 @@ void xb_frame(const uint8_t *fb, const uint8_t *pal, int rows)
         fflush(stdout);
         exit(0);
     }
-    if (xb_in_menu()) turn_acc = 0;
+    const bool menu = xb_in_menu();
+    if (menu) turn_acc = 0;
     else turn_acc += script_turn();
+    keys_now = controls_frame(script_keys(), menu, script_frame_no() * 33u, &turn_acc);
 }
 
 // ---------------------------------------------------------------------------

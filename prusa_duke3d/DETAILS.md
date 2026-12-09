@@ -1,7 +1,7 @@
 # Details: memory, flash, measurements
 
-State 0.1.2: E1L1 plays on a PC and under qemu-arm; numbers below are from those runs and
-the linker. 0.1.0 ran on a printer once (smooth enough; the knob did not turn, fixed in 0.1.1).
+State 0.2.0: E1L1 plays on a PC and under qemu-arm; numbers below are from those runs and
+the linker. 0.1.0 and 0.1.2 ran on a printer (smooth enough); 0.2.0's USB host has not yet.
 
 ## Source
 
@@ -43,14 +43,14 @@ The whole episode does not fit in 1919 KB, so a build carries one level (`MAP`, 
 map, its tiles and as many of the common tiles (weapons, enemies, effects, menus) as fit.
 Sounds and music are dropped (the beeper can't play them).
 
-## Flash (0.1.2, E1L1)
+## Flash (0.2.0, E1L1)
 
 | Part | xBuddy | XLBuddy |
 |---|---|---|
-| firmware image | 536 704 B | 536 448 B |
-| data pack: GRP directory, CON, palettes, E1L1, 787-788 of 1605 tiles | 1 121 700 B | 1 121 860 B |
+| firmware image (xBuddy with the USB host) | 559 808 B | 539 968 B |
+| data pack: GRP directory, CON, palettes, E1L1, 774 / 784 of 1605 tiles | 1 098 572 B | 1 118 484 B |
 | next-hack's flash cache (tables and level data his engine writes to flash at run time) | 306 532 B | 306 532 B |
-| total, of 1 965 056 B | 120 B free | 216 B free |
+| total, of 1 965 056 B | 144 B free | 72 B free |
 
 - Pack (`tools/duke_pack.py`): next-hack's converted GRP image in 4 KB blocks: all-zero
   blocks cost nothing, the others are raw or deflate; a tile left out is all 0xFF
@@ -58,9 +58,9 @@ Sounds and music are dropped (the beeper can't play them).
   blocks into 3 RAM slots (`XB_SLOTS`, round robin); raw tiles (big floors, the sky panels
   seen most, the most used floors) are read in place.
 - Tiles: `tools/tiles.txt` lists them in priority order; `tools/make_data.py` takes them
-  while the pack fits what the image and the recorded cache leave. Left out at 0.1.2: 38-39 of
-  162 enemy rotations, 76 of 116 Duke sprites, sky panels 92/93, splashes, the 3D Realms
-  logo and the help/info screens.
+  while the pack fits what the image and the recorded cache leave. Left out at 0.2.0: 50
+  (xBuddy) / 40 (XL) of 162 enemy rotations (0.1.2: 38-39), 76 of 116 Duke sprites, sky
+  panels 92/93, splashes, the 3D Realms logo and the help/info screens.
 - Flash cache: the firmware ELF runs under qemu-arm (`tools/cachegen.txt`: the menus, then
   E1L1) and records the stores at the addresses the printer will use; the printer compares
   every store with it. Each image has its own (xBuddy and XLBuddy code differ).
@@ -69,7 +69,7 @@ Sounds and music are dropped (the beeper can't play them).
 
 | Region | Use |
 |---|---|
-| SRAM 196 352 B (192 KB minus DXRAM) | 194 232 B (XL 194 256): frame buffer + display DMA lines 77 832 B, next-hack's engine state (sprites, walls, sectors), inflate state 7 300 B, block slots 12 288 B; heap 2 120 B (XL 2 096), 92 B used |
+| SRAM 196 352 B (192 KB minus DXRAM) | 195 448 B (XL 193 352): frame buffer + display DMA lines 77 832 B, next-hack's engine state (sprites, walls, sectors), inflate state 7 300 B, block slots 12 288 B, USB host 2 055 B (xBuddy); heap 904 B (XL 3 000), 92 B used |
 | CCM 64 KB | 24 008 B (`ramHittype`, logs), the rest is the stack: 41 528 B, peak 37 772 B (sector tour) |
 
 The engine keeps big buffers on the stack (`displayrooms` 22 KB, a compressed flat 8 KB);
@@ -121,15 +121,18 @@ the drawing (one frame buffer; a second 76.8 KB does not fit).
 
 ## Memory: where a new feature's bytes come from
 
-- Flash: 120-216 B free. The packer fills the rest with tiles in `tools/tiles.txt` order, so
+- Flash: 72-144 B free. The packer fills the rest with tiles in `tools/tiles.txt` order, so
   each KB of code drops tiles from its end (enemy rotations, Duke's own sprites).
-- SRAM: 194.2 of 196.4 KB used, heap 2.1 KB free. Big items: frame buffer + DMA lines 77.8 KB,
-  block slots 12 KB (3 x 4 KB; 2 slots = 21 inflates per view instead of 17), inflate state
-  7.3 KB.
+- SRAM: 195.4 of 196.4 KB used (xBuddy), heap 904 B, 92 B of it used. Big items: frame
+  buffer + DMA lines 77.8 KB, block slots 12 KB (3 x 4 KB; 2 slots = 21 inflates per view
+  instead of 17), inflate state 7.3 KB.
 - CCM: 24 KB of variables (`ramHittype`, the log ring), the stack 41.5 KB with a 37.8 KB peak
   (512 B guard). CPU only: no DMA.
-- USB host for a mouse / keyboard (TinyUSB host + hub + HID, `ZX_Spectrum_Emulator/`'s config
-  without mass storage, 1 hub, 4 devices, -Os): about 22 KB of code before `--gc-sections`
-  (`usbh.c` 7.4 KB, `hcd_dwc2.c` 7.7 KB, `hid_host.c` 2.7 KB, `hub.c` 1.7 KB) and 2.2 KB of
-  RAM, plus the glue (ZX's `usb.c`: 2 KB of code). Slave mode (no USB DMA), so its buffers may
-  sit in CCM; else take a block slot (4 KB SRAM) or trim the log ring.
+- USB host (0.2.0, xBuddy; TinyUSB host + hub + HID, 3 devices + 1 hub, 4 HID interfaces,
+  -O2, linked): 19.4 KB of code (`hcd_dwc2.c` 7.5 KB, `usbh.c` 6.5 KB, `hub.c` 1.6 KB,
+  `hid_host.c` 1.5 KB, the rest 1.5 KB, `usb.c` 0.8 KB of it) and 2 055 B of SRAM; plus
+  `controls.c` 1.7 KB (all images). The packer took the xBuddy image's 23 KB from the enemy
+  rotations (112 of 162 kept; 0.1.2: 123-124). The SRAM came from `lcd.c`'s fill buffer
+  (1 440 -> 480 B: a row goes in 160-pixel pieces) and the heap (2 120 -> 904 B). Slave mode
+  (no USB DMA), so TinyUSB's 2 KB could move to CCM if SRAM runs out: the stack would be
+  39.5 KB for its 37.8 KB peak.

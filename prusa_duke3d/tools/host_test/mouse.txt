@@ -1,0 +1,36 @@
+# A USB mouse (port/controls.c; "mouse DX,DY,WHEEL,BUTTONS" is one boot-protocol report, the
+# buttons stay down until the next one). Turning: 20 per count (65536 = 360 degrees), exact
+# angles; a fast turn beyond what the engine takes per tic arrives a few tics later. Left
+# button fires, the wheel steps weapons (two notches in one report = two steps), right button
+# opens. In a menu the mouse doesn't turn, a right click goes back. Frames are virtual 33 ms.
+300 - shot menu
+310 ENTER
+315 -
+350 ENTER
+355 -
+390 ENTER
+395 -
+480 - ang 422 ammo 48 shot level_start
+500 - mouse 160,0,0,0
+510 - ang 522
+520 - mouse -1024,0,0,0
+540 - ang 1930 shot turned_left
+550 - mouse 0,0,0,1
+552 - mouse 0,0,0,0
+580 - ammo 47 shot fired
+590 - cmd give
+630 - weapon 2 mouse 0,0,-1,0
+660 - weapon 1 mouse 0,0,1,0
+690 - weapon 2 mouse 0,0,-2,0
+705 - weapon 1
+730 - weapon 2 shot wheel
+740 - mouse 0,0,0,2
+744 - mouse 0,0,0,0
+760 ESC
+764 -
+780 - menu 1 shot menu_open
+790 - mouse 640,0,0,0
+800 - mouse 0,0,0,2
+804 - mouse 0,0,0,0
+830 - menu 0 ang 1930 shot menu_closed
+840 end

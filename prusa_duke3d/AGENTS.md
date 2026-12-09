@@ -12,9 +12,9 @@ Read HANDOFF.md (state, build flow, next steps) and DETAILS.md (numbers) first.
 | `engine/buildengine/`, `engine/game/*.c` | next-hack `3bc80aa`, compiled; mark every change `#ifdef XBUDDY` |
 | `engine/game/audiolib/`, `engine/game/midi/` | vendored, not compiled (some headers included) |
 | `engine/mgm240_port/` | next-hack's MGM240 board layer: reference only, never compile |
-| `port/` | our side: `duke_port.c` + `nh/*.h` (his port API), `xb_main.c` (printer, also the qemu cachegen), `host_main.c` (PC test), `script.c` (test scripts) |
-| `platform/xbuddy/` | board code (startup, safe state, LCD, touch, input, audio, fans, LEDs, `xbuddy.ld`) |
-| `third_party/zlib`, `third_party/cmsis` | inflate only; device headers |
+| `port/` | our side: `duke_port.c` + `nh/*.h` (his port API), `xb_main.c` (printer, also the qemu cachegen), `host_main.c` (PC test), `controls.c` (mouse, keyboard, double tap to keys and turning), `script.c` (test scripts) |
+| `platform/xbuddy/` | board code (startup, safe state, LCD, touch, input, audio, fans, LEDs, `xbuddy.ld`), `usb.c` + `tusb_config.h` (USB host, xBuddy only) |
+| `third_party/zlib`, `third_party/cmsis`, `third_party/tinyusb` | inflate only; device headers; TinyUSB host + hub + HID (the files the build uses, from `../ZX_Spectrum_Emulator`) |
 | `tools/duke_pack.py`, `tiles.txt`, `make_data.py`, `attach_data.py` | data pack, tile priorities, pack + flash cache per image, appending it |
 | `tools/compilecons.c`, `gen_con.py`, `gen_tables.py`, `gen_level.py` | generated headers from the GRP (`build/gen/`) |
 | `tools/cachegen.txt`, `tools/host_test/` | cachegen script; host test scripts and contact sheets |
@@ -26,6 +26,8 @@ Read HANDOFF.md (state, build flow, next steps) and DETAILS.md (numbers) first.
 - Never touch: I2C2 (EEPROM), SPI5 (external flash), flash erase/program, OTP writes,
   backup SRAM, GT911 config, DXRAM (except the update flag on quit). Heaters off and
   steppers disabled first thing at reset. Fans as an idle official firmware.
+- USB-A port (xBuddy): host for mice and keyboards only, no mass storage; its power off for
+  good on over-current.
 - The engine saves games/options to flash on the MGM240: on xBuddy those are no-ops
   (`port/nh/ext_memory.h`); keep them no-ops or RAM only. The flash cache is compared,
   never written.

@@ -1,5 +1,6 @@
 // prusa_duke3d on the printer: the port's platform hooks (port/duke_port.h) on the board layer
-// (platform/xbuddy): display, knob and touch, beeper, status LEDs, the error screen.
+// (platform/xbuddy): display, knob and touch, USB mouse and keyboard, beeper, status LEDs, the
+// error screen.
 //
 // The same image also runs under qemu-arm (Linux user mode) as tools/cachegen: entry
 // xb_cachegen_entry instead of Reset_Handler, no hardware touched, files through Linux system
@@ -20,7 +21,9 @@
 #include "lcd.h"
 #include "leds.h"
 #include "touch.h"
+#include "usb.h"
 
+#include "controls.h"
 #include "duke_port.h"
 #include "graphics.h"
 #include "script.h"
@@ -151,18 +154,33 @@ void xb_wait_ms(uint32_t ms)
 }
 
 // ---------------------------------------------------------------------------
-// Input: knob + touch (platform/xbuddy/input.c) -> next-hack's gamepad keys
+// Input: knob + touch (platform/xbuddy/input.c) -> next-hack's gamepad keys, then the USB mouse
+// and keyboard and the double tap forward (port/controls.c)
 //   menus: knob turn = up/down, click = select, hold 1 s = back
 //   game:  knob turn = turn, click = fire + open/use, hold 1 s = menu,
-//          touch left half top/bottom = walk forward/back, right half tap = next weapon
+//          touch left half top/bottom = walk forward/back (double tap forward = jump),
+//          right half tap = next weapon
 // ---------------------------------------------------------------------------
 static uint16_t keys_now;
-static int32_t turn_acc; // knob (qemu: script) turning the engine has not taken yet, + = left
+static int32_t turn_acc; // knob, mouse (qemu: script) turning the engine has not taken yet, + = left
 static uint8_t fire_frames;
+
+static void usb_poll(void) // twice a frame: a mouse report is fetched again only after this
+{
+    static uint8_t mice, keyboards;
+    usb_task();
+    if (usb_over_current()) xb_error("USB port over-current: the port is off. Unplug the USB device.");
+    if (usb_mice() != mice || usb_keyboards() != keyboards) {
+        mice = usb_mice();
+        keyboards = usb_keyboards();
+        xb_printf("USB: %u mouse, %u keyboard interfaces\n", mice, keyboards);
+    }
+}
 
 static void update_input(void)
 {
     const bool menu = xb_in_menu();
+    usb_poll();
     const uint32_t vk = input_update(menu, false);
     xb_ticcmd_extra_t x;
     I_XBuddyTiccmd(&x);
@@ -179,13 +197,13 @@ static void update_input(void)
         if (x.weapon_next) k |= XK_NEXTWEAPON;
         k |= XK_RUN;
     }
-    keys_now = k;
     // 65536 = 360 degrees, + = left; summed until the engine takes it (a frame may have no tic)
     if (menu) turn_acc = 0;
     else turn_acc += x.angleturn;
+    keys_now = controls_frame(k, menu, g_ms, &turn_acc);
 }
 
-uint16_t xb_keys(void) { return in_qemu ? script_keys() : keys_now; }
+uint16_t xb_keys(void) { return keys_now; }
 
 void xb_analog(int32_t *turn, int32_t *move, int32_t *strafe)
 {
@@ -244,11 +262,14 @@ void xb_frame(const uint8_t *fb, const uint8_t *pal, int rows)
             extern void xb_cachegen_done(void);
             xb_cachegen_done();
         }
-        if (xb_in_menu()) turn_acc = 0; // the script's knob, as update_input() the real one
+        const bool menu = xb_in_menu(); // the script's knob and keys, as update_input() the real ones
+        if (menu) turn_acc = 0;
         else turn_acc += script_turn();
+        keys_now = controls_frame(script_keys(), menu, script_frame_no() * 33u, &turn_acc);
         return;
     }
     board_kick_watchdog();
+    usb_poll();
     lcd_set_window(FB_X, FB_Y, FB_W, (uint16_t)rows);
     int buf = 0;
     for (int h = 0; h < rows * 2; h++) { // half lines: 480 B each
@@ -309,6 +330,7 @@ int main(void)
     leds_init();
     const bool has_touch = touch_init();
     input_init(has_touch);
+    usb_init(); // xBuddy: the USB-A port's power comes on (XLBuddy: nothing)
     xb_printf("prusa_duke3d %s, %s, touch: %s, fans: %s\n", XB_VERSION, board_describe(),
               has_touch ? "GT911" : "none", fans_describe());
     if (rd32(duke_data_header + 20) == 0 || memcmp(duke_data, XB_PACK_MAGIC, 8))

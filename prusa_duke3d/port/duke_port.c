@@ -313,25 +313,42 @@ unsigned int I_GetTimeMicrosecs(void) { return xb_time_us(); }
 void delay(uint32_t milliseconds) { xb_wait_ms(milliseconds); }
 void initKeyboard(void) {}
 void getKeys(uint16_t *keys) { *keys = xb_keys(); }
-// engine/game/control.c reads this once per game tic. The knob's turn (65536 = 360 degrees,
-// + = left) becomes the yaw axis: getinput() turns the player by axis * 16 (sensitivity) / 2
-// / 64 * 2 = axis / 4 in 2048ths of a turn, so axis = -turn / 8 turns exactly as far as the knob.
+// engine/game/control.c reads this once per game tic. The knob's and the mouse's turn (65536 =
+// 360 degrees, + = left) becomes the yaw axis: getinput() turns the player by axis * 16
+// (sensitivity) / 2 / 64 * 2 = axis / 4 in 2048ths of a turn, so axis = -turn / 8 turns exactly
+// as far as the knob. getinput() turns at most MAXANGVEL (127) * 2 2048ths a tic: what a fast
+// mouse turn has beyond that waits for the next tics (up to half a turn), not cut off.
+#define TURN_TIC_MAX (127 * 64)
+#define TURN_WAIT_MAX (65536 / 2)
 void getAnalogInput(int32_t *lx, int32_t *ly, int32_t *rx, int32_t *ry)
 {
-    static int32_t rest; // what a read left of an eighth
+    static int32_t rest; // what a read left: below an eighth, beyond a tic's turn
     int32_t turn, move, strafe;
     xb_analog(&turn, &move, &strafe);
+    if (xb_in_menu()) rest = 0;
     turn += rest;
-    rest = turn % 8;
+    int32_t t = turn > TURN_TIC_MAX ? TURN_TIC_MAX : turn < -TURN_TIC_MAX ? -TURN_TIC_MAX : turn;
+    t -= t % 8;
+    rest = turn - t;
+    if (rest > TURN_WAIT_MAX) rest = TURN_WAIT_MAX;
+    if (rest < -TURN_WAIT_MAX) rest = -TURN_WAIT_MAX;
     *lx = strafe;
     *ly = move;
-    *rx = -(turn / 8);
+    *rx = -(t / 8);
     *ry = 0;
 }
 int xb_in_menu(void)
 {
     const int gm = ps[myconnectindex].gm;
     return (gm & MODE_MENU) || !(gm & MODE_GAME);
+}
+// cheatkeys() (sector.c) acts on a new press of a weapon key only while this holds: a press
+// during a weapon change or a shot is lost.
+int xb_weapon_ready(void)
+{
+    const struct player_struct *p = &ps[myconnectindex];
+    return p->kickback_pic == 0 && p->show_empty_weapon == 0 && p->quick_kick == 0 && p->access_incs == 0 &&
+           p->knee_incs == 0 && (p->weapon_pos == 0 || (p->holster_weapon && p->weapon_pos == -9));
 }
 void xb_engine_error(void) { xb_error("engine error (see log)"); }
 
@@ -341,6 +358,8 @@ void xb_engine_error(void) { xb_error("engine error (see log)"); }
 int xb_test_sectors(void) { return (ps[myconnectindex].gm & MODE_GAME) ? numsectors : 0; }
 int xb_test_angle(void) { return ps[myconnectindex].ang; }
 int xb_test_weapon(void) { return ps[myconnectindex].curr_weapon; }
+int xb_test_ammo(void) { return ps[myconnectindex].ammo_amount[ps[myconnectindex].curr_weapon]; }
+int xb_test_air(void) { return !ps[myconnectindex].on_ground; }
 
 // A point inside the sector: the middle of its walls, else a point just off one of its walls.
 static int sector_point(int sect, int32_t *px, int32_t *py)

@@ -1,10 +1,11 @@
 # HANDOFF: prusa_duke3d
 
-Branch `prusa_duke3d` (pushed to origin, not merged to main). Version 0.1.2 (`VERSION`):
-**playable build, E1L1.** 0.1.0 ran on a printer: the picture is smooth enough, but the knob
-did not turn the player (fixed in 0.1.1) and the weapon tap switched the inventory item (fixed
-in 0.1.2); 0.1.1 and 0.1.2 not yet tried on a printer. Read AGENTS.md (rules), DETAILS.md
-(numbers) and SAFETY.md (claims and their checks) too.
+Branch `prusa_duke3d` (pushed to origin, not merged to main). Version 0.2.0 (`VERSION`):
+**playable build, E1L1.** 0.1.0 ran on a printer (smooth enough; the knob did not turn the
+player, fixed in 0.1.1), 0.1.2 runs on a printer ("the game runs, the mouse doesn't": there
+was no mouse code yet). 0.2.0 adds a USB mouse and keyboard (xBuddy printers) and the double
+tap forward = jump; not yet tried on a printer. Read AGENTS.md (rules), DETAILS.md (numbers)
+and SAFETY.md (claims and their checks) too.
 
 ## Approach
 
@@ -14,8 +15,11 @@ in 0.1.2); 0.1.1 and 0.1.2 not yet tried on a printer. Read AGENTS.md (rules), D
   (Not `engine/build/`: the repo-level .gitignore ignores `build/`.)
 - `port/nh/*.h` + `port/duke_port.c` replace his `Port/` API (external flash, internal-flash
   cache, display buffer, gamepad, sound, CRC) on any platform; `port/duke_port.h` = the
-  platform hooks. `port/xb_main.c` = the printer (display, knob/touch, LEDs, error screen,
-  quit); `port/host_main.c` = the PC test.
+  platform hooks. `port/xb_main.c` = the printer (display, knob/touch, USB, LEDs, error
+  screen, quit); `port/host_main.c` = the PC test; `port/controls.c` = mouse, keyboard and the
+  double tap to keys and turning, the same code on the printer, the PC and qemu.
+- USB host (xBuddy only): `platform/xbuddy/usb.c` on TinyUSB (`third_party/tinyusb`, the
+  subset of ZX_Spectrum_Emulator's copy the build uses, `platform/xbuddy/tusb_config.h`).
 - Data: `tools/duke_pack.py` turns the GRP into a pack of 4 KB blocks (zero / raw / deflate /
   left out), with the maps of `MAP` only and the tiles of `tools/tiles.txt` in order while
   they fit. Read back by `duke_port.c` (zlib inflate, `third_party/zlib`, 3 RAM slots).
@@ -33,7 +37,7 @@ in 0.1.2); 0.1.1 and 0.1.2 not yet tried on a printer. Read AGENTS.md (rules), D
    game logic -Os).
 2. `tools/make_data.py` per image: pack for a guessed cache size -> cachegen record -> if
    the cache came out another size, pack and record again -> pack + cache -> verify runs under
-   qemu (`tools/cachegen.txt`, `tools/host_test/{eol,die,tour,knob,weapon}.txt`) with the pack read-only:
+   qemu (`tools/cachegen.txt`, `tools/host_test/{eol,die,tour,knob,weapon,mouse,keyboard,jump}.txt`) with the pack read-only:
    every store must match, stack and heap must fit. Work files in `build/<image>-data.work/`.
 3. `tools/attach_data.py` appends the pack after the image (header `DUKE3D-DATA-HDR!`);
    `tools/pack_bbf.py` writes the five `.bbf` files.
@@ -49,12 +53,16 @@ make -j16 GRP=$G HOST_PACK=build/xbuddy-data.work/data-nocache.pack host-test  #
 make unit-test
 ```
 
-Scripts (`port/script.c`): `FRAME KEYS [shot NAME] [cmd eol|tour|die|give] [turn N] [ang A]
-[weapon W]`, frames of a virtual 33 ms, keys as in `port/duke_port.h` joined by `+` (names in
-`key_names[]`). `cmd eol` ends the level, `cmd die` kills the player, `cmd give` hands over a
-shotgun, `cmd tour` visits every sector (4 views, a shot every 16 views, inflates logged).
-`turn N` turns the knob by N per frame (65536 = 360 degrees, + = left) until the next step;
-`ang A` / `weapon W` stop the test unless the player faces A (0-2047) / holds weapon W.
+Scripts (`port/script.c`): `FRAME KEYS [shot NAME] [cmd eol|tour|die|give] [turn N] [mouse
+DX,DY,WHEEL,BUTTONS] [kbd MODS,KEY...] [ang A] [weapon W] [ammo N] [air 0|1] [menu 0|1]`,
+frames of a virtual 33 ms, keys as in `port/duke_port.h` joined by `+` (names in
+`key_names[]`; they pass `port/controls.c` like the knob's and touch's, so two short `UP`s
+jump). `cmd eol` ends the level, `cmd die` kills the player, `cmd give` hands over a shotgun,
+`cmd tour` visits every sector (4 views, a shot every 16 views, inflates logged). `turn N`
+turns the knob by N per frame (65536 = 360 degrees, + = left) until the next step; `mouse` /
+`kbd` send one USB report (hex HID codes for `kbd`). Checks stop the test unless the player
+faces A (0-2047), holds weapon W, has N of its ammo, is in the air or not, a menu is shown or
+not.
 Host test: ASan/UBSan (UBSan stops at its first error), the pack read-only,
 0x40000000-0x41FFFFFF no-access (SAFETY.md 14).
 
@@ -81,74 +89,73 @@ binding. `port/nh/main.h` sets `BOARD` to next-hack's gamepad explicitly (before
 included: 0 == undefined; same binary). Engine fix: `gotweapon[-1]` on open / inventory keys.
 The host test stops at the first UBSan error. Test `weapon`, script `cmd give`, `weapon W`.
 
+## Done in 0.2.0
+
+USB host on the xBuddy's USB-A port (`platform/xbuddy/usb.c`, TinyUSB from
+ZX_Spectrum_Emulator, which runs on an MK4: keyboard and flash drive): mice and keyboards in
+the boot protocol, through one hub; port power PD8 as the official firmware, its over-current
+flag PD9 switches the port off for good (error screen). `port/controls.c`: the mapping
+(README.md, Controls), the double tap forward = jump, wheel steps that wait until the game
+takes a weapon key (`xb_weapon_ready()`: a press during a weapon change is lost), buttons and
+keys held across a menu switch ignored until let go. `getAnalogInput()` passes a turn beyond
+the engine's 127 * 2 per tic on to the next tics. 960 B of SRAM from `lcd.c`'s fill buffer
+(a row now goes in 160-pixel pieces). Tests `mouse`, `keyboard`, `jump` (host and qemu).
+
 ## Next steps
 
-1. Run 0.1.2 on a printer: knob direction (clockwise should turn right) and feel, the weapon
-   tap, fps. The log ring (`xb_printf`) prints fps and free stack every 5 s; it shows on the
-   error screen only.
-2. Controls: mouse + touch, the knob as the fallback (Controls plan below).
-3. A larger picture: wanted later; options and costs in DETAILS.md, Resolution.
-4. Beeper effects: `xb_sound()` in `port/xb_main.c` is a stub.
-5. Speed if needed: more raw tiles cost flash; fewer inflates per frame need RAM for slots
+1. Run 0.2.0 on a printer with a mouse: does it enumerate (the log ring prints "USB: n mouse,
+   n keyboard interfaces"; it shows on the error screen only), turning speed
+   (`CONTROLS_MOUSE_TURN`), the wheel (boot protocol: byte 3 on most mice), the double tap's
+   timing (`TAP_MS`, `GAP_MS` in `port/controls.c`), a keyboard, a hub, fps.
+2. If a mouse's wheel or side buttons don't work in the boot protocol: the report protocol
+   with a report descriptor parser (ZX_Spectrum_Emulator's `hidpad.c` parses gamepads).
+3. XL: its USB-A port (power PF13, over-current PG8 in Prusa's `hwio_pindef_XL.h`; PF13 and
+   PG7 are on the unit test's never-touch list for the safe state), then link TinyUSB there.
+4. A larger picture: wanted later; options and costs in DETAILS.md, Resolution.
+5. Beeper effects: `xb_sound()` in `port/xb_main.c` is a stub.
+6. Speed if needed: more raw tiles cost flash; fewer inflates per frame need RAM for slots
    (DETAILS.md, Memory).
-6. Other maps (`MAP=E1L2`...): untested. The new-game fallback in `premap.c` `enterlevel()`
+7. Other maps (`MAP=E1L2`...): untested. The new-game fallback in `premap.c` `enterlevel()`
    goes to E1L1, `tools/cachegen.txt` starts E1L1, and `genspriteremaps()` keeps the palette
    lookups E1L1 uses only.
-7. Licence: `BUILDLIC.TXT` (Ken Silverman) for `engine/buildengine/`; confirm with Kerny.
+8. Licence: `BUILDLIC.TXT` (Ken Silverman) for `engine/buildengine/`; confirm with Kerny.
 
-## Controls plan (Dec 2026, after the first printer test)
+## Controls (plan Dec 2026, built in 0.2.0)
 
 A USB mouse + the touch screen are the main controls; the knob stays as the fallback for
-players without a mouse.
+players without a mouse (the owner's choice after the first printer test).
 
-What a player needs, and what 0.1.2 has:
+| Need | Action | Knob + touch | Mouse (+ touch) | Keyboard |
+|---|---|---|---|---|
+| must | walk forward / backward | touch, left half | touch, left half | W / S, arrows |
+| must | turn | knob | mouse | arrows |
+| must | fire | knob click | left button | right Ctrl |
+| must | open / use: doors, switches, lifts, the level's exit | knob click, with fire | right button | E |
+| must | jump: ledges, crates | double tap forward | double tap forward | space |
+| must | crouch: vents, low passages, diving | - | middle button | C, left Ctrl |
+| should | strafe | - | - | A / D |
+| should | next / previous weapon | touch, right half tap: next | wheel | `'` / `;` |
+| should | run | always on | always on | Shift: walk |
+| nice | use an inventory item: medkit, steroids, night vision, holoduke, jetpack | - | side buttons: use, next | Enter, `]` |
+| nice | map, look up / down, quick kick, turn around | - | - | Tab: map |
 
-| Need | Action | 0.1.2 |
-|---|---|---|
-| must | walk forward / backward | touch, left half |
-| must | turn | knob |
-| must | fire | knob click |
-| must | open / use: doors, switches, lifts, the level's exit | knob click, with fire |
-| must | jump: ledges, crates | - |
-| must | crouch: vents, low passages, diving | - |
-| should | strafe | - (`XK_LEFT` / `XK_RIGHT`) |
-| should | next / previous weapon | touch, right half tap: next |
-| should | run | always on |
-| nice | use an inventory item: medkit, steroids, night vision, holoduke, jetpack | - (`XK_INVNEXT`, `XK_ENTER`) |
-| nice | map, look up / down, quick kick, turn around | - (aiming: auto-aim is on, `ud.auto_aim` 2) |
+Aiming: auto-aim is on (`ud.auto_aim` 2), so mouse forward / back does nothing in the game
+(menus: up / down). Nobody has played E1L1 through on this port (the tests end it with `cmd
+eol`), so where it needs jump or crouch is not known.
 
-Nobody has played E1L1 through on this port (the tests end it with `cmd eol`), so where it
-needs jump or crouch is not known.
+Ideas kept on file:
 
-Proposed mapping, to try and then tune:
-
-- Mouse: left / right = turn (the knob's yaw axis); left button = fire; right = open / use;
-  wheel = next / previous weapon; middle = jump; forward / back = nothing at first (or look
-  up / down, or walk as in Duke's own mouse setup).
-- Touch: left half top / bottom = walk (as now); crouch (held) and jump buttons in the strip
-  left of the picture, for knob players too; the GT911 reports 2 points at once
-  (`platform/xbuddy/touch.c`), so walking and crouching work together; right half tap = next
-  weapon. `platform/xbuddy/input.c` is shared board code with unit tests: add a raw-points
+- Crouch and strafe for knob players: touch buttons in the strip left of the picture (the
+  GT911 reports 2 points at once, `platform/xbuddy/touch.c`, so walking and crouching work
+  together). `platform/xbuddy/input.c` is shared board code with unit tests: add a raw-points
   path rather than changing its zones.
-- Knob: as now (turn, click = fire + open, held 1 s = menu, 10 s = bootloader).
-- USB keyboard through a hub: almost free once the USB host is in; Duke's own keys
-  (`engine/game/_functio.h`).
-
-Implementation notes:
-
-- USB host: reuse `ZX_Spectrum_Emulator/` (TinyUSB; OTG_HS with the internal FS PHY on
-  PB14/PB15; port power PD8, low = on, off 200 ms after reset like the official firmware). It
-  runs on a printer (Dec 2026: a USB keyboard and the USB drive work; mouse not reported). Cost
-  and where the bytes could come from: DETAILS.md, Memory.
-- Engine: 16 key bits reach the game (`port/duke_port.h` -> `engine/game/keyboard.c`); a
-  keyboard needs whole scancodes (`set_KB_KeyDown()`). Mouse X goes where the knob goes
-  (`getAnalogInput()` in `port/duke_port.c`, 65536 = 360 degrees).
-- New peripherals (OTG_HS clock, PB14/PB15, PD8): SAFETY.md claim 11 and its greps.
-- Kept on file: a visible touch joystick strip (picture at x 160-479, a 160x320 strip on the
-  left, same push time); a fullscreen picture (DETAILS.md, Resolution).
+- Mouse forward / back: look up / down, or walk as in Duke's own mouse setup.
+- Mouse sensitivity in the game's menu (today `CONTROLS_MOUSE_TURN` = 20 per count).
+- A visible touch joystick strip (picture at x 160-479, a 160x320 strip on the left, same push
+  time); a fullscreen picture (DETAILS.md, Resolution).
 
 ## Suggested row for the top-level README games table
 
 ```
-| [prusa_duke3d](prusa_duke3d/) | Duke Nukem 3D E1L1 (next-hack's 256 KB RAM port) | 0.1.2 | ran on a printer (0.1.0) |
+| [prusa_duke3d](prusa_duke3d/) | Duke Nukem 3D E1L1 (next-hack's 256 KB RAM port) | 0.2.0 | runs on a printer (0.1.2); USB mouse untested |
 ```
