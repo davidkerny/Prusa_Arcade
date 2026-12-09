@@ -171,12 +171,13 @@ SECONDS ?= 240
 audio-preview:
 	@test -n "$(IWAD)" || (echo "Set IWAD=<original doom1.wad>"; exit 1)
 	@mkdir -p $(BUILD)/preview/src
-	cp tools/audio_preview/board.h tools/audio_preview/preview.c platform/xbuddy/audio.c platform/xbuddy/audio.h $(BUILD)/preview/src/
-	$(HOSTCC) -O2 -Wall -o $(BUILD)/preview/preview $(BUILD)/preview/src/preview.c $(BUILD)/preview/src/audio.c -lm
+	cp tools/audio_preview/board.h tools/audio_preview/preview.c platform/xbuddy/audio.c platform/xbuddy/audio.h \
+	    platform/xbuddy/sfx_synth.c platform/xbuddy/sfx_synth.h $(BUILD)/preview/src/
+	$(HOSTCC) -O2 -Wall -o $(BUILD)/preview/preview $(BUILD)/preview/src/preview.c $(BUILD)/preview/src/audio.c \
+	    $(BUILD)/preview/src/sfx_synth.c -lm
 	$(PYTHON) tools/audio_preview/mus2mid.py $(IWAD) $(SONG) $(BUILD)/preview/$(SONG).mid
-	$(PYTHON) tools/audio_preview/extract_lump.py $(IWAD) DPPISTOL $(BUILD)/preview/DPPISTOL.lmp
 	$(BUILD)/preview/preview $(BUILD)/preview/$(SONG).mid $(BUILD)/preview/$(SONG).wav $(SECONDS)
-	$(BUILD)/preview/preview $(BUILD)/preview/$(SONG).mid $(BUILD)/preview/$(SONG)-pistol.wav 30 $(BUILD)/preview/DPPISTOL.lmp 1000
+	$(BUILD)/preview/preview $(BUILD)/preview/$(SONG).mid $(BUILD)/preview/$(SONG)-weapons.wav 30 weapons 2000
 	$(BUILD)/preview/preview - - 6 fanfare 0 > $(BUILD)/preview/fanfare.log
 	grep '^tone' $(BUILD)/preview/fanfare.log | diff tools/audio_preview/fanfare.txt - \
 	    || { echo "*** the fanfare's tones differ from the approved ones"; exit 1; }
@@ -189,7 +190,8 @@ audio-preview:
 # and the finale; screenshots in build/host/shots. Any I_Error fails the test.
 HOST        := $(BUILD)/host
 HOST_CFLAGS := -m32 -O1 -g -DXBUDDY -DXB_VERSION=\"$(VERSION_IN_GAME)\" $(HIRES_DEFS) -include stddef.h $(INC) -std=gnu2x -fno-strict-aliasing -fno-common -w
-HOST_SRC    := $(filter-out engine/source/z_zone.c,$(ENGINE_SRC)) platform/xbuddy/sound_glue.c tools/host_test/host.c
+HOST_SRC    := $(filter-out engine/source/z_zone.c,$(ENGINE_SRC)) platform/xbuddy/sound_glue.c platform/xbuddy/sfx_synth.c \
+               tools/host_test/host.c
 HOST_OBJS   := $(patsubst %.c,$(HOST)/%.o,$(HOST_SRC)) $(HOST)/engine/source/i_main.o \
                $(HOST)/engine/source/z_zone.o $(HOST)/iwad.o
 

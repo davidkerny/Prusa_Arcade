@@ -7,17 +7,23 @@ The short version: [README.md](README.md). Every safety claim with its code: [SA
 The display's speaker (PA0 = TIM2_CH1, the pin the official firmware beeps with; older XL
 boards use PD5, see [XL](#xl)).
 
-- **Music** from the game data, looping. One square wave on the highest sounding note at
-  50 % duty: as loud as the official firmware's loudest beep. Everything plays 2 octaves
-  higher, the speaker can't do bass. Volume: Options > Sound Volume > Music.
-- **Weapon sounds:** Doom's own PC speaker effects (`DP*` lumps, one tone per 1/140 s).
+- **Music** from the game data, looping. One square wave at 50 % duty: as loud as the
+  official firmware's loudest beep. Everything plays 2 octaves higher, the speaker can't do
+  bass. A chord (several notes held) starts with its top note, the melody in most tracks,
+  and after 60 ms becomes an arpeggio: its 3 highest notes in turn, 20 ms each, like the
+  Wolfenstein 3D music. Volume: Options > Sound Volume > Music.
+- **Weapon sounds** made on the fly like prusa_quake's (`sfx_synth.c`): a noisy crack for the
+  pistol and the chaingun (57 ms, so a burst stays a burst), a bang for the shotgun, a rising
+  whoosh for a rocket and a falling rumble for its explosion. The chainsaw keeps Doom's own
+  PC speaker sounds (`DP*` lumps). All in Doom's PC speaker format, one tone per 1/140 s.
   They interrupt the music briefly; the music keeps time underneath and comes back on beat.
-  Only the player's weapons, not monsters or doors. Volume: Sound Volume > Sfx.
+  Only the player's weapons and explosions within 1200 units, not monsters or doors.
+  Volume: Sound Volume > Sfx.
 - **A fanfare** at one moment of the story (no spoilers here), about 4 s long. The music
   waits for it, then goes on where it was; weapon sounds are skipped meanwhile. Volume: the
   louder of Music and Sfx.
 - Listen on a PC: `make IWAD=doom1.wad SONG=D_E1M1 audio-preview` writes
-  `build/preview/D_E1M1.wav`, `D_E1M1-pistol.wav` and `D_E1M1-fanfare.wav` (the same
+  `build/preview/D_E1M1.wav`, `D_E1M1-weapons.wav` and `D_E1M1-fanfare.wav` (the same
   `audio.c`, built with `gcc`), and fails if the fanfare's tones are no longer the approved
   ones (`tools/audio_preview/fanfare.txt`).
 
@@ -157,7 +163,7 @@ In the PC test (heap capped a little below the board's), E1M1 and E1M9 leave at 
 ## Reporting problems
 
 A crash shows a red screen with the version, the error and the last log lines (among
-them e.g. `prusa_doomed 0.7.0, xBuddy, BOM 37, touch: GT911, fans: normal signals` and
+them e.g. `prusa_doomed 0.8.0, xBuddy, BOM 37, touch: GT911, fans: normal signals` and
 `fps N`). A photo of it helps, plus:
 
 - printer model and the version (main menu, top right),
@@ -186,7 +192,7 @@ tools/             strip_wad.py, prusa_face.py, prusament.py, gba_wad.py (+ gbaw
 `engine/` is [doomhack/GBADoom](https://github.com/doomhack/GBADoom) at commit `7763f5f`.
 Every change is inside `#if … XBUDDY` or `#ifdef XB_HIRES` or marked with an `XBUDDY:` or
 `prusa_doomed:` comment, so a `diff -r` against that commit shows all of them: 33 changed
-files (1094 lines added, 24 replaced by 41, most of it in `r_hotpath.iwram.c`, `m_menu.c`,
+files (1100 lines added, 24 replaced by 41, most of it in `r_hotpath.iwram.c`, `m_menu.c`,
 `g_game.c` and `p_map.c`) and four new ones (`include/i_xbuddy.h`, `include/p_prusament.h`,
 `source/p_prusament.c`, `source/tables_hires.h` from `tools/hires_tables.py`, 632 lines). The
 new sprite's entries in the `info.h` tables are not inside `#ifdef`: `tools/gbawad` builds the
@@ -201,8 +207,8 @@ What the changes do:
 - knob and touch enter `G_BuildTiccmd` (`g_game.c`): one click = one shot (held until the
   weapon has fired, counted in `P_FireWeapon`), smart click in `P_XBuddyClickUses` (`p_map.c`,
   the "use" trace without triggering anything), the test cheat runs IDDQD's code (`m_cheat.c`);
-- `S_StartSoundAtVolume` (`s_sound.c`) passes only the player's weapon sounds to the
-  speaker, no mixer;
+- `S_StartSoundAtVolume` (`s_sound.c`) passes only the player's weapon sounds and
+  explosions nearby to the speaker, no mixer;
 - menus (`m_menu.c`): no logo over the title picture but the version in the corner, READ
   THIS! (controls) and QUIT GAME instead of Load/Save Game (no saved games), no episode menu
   with one episode;

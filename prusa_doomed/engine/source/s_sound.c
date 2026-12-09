@@ -184,6 +184,12 @@ static bool S_XBuddyOwnWeaponSound(const mobj_t *origin, int sfx_id)
         case sfx_rlaunc: case sfx_plasma:
             // The new missile makes this sound, right where it spawned: at the shooter.
             return origin == pmo || (origin->x == pmo->x && origin->y == pmo->y);
+        case sfx_barexp:
+        {
+            // A rocket or a barrel going off near the player (the engine's 1200 units).
+            const fixed_t adx = D_abs(origin->x - pmo->x), ady = D_abs(origin->y - pmo->y);
+            return adx + ady - ((adx < ady ? adx : ady) >> 1) < S_CLIPPING_DIST;
+        }
         default:
             return false;
     }
@@ -206,8 +212,8 @@ void S_StartSoundAtVolume(mobj_t *origin, int sfx_id, int volume)
         I_Error("S_StartSoundAtVolume: Bad sfx #: %d", sfx_id);
 
 #ifdef XBUDDY
-    // One speaker, which also plays the music: only the player's own weapon sounds,
-    // as PC speaker effects (DP* lumps, platform/xbuddy). No channels, no mixing.
+    // One speaker, which also plays the music: only the player's own weapon sounds and
+    // explosions nearby, as PC speaker effects (platform/xbuddy). No channels, no mixing.
     if (S_XBuddyOwnWeaponSound(origin, sfx_id))
         I_XBuddyPlayEffect(sfx_id);
     return;

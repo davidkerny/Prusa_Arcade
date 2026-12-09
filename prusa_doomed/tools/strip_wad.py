@@ -19,8 +19,8 @@ Run this on the original IWAD (e.g. shareware doom1.wad) BEFORE tools/gba_wad.py
   - drops HELP1 (unused) and the episode's end pictures, which the easter egg replaces
     (the game starts again with the Prusament spool, p_prusament.c): HELP2, the
     "order DOOM" page of the shareware episode (~37 KB), and CREDIT (Ultimate Doom),
-  - drops the sound effects except the PC speaker versions of the player's weapon
-    sounds (DPPISTOL etc., ~0.3 KB: the printer plays them over the music) and keeps
+  - drops the sound effects except the chainsaw's PC speaker sounds (DPSAWFUL, DPSAWHIT:
+    the printer makes the other weapon sounds itself, platform/xbuddy/sfx_synth.c) and keeps
     the music of the kept maps plus title, intermission and victory (D_INTRO, D_INTER,
     D_VICTOR).
 
@@ -37,9 +37,9 @@ from pathlib import Path
 
 MAP_LUMPS = 10  # THINGS LINEDEFS SIDEDEFS VERTEXES SEGS SSECTORS NODES SECTORS REJECT BLOCKMAP
 
-# PC speaker sounds the printer plays (platform/xbuddy, s_sound.c): the player's weapons.
-WEAPON_SOUNDS = {"DPPISTOL", "DPSHOTGN", "DPDSHTGN", "DPSAWFUL", "DPSAWHIT", "DPPUNCH",
-                 "DPRLAUNC", "DPPLASMA", "DPBFG"}
+# PC speaker sounds the printer plays (platform/xbuddy, s_sound.c): the chainsaw's. The
+# other weapon sounds are made by platform/xbuddy/sfx_synth.c.
+WEAPON_SOUNDS = {"DPSAWFUL", "DPSAWHIT"}
 
 # Sprites that only these monsters use (with their own projectiles), by doomednum.
 # Rockets (MISL), bullet puffs (PUFF), blood, gibs and teleport fog are shared with

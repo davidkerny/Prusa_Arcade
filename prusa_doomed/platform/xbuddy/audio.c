@@ -18,6 +18,9 @@
 #define MIN_FREQ     200.0f
 #define MAX_FREQ     4800.0f
 #define TONE_GAP_MS  12          // short silence when the same pitch is struck again
+#define ARP_ATTACK_MS 60         // a new chord: its top note alone first
+#define ARP_STEP_MS  20          // then its notes in turn, 50 a second
+#define ARP_NOTES    3           // at most a chord's 3 highest notes
 #define NVOICES      8
 #define DRUM_CH      9           // MIDI percussion: a single square wave can't play it
 #define SFX_RATE     140         // PC speaker effects: samples per second
@@ -185,24 +188,71 @@ static void envelopes_1ms(void) {
     }
 }
 
+// The notes to play now into chord[], highest first: the held ones, one per pitch class
+// (an octave doubling adds nothing to one square wave), at most ARP_NOTES. With none held,
+// the highest note still sounding after its release.
+static int chord_now(uint8_t chord[ARP_NOTES]) {
+    int n = 0;
+    for (int pass = 0; pass < 2 && !n; pass++) { // 0: held notes, 1: released ones
+        const int max = pass ? 1 : ARP_NOTES;
+        for (; n < max; n++) {
+            int best = -1;
+            for (int i = 0; i < NVOICES; i++) {
+                const voice_t *v = &voices[i];
+                if (v->amp < 8 || v->held != (pass == 0)) continue;
+                bool taken = false;
+                for (int k = 0; k < n; k++)
+                    if (voices[chord[k]].note % 12 == v->note % 12) taken = true;
+                if (taken) continue;
+                if (best < 0 || v->arr < voices[best].arr || (v->arr == voices[best].arr && v->age > voices[best].age))
+                    best = i;
+            }
+            if (best < 0) break;
+            chord[n] = (uint8_t)best;
+        }
+    }
+    return n;
+}
+
+static uint8_t arp_voice[ARP_NOTES]; // the chord playing now: its voices, highest first,
+static uint32_t arp_age[ARP_NOTES];  // and their note-on times (a struck again note = new chord)
+static uint8_t arp_count, arp_pos, arp_ms;
+static bool arp_running;             // the attack is over: the notes in turn
+
 static void tone_update_1ms(void) {
     const uint8_t vol = fanfare_step >= 0 ? fanfare_vol : master;
-    // The highest sounding note wins (melody / lead line in most Doom tracks).
-    int best = -1;
-    for (int i = 0; i < NVOICES; i++) {
-        const voice_t *v = &voices[i];
-        if (v->amp < 8) continue;
-        if (best < 0 || v->arr < voices[best].arr || (v->arr == voices[best].arr && v->age > voices[best].age))
-            best = i;
-    }
-    if (best < 0 || !vol) {
+    uint8_t chord[ARP_NOTES];
+    const int n = chord_now(chord);
+    if (!n || !vol) {
         speaker_off();
         tone_arr_now = 0;
         tone_age_now = 0;
         tone_gap = 0;
+        arp_count = 0;
         return;
     }
-    const voice_t *v = &voices[best];
+    // A single note plays as it is. A chord plays its top note first (the melody in most
+    // Doom tracks), then its notes in turn: the speaker plays one note at a time, so the
+    // harmony comes as fast broken chords, like the Wolfenstein 3D music's arpeggios. Fast
+    // melodies stay clean; a new chord starts again from its top note.
+    bool same = n == arp_count;
+    for (int k = 0; same && k < n; k++)
+        same = arp_voice[k] == chord[k] && arp_age[k] == voices[chord[k]].age;
+    if (!same) {
+        arp_count = (uint8_t)n;
+        for (int k = 0; k < n; k++) {
+            arp_voice[k] = chord[k];
+            arp_age[k] = voices[chord[k]].age;
+        }
+        arp_pos = 0;
+        arp_ms = 0;
+        arp_running = false;
+    } else if (++arp_ms >= (arp_running ? ARP_STEP_MS : ARP_ATTACK_MS)) {
+        arp_ms = 0;
+        arp_running = true;
+        if (++arp_pos >= n) arp_pos = 0;
+    }
+    const voice_t *v = &voices[chord[arp_pos]];
     if (v->age != tone_age_now) { // a new note took over
         if (v->arr == tone_arr_now) tone_gap = TONE_GAP_MS; // same pitch again: re-articulate
         tone_age_now = v->age;
