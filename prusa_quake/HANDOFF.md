@@ -2,7 +2,8 @@
 
 State 0.2.0: builds, PC tests pass (maps, demos, cache heal, xFLASH). Printer (MK4, Kerny):
 0.1.1 game runs (demos) at 1.5 fps; 0.1.2 (self-healing cache, stick re-plug, fewer stick
-reads) under test. 0.2.0 adds `-xflash` builds: never run on a printer yet.
+reads) under test. 0.2.0 `-xflash` runs on an MK4 (Michal's test); details (fps, load
+times, stick reads) not reported yet.
 Memory and data numbers: DETAILS.md. Safety: SAFETY.md.
 
 **xFLASH** (Kerny approved, xBuddy only): reference [XFLASH.md](XFLASH.md) option (a). Level

@@ -1,7 +1,9 @@
 # Changelog
 
-## 0.2.0 (unreleased test build)
+## 0.2.0 (alpha)
 
+- Printer test: `prusa_quake-mk4-0.2.0-xflash.bbf` runs on an MK4 (Michal). Other printers
+  and the non-xflash builds of 0.2.0 not tested on hardware.
 - `-xflash` builds (mk4, mk3.5, coreone, coreonel; not xl): level data that does not fit
   the internal flash cache goes into `/quake/cache.bin` in the official firmware's littlefs
   on the external W25Q64 (XFLASH.md option (a), approved by Kerny). littlefs 2.8.0 copied

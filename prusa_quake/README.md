@@ -4,7 +4,7 @@ Quake (shareware episode 1) as a standalone firmware for Prusa printers with an 
 (MK4, MK4S, MK3.9, MK3.5, CORE One, CORE One L) or an XLBuddy board (XL). Alpha, version
 0.2.0. 0.1.1 runs on an MK4 (demos, slowly). 0.2.0 adds `-xflash` builds (xBuddy only):
 whole levels cached in a file of the printer's own file system on its external flash (zero
-stick reads on the PC test, full animation); not yet run on a printer.
+stick reads on the PC test, full animation); 0.2.0 `-xflash` runs on an MK4 (Michal's test).
 
 Engine: [MG24Quake](https://github.com/next-hack/MG24Quake) by Nicola Wrachien (next-hack),
 Quake for 276 KB of RAM, from id Software's Quake source. Board code from prusa_wolf3d /
