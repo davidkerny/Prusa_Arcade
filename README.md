@@ -16,7 +16,7 @@ An unofficial community project, not affiliated with Prusa Research.
 
 | Folder | Game | Printers | Version, tested on |
 |---|---|---|---|
-| [prusa_doomed](prusa_doomed/) | **DOOM**: Jo Prusa fights his way to a spool of Prusament that grants immortality. | MK4, MK4S, MK3.9, MK3.5, CORE One, CORE One L, XL | 0.8.0: not yet on a printer (0.7.0: MK4, CORE One, XL; hi-res: MK4) |
+| [prusa_doomed](prusa_doomed/) | **DOOM**: Jo Prusa fights his way to a spool of Prusament that grants immortality. | MK4, MK4S, MK3.9, MK3.5, CORE One, CORE One L, XL | 0.7.0: MK4, CORE One, XL (hi-res: MK4) |
 | [prusa_wolf3d](prusa_wolf3d/) | **Wolfenstein 3D**: episode 1 (10 levels) from the shareware data, 480×256 3D view. | MK4, MK4S, MK3.9, MK3.5, CORE One, CORE One L, XL | 0.1.0: MK4, MK3.5, CORE One |
 | [ZX_Spectrum_Emulator](ZX_Spectrum_Emulator/) | **ZX Spectrum** 48K/128K emulator: games (.tap, .tzx, .z80, .sna) from a USB drive; knob, touch, USB keyboard, mouse and gamepad. | MK4, MK3.5, CORE One, CORE One L | 0.1.6: runs on xBuddy (USB drive, hub, keyboard, mouse) |
 | [prusa_duke3d](prusa_duke3d/) | **Duke Nukem 3D**: level E1L1 (Hollywood Holocaust) best with a USB mouse and keyboard through a hub, touch and knob work too. | MK4, MK4S, MK3.9, MK3.5, CORE One, CORE One L | 0.2.0: runs on xBuddy, fairly playable frame rates |

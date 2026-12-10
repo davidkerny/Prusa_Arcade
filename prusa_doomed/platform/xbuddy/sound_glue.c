@@ -2,7 +2,6 @@
 // printer's beeper. s_sound.c (XBUDDY) picks the weapon sounds and calls
 // I_XBuddyPlayEffect; the mixer interface below is not used.
 #include "audio.h"
-#include "sfx_synth.h"
 
 #include "doomdef.h"
 #include "global_data.h"
@@ -34,36 +33,10 @@ int I_StartSound(int id, int channel, int vol, int sep) {
 
 int I_SoundIsPlaying(int channel) { (void)channel; return 0; }
 
-// The shots and explosions sound like prusa_quake's (sfx_synth.c); the chainsaw keeps
-// Doom's own PC speaker sounds (DP* lumps).
-static int synth_effect(int sfx_id) {
-    switch (sfx_id) {
-    case sfx_pistol: return SYNTH_PISTOL; // the chaingun's too
-    case sfx_shotgn: return SYNTH_SHOTGUN;
-    case sfx_dshtgn: return SYNTH_SUPER_SHOTGUN;
-    case sfx_rlaunc: return SYNTH_ROCKET;
-    case sfx_barexp: return SYNTH_EXPLOSION;
-    case sfx_plasma: return SYNTH_PLASMA;
-    case sfx_bfg:    return SYNTH_BFG;
-    case sfx_punch:  return SYNTH_PUNCH;
-    default:         return SYNTH_NONE;
-    }
-}
-
 void I_XBuddyPlayEffect(int sfx_id) {
     static short lump_of[NUMSFX]; // 0 = not looked up yet, -1 = not in the WAD
     if (sfx_id <= 0 || sfx_id >= NUMSFX || !S_sfx[sfx_id].name)
         return;
-    const int synth = synth_effect(sfx_id);
-    if (synth != SYNTH_NONE) {
-        // sfx_play() keeps playing from the buffer: the next effect goes into the other one.
-        static uint8_t buf[2][SYNTH_MAX_LEN];
-        static int next;
-        uint8_t *b = buf[next];
-        next ^= 1;
-        sfx_play(b, sfx_synth(synth, b, sizeof(buf[0])), _g->snd_SfxVolume);
-        return;
-    }
     if (!lump_of[sfx_id]) {
         char name[9];
         lsnprintf(name, sizeof(name), "DP%s", S_sfx[sfx_id].name);

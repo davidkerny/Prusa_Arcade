@@ -2,7 +2,7 @@
 
 You can see the version in four places:
 
-- in the file names, e.g. `prusa_doomed-mk4-0.8.0.bbf` (up to 0.4.0 `doom-mk4-0.4.0.bbf`),
+- in the file names, e.g. `prusa_doomed-mk4-0.7.0.bbf` (up to 0.4.0 `doom-mk4-0.4.0.bbf`),
 - in the top right corner of the main menu,
 - at the bottom of READ THIS!,
 - on the error screen.
@@ -10,14 +10,6 @@ You can see the version in four places:
 It comes from the file `VERSION` and stays below 1.0, so the bootloader always sees the
 official firmware as newer. Builds up to 0.3.0 show no number; their `.bbf` header says 0.0.1.
 Git tags `v0.1.0` and later mark each version.
-
-## 0.8.0 (2026-12-09)
-
-- Music: a chord plays as an arpeggio (its top note first, then its notes in turn every
-  20 ms), like the Wolfenstein 3D music; fast melodies stay as they were.
-- Weapon sounds like prusa_quake's, made on the fly: short noisy shots (a chaingun burst is
-  a burst now), a rocket whoosh and its explosion. The chainsaw sounds as before.
-- The WAD keeps only the chainsaw's PC speaker sounds.
 
 ## 0.7.0 (2026-12-08)
 

@@ -1,8 +1,9 @@
 // Renders what the xBuddy speaker gets into a WAV file: the music player and the
 // PC speaker effects of platform/xbuddy/audio.c run unchanged, TIM2 is a plain struct.
-//   preview in.mid out.wav seconds [fanfare at_ms | weapons at_ms]
-// fanfare = audio.c's fanfare, started at at_ms. weapons = the shareware weapons as
-// sfx_synth.c makes them, a 10 s round from at_ms on. in.mid = "-": no music; out.wav = "-": no
+//   preview in.mid out.wav seconds [effect.lmp every_ms]
+//   preview in.mid out.wav seconds fanfare at_ms
+// effect.lmp = a DP* lump (e.g. DPPISTOL), played every every_ms over the music.
+// fanfare = audio.c's fanfare, started at at_ms. in.mid = "-": no music; out.wav = "-": no
 // WAV file (for the tone check below).
 // Prints how much of each 10 s window has sound: a song that stops shows 0 %.
 // Without music it lists every tone instead (start and end in ms, pitch), for a check
@@ -15,7 +16,6 @@
 
 #include "audio.h"
 #include "board.h"
-#include "sfx_synth.h"
 
 TIM_TypeDef fake_tim2;
 RCC_TypeDef fake_rcc;
@@ -36,30 +36,6 @@ static void tones(long ms, uint32_t arr) {
     start = ms;
 }
 
-// The weapons round: as the game fires them (Doom's tics are 1/35 s).
-static const struct { int ms, effect; } weapons[] = {
-    {0, SYNTH_PISTOL}, {400, SYNTH_PISTOL}, {800, SYNTH_PISTOL},    // pistol
-    {1600, SYNTH_SHOTGUN}, {2600, SYNTH_SHOTGUN},                    // shotgun
-    {3600, SYNTH_PISTOL}, {3714, SYNTH_PISTOL}, {3829, SYNTH_PISTOL}, // chaingun: a shot
-    {3943, SYNTH_PISTOL}, {4057, SYNTH_PISTOL}, {4171, SYNTH_PISTOL}, // every 4 tics
-    {4286, SYNTH_PISTOL}, {4400, SYNTH_PISTOL},
-    {5400, SYNTH_ROCKET}, {6000, SYNTH_EXPLOSION},                   // rocket, its explosion
-    {7000, SYNTH_ROCKET}, {7300, SYNTH_EXPLOSION},
-    {8400, SYNTH_PUNCH}, {8900, SYNTH_PUNCH},                        // fist hits
-};
-#define WEAPONS_ROUND_MS 10000
-
-static void weapons_at(long t) {
-    static uint8_t buf[2][SYNTH_MAX_LEN];
-    static int next;
-    for (size_t i = 0; i < sizeof(weapons) / sizeof(weapons[0]); i++) {
-        if (weapons[i].ms != t % WEAPONS_ROUND_MS) continue;
-        uint8_t *b = buf[next];
-        next ^= 1;
-        sfx_play(b, sfx_synth(weapons[i].effect, b, sizeof(buf[0])), 15);
-    }
-}
-
 static size_t load(const char *path, uint8_t *buf, size_t max) {
     FILE *f = fopen(path, "rb");
     if (!f) { perror(path); exit(1); }
@@ -70,21 +46,20 @@ static size_t load(const char *path, uint8_t *buf, size_t max) {
 
 int main(int argc, char **argv) {
     if (argc != 4 && argc != 6) {
-        fprintf(stderr, "usage: preview in.mid out.wav seconds [fanfare at_ms | weapons at_ms]\n");
+        fprintf(stderr, "usage: preview in.mid out.wav seconds [effect.lmp every_ms | fanfare at_ms]\n");
         return 1;
     }
-    static uint8_t midi[1 << 20];
+    static uint8_t midi[1 << 20], fx[4096];
     const bool song = strcmp(argv[1], "-") != 0;
     const size_t len = song ? load(argv[1], midi, sizeof(midi)) : 0;
     const int seconds = atoi(argv[3]);
-    long fanfare_at = -1, weapons_from = -1;
+    size_t fx_len = 0;
+    long fx_every = 0, fanfare_at = -1;
     if (argc == 6 && !strcmp(argv[4], "fanfare")) {
         fanfare_at = atol(argv[5]);
-    } else if (argc == 6 && !strcmp(argv[4], "weapons")) {
-        weapons_from = atol(argv[5]);
     } else if (argc == 6) {
-        fprintf(stderr, "unknown mode %s\n", argv[4]);
-        return 1;
+        fx_len = load(argv[4], fx, sizeof(fx));
+        fx_every = atol(argv[5]);
     }
 
     audio_init();
@@ -100,8 +75,8 @@ int main(int argc, char **argv) {
     long window_on = 0, ms = 0;
     for (long i = 0; i < n; i++) {
         if (i % (FS / 1000) == 0) {
+            if (fx_every && ms % fx_every == fx_every / 2) sfx_play(fx, (uint32_t)fx_len, 15);
             if (ms == fanfare_at) fanfare_play(15);
-            if (weapons_from >= 0 && ms >= weapons_from) weapons_at(ms - weapons_from);
             audio_tick_1ms();
             if (!song) tones(ms, fake_tim2.CCR1 ? fake_tim2.ARR : 0);
             if (fake_tim2.CCR1) window_on++;

@@ -185,7 +185,7 @@ void fanfare_play(int volume) {
     fanfare_volume = volume;
 }
 
-// Weapon sounds: the real sound_glue.c makes them or finds the DP* lump, this checks the format.
+// Weapon sounds: the real sound_glue.c finds the DP* lump, this checks its format.
 void sfx_play(const uint8_t *dp, uint32_t len, int volume) {
     const unsigned n = len >= 4 ? dp[2] | dp[3] << 8 : 0;
     if (len < 5 || dp[0] || dp[1] || n + 4 > len) {

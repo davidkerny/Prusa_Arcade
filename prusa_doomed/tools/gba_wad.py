@@ -242,8 +242,8 @@ LUMP_NAMES = (
     # wi_stuff.c
     "WIURH0 WIURH1 WISPLAT WIPCNT WICOLON WIMINUS WIF WIENTER WISCRT2 "
     "WIOSTK WIOSTI WITIME WIPAR WISUCKS WIMSTT "
-    # platform/xbuddy: the chainsaw's PC speaker sounds (sfx_synth.c makes the others)
-    "DPSAWFUL DPSAWHIT").split()
+    # platform/xbuddy: the player's weapon sounds, PC speaker versions
+    "DPPISTOL DPSHOTGN DPDSHTGN DPSAWFUL DPSAWHIT DPPUNCH DPRLAUNC DPPLASMA DPBFG").split()
 
 ANIM_TEXTURES = [
     ("BLODGR1", "BLODGR4"), ("SLADRIP1", "SLADRIP3"), ("BLODRIP1", "BLODRIP4"), ("FIREWALA", "FIREWALL"),
