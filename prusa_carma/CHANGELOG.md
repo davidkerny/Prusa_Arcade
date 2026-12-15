@@ -17,6 +17,10 @@
 - Rasteriser statistics (`PRUSA_CARMA_PRIM_STATS`, PC builds): which pentprim rasterisers a
   run draws with.
 - `port/mem_track.c`: per-class tables only on the PC (`CARMA_MEM_CLASSES`).
+- Dethrace `gMain_flic_list` (372 FLIC descriptors) const; the loaded files' data pointers and
+  sizes in `gMain_flic_data[]` / `gMain_flic_size[]` (-10.4 KB). ARM probe: static RAM 179 KB.
+- Makefile: 32-bit host builds without `gcc-multilib` (conflicts with the ARM Linux cross
+  compiler on Ubuntu).
 
 ## 0.0.1 (Dec 2026): PC test, ARM size probe, static RAM 296 -> 198 KB
 

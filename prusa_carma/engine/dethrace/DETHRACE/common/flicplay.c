@@ -46,7 +46,21 @@ br_pixelmap* gPanel_buffer[2];
 tU32 gSound_time;
 
 // GLOBAL: CARM95 0x00514fd0
+#ifdef PRUSA_CARMA
+/*
+ * prusa_carma: the list is const (flash, 13 KB of RAM); the two fields the game writes, the
+ * loaded file's data and size, live in gMain_flic_data[] / gMain_flic_size[] (3 KB).
+ */
+static tU8* gMain_flic_data[372];
+static tU32 gMain_flic_size[372];
+#define FLIC_DATA(i) gMain_flic_data[i]
+#define FLIC_SIZE(i) gMain_flic_size[i]
+const tFlic_spec gMain_flic_list[372] = {
+#else
+#define FLIC_DATA(i) gMain_flic_list[i].data_ptr
+#define FLIC_SIZE(i) gMain_flic_list[i].the_size
 tFlic_spec gMain_flic_list[372] = {
+#endif
     { "MAINSTIL.FLI", 1, 0, 0, 0, 0, 25, NULL, 0u }, // only used by the demo (set to "xxxxxxxx.FLI" by the full version)
     { "DEMSTRT2.FLI", 1, 0, 0, 0, 0, 0, NULL, 0u },
     { "DEMSTRT1.FLI", 1, 0, 0, 0, 0, 0, NULL, 0u },
@@ -1584,8 +1598,8 @@ void ShowFlic(int pIndex) {
     do {
         PlayFlic(
             pIndex,
-            gMain_flic_list[pIndex].the_size,
-            gMain_flic_list[pIndex].data_ptr,
+            FLIC_SIZE(pIndex),
+            FLIC_DATA(pIndex),
             gBack_screen,
             gMain_flic_list[pIndex].x_offset,
             gMain_flic_list[pIndex].y_offset,
@@ -1602,7 +1616,7 @@ void InitFlics(void) {
     int i;
 
     for (i = 0; i < COUNT_OF(gMain_flic_list); i++) {
-        gMain_flic_list[i].data_ptr = NULL;
+        FLIC_DATA(i) = NULL;
     }
 }
 
@@ -1616,9 +1630,9 @@ int LoadFlic(int pIndex) {
     if (pIndex < 0) {
         return 0;
     }
-    if (gMain_flic_list[pIndex].data_ptr == NULL) {
+    if (FLIC_DATA(pIndex) == NULL) {
         if (gPlay_from_disk) {
-            gMain_flic_list[pIndex].data_ptr = NULL;
+            FLIC_DATA(pIndex) = NULL;
         } else {
             PossibleService();
             PathCat(the_path, gApplication_path, "ANIM");
@@ -1629,10 +1643,10 @@ int LoadFlic(int pIndex) {
                 FatalError(kFatalError_LoadFlicFile_S, gMain_flic_list[pIndex].file_name);
             }
 
-            gMain_flic_list[pIndex].the_size = GetFileLength(f);
-            gMain_flic_list[pIndex].data_ptr = BrMemAllocate(gMain_flic_list[pIndex].the_size, 0x90u);
+            FLIC_SIZE(pIndex) = GetFileLength(f);
+            FLIC_DATA(pIndex) = BrMemAllocate(FLIC_SIZE(pIndex), 0x90u);
 
-            if (gMain_flic_list[pIndex].data_ptr == NULL) {
+            if (FLIC_DATA(pIndex) == NULL) {
                 if (AllocationErrorsAreFatal()) {
                     FatalError(kFatalError_AllocateFlicFile_S, gMain_flic_list[pIndex].file_name);
                 } else {
@@ -1643,12 +1657,12 @@ int LoadFlic(int pIndex) {
                 }
             }
 
-            fread(gMain_flic_list[pIndex].data_ptr, 1, gMain_flic_list[pIndex].the_size, f);
+            fread(FLIC_DATA(pIndex), 1, FLIC_SIZE(pIndex), f);
             strcpy(gLast_flic_name, gMain_flic_list[pIndex].file_name);
             fclose(f);
         }
     } else {
-        MAMSLock((void**)&gMain_flic_list[pIndex].data_ptr);
+        MAMSLock((void**)&FLIC_DATA(pIndex));
     }
     return 1;
 }
@@ -1659,8 +1673,8 @@ void UnlockFlic(int pIndex) {
     if (pIndex < 0) {
         return;
     }
-    if (gMain_flic_list[pIndex].data_ptr != NULL) {
-        MAMSUnlock((void**)&gMain_flic_list[pIndex].data_ptr);
+    if (FLIC_DATA(pIndex) != NULL) {
+        MAMSUnlock((void**)&FLIC_DATA(pIndex));
     }
 }
 
@@ -1699,9 +1713,9 @@ int LoadFlicData(char* pName, tU8** pData, tU32* pData_length) {
 void FreeFlic(int pIndex) {
 
     PossibleService();
-    if (gMain_flic_list[pIndex].data_ptr != NULL) {
-        BrMemFree(gMain_flic_list[pIndex].data_ptr);
-        gMain_flic_list[pIndex].data_ptr = NULL;
+    if (FLIC_DATA(pIndex) != NULL) {
+        BrMemFree(FLIC_DATA(pIndex));
+        FLIC_DATA(pIndex) = NULL;
     }
 }
 
@@ -1721,8 +1735,8 @@ void RunFlicAt(int pIndex, int pX, int pY) {
     LoadFlic(pIndex);
     PlayFlic(
         pIndex,
-        gMain_flic_list[pIndex].the_size,
-        gMain_flic_list[pIndex].data_ptr,
+        FLIC_SIZE(pIndex),
+        FLIC_DATA(pIndex),
         gBack_screen,
         pX,
         pY,
@@ -1917,8 +1931,8 @@ void AddToFlicQueue(int pIndex, int pX, int pY, int pMust_finish) {
         gMain_flic_list[pIndex].file_name,
         pIndex,
         new_flic,
-        gMain_flic_list[pIndex].the_size,
-        gMain_flic_list[pIndex].data_ptr,
+        FLIC_SIZE(pIndex),
+        FLIC_DATA(pIndex),
         gBack_screen,
         pX >= 0 ? pX : gMain_flic_list[pIndex].x_offset,
         pY >= 0 ? pY : gMain_flic_list[pIndex].y_offset,

@@ -16,7 +16,7 @@ Done:
   heap accounting per memory class (`port/mem_track.c`); no network, no Smacker.
   **Never run with game data yet** (below).
 - `make arm-probe`: the whole game for Cortex-M4F with board stubs: flash 906 KB of 1919 KB,
-  **static RAM 296 -> 189 KB** of 255.75 KB (DETAILS.md, Static RAM).
+  **static RAM 296 -> 179 KB** of 255.75 KB (DETAILS.md, Static RAM).
 - BRender fitted for the MCU (all checked by the render test, CRC per frame unchanged):
   primitive tables and predefined tokens `const`; renderer object 199 -> 17 KB (state stack
   8, lights 8); no dense token maps (11.8 KB); datafile stack 64.
@@ -77,8 +77,8 @@ shows for BRender alone (DETAILS.md, BRender heap):
 - Car crush (`crush.c`, kMem_crush_data, undamaged vertex copies): the player's car only, or
   deltas. Fewer pedestrians, opponents, skid marks, smoke, sparks (static arrays).
 - FLIC menus (`flicplay.c`, kMem_flic_data): from flash, no RAM copy; or simpler menus.
-- `gMain_flic_list` (13 KB initialised): split the constant part from the run-time part;
-  `gProgram_state` 13.5 KB: check what is big.
+- `gProgram_state` 13.5 KB, `gFace_list__car` 10.8 KB (collision faces): check what is big
+  and what the race really needs (B's numbers).
 - BRender's scratch buffer grows to the biggest model's need and stays (32 KB peak in the
   render test while preparing models): prepared models from flash avoid most of it.
 
@@ -123,7 +123,10 @@ apt-get install gcc-multilib gcc-arm-none-eabi libnewlib-arm-none-eabi \
 ```
 
 Ubuntu 24.04: arm-none-eabi-gcc 13.2.1 (the other games used 16.2.0; nothing here depends on
-it), qemu-arm 8.2 (no TCG plugins in Ubuntu's build, so no instruction counts). Pillow for the
+it), qemu-arm 8.2 (no TCG plugins in Ubuntu's build, so no instruction counts). On Ubuntu
+`gcc-multilib` and `gcc-arm-linux-gnueabihf` conflict: installing the second removes the first
+and its `/usr/include/asm` link; the Makefile then adds `-idirafter /usr/include/x86_64-linux-gnu`
+to the 32-bit flags (gcc-13-multilib and libc6-dev-i386 stay). Pillow for the
 contact sheets is preinstalled. Don't put `rm` in a shell command the session's safety check
 can't parse (it blocked heredocs that only contained the Makefile's `clean` text): edit
 files with the editor tool instead.

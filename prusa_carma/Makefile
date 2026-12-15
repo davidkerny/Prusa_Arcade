@@ -1,14 +1,19 @@
 # Carmageddon (Dethrace + BRender) for Prusa printers with an xBuddy board: IN DEVELOPMENT,
-# nothing to flash yet. See HANDOFF.md.
+# no game firmware yet. See HANDOFF.md.
 #
+#   make bbf                     -> the render demo firmware (BRender alone on the printer):
+#                                   build/prusa_carma-<printer>-<version>-renderdemo.bbf
 #   make host                    -> build/host/carmahost: the game on a PC without a window,
 #                                   32-bit like the MCU, ASan/UBSan, heap accounting
 #   make DATA=dir host-test      -> run the test scripts (tools/host_test/*.txt) on the game in
 #                                   dir (the folder that holds DATA/: the Carmageddon demo or
 #                                   the full game, never in git): logs, shots, "mem" lines
-#   make arm-probe               -> the engine for Cortex-M4F (no board code yet): code size,
+#   make arm-probe               -> the whole game for Cortex-M4F with board stubs: code size,
 #                                   static RAM, the biggest symbols (build/arm/report.txt)
-#   make unit-test               -> port logic tests on a PC
+#   make render-test             -> synthetic BRender scenes, CRC per frame (no game data)
+#   make demo-test               -> the render demo's scene on the PC with the printer's heap
+#   make qemu-render-test        -> the scenes as 32-bit ARM code under qemu-arm
+#   make unit-test               -> script parser, BRender token table, board logic
 #
 # The version comes from the file VERSION.
 
@@ -28,6 +33,13 @@ RUN32   := LD_LIBRARY_PATH=$(LIB32)/usr/lib32
 else
 M32     := -m32
 RUN32   :=
+endif
+# gcc-multilib provides the /usr/include/asm link; on Ubuntu it conflicts with the ARM Linux
+# cross compiler (qemu-render-test), so without it point -m32 at the same headers.
+ifeq ($(wildcard /usr/include/asm),)
+ifneq ($(wildcard /usr/include/x86_64-linux-gnu/asm),)
+M32     += -idirafter /usr/include/x86_64-linux-gnu
+endif
 endif
 
 # --- sources --------------------------------------------------------------------------------

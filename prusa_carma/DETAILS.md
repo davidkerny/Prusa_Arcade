@@ -55,6 +55,7 @@ buffers, depth buffer and stack come on top. Limit: 255.75 KB (SRAM minus the bo
 | BRender predefined tokens const, edit-mode table const | 906 KB | 210 KB |
 | BRender datafile stack 1024 -> 64 entries | 906 KB | 198 KB (78 %) |
 | 0.0.2: tokenval without maps, mem_track per-class tables PC only | 905 KB | 189 KB (74 %) |
+| 0.0.2: `gMain_flic_list` const, its data pointers and sizes in two small arrays | 905 KB | 179 KB (70 %) |
 
 By part (0.0.1):
 
@@ -70,9 +71,8 @@ By part (0.0.1):
 | libc/libgcc | 67 175 | 556 | 368 | 924 |
 | Dethrace S3 (sound) | 9 170 | 0 | 616 | 616 |
 
-Biggest left (0.0.1): `gProgram_state` 13 528 (whole game state, includes the player's
-`tCar_spec`), `gMain_flic_list` 13 392 (FLIC descriptors: constant names and positions plus
-run-time data pointers, initialised), `gFace_list__car` 10 800 (collision face list),
+Biggest left (0.0.2): `gProgram_state` 13 528 (whole game state, includes the player's
+`tCar_spec`), `gFace_list__car` 10 800 (collision face list),
 `gFonts` 5 292, BRender `scache` 5 136, `gHeadups` 4 980, `gRace_list` 4 800,
 `gGuarantee_list` 4 800, `gCurrent_race` 4 468, `gAdditional_models` 4 000,
 `gGroove_funk_bindings` 3 840, `gWreck_array` 3 720, `gSmoke_column` 3 100, `gSkids` 2 800.

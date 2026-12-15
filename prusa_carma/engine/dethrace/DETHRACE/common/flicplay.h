@@ -13,7 +13,11 @@ extern int gPlay_from_disk;
 extern int gTrans_enabled;
 extern br_pixelmap* gPanel_buffer[2];
 extern tU32 gSound_time;
+#ifdef PRUSA_CARMA
+extern const tFlic_spec gMain_flic_list[372]; /* data_ptr/the_size: see flicplay.c */
+#else
 extern tFlic_spec gMain_flic_list[372];
+#endif
 extern int gFlic_bunch0[29];
 extern int gFlic_bunch1[31];
 extern int gFlic_bunch2[8];
