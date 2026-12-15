@@ -174,6 +174,31 @@ render-test: $(RENDER)/render_test
 render-golden: $(RENDER)/render_test
 	ASAN_OPTIONS=detect_leaks=0 $(RUN32) $(RENDER)/render_test $(RENDER) | grep "^frame" > tools/render_test/golden.txt
 
+# The same scenes compiled for 32-bit ARM (Thumb-2, VFPv4 single precision with fused
+# multiply-add like the M4F's FPU, unsigned char) and run under qemu-arm: shows what the ARM
+# build draws differently from the PC (tools/render_test/compare.py: differing pixels per shot).
+# Needs gcc-arm-linux-gnueabihf and qemu-user (HANDOFF.md, Environment).
+QEMU_ARM ?= qemu-arm
+ARMLINUX ?= arm-linux-gnueabihf-
+QRENDER  := $(BUILD)/qemu-render
+Q_CFLAGS := -march=armv7-a -mthumb -mfpu=vfpv4-d16 -mfloat-abi=hard -O1 -g -std=gnu99 $(WARN) $(DEFS) \
+            -DPRUSA_CARMA_PRIM_STATS $(INC) -fno-strict-aliasing -fno-common $(QEXTRA)
+Q_OBJS   := $(patsubst %.c,$(QRENDER)/%.o,$(BR_SRC) port/mem_track.c tools/render_test/render_test.c)
+$(QRENDER)/engine/brender/core/fw/%.o $(QRENDER)/engine/brender/core/math/%.o \
+$(QRENDER)/engine/brender/core/nulldev/%.o $(QRENDER)/engine/brender/core/pixelmap/%.o \
+$(QRENDER)/engine/brender/core/std/%.o: EXTRA := $(NOV1DB)
+$(QRENDER)/engine/brender/drivers/pentprim/%.o: EXTRA := -DDEFINE_BR_ENTRY_POINT -DPARTS=0xffff
+$(QRENDER)/%.o: %.c
+	@mkdir -p $(dir $@)
+	@$(ARMLINUX)gcc $(Q_CFLAGS) $(EXTRA) -MMD -MP -c $< -o $@
+$(QRENDER)/render_test: $(Q_OBJS)
+	@echo "  LD    $@"
+	@$(ARMLINUX)gcc -static -o $@ $^ -lm
+qemu-render-test: $(QRENDER)/render_test $(RENDER)/render_test
+	ASAN_OPTIONS=detect_leaks=0 $(RUN32) $(RENDER)/render_test $(RENDER) > $(RENDER)/run.log
+	$(QEMU_ARM) $(QRENDER)/render_test $(QRENDER) > $(QRENDER)/run.log
+	$(PYTHON) tools/render_test/compare.py $(RENDER) $(QRENDER)
+
 clean:
 	rm -rf $(BUILD)
 
