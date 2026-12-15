@@ -3,6 +3,8 @@
  * through POSIX, no signal handler, no sockets (network play is left out), never $HOME.
  * File lookup is case-insensitive in the last path component like upstream's os/linux.c
  * (the game asks for DOS names; data copied from a CD or zip may be lower case).
+ * Writes are refused (logged): the test never changes the user's game folder, and the
+ * printer will have nowhere to write either (SAFETY.md).
  */
 #define _GNU_SOURCE
 #include "harness/config.h"
@@ -60,6 +62,10 @@ FILE* OS_fopen(const char* pathname, const char* mode) {
     struct dirent* e;
     FILE* f;
 
+    if (strpbrk(mode, "wa+") != NULL) {
+        printf("file write refused: %s (%s)\n", pathname, mode);
+        return NULL;
+    }
     f = fopen(pathname, mode);
     if (f != NULL || strlen(pathname) >= sizeof(dir_buf) - 2) {
         return f;

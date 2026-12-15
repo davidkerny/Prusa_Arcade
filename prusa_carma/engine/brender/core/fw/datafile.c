@@ -40,7 +40,17 @@ BR_RCS_ID("$Id: datafile.c 1.4 1998/07/21 17:32:46 jon Exp $")
  * A Stack of generic data pointers used while interpreting incoming
  * files
  */
+#ifdef PRUSA_CARMA
+/*
+ * prusa_carma: 64 instead of 1024 entries (11.5 KB of RAM). Loading many models or materials
+ * pops each one as it is read; actors stay pushed only while nested. Overflow stays a
+ * BR_ERROR (fatal, visible); the PC test prints the deepest use (carma_df_stack_peak).
+ */
+#define DFSTACK_MAX 64
+int carma_df_stack_peak;
+#else
 #define DFSTACK_MAX 1024
+#endif
 
 static struct {
 	int type;
@@ -67,6 +77,10 @@ void DfPush(int type, void *value, int count)
 	DatafileStack[DatafileStackTop].count = count;
 
 	DatafileStackTop++;
+#ifdef PRUSA_CARMA
+	if(DatafileStackTop > carma_df_stack_peak)
+		carma_df_stack_peak = DatafileStackTop;
+#endif
 }
 
 /*

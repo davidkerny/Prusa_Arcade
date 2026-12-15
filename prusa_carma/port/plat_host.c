@@ -65,8 +65,11 @@ static void save_ppm(br_pixelmap* pm, const char* name) {
     printf("snap %u %s %dx%d\n", carma_frame_count, name, pm->width, pm->height);
 }
 
+extern int carma_df_stack_peak; /* engine/brender/core/fw/datafile.c */
+
 static void end_run(int code, const char* why) {
     printf("quit frame %u time %u ms: %s\n", carma_frame_count, (unsigned)vtime, why);
+    printf("datafile stack peak %d of 64\n", carma_df_stack_peak);
     carma_mem_report("end");
     fflush(stdout);
     exit(code);
