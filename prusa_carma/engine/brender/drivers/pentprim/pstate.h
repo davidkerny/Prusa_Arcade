@@ -229,7 +229,11 @@ typedef struct br_primitive_state {
 		/*
 		 * Last primitive block matched to this state
 		 */
+#ifdef PRUSA_CARMA
+		const struct local_block *last_block; /* in the const tables (flash) */
+#else
 		struct local_block *last_block;
+#endif
 		br_token last_type;
 
 		/*

@@ -136,11 +136,28 @@ unit-test:
 	@mkdir -p $(UNIT)
 	$(HOSTCC) -O1 -g -Wall -Wextra -Iport -Iengine/dethrace/harness -o $(UNIT)/script_test \
 	    tools/unit_test/script_test.c port/script.c
-	$(UNIT)/script_test tools/unit_test
+	$(UNIT)/script_test $(UNIT)
+	$(MAKE) --no-print-directory token-test
+
+# BRender's const predefined tokens (core/fw/token.c, PRUSA_CARMA) against upstream's list:
+# the same test linked with each token.c must print the same dump.
+BR_CORE_HOST_OBJS := $(filter-out $(HOST)/engine/brender/core/fw/token.o,$(filter $(HOST)/engine/brender/core/%,$(HOST_OBJS)))
+TOKEN_CC := $(HOSTCC) $(HOST_FLAGS) $(NOV1DB)
+token-test: $(BR_CORE_HOST_OBJS) $(HOST)/port/mem_track.o
+	@mkdir -p $(UNIT)
+	$(TOKEN_CC) -c engine/brender/core/fw/token.c -o $(UNIT)/token_carma.o
+	$(TOKEN_CC) -UPRUSA_CARMA -c engine/brender/core/fw/token.c -o $(UNIT)/token_upstream.o
+	$(TOKEN_CC) -c tools/unit_test/token_test.c -o $(UNIT)/token_test.o
+	@$(HOSTCC) $(M32) $(SAN) -o $(UNIT)/token_carma $(UNIT)/token_test.o $(UNIT)/token_carma.o $(BR_CORE_HOST_OBJS) $(HOST)/port/mem_track.o -lm
+	@$(HOSTCC) $(M32) $(SAN) -o $(UNIT)/token_upstream $(UNIT)/token_test.o $(UNIT)/token_upstream.o $(BR_CORE_HOST_OBJS) $(HOST)/port/mem_track.o -lm
+	ASAN_OPTIONS=detect_leaks=0 $(RUN32) $(UNIT)/token_carma > $(UNIT)/token_carma.txt
+	ASAN_OPTIONS=detect_leaks=0 $(RUN32) $(UNIT)/token_upstream > $(UNIT)/token_upstream.txt
+	cmp $(UNIT)/token_carma.txt $(UNIT)/token_upstream.txt
+	@echo "token_test: OK, $$(wc -l < $(UNIT)/token_carma.txt) lines identical"
 
 clean:
 	rm -rf $(BUILD)
 
-.PHONY: host host-test arm-probe unit-test clean
+.PHONY: host host-test arm-probe unit-test token-test clean
 
 -include $(HOST_OBJS:.o=.d) $(ARM_OBJS:.o=.d)

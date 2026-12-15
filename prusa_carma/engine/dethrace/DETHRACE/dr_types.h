@@ -1736,7 +1736,11 @@ typedef struct tDR_font {
     int spacing;
     int offset;
     int num_entries;
+#ifdef PRUSA_CARMA
+    br_uint_8 width_table[224]; /* character widths: 21 fonts x 672 B less RAM than int */
+#else
     int width_table[224];
+#endif
 } tDR_font;
 
 typedef struct tGraf_data {

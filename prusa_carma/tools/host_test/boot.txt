@@ -1,0 +1,73 @@
+# Boot: logos, the main menu, RETURN every 100 frames (4 s) to reach a race, then hold UP.
+# NOT TUNED YET: written before the game data was at hand; check the shots and fix the
+# frames and keys (the key map comes from the data: DATA/KEYMAP_*.TXT).
+# FRAME KEYS [shot NAME] [mem TAG] [reset] [quit]   (see port/script.h)
+1 - mem start
+25 - shot f0025
+50 - shot f0050
+75 - shot f0075
+100 - shot f0100
+125 - shot f0125
+150 - shot f0150
+175 - shot f0175
+200 RETURN shot f0200
+202 -
+225 - shot f0225
+250 - shot f0250
+275 - shot f0275
+300 RETURN shot f0300
+302 -
+325 - shot f0325
+350 - shot f0350
+375 - shot f0375
+400 RETURN shot f0400
+402 -
+425 - shot f0425
+450 - shot f0450
+475 - shot f0475
+500 RETURN shot f0500
+502 -
+525 - shot f0525
+550 - shot f0550
+575 - shot f0575
+600 RETURN shot f0600 mem menus
+602 -
+625 - shot f0625
+650 - shot f0650
+675 - shot f0675
+700 RETURN shot f0700
+702 -
+725 - shot f0725
+750 - shot f0750
+775 - shot f0775
+800 RETURN shot f0800
+802 -
+825 - shot f0825
+850 - shot f0850
+875 - shot f0875
+900 RETURN shot f0900
+902 -
+925 - shot f0925
+950 - shot f0950
+975 - shot f0975
+1000 UP shot f1000 reset
+1025 UP shot f1025
+1050 UP shot f1050
+1075 UP shot f1075
+1100 UP shot f1100
+1125 UP shot f1125
+1150 UP shot f1150
+1175 UP shot f1175
+1200 UP shot f1200
+1225 UP shot f1225
+1250 UP shot f1250
+1275 UP shot f1275
+1300 UP shot f1300
+1325 UP shot f1325
+1350 UP shot f1350
+1375 UP shot f1375
+1400 UP shot f1400
+1425 UP shot f1425
+1450 UP shot f1450
+1475 UP shot f1475
+1500 UP shot f1500 mem race quit

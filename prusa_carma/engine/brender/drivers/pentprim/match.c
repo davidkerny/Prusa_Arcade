@@ -27,7 +27,21 @@ int	MatchCount = 0;
  * These are not constant because the autoloader modifies the function pointer
  *
  */
-static struct local_block primInfo_t8[] = {
+#ifdef PRUSA_CARMA
+/*
+ * prusa_carma: the tables are const (37 KB of RAM saved on the MCU: they stay in flash).
+ * Upstream wrote only p.flags and p.subdivide_tolerance of a matched block (no autoloader
+ * here); renderBegin now hands out one RAM copy of the matched block's brp_block instead,
+ * refreshed on every call. The renderer keeps only the last returned block (rend.block)
+ * and calls renderBegin before each use; RasteriseBufferFlush() is empty without MMX.
+ */
+#define PRIMINFO_CONST const
+static brp_block carmaBlock;
+static const struct local_block *carmaBlockSrc;
+#else
+#define PRIMINFO_CONST
+#endif
+static PRIMINFO_CONST struct local_block primInfo_t8[] = {
 
 #if BASED_FLOAT
 #include "prim_t8f.c"
@@ -40,11 +54,11 @@ static struct local_block primInfo_t8[] = {
 
 };
 
-static struct local_block primInfo_l8[] = {
+static PRIMINFO_CONST struct local_block primInfo_l8[] = {
 #include "prim_l8.c"
 };
 
-static struct local_block primInfo_p8[] = {
+static PRIMINFO_CONST struct local_block primInfo_p8[] = {
 #include "prim_p8.c"
 };
 
@@ -106,7 +120,7 @@ static struct local_block primInfo_p24[] = {
 #endif
 
 struct prim_info_table {
-	struct local_block *blocks;
+	PRIMINFO_CONST struct local_block *blocks;
 	int nblocks;
 };
 
@@ -369,6 +383,35 @@ static br_boolean isPowerof2(br_int_32 x)
 	return !((x-1) & x);
 }
 
+#ifdef PRUSA_CARMA
+/*
+ * The RAM copy of pb->p with the subdivide flag of this state, as upstream set it in the
+ * table. Sets *changed when the copy had to change (another block or other flags).
+ */
+static brp_block *carmaBlockFor(const struct local_block *pb, struct br_primitive_state *self,
+		br_boolean *changed)
+{
+	br_uint_32 flags = pb->p.flags;
+	br_int_32 tolerance = pb->p.subdivide_tolerance;
+
+	if(self->prim.perspective_type == BRT_SUBDIVIDE || (pb->range_flags & RF_NEED_SUBDIVIDE)) {
+		flags |= BR_PRIMF_SUBDIVIDE;
+		tolerance = self->prim.subdivide_tolerance;
+	} else {
+		flags &= ~BR_PRIMF_SUBDIVIDE;
+	}
+
+	if(carmaBlockSrc != pb || carmaBlock.flags != flags || carmaBlock.subdivide_tolerance != tolerance) {
+		carmaBlock = pb->p;
+		carmaBlock.flags = flags;
+		carmaBlock.subdivide_tolerance = tolerance;
+		carmaBlockSrc = pb;
+		*changed = BR_TRUE;
+	}
+	return &carmaBlock;
+}
+#endif
+
 br_error BR_CMETHOD_DECL(br_primitive_state_soft, renderBegin)(
 		struct br_primitive_state *self,
 		struct brp_block **rpb,
@@ -378,7 +421,7 @@ br_error BR_CMETHOD_DECL(br_primitive_state_soft, renderBegin)(
 		br_token prim_type)
 {
 	int i,j,b,nb;
-	struct local_block *pb;
+	PRIMINFO_CONST struct local_block *pb;
 	br_uint_32 flags;
 	br_token input_colour_type;
 
@@ -416,8 +459,13 @@ br_error BR_CMETHOD_DECL(br_primitive_state_soft, renderBegin)(
 		if(self->cache.timestamp_prim == self->prim.timestamp_major &&
 			self->cache.timestamp_out == self->out.timestamp_major) {
 
+#ifdef PRUSA_CARMA
+			*block_changed = BR_FALSE;
+			*rpb = carmaBlockFor(self->cache.last_block, self, block_changed);
+#else
 			*rpb = &self->cache.last_block->p;
 			*block_changed = BR_FALSE;
+#endif
 			*ranges_changed = BR_FALSE;
 
 			/*
@@ -660,6 +708,14 @@ br_error BR_CMETHOD_DECL(br_primitive_state_soft, renderBegin)(
 	if(pb->work && (pb->work != &work))
 		*pb->work = work;
 
+#ifdef PRUSA_CARMA
+	if(pb == self->cache.last_block) {
+		*block_changed = BR_FALSE;
+	} else {
+		self->cache.last_block = pb;
+	}
+	*rpb = carmaBlockFor(pb, self, block_changed);
+#else
 	/*
 	 * If subdivision was requested, mark up the block
 	 * If rasteriser is perspective correct do not disturb subdivide flag
@@ -684,6 +740,7 @@ br_error BR_CMETHOD_DECL(br_primitive_state_soft, renderBegin)(
 	} else {
 		self->cache.last_block = pb;
 	}
+#endif
 
 	updateRanges(self);
 

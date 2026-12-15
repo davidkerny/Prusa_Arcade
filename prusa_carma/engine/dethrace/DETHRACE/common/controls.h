@@ -9,7 +9,11 @@ extern int gHad_auto_recover;
 extern tU32 gLast_repair_time;
 extern tEdit_mode gWhich_edit_mode;
 extern char* gEdit_mode_names[10];
+#ifdef PRUSA_CARMA
+extern tEdit_func* const gEdit_funcs[10][18][8]; /* read only: flash */
+#else
 extern tEdit_func* gEdit_funcs[10][18][8];
+#endif
 extern tCheat gKev_keys[43];
 extern int gAllow_car_flying;
 extern int gEntering_message;

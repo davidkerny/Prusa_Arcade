@@ -3248,7 +3248,15 @@ void LoadFont(int pFont_ID) {
             gFonts[pFont_ID].num_entries = GetAnInt(f);
             if (gFonts[pFont_ID].width <= 0) {
                 for (i = 0; i < gFonts[pFont_ID].num_entries; i++) {
+#ifdef PRUSA_CARMA
+                    int w = GetAnInt(f);
+                    if (i >= (int)BR_ASIZE(gFonts[pFont_ID].width_table) || w < 0 || w > 255) {
+                        FatalError(kFatalError_LoadFontWidthTable_S, gFont_names[pFont_ID]);
+                    }
+                    gFonts[pFont_ID].width_table[i] = (br_uint_8)w;
+#else
                     gFonts[pFont_ID].width_table[i * 1] = GetAnInt(f);
+#endif
                 }
             }
             fclose(f);

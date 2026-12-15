@@ -112,7 +112,11 @@ char* gEdit_mode_names[10] = {
 // order is: { None, CTRL, ALT, CTRL+ALT, SHIFT, CTRL+SHIFT, ALT+SHIFT, CTRL+ALT+SHIFT }
 
 // GLOBAL: CARM95 0x0051b600
+#ifdef PRUSA_CARMA
+tEdit_func* const gEdit_funcs[10][18][8] = {
+#else
 tEdit_func* gEdit_funcs[10][18][8] = {
+#endif
     { // CHEAT EDIT MODE
 
         // F5

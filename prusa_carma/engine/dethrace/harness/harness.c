@@ -485,6 +485,11 @@ static int Harness_Ini_Callback(void* user, const char* section, const char* nam
 #define MATCH_NAME(s, n) strcmp(name, s) == 0
 
     if (strcmp(section, "Games") == 0) {
+#ifdef PRUSA_CARMA
+        if (harness_game_config.game_dirs_count >= HARNESS_GAME_DIRS) {
+            return 1;
+        }
+#endif
         safe_strcpy(harness_game_config.game_dirs[harness_game_config.game_dirs_count].name, name);
         safe_strcpy(harness_game_config.game_dirs[harness_game_config.game_dirs_count].directory, value);
         harness_game_config.game_dirs_count++;

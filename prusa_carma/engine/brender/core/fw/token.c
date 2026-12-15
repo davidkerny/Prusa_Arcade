@@ -25,9 +25,38 @@ typedef struct br_token_entry {
 /*
  * Predefined entries
  */
-static br_token_entry predefinedTokens[] = {
+#ifdef PRUSA_CARMA
+/*
+ * prusa_carma: the predefined tokens are const (flash, 13 KB of RAM on the MCU) and not
+ * linked into fw.tokens. BR_FOR_TOKENS walks the tokens in upstream's list order: the ones
+ * created at run time (newest first), then the predefined ones from the last to the first
+ * (upstream's BrTokenBegin added them at the head in array order).
+ */
+#define TOKEN_CONST const
+#else
+#define TOKEN_CONST
+#endif
+static TOKEN_CONST br_token_entry predefinedTokens[] = {
 #include "pretok.c"
 };
+
+#ifdef PRUSA_CARMA
+static const br_token_entry *tokenNext(int *i, const br_token_entry *te)
+{
+	if(*i < 0) {
+		te = (te == NULL) ? (const br_token_entry *)BR_HEAD(&fw.tokens) : (const br_token_entry *)BR_NEXT(te);
+		if(BR_NEXT(te))
+			return te;
+		*i = BR_ASIZE(predefinedTokens);
+	}
+	if(*i == 0)
+		return NULL;
+	return &predefinedTokens[--*i];
+}
+#define BR_FOR_TOKENS(te) for(int tok_i_ = ((te) = NULL, -1); ((te) = tokenNext(&tok_i_, (te))) != NULL; )
+#else
+#define BR_FOR_TOKENS(te) BR_FOR_LIST(&fw.tokens, te)
+#endif
 
 /*
  * Token Types
@@ -61,8 +90,10 @@ void BrTokenBegin(void)
 	/*
 	 * Add all the predefined tokens
 	 */
+#ifndef PRUSA_CARMA
 	for(i=0; i < BR_ASIZE(predefinedTokens); i++)
 		BR_ADDHEAD(&fw.tokens, predefinedTokens+i);
+#endif
 
 	/*
 	 * Setup next unused token id
@@ -76,6 +107,7 @@ void BrTokenBegin(void)
 br_token BR_RESIDENT_ENTRY BrTokenCreate(char *identifier, br_token type)
 {
 	br_token_entry *te;
+	TOKEN_CONST br_token_entry *tf;
 	int i,l;
 
 	l = BrStrLen(identifier);
@@ -83,9 +115,9 @@ br_token BR_RESIDENT_ENTRY BrTokenCreate(char *identifier, br_token type)
 	/*
 	 * See if name already exists, if so, return that
 	 */
-	BR_FOR_LIST(&fw.tokens, te)
-		if(!BrStrCmp(identifier,te->identifier))
-			return te->token;
+	BR_FOR_TOKENS(tf)
+		if(!BrStrCmp(identifier,tf->identifier))
+			return tf->token;
 
 
 	if(type == BR_NULL_TOKEN) {
@@ -151,9 +183,9 @@ br_token BR_RESIDENT_ENTRY BrTokenCreate(char *identifier, br_token type)
  */
 char * BR_RESIDENT_ENTRY BrTokenIdentifier(br_token t)
 {
-	br_token_entry *te;
+	TOKEN_CONST br_token_entry *te;
 
-	BR_FOR_LIST(&fw.tokens, te)
+	BR_FOR_TOKENS(te)
 		if(t == te->token)
 			return te->identifier;
 
@@ -165,9 +197,9 @@ char * BR_RESIDENT_ENTRY BrTokenIdentifier(br_token t)
  */
 br_token BR_RESIDENT_ENTRY BrTokenType(br_token t)
 {
-	br_token_entry *te;
+	TOKEN_CONST br_token_entry *te;
 
-	BR_FOR_LIST(&fw.tokens, te)
+	BR_FOR_TOKENS(te)
 		if(t == te->token)
 			return te->type;
 
@@ -179,15 +211,15 @@ br_token BR_RESIDENT_ENTRY BrTokenType(br_token t)
  */
 br_int_32 BR_RESIDENT_ENTRY BrTokenCount(char *pattern)
 {
-	br_token_entry *te;
+	TOKEN_CONST br_token_entry *te;
 	int n = 0;
 
 	if(pattern) {
-		BR_FOR_LIST(&fw.tokens, te)
+		BR_FOR_TOKENS(te)
 			if(BrNamePatternMatch(pattern,te->identifier))
 				n++;
 	} else {
-		BR_FOR_LIST(&fw.tokens, te)
+		BR_FOR_TOKENS(te)
 			n++;
 	}
 	return n;
@@ -216,12 +248,12 @@ br_size_t BR_RESIDENT_ENTRY BrTokenSize(br_token t)
  */
 br_token BR_RESIDENT_ENTRY BrTokenFind(char *pattern)
 {
-	br_token_entry *te;
+	TOKEN_CONST br_token_entry *te;
 
 	/*
 	 * Find item in list
 	 */
-	BR_FOR_LIST(&fw.tokens,te)
+	BR_FOR_TOKENS(te)
 		if(BrNamePatternMatch(pattern,te->identifier))
 			return te->token;
 
@@ -233,13 +265,13 @@ br_token BR_RESIDENT_ENTRY BrTokenFind(char *pattern)
  */
 br_int_32 BR_RESIDENT_ENTRY BrTokenFindMany(char *pattern, br_token *tokens, br_int_32 max_tokens)
 {
-	br_token_entry *te;
+	TOKEN_CONST br_token_entry *te;
 	int n=0;
 
 	/*
 	 * Find all matching items in list
 	 */
-	BR_FOR_LIST(&fw.tokens,te) {
+	BR_FOR_TOKENS(te) {
 		/*
 		 * make sure there is space in output table
 		 */
@@ -264,7 +296,7 @@ br_int_32 BR_RESIDENT_ENTRY BrTokenFindMany(char *pattern, br_token *tokens, br_
  */
 br_token BrTokenFindType(br_token *ptype, char *base, br_token *types, br_int_32 ntypes)
 {
-	br_token_entry *te;
+	TOKEN_CONST br_token_entry *te;
 	int l,t;
 
 	l = BrStrLen(base);
@@ -274,7 +306,7 @@ br_token BrTokenFindType(br_token *ptype, char *base, br_token *types, br_int_32
 	/*
 	 * Find all matching items in list
 	 */
-	BR_FOR_LIST(&fw.tokens,te) {
+	BR_FOR_TOKENS(te) {
 		/*
 		 * Check the basename
 		 */

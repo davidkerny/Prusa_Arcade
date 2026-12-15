@@ -37,9 +37,20 @@ typedef struct tHarness_game_info {
     int data_dir_has_3dfx_assets;
 } tHarness_game_info;
 
+#ifdef PRUSA_CARMA
+/* No dethrace.ini on the printer: small fixed buffers (12.6 KB less RAM than upstream). */
+#define HARNESS_NAME_LEN 32
+#define HARNESS_DIR_LEN 128
+#define HARNESS_GAME_DIRS 1
+#else
+#define HARNESS_NAME_LEN 256
+#define HARNESS_DIR_LEN MAX_PATH
+#define HARNESS_GAME_DIRS 10
+#endif
+
 typedef struct tHarness_game_dir {
-    char name[256];
-    char directory[MAX_PATH];
+    char name[HARNESS_NAME_LEN];
+    char directory[HARNESS_DIR_LEN];
 } tHarness_game_dir;
 
 typedef struct tHarness_game_config {
@@ -60,13 +71,13 @@ typedef struct tHarness_game_config {
 
     int install_signalhandler;
     int no_bind;
-    char network_adapter_name[256];
-    char platform_name[256];
+    char network_adapter_name[HARNESS_NAME_LEN];
+    char platform_name[HARNESS_NAME_LEN];
 
-    char selected_dir[MAX_PATH];
+    char selected_dir[HARNESS_DIR_LEN];
     int game_dirs_count;
-    tHarness_game_dir game_dirs[10];
-    char default_game[256];
+    tHarness_game_dir game_dirs[HARNESS_GAME_DIRS];
+    char default_game[HARNESS_NAME_LEN];
 } tHarness_game_config;
 
 extern tHarness_game_info harness_game_info;
