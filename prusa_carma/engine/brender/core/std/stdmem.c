@@ -11,6 +11,9 @@
 #include <stdio.h>
 
 #include "brender.h"
+#ifdef PRUSA_CARMA
+#include "carma_port.h"
+#endif
 
 BR_RCS_ID("$Id: stdmem.c 1.1 1997/12/10 16:41:29 jon Exp $")
 
@@ -21,7 +24,11 @@ static void * BR_CALLBACK BrStdlibAllocate(br_size_t size, br_uint_8 type)
 {
 	void *m;
 
+#ifdef PRUSA_CARMA
+	m = carma_alloc(size, type);
+#else
 	m = malloc(size);
+#endif
 
 	if(m == NULL)
 		BR_ERROR2("BrStdlibAllocate: failed with size=%d, type=%d",size,type);
@@ -31,7 +38,11 @@ static void * BR_CALLBACK BrStdlibAllocate(br_size_t size, br_uint_8 type)
 
 static void BR_CALLBACK BrStdlibFree(void *mem)
 {
+#ifdef PRUSA_CARMA
+	carma_free(mem);
+#else
 	free(mem);
+#endif
 }
 
 static br_size_t BR_CALLBACK BrStdlibInquire(br_uint_8 type)

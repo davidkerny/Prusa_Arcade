@@ -1,0 +1,146 @@
+# Carmageddon (Dethrace + BRender) for Prusa printers with an xBuddy board: IN DEVELOPMENT,
+# nothing to flash yet. See HANDOFF.md.
+#
+#   make host                    -> build/host/carmahost: the game on a PC without a window,
+#                                   32-bit like the MCU, ASan/UBSan, heap accounting
+#   make DATA=dir host-test      -> run the test scripts (tools/host_test/*.txt) on the game in
+#                                   dir (the folder that holds DATA/: the Carmageddon demo or
+#                                   the full game, never in git): logs, shots, "mem" lines
+#   make arm-probe               -> the engine for Cortex-M4F (no board code yet): code size,
+#                                   static RAM, the biggest symbols (build/arm/report.txt)
+#   make unit-test               -> port logic tests on a PC
+#
+# The version comes from the file VERSION.
+
+PYTHON  ?= python3
+HOSTCC  ?= gcc
+CROSS   ?= arm-none-eabi-
+BUILD   := build
+VERSION := $(shell cat VERSION)
+
+# 32-bit host build (pointer size as the MCU). Needs gcc multilib (Debian/Ubuntu: gcc-multilib)
+# or LIB32=<root of extracted lib32 packages> as in prusa_quake.
+LIB32   ?=
+ifneq ($(LIB32),)
+M32     := -m32 -isystem $(LIB32)/usr/include -B$(LIB32)/usr/lib32 -L$(LIB32)/usr/lib32 \
+           -Wl,--dynamic-linker=$(LIB32)/usr/lib32/ld-linux.so.2 -Wl,-rpath-link,$(LIB32)/usr/lib32
+RUN32   := LD_LIBRARY_PATH=$(LIB32)/usr/lib32
+else
+M32     := -m32
+RUN32   :=
+endif
+
+# --- sources --------------------------------------------------------------------------------
+BR      := engine/brender
+DR      := engine/dethrace
+
+BR_CORE_DIRS := fw host std math pixelmap v1db nulldev
+# quantize.c: a tool (1 MB of tables); brbhook.c: default hooks, port/*_main.c has ours
+BR_SRC  := $(filter-out $(BR)/core/pixelmap/quantize.c $(BR)/core/fw/brbhook.c,$(foreach d,$(BR_CORE_DIRS),$(wildcard $(BR)/core/$(d)/*.c))) \
+           $(wildcard $(BR)/drivers/softrend/*.c) \
+           $(wildcard $(BR)/drivers/virtual_fb/*.c) \
+           $(BR)/x86emu/x86emu.c
+# pentprim: what upstream's CMakeLists compiles (the prim_*.c tables are #included by match.c)
+PENTPRIM := awtm awtmz device dither driver frcp l_pi l_piz match object persp perspz plib p_pi \
+            p_piz pstate rcp sbuffer work safediv sar16 decal pfpsetup fpsetup t_pia t_piza ti8_pip \
+            t15_pip ti8_pizp t15_pizp ti8_pi ti8_piz fti8_pip fti8pizp zb8awtm zb8p2unl zb8p2lit \
+            fti8_piz zb8 zb8p2ulb zb8p2ltb
+BR_SRC  += $(addprefix $(BR)/drivers/pentprim/,$(addsuffix .c,$(PENTPRIM)))
+
+DR_SRC  := $(wildcard $(DR)/DETHRACE/common/*.c) $(DR)/DETHRACE/pc-all/allsys.c \
+           $(wildcard $(DR)/S3/*.c) \
+           $(DR)/harness/harness.c $(DR)/harness/harness_trace.c $(DR)/harness/audio/null.c \
+           engine/inih/ini.c
+PORT_SRC := port/mem_track.c port/net_null.c port/smack_null.c port/script.c
+HOST_PORT_SRC := port/host_main.c port/plat_host.c port/os_host.c
+
+# --- flags (as upstream's CMake build: compile_commands.json of dethrace 776c14c) -------------
+BR_INC  := $(addprefix -I$(BR)/core/,include inc host/include fw/include fmt/include math/include \
+             pixelmap/include v1db/include host/ddi fw/ddi fmt/ddi math/ddi pixelmap/ddi v1db/ddi) \
+           -I$(BR)/drivers/softrend/ddi -I$(BR)/x86emu/include
+DEFS    := -DBASED_FIXED=0 -DBASED_FLOAT=1 -DBR_ENDIAN_BIG=0 -DBR_ENDIAN_LITTLE=1 -DPARANOID=1 \
+           -DDETHRACE_FIX_BUGS -DDETHRACE_3DFX_PATCH -DPRUSA_CARMA -DNDEBUG
+DR_INC  := -I$(DR)/DETHRACE -I$(DR)/DETHRACE/common -I$(DR)/DETHRACE/pd -I$(DR)/smackw32/include \
+           -I$(DR)/harness -I$(DR)/harness/include -I$(DR)/S3/include -Iengine/inih -Iport
+INC     := $(DR_INC) $(BR_INC)
+# BRender core parts built without the v1db layer, as upstream
+NOV1DB  := -D__BR_V1DB__=0
+WARN    := -w
+
+# --- PC build ------------------------------------------------------------------------------
+HOST       := $(BUILD)/host
+SAN        := -fsanitize=address,undefined -fno-sanitize=shift-base,alignment
+HOST_FLAGS := $(M32) -O1 -g -std=gnu99 $(WARN) $(DEFS) $(INC) -fno-strict-aliasing -fno-common $(SAN)
+HOST_SRC   := $(BR_SRC) $(DR_SRC) $(PORT_SRC) $(HOST_PORT_SRC)
+HOST_OBJS  := $(patsubst %.c,$(HOST)/%.o,$(HOST_SRC))
+
+$(HOST)/engine/brender/core/fw/%.o $(HOST)/engine/brender/core/math/%.o \
+$(HOST)/engine/brender/core/nulldev/%.o $(HOST)/engine/brender/core/pixelmap/%.o \
+$(HOST)/engine/brender/core/std/%.o: EXTRA := $(NOV1DB)
+$(HOST)/engine/brender/drivers/pentprim/%.o: EXTRA := -DDEFINE_BR_ENTRY_POINT -DPARTS=0xffff
+$(HOST)/engine/dethrace/DETHRACE/%.o: EXTRA := -DINSIDE_DETHRACE
+
+$(HOST)/%.o: %.c
+	@mkdir -p $(dir $@)
+	@$(HOSTCC) $(HOST_FLAGS) $(EXTRA) -MMD -MP -c $< -o $@
+
+$(HOST)/carmahost: $(HOST_OBJS)
+	@echo "  LD    $@"
+	@$(HOSTCC) $(M32) $(SAN) -o $@ $^ -lm
+
+host: $(HOST)/carmahost
+
+# --- PC test (needs DATA=<folder with DATA/>) -----------------------------------------------
+SCRIPTS ?= $(basename $(notdir $(wildcard tools/host_test/*.txt)))
+host-test: $(HOST)/carmahost
+	@test -n "$(DATA)" || { echo "Set DATA=<folder that holds DATA/ of the Carmageddon demo or game>"; exit 1; }
+	@test -d "$(DATA)/DATA" || { echo "$(DATA)/DATA not found"; exit 1; }
+	@set -e; for s in $(SCRIPTS); do \
+	    rm -rf $(HOST)/$$s && mkdir -p $(HOST)/$$s; \
+	    echo "== $$s"; \
+	    ASAN_OPTIONS=detect_leaks=0 UBSAN_OPTIONS=print_stacktrace=1 $(RUN32) $(HOST)/carmahost \
+	        --dir "$(abspath $(DATA))" --script tools/host_test/$$s.txt --shots $(HOST)/$$s \
+	        > $(HOST)/$$s/run.log 2>&1 || { tail -30 $(HOST)/$$s/run.log; exit 1; }; \
+	    grep -E "^(snap|quit|mem [^ ]+: in use|mem FAIL|\*\*\*)|runtime error|ERROR: AddressSanitizer" $(HOST)/$$s/run.log || true; \
+	    $(PYTHON) tools/host_test/contact_sheet.py $(HOST)/$$s $(HOST)/$$s-sheet.png || true; \
+	done
+
+# --- ARM probe: the engine for the printer's CPU, linked with stubs ---------------------------
+ARM        := $(BUILD)/arm
+ARM_CFLAGS := -mcpu=cortex-m4 -mthumb -mfpu=fpv4-sp-d16 -mfloat-abi=hard -Os -g -std=gnu99 $(WARN) \
+              $(DEFS) $(INC) -fno-strict-aliasing -fno-common -ffunction-sections -fdata-sections
+ARM_SRC    := $(BR_SRC) $(DR_SRC) $(PORT_SRC) port/arm_probe.c
+ARM_OBJS   := $(patsubst %.c,$(ARM)/%.o,$(ARM_SRC))
+
+$(ARM)/engine/brender/core/fw/%.o $(ARM)/engine/brender/core/math/%.o \
+$(ARM)/engine/brender/core/nulldev/%.o $(ARM)/engine/brender/core/pixelmap/%.o \
+$(ARM)/engine/brender/core/std/%.o: EXTRA := $(NOV1DB)
+$(ARM)/engine/brender/drivers/pentprim/%.o: EXTRA := -DDEFINE_BR_ENTRY_POINT -DPARTS=0xffff
+$(ARM)/engine/dethrace/DETHRACE/%.o: EXTRA := -DINSIDE_DETHRACE
+
+$(ARM)/%.o: %.c
+	@mkdir -p $(dir $@)
+	@$(CROSS)gcc $(ARM_CFLAGS) $(EXTRA) -MMD -MP -c $< -o $@
+
+$(ARM)/probe.elf: $(ARM_OBJS) tools/arm_probe.ld
+	@echo "  LD    $@"
+	@$(CROSS)gcc $(ARM_CFLAGS) -nostartfiles -specs=nano.specs -T tools/arm_probe.ld \
+	    -Wl,--gc-sections -Wl,-Map=$(ARM)/probe.map -o $@ $(ARM_OBJS) -lm
+
+arm-probe: $(ARM)/probe.elf
+	$(PYTHON) tools/static_ram.py $(ARM)/probe.elf $(CROSS)nm | tee $(ARM)/report.txt
+
+# --- unit tests -----------------------------------------------------------------------------
+UNIT := $(BUILD)/unit
+unit-test:
+	@mkdir -p $(UNIT)
+	$(HOSTCC) -O1 -g -Wall -Wextra -Iport -Iengine/dethrace/harness -o $(UNIT)/script_test \
+	    tools/unit_test/script_test.c port/script.c
+	$(UNIT)/script_test tools/unit_test
+
+clean:
+	rm -rf $(BUILD)
+
+.PHONY: host host-test arm-probe unit-test clean
+
+-include $(HOST_OBJS:.o=.d) $(ARM_OBJS:.o=.d)

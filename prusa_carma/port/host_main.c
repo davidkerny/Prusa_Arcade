@@ -1,0 +1,89 @@
+/*
+ * The PC test: Dethrace on the headless platform (port/plat_host.c).
+ *
+ *   carmahost --dir GAME_DIR [--script FILE] [--shots DIR] [--frame-ms N]
+ *             [--max-frames N] [--heap-limit BYTES] [game options...]
+ *
+ * GAME_DIR holds DATA/ (the Carmageddon demo or the full game, never in git). Game options
+ * pass to Dethrace (e.g. -lomem, -yon 0.5); -nosound -noreplay -nocutscenes are always set:
+ * the printer has no sound card, no RAM for the 15 MB action replay and no Smacker player.
+ */
+#include "brender.h"
+#include "harness/config.h"
+#include "harness/hooks.h"
+
+#include "carma_port.h"
+#include "script.h"
+
+#include <stdio.h>
+#include <stdlib.h>
+#include <string.h>
+
+extern int Harness_Init(int* argc, char* argv[]);
+extern void Harness_Quit(void);
+extern int original_main(int pArgc, char* pArgv[]);
+
+extern const char* host_shot_dir;
+extern unsigned host_max_frames;
+
+/* Only the software renderer and the memory frame buffer: no OpenGL driver is linked. */
+void BR_CALLBACK _BrBeginHook(void) {
+    struct br_device* BR_EXPORT BrDrv1SoftPrimBegin(char* arguments);
+    struct br_device* BR_EXPORT BrDrv1SoftRendBegin(char* arguments);
+    struct br_device* BR_EXPORT BrDrv1VirtualFramebufferBegin(char* arguments);
+
+    BrDevAddStatic(NULL, BrDrv1SoftPrimBegin, NULL);
+    BrDevAddStatic(NULL, BrDrv1SoftRendBegin, NULL);
+    BrDevAddStatic(NULL, BrDrv1VirtualFramebufferBegin, NULL);
+}
+
+void BR_CALLBACK _BrEndHook(void) {
+}
+
+int main(int argc, char* argv[]) {
+    static char* args[64];
+    int n = 0;
+    int i;
+    int result;
+    const char* script = NULL;
+
+    setvbuf(stdout, NULL, _IOLBF, 0);
+    args[n++] = argv[0];
+    args[n++] = "--platform";
+    args[n++] = "carma";
+    args[n++] = "--no-signal-handler";
+    for (i = 1; i < argc && n < 56; i++) {
+        if (strcmp(argv[i], "--script") == 0 && i + 1 < argc) {
+            script = argv[++i];
+        } else if (strcmp(argv[i], "--shots") == 0 && i + 1 < argc) {
+            host_shot_dir = argv[++i];
+        } else if (strcmp(argv[i], "--frame-ms") == 0 && i + 1 < argc) {
+            carma_frame_ms = (unsigned)atoi(argv[++i]);
+        } else if (strcmp(argv[i], "--max-frames") == 0 && i + 1 < argc) {
+            host_max_frames = (unsigned)atoi(argv[++i]);
+        } else if (strcmp(argv[i], "--heap-limit") == 0 && i + 1 < argc) {
+            carma_heap_limit = (size_t)strtoul(argv[++i], NULL, 0);
+        } else {
+            args[n++] = argv[i];
+        }
+    }
+    args[n++] = "-nosound";
+    args[n++] = "-noreplay";
+    args[n++] = "-nocutscenes";
+    args[n] = NULL;
+
+    if (script != NULL && script_load(script) < 0) {
+        return 2;
+    }
+    if (script != NULL && host_max_frames < script_last_frame() + 1) {
+        host_max_frames = script_last_frame() + 1;
+    }
+    result = Harness_Init(&n, args);
+    if (result != 0) {
+        return result;
+    }
+    result = original_main(n, args);
+    Harness_Quit();
+    carma_mem_report("end");
+    return result;
+}

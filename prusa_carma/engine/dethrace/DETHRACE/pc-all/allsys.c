@@ -17,6 +17,9 @@
 #include "pd/sys.h"
 #include "sound.h"
 #include "utility.h"
+#ifdef PRUSA_CARMA
+#include "carma_port.h"
+#endif
 #include <errno.h>
 #include <stdio.h>
 #include <stdlib.h>
@@ -781,7 +784,11 @@ void PDAllocateActionReplayBuffer(char** pBuffer, tU32* pBuffer_size) {
             required = 65536;
         }
         dr_dprintf("Allocated %u bytes to the action replay buffer for %s-res", required, gGraf_spec_index != 0 ? "high" : "low");
+#ifdef PRUSA_CARMA
+        *pBuffer = carma_alloc(required, 0);
+#else
         *pBuffer = malloc(required);
+#endif
         *pBuffer_size = required;
     }
 }
@@ -789,7 +796,11 @@ void PDAllocateActionReplayBuffer(char** pBuffer, tU32* pBuffer_size) {
 // IDA: void __usercall PDDisposeActionReplayBuffer(char *pBuffer@<EAX>)
 // FUNCTION: CARM95 0x004a6906
 void PDDisposeActionReplayBuffer(char* pBuffer) {
+#ifdef PRUSA_CARMA
+    carma_free(pBuffer);
+#else
     free(pBuffer);
+#endif
 }
 
 // IDA: void __usercall Usage(char *pProgpath@<EAX>)

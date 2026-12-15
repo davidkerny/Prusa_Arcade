@@ -21,11 +21,19 @@ extern int gGraf_spec_index;
 
 extern void Harness_Platform_Init(tHarness_platform* platform);
 
+#ifdef PRUSA_CARMA
+#include "carma_port.h"
+extern const tPlatform_bootstrap CARMA_bootstrap;
+#endif
 extern const tPlatform_bootstrap SDL1_bootstrap;
 extern const tPlatform_bootstrap SDL2_bootstrap;
 extern const tPlatform_bootstrap SDL3_bootstrap;
 
 static const tPlatform_bootstrap* platform_bootstraps[] = {
+#if defined(PRUSA_CARMA)
+    &CARMA_bootstrap,
+#define HAS_PLATFORM_BOOTSTRAP
+#endif
 #if defined(DETHRACE_PLATFORM_SDL3)
     &SDL3_bootstrap,
 #define HAS_PLATFORM_BOOTSTRAP
@@ -172,7 +180,11 @@ static void Harness_DetectGameMode(void) {
         fseek(f, 0, SEEK_END);
         filesize = ftell(f);
         fseek(f, 0, SEEK_SET);
+#ifdef PRUSA_CARMA
+        buffer = carma_alloc(filesize + 1, 0);
+#else
         buffer = malloc(filesize + 1);
+#endif
         nb = fread(buffer, 1, filesize, f);
         if (nb != filesize) {
             LOG_PANIC("Unable to read DATA/TRNSLATE.TXT");
@@ -191,7 +203,11 @@ static void Harness_DetectGameMode(void) {
         } else {
             LOG_INFO("Language: unrecognized");
         }
+#ifdef PRUSA_CARMA
+        carma_free(buffer);
+#else
         free(buffer);
+#endif
     }
 
     switch (harness_game_info.mode) {

@@ -1,0 +1,219 @@
+/*
+ * The PC test's platform: Dethrace's tHarness_platform without a window.
+ *
+ * - Time is virtual: each presented frame adds carma_frame_ms; Sleep() adds its argument; a
+ *   loop that only polls the clock gets 1 ms per poll after 1000 polls, so waits end. Same
+ *   inputs, same run.
+ * - Keys come from the script (port/script.h), one step per presented frame.
+ * - A "shot" saves the 8-bit back buffer through the current palette as a PPM.
+ * - The run ends at the script's quit, after --max-frames, or when the game quits.
+ *
+ * Mirrors upstream's software path of harness/platforms/sdl2.c (Swap = present the back
+ * buffer, PaletteChanged = new palette).
+ */
+#include "harness/config.h"
+#include "harness/hooks.h"
+
+#include "carma_port.h"
+#include "script.h"
+
+#include <stdio.h>
+#include <stdlib.h>
+#include <string.h>
+
+unsigned carma_frame_ms = 40;
+unsigned carma_frame_count;
+
+/* set by port/host_main.c */
+const char* host_shot_dir = ".";
+unsigned host_max_frames = 3000;
+int host_quiet;
+
+static br_uint_32 key_state[8];
+static void (*key_handler)(void);
+static br_uint_32 vtime = 1000;
+static unsigned idle_polls;
+static br_uint_32 palette[256];
+static int window_w, window_h;
+static unsigned shots_taken;
+
+extern void QuitGame(void);
+
+static void save_ppm(br_pixelmap* pm, const char* name) {
+    char path[512];
+    FILE* f;
+    int x, y;
+    const unsigned char* row;
+
+    snprintf(path, sizeof(path), "%s/%s.ppm", host_shot_dir, name);
+    f = fopen(path, "wb");
+    if (f == NULL) {
+        printf("shot: cannot write %s\n", path);
+        return;
+    }
+    fprintf(f, "P6\n%d %d\n255\n", pm->width, pm->height);
+    for (y = 0; y < pm->height; y++) {
+        row = (const unsigned char*)pm->pixels + (size_t)y * pm->row_bytes;
+        for (x = 0; x < pm->width; x++) {
+            br_uint_32 c = palette[row[x]];
+            unsigned char rgb[3] = { (unsigned char)BR_RED(c), (unsigned char)BR_GRN(c), (unsigned char)BR_BLU(c) };
+            fwrite(rgb, 1, 3, f);
+        }
+    }
+    fclose(f);
+    shots_taken++;
+    printf("snap %u %s %dx%d\n", carma_frame_count, name, pm->width, pm->height);
+}
+
+static void end_run(int code, const char* why) {
+    printf("quit frame %u time %u ms: %s\n", carma_frame_count, (unsigned)vtime, why);
+    carma_mem_report("end");
+    fflush(stdout);
+    exit(code);
+}
+
+/* One script step per presented frame. */
+static void next_frame(br_pixelmap* back_buffer) {
+    const script_step_t* s;
+    const uint32_t* keys;
+    int changed;
+
+    carma_frame_count++;
+    vtime += carma_frame_ms;
+    idle_polls = 0;
+
+    keys = script_keys(carma_frame_count);
+    changed = memcmp(keys, key_state, sizeof(key_state)) != 0;
+    memcpy(key_state, keys, sizeof(key_state));
+    if (changed && key_handler != NULL) {
+        key_handler();
+    }
+    s = script_at(carma_frame_count);
+    if (s != NULL) {
+        if (s->shot[0] != '\0' && back_buffer != NULL) {
+            save_ppm(back_buffer, s->shot);
+        }
+        if (s->mem[0] != '\0') {
+            carma_mem_report(s->mem);
+        }
+        if (s->reset) {
+            carma_mem_reset_peak();
+        }
+        if (s->quit) {
+            end_run(0, "script");
+        }
+    }
+    if (carma_frame_count >= host_max_frames) {
+        end_run(0, "max frames");
+    }
+}
+
+static void Host_ProcessWindowMessages(void) {
+    /* Menus poll here between frames; a long wait without a frame counts as one. */
+    if (++idle_polls > 5000) {
+        next_frame(NULL);
+    }
+}
+
+static void Host_SetKeyHandler(void (*handler_func)(void)) {
+    key_handler = handler_func;
+}
+
+static void Host_GetKeyboardState(br_uint_32* buffer) {
+    memcpy(buffer, key_state, sizeof(key_state));
+}
+
+static int Host_GetMouseButtons(int* pButton1, int* pButton2) {
+    *pButton1 = 0;
+    *pButton2 = 0;
+    return 0;
+}
+
+static int Host_GetMousePosition(int* pX, int* pY) {
+    *pX = 0;
+    *pY = 0;
+    return 0;
+}
+
+static void Host_Sleep(br_uint_32 ms) {
+    vtime += ms;
+}
+
+static br_uint_32 Host_GetTicks(void) {
+    if (++idle_polls > 1000) {
+        vtime++;
+    }
+    return vtime;
+}
+
+static int Host_ShowErrorMessage(char* title, char* message) {
+    printf("*** %s: %s\n", title, message);
+    return 0;
+}
+
+static void Host_CreateWindow(const char* title, int width, int height, tHarness_window_type window_type) {
+    (void)title;
+    (void)window_type;
+    window_w = width;
+    window_h = height;
+    printf("window %dx%d\n", width, height);
+}
+
+static void Host_DestroyWindow(void) {
+}
+
+static int Host_SetWindowPos(void* hWnd, int x, int y, int nWidth, int nHeight) {
+    (void)hWnd;
+    (void)x;
+    (void)y;
+    (void)nWidth;
+    (void)nHeight;
+    return 0;
+}
+
+static int Host_ShowCursor(int show) {
+    (void)show;
+    return 0;
+}
+
+static void Host_Swap(br_pixelmap* back_buffer) {
+    next_frame(back_buffer);
+}
+
+static void Host_PaletteChanged(br_colour entries[256]) {
+    memcpy(palette, entries, sizeof(palette));
+}
+
+static void Host_GetViewport(int* x, int* y, float* width_multiplier, float* height_multiplier) {
+    *x = 0;
+    *y = 0;
+    *width_multiplier = 1.0f;
+    *height_multiplier = 1.0f;
+}
+
+static int Host_Platform_Init(tHarness_platform* platform) {
+    memset(platform, 0, sizeof(*platform));
+    platform->ProcessWindowMessages = Host_ProcessWindowMessages;
+    platform->Sleep = Host_Sleep;
+    platform->GetTicks = Host_GetTicks;
+    platform->ShowCursor = Host_ShowCursor;
+    platform->SetWindowPos = Host_SetWindowPos;
+    platform->DestroyWindow = Host_DestroyWindow;
+    platform->SetKeyHandler = Host_SetKeyHandler;
+    platform->GetKeyboardState = Host_GetKeyboardState;
+    platform->GetMousePosition = Host_GetMousePosition;
+    platform->GetMouseButtons = Host_GetMouseButtons;
+    platform->ShowErrorMessage = Host_ShowErrorMessage;
+    platform->CreateWindow_ = Host_CreateWindow;
+    platform->Swap = Host_Swap;
+    platform->PaletteChanged = Host_PaletteChanged;
+    platform->GetViewport = Host_GetViewport;
+    return 0;
+}
+
+const tPlatform_bootstrap CARMA_bootstrap = {
+    "carma",
+    "prusa_carma headless test platform",
+    ePlatform_cap_software,
+    Host_Platform_Init,
+};

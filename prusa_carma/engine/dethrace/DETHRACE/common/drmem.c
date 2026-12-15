@@ -3,6 +3,9 @@
 #include "errors.h"
 #include "harness/trace.h"
 #include <stdlib.h>
+#ifdef PRUSA_CARMA
+#include "carma_port.h"
+#endif
 
 // GLOBAL: CARM95 0x00513600
 br_allocator gAllocator = { "Death Race", DRStdlibAllocate, DRStdlibFree, DRStdlibInquire, Claim4ByteAlignment };
@@ -317,7 +320,11 @@ void* DRStdlibAllocate(br_size_t size, br_uint_8 type) {
     if (size == 0) {
         return NULL;
     } else {
+#ifdef PRUSA_CARMA
+        p = carma_alloc(size, type);
+#else
         p = malloc(size);
+#endif
         if (p != NULL) {
             return p;
         } else {
@@ -337,7 +344,11 @@ void* DRStdlibAllocate(br_size_t size, br_uint_8 type) {
 // FUNCTION: CARM95 0x00463ea1
 void DRStdlibFree(void* mem) {
     int i;
+#ifdef PRUSA_CARMA
+    carma_free(mem);
+#else
     free(mem);
+#endif
 }
 
 // IDA: br_size_t __cdecl DRStdlibInquire(br_uint_8 type)

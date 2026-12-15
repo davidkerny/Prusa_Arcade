@@ -10,7 +10,7 @@ Vendored unmodified in the first commit of `prusa_carma`; every later change is 
 | `engine/inih/` | dethrace `lib/inih` (benhoyt/inih) | as dethrace above | BSD 3-clause (`engine/inih/LICENSE.TXT`) |
 
 Left out of the copy:
-- dethrace: `src/DETHRACE/pc-dos`, `src/DETHRACE/pc-win95` (the original DOS/Win95 system
+- dethrace: `src/DETHRACE/pc-dos` (but `scancodes.h`, which `pc-all/allsys.c` includes), `src/DETHRACE/pc-win95` (the original DOS/Win95 system
   code), `src/harness/platforms` (SDL 1/2/3), `src/harness/os/{linux,macos,windows}.c`,
   `src/harness/audio/miniaudio.c`, `src/smackw32/*.c` (Smacker video), `lib/miniaudio`,
   `lib/stb`, `lib/libsmacker`, CMake files, docs, packaging, reccmp.
