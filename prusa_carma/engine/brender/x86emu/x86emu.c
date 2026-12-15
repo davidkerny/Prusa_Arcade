@@ -12,11 +12,7 @@ x86_reg eax, ebx, ecx, edx, ebp, edi, esi;
 /* prusa_carma: the float x87 stack with tagged magic adds (include/x86emu.h). */
 unsigned x87_tag_misuse;
 
-/* The double C = 1.5 * 2^e as bits. */
-static uint64_t magic_bits(int e)
-{
-    return ((uint64_t)(e + 1023) << 52) | ((uint64_t)1 << 51);
-}
+#define magic_bits x87_magic_bits /* include/x86emu.h */
 
 /* A tagged register used in arithmetic: as plain float C + k + x (the x87 had it exact). */
 float x87_untag(x87_reg *r)
@@ -102,22 +98,7 @@ void x87_arith_tagged(x87_reg *d, x87_reg *s, int op)
     }
 }
 
-/* Round to the nearest integer, ties to even, as the x87 in its default mode. */
-static int64_t round_even(float s)
-{
-    if(s >= 8388608.0f || s <= -8388608.0f) /* |s| >= 2^23: already an integer */
-        return (s < 2147483648.0f && s >= -2147483648.0f) ? (int64_t)(int32_t)s : (int64_t)s;
-    /* volatile: each step rounded to float (no excess precision on a PC's x87) */
-    volatile float t;
-    if(s >= 0.0f) {
-        t = s + 8388608.0f;
-        t -= 8388608.0f;
-    } else {
-        t = s - 8388608.0f;
-        t += 8388608.0f;
-    }
-    return (int32_t)t;
-}
+#define round_even x87_round_even /* include/x86emu.h */
 
 /* FSTP m64: the double the x87 would store; for a tagged register C + k + round(x * 2^(52-e)). */
 void x87_store_m64(void *dest, const x87_reg *r)

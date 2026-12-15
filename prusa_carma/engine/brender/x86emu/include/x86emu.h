@@ -210,6 +210,67 @@ void x87_add_m64(x87_reg *r, uint64_t bits);
 void x87_store_m64(void *dest, const x87_reg *r);
 int32_t x87_round(float v);
 
+/* The double C = 1.5 * 2^e as bits. */
+static inline uint64_t x87_magic_bits(int e)
+{
+    return ((uint64_t)(e + 1023) << 52) | ((uint64_t)1 << 51);
+}
+
+/* Round to the nearest integer, ties to even, as the x87 in its default mode. */
+static inline int64_t x87_round_even(float s)
+{
+    if(s >= 8388608.0f || s <= -8388608.0f) /* |s| >= 2^23: already an integer */
+        return (s < 2147483648.0f && s >= -2147483648.0f) ? (int64_t)(int32_t)s : (int64_t)s;
+    {
+        /* volatile: each step rounded to float (no excess precision on a PC's x87) */
+        volatile float t;
+        if(s >= 0.0f) {
+            t = s + 8388608.0f;
+            t -= 8388608.0f;
+        } else {
+            t = s - 8388608.0f;
+            t += 8388608.0f;
+        }
+        return (int32_t)t;
+    }
+}
+
+/* What FADD of the constant (float bits / double bits) to a plain register and then FSTP m64
+ * store: x87_add_m32() / x87_add_m64() and x87_store_m64() in one, for the setup code rewritten
+ * in plain C (CARMA_C_SETUP), which so stores exactly what the emulated sequence stored. */
+static inline uint64_t x87_magic_store_m32(float v, uint32_t cbits)
+{
+    const int e = (int)((cbits >> 23) & 0xFF) - 127;
+    union { uint32_t u; float f; } c;
+    union { double d; uint64_t u; } r;
+
+    if((cbits & 0x807FFFFFu) == 0x00400000u && e >= 20 && e <= 60)
+        return x87_magic_bits(e) + (uint64_t)x87_round_even(v * x87_pow2f(52 - e));
+    c.u = cbits; /* not a magic constant: a plain add */
+    r.d = (double)(v + c.f);
+    return r.u;
+}
+
+static inline uint64_t x87_magic_store_m64(float v, uint64_t cbits)
+{
+    const int e = (int)((cbits >> 52) & 0x7FF) - 1023;
+    const int64_t k = (int64_t)(cbits & 0xFFFFFFFFFFFFFull) - ((int64_t)1 << 51);
+    union { uint64_t u; double d; } c, r;
+
+    if(!(cbits >> 63) && e >= 20 && e <= 60 && k > -(1 << 24) && k < (1 << 24))
+        return x87_magic_bits(e) + (uint64_t)(x87_round_even(v * x87_pow2f(52 - e)) + (int32_t)k);
+    c.u = cbits; /* not a magic constant: a plain add */
+    r.d = (double)(float)((double)v + c.d);
+    return r.u;
+}
+
+/* The triangle setup (pentprim fpsetup.c SETUP_FLOAT) in plain float C instead of the emulated x87
+ * sequence, the same operations in the same order: the same results. -DCARMA_X87_SETUP keeps
+ * the emulated one (to compare pictures). */
+#ifndef CARMA_X87_SETUP
+#define CARMA_C_SETUP 1
+#endif
+
 /* Add or subtract with a register: a tagged register plus or minus a plain one stays tagged
  * (the x87 code adds offsets to C + x before storing it); anything else is plain float. */
 enum { X87_ADD, X87_SUB, X87_SUBR };

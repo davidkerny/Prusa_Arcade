@@ -56,6 +56,158 @@ struct ArbitraryWidthWorkspace_t workspaceA;
 // static void WRAP_SETUP();
 
 
+#ifdef CARMA_C_SETUP
+/*
+ * prusa_carma: SETUP_FLOAT in plain float C. Each statement is one x87 operation of the
+ * transliterated version (#else below, its stack comments name the values), in the same order
+ * and with the same rounding (every x87 operation rounded to float in the emulation); the
+ * fixed-point stores ("add C, store as double") through x87_magic_store_*(), the emulation's own
+ * code. Memory and the registers it leaves (callers read eax = top vertex, x86_state flags)
+ * as the original.
+ */
+static inline uint32_t carma_fbits(float f)
+{
+    uint32_t b;
+    memcpy(&b, &f, 4);
+    return b;
+}
+
+/* the x86 code's float to int for y >= 0 with integer instructions (mantissa shifted down) */
+static inline uint32_t carma_ftrunc(uint32_t bits, uint32_t *shift)
+{
+    *shift = (((uint32_t)((127 + 23) << 23) | 0x07fffffu) - bits) >> 23;
+    return ((bits & MASK_MANTISSA) | (1u << 23)) >> (*shift & 31);
+}
+
+static int SETUP_FLOAT(brp_vertex *v0, brp_vertex *v1, brp_vertex *v2)
+{
+    brp_vertex *t, *m, *b;
+    float dx2, dx1, dy2, dy1, ia, dy1a, dy2a, dx1a, dx2a, dsy1, dsy2, dsy3;
+    float d23, dx1p, dy123, dx2p, r, g1, gm, g2, dsy1r, dx3, m_dy, t_dy;
+    float x_1, x_2, x_m, t_dxf;
+    uint32_t ya, yb, yc, code, flip, yt, ym, yy, shift, top_y, mid_y, xs0;
+    uint64_t q;
+
+    assert(x86_state.x87_stack_top == -1);
+    dx2 = v2->comp_f[C_SX] - v0->comp_f[C_SX];
+    dx1 = v1->comp_f[C_SX] - v0->comp_f[C_SX];
+    dy2 = v2->comp_f[C_SY] - v0->comp_f[C_SY];
+    dy1 = v1->comp_f[C_SY] - v0->comp_f[C_SY];
+    ia = fp_one / (dx1 * dy2 - dx2 * dy1); /* 1/2area */
+
+    /* the vertices' order in y, compared as integers (cmp + rcl: 3 bits) */
+    ya = carma_fbits(v0->comp_f[C_SY]);
+    yb = carma_fbits(v1->comp_f[C_SY]);
+    yc = carma_fbits(v2->comp_f[C_SY]);
+    code = (uint32_t)(yb < ya) << 2 | (uint32_t)(yc < ya) << 1 | (uint32_t)(yc < yb);
+    x86_state.cf = 0; /* the last rcl shifted out bit 31 of a small number */
+    x86_state.zf = yc == yb;
+    t = workspace.v0_array[sort_table_0[code]];
+    b = workspace.v0_array[sort_table_2[code]];
+    m = workspace.v0_array[sort_table_1[code]];
+    flip = flip_table[code];
+
+    /* the triangle's scanline extents */
+    yt = carma_ftrunc(carma_fbits(t->comp_f[C_SY]), &shift);
+    ym = carma_ftrunc(carma_fbits(m->comp_f[C_SY]), &shift);
+    yy = carma_ftrunc(carma_fbits(b->comp_f[C_SY]), &shift);
+    if(yt == ym && yt == yy) {
+        workspace.flip = flip;
+        workspace.topCount = -1;
+        workspace.bottomCount = -1;
+        eax.ptr_v = t;
+        ebx.ptr_v = m;
+        edx.ptr_v = b;
+        ecx.v = shift;
+        ebp.v = yt;
+        esi.v = ym;
+        edi.v = yy;
+        return FPSETUP_EMPTY_TRIANGLE;
+    }
+
+    /* parameter gradient start and the y deltas of the edges (top or bottom empty: 1.0) */
+    dy1a = dy1 * ia;
+    dsy1 = yt == ym ? fp_one : m->comp_f[C_SY] - t->comp_f[C_SY];
+    dy2a = dy2 * ia;
+    dsy2 = yt != ym && ym == yy ? fp_one : b->comp_f[C_SY] - m->comp_f[C_SY];
+    dx1a = dx1 * ia;
+    dsy3 = b->comp_f[C_SY] - t->comp_f[C_SY];
+    dx2a = dx2 * ia;
+    workspace.iarea = carma_fbits(ia);
+    workspace.dx1_a = carma_fbits(dx1a);
+    workspace.dy2_a = carma_fbits(dy2a);
+    workspace.dx2_a = carma_fbits(dx2a);
+    workspace.dy1_a = carma_fbits(dy1a);
+
+    /* edge gradients: R = 1/(dy1.dy2.dy3), major = dy1.dx2.dy3.R, minor1 = dx1.dy2.dy3.R,
+     * minor2 = dy1.dy2.dx3.R */
+    d23 = dsy3 * dsy2;
+    dx1p = m->comp_f[C_SX] - t->comp_f[C_SX];
+    dy123 = d23 * dsy1;
+    dx2p = b->comp_f[C_SX] - m->comp_f[C_SX];
+    r = fp_one / dy123;
+
+    /* counts */
+    top_y = yt + 1;
+    workspace.t_y = top_y;
+    workspace.topCount = (int32_t)(ym - top_y);
+    mid_y = ym + 1;
+    workspace.bottomCount = (int32_t)(yy - mid_y);
+    flip = (flip ^ workspace.iarea) >> 31; /* LR/RL in bit 0 */
+    workspace.flip = flip;
+
+    g1 = d23 * dx1p * r;
+    dx3 = b->comp_f[C_SX] - t->comp_f[C_SX];
+    dsy1r = dsy1 * r;
+    g2 = dsy3 * dx2p;
+    gm = dsy2 * dx3;
+    m_dy = (float)(int)mid_y - m->comp_f[C_SY];
+    gm = gm * dsy1r;
+    t_dy = (float)(int)top_y - t->comp_f[C_SY];
+    g2 = g2 * dsy1r;
+
+    /* x intercepts with the top and middle scanlines: x_major = gm * t_dy + vt->x,
+     * x_minor1 = g1 * t_dy + vt->x, x_minor2 = g2 * m_dy + vm->x; as 16.16 fixed point */
+    x_2 = m_dy * g2;
+    workspace.t_dy = carma_fbits(t_dy); /* was m_y (an alias) until here */
+    x_1 = t_dy * g1;
+    x_2 = x_2 + m->comp_f[C_SX];
+    x_m = t_dy * gm;
+    x_1 = x_1 + t->comp_f[C_SX];
+    x_m = x_m + t->comp_f[C_SX];
+    q = x87_magic_store_m32(g1, fp_conv_d16);
+    memcpy(&workspace.x1_double, &q, 8);
+    q = x87_magic_store_m32(gm, fp_conv_d16);
+    memcpy(&workspace.xm_double, &q, 8);
+    q = x87_magic_store_m32(g2, fp_conv_d16);
+    memcpy(&workspace.x2_double, &q, 8);
+    edx.v = workspace.xm; /* the fixed-point deltas */
+    esi.v = workspace.x1;
+    edi.v = workspace.x2;
+    q = x87_magic_store_m64(x_m, fconv_d16_m[flip]);
+    memcpy(&workspace.xm_double, &q, 8);
+    q = x87_magic_store_m64(x_1, fconv_d16_12[flip]);
+    memcpy(&workspace.x1_double, &q, 8);
+    workspace.d_xm = edx.v;
+    workspace.t_dx = (uint32_t)((int32_t)workspace.xm >> 16);
+    workspace.d_x1 = esi.v;
+    xs0 = (uint32_t)((int32_t)edx.v >> 16); /* integer part of the x step down the major edge */
+    t_dxf = (float)(int)workspace.t_dx - t->comp_f[C_SX];
+    q = x87_magic_store_m64(x_2, fconv_d16_12[flip]);
+    memcpy(&workspace.x2_double, &q, 8);
+    workspace.t_dx = carma_fbits(t_dxf);
+    workspace.d_x2 = edi.v;
+    workspace.xstep_0 = carma_fbits((float)(int)xs0);
+    workspace.xstep_1 = carma_fbits((float)(int)(xs0 + 1));
+
+    eax.ptr_v = t;
+    ebx.ptr_v = workspace.v0;
+    ecx.ptr_v = workspace.v1;
+    edx.ptr_v = workspace.v2;
+    ebp.v = top_y;
+    return FPSETUP_SUCCESS;
+}
+#else
 static int SETUP_FLOAT(brp_vertex *v0, brp_vertex *v1, brp_vertex *v2)
 {
     assert(x86_state.x87_stack_top == -1);
@@ -518,6 +670,7 @@ exit:
     assert(x86_state.x87_stack_top == -1);
     return FPSETUP_SUCCESS;
 }
+#endif /* CARMA_C_SETUP */
 
 /*; Do all the per-triangle work for a single float parameter
 ;

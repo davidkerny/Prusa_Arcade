@@ -1,6 +1,6 @@
 # HANDOFF: prusa_carma
 
-Version 0.0.4 (`VERSION`), Dec 2026. **No game yet.** Goal: Carmageddon (Dethrace engine,
+Version 0.0.5 (`VERSION`), Dec 2026. **No game yet.** Goal: Carmageddon (Dethrace engine,
 BRender software renderer) as a standalone firmware for the xBuddy printers like the other
 games here. What exists: the engine on a PC test, size and RAM work on the engine, and a
 **render demo firmware** (BRender on the printer, synthetic scenes, frame times on screen).
@@ -34,11 +34,14 @@ Done:
   36 000-75 000 double helper calls per frame -> ~860 (roughly 10-21 ms -> 0.2 ms per frame of
   the demo scene at 168 MHz); pictures within 15 pixels of upstream's (DETAILS.md, Double
   precision).
-- **0.0.4: rasterisers 23-34 % fewer instructions per frame** (M4 build): the transliterated
-  span loops keep the emulated x86 registers and flags in locals (`X86_LOCAL_REGS` in
-  `x86emu.h`, used in 11 functions of `pentprim`; `-DCARMA_GLOBAL_REGS` builds the old way and
-  gives the same CRCs); `BrTokenType` by a const table; no 64-bit int-to-float call in x87
-  stores.
+- **Renderer speed (M4 build, `make m4-count`): 0.0.3 -> 0.0.5 -64 to -68 % per frame for
+  flat, Gouraud and 2^n textured scenes, -51 % AWTM, -37 % perspective** (DETAILS.md, Speed).
+  0.0.4: the transliterated span loops keep the emulated x86 registers and flags in locals
+  (`X86_LOCAL_REGS`, `x86emu.h`); `BrTokenType` by a const table. 0.0.5: the span loops of the
+  flat, Gouraud, 2^n and AWTM rasterisers in plain C (`CARMA_C_SPANS`, `common.h` helpers),
+  the triangle setup `SETUP_FLOAT` and the first-scanline offsets in float C
+  (`CARMA_C_SETUP`). Each is bit-exact against the original (switches: `-DCARMA_GLOBAL_REGS`,
+  `-DCARMA_X86_SPANS`, `-DCARMA_X87_SETUP`; CRCs identical over 2560 frames).
 - **Render demo firmware** (`make bbf`, reproducible): `platform/xbuddy` (prusa_duke3d's board
   code, unchanged but `xbuddy.ld`), `port/xb_demo.c` + `port/demo_scene.c`, 256x128, colour
   buffer in CCM, depth buffer and heap in SRAM; SAFETY.md claims checked. Two variants:
@@ -106,21 +109,28 @@ into a flash cache like prusa_quake (Releases could then carry the firmware alon
 `DETHRACE/common/input.h` hides `platform/xbuddy/input.h` on the include path (the demo builds
 without Dethrace's paths): rename or include by path. SAFETY.md gets the game's claims first.
 
-**E. Speed.** Done: the x87 emulation in float (0.0.3); x86 registers and flags as locals in
-the span loops (0.0.4, DETAILS.md, Speed). Measure every step with `make m4-count` (and
+**E. Speed.** Done: the x87 emulation in float (0.0.3); x86 registers and flags as locals
+(0.0.4); plain C span loops (flat, Gouraud, 2^n, AWTM) and the triangle setup in float C
+(0.0.5). DETAILS.md, Speed has the numbers. Measure every step with `make m4-count` (and
 `M4COUNT_BLOCKS=20` for the hottest code blocks; `arm-none-eabi-objdump -d --start-address=`
-shows them), keep `make render-test` / `m4-render-test` CRCs. Next, in order of what the game's
-"prim" lines will show (the BRender fork ported only the 81 rasterisers the game uses, the
-other 138 are `BrAbort()` stubs; `PRUSA_CARMA_PRIM_STATS`):
-- the span loops still keep the original's memory variables (`work.tsl.*`, `workspace.c_*`)
-  and reload `work.colour.base` & co. after every byte store (a `uint8_t` store may alias
-  anything): copy them into locals at the loop's start (plain C span loops, bit-exact);
-- the perspective scanline (`fti8pizp.c`) is one function for all scan directions and texture
-  sizes: `udirn`/`vdirn` and `sized_params` are run-time values in the pixel loop. Specialise
-  (a copy per direction pair, constants for the size), or switch perspective correction off in
-  the game on the printer (Carmageddon has a detail option for it) and skip this;
-- the triangle setup (`SETUP_FLOAT`, `x87_store_m64`, `x87_add_m32`: ~16 %): straight float C
-  like `SETUP_FLOAT_PARAM` (0.0.3), with the same fixed-point results;
+shows them), keep `make render-test` / `m4-render-test` CRCs, and compare a C rewrite against
+the original over many frames: build `render_test` twice (`make HOST=build/host-o2
+RENDER=build/render-o2 SAN= CARMA_DEFS=-O2 build/render-o2/render_test`, and the same into
+other folders with `-DCARMA_X86_SPANS -DCARMA_X87_SETUP` added), run each as `render_test - 256`
+and compare the `frame` lines. Next, in order of what the game's "prim" lines will show (the
+BRender fork ported only the 81 rasterisers the game uses, the other 138 are `BrAbort()`
+stubs; `PRUSA_CARMA_PRIM_STATS`):
+- perspective (`fti8pizp.c` `ScanlineRender_ZPT/ZPTI`, 25 % of the render test): still the
+  transliteration (with local registers), one out-of-line copy where scan directions
+  (`udirn`/`vdirn`) and texture size (`sized_params`) are run-time values; the incremental
+  division state lives in `work.tsl.*`. A plain C loop per (dirn, udirn, vdirn) with that
+  state in locals, al/ah texel steps as byte arithmetic. Or keep the game's perspective
+  materials affine on the printer: walls already go linear with `gWall_texturing_level =
+  eWTL_linear` (`world.c`), the road keeps the flag (`FaceIsRoad`), horizon/oil/splash set it;
+- the perspective path's own `SETUP_FLOAT` (`pfpsetup.c`, a variant of the one rewritten in
+  0.0.5: it also fills `top_mid_bot_vertices` and `work.tsl.direction`), and
+  `SETUP_FLOAT_UV_PERSPECTIVE`;
+- `SETUP_FLOAT_PARAM` (C since 0.0.3, ~100 instructions per call, 3-4 calls per triangle);
 - the remaining doubles: `BrMatrix34Inverse`, `BR_SQRT`/`sin`/`cos` through newlib's double
   functions; the game's own (DETAILS.md, Double precision, once it runs);
 - hot data in CCM (the span loops' `work`/`workspace` structs are in SRAM: no wait states
@@ -141,7 +151,8 @@ ZX_Spectrum_Emulator's gamepad parser later). Beeper for engine/crash sounds.
 | Cars, crush | `common/car.c`, `common/crush.c`, `common/loading.c` `LoadCar` |
 | Main loop | `common/mainloop.c`, `common/structur.c` `DoProgram` |
 | Rasteriser selection, statistics | `engine/brender/drivers/pentprim/match.c` |
-| Span loops (registers as locals) | `pentprim/zb8.c`, `zb8p2*.c`, `fti8_piz.c`, `fti8pizp.c`, `zb8awtm.c`; `x86emu/include/x86emu.h` `X86_LOCAL_REGS` |
+| Span loops (plain C: `CARMA_C_SPANS`; locals: `X86_LOCAL_REGS`) | `pentprim/zb8.c`, `zb8p2*.c`, `fti8_piz.c`, `zb8awtm.c`, `fti8pizp.c` (perspective, transliterated); helpers `pentprim/common.h`; `x86emu/include/x86emu.h` |
+| Triangle setup (float C: `CARMA_C_SETUP`) | `pentprim/fpsetup.c` `SETUP_FLOAT`, `SETUP_FLOAT_PARAM`; `pfpsetup.c` (perspective, emulated) |
 | Instruction counts (M4) | `tools/render_test/m4_count.py`, `make m4-count` |
 | Renderer state size | `engine/brender/drivers/softrend/state.h` (`MAX_STATE_STACK`, `MAX_STATE_LIGHTS`) |
 | Demo firmware | `port/xb_demo.c` (printer), `port/demo_scene.c` (scene), `platform/xbuddy/xbuddy.ld` |

@@ -6,7 +6,53 @@
 #include "x86emu.h"
 #include "common.h"
 
-void DRAW_ZTI_I8_D16_POW2(uint32_t *minorX, uint32_t *d_minorX, char direction, int32_t *halfCount, int pow2) {
+#ifdef CARMA_C_SPANS
+/*
+ * prusa_carma: the pixel loop of DRAW_ZTI_I8_D16_POW2 in plain C on locals: the arithmetic of
+ * the transliterated loop (#else below), bit for bit (texel and shade indices, rotated z), but
+ * nothing lives in memory and nothing is reloaded after the byte stores. dirn is a constant
+ * at both calls. Leaves workspace.c_u, c_v, c_i as the original does.
+ */
+static inline __attribute__((always_inline)) void zti_pow2_span(int dirn, int32_t n, uint32_t z,
+    uint32_t u, uint32_t v, int pow2, uint32_t mask)
+{
+    uint8_t *const crow = CARMA_COLOUR_ROW(workspace.scratch0);
+    uint16_t *const drow = CARMA_DEPTH_ROW(workspace.scratch1);
+    const uint8_t *const tex = (const uint8_t *)work.texture.base;
+    const uint8_t *const shade = (const uint8_t *)work.shade_table;
+    const uint32_t dz = workspace.d_z_x, du = workspace.d_u_x, dv = workspace.d_v_x, di = workspace.d_i_x;
+    const uint32_t vshift = 16 - pow2, vmask = mask << pow2;
+    uint32_t i = workspace.c_i;
+
+    for(;;) {
+        const uint32_t idx = ((u >> 16) & mask) | ((v >> vshift) & vmask);
+        const uint32_t texel = tex[idx];
+        if((uint16_t)z <= drow[n] && texel != 0) {
+            drow[n] = (uint16_t)z;
+            crow[n] = shade[(idx & 0xffff0000u) | (((i >> 16) & 0xff) << 8) | texel];
+        }
+        z = carma_zstep(z, dz, dirn);
+        if(dirn == DIR_F) {
+            i += di;
+            v += dv;
+            u += du;
+            if(++n > 0)
+                break;
+        } else {
+            i -= di;
+            v -= dv;
+            u -= du;
+            if(--n < 0)
+                break;
+        }
+    }
+    workspace.c_i = i;
+    workspace.c_v = v;
+    workspace.c_u = u;
+}
+#endif
+
+CARMA_NO_IVOPTS void DRAW_ZTI_I8_D16_POW2(uint32_t *minorX, uint32_t *d_minorX, char direction, int32_t *halfCount, int pow2) {
 	X86_LOCAL_REGS; /* prusa_carma: registers as locals (x86emu.h) */
     // local drawPixel,drawLine,done,lineDrawn,noPlot,mask
     uint32_t mask=0;
@@ -64,6 +110,25 @@ drawLine:
     // mov edi,workspace.s_v
     edi.v = workspace.s_v;
 
+#ifdef CARMA_C_SPANS
+    /* a copy per direction and texture size 16-256: the size's shifts and masks become constants */
+#define CARMA_SPAN(p, m) \
+    do { \
+        if (direction == DIR_F) \
+            zti_pow2_span(DIR_F, ecx.int_val, ebx.v, eax.v, edi.v, p, m); \
+        else \
+            zti_pow2_span(DIR_B, ecx.int_val, ebx.v, eax.v, edi.v, p, m); \
+    } while (0)
+    switch (pow2) {
+    case 4: CARMA_SPAN(4, 0xf); break;
+    case 5: CARMA_SPAN(5, 0x1f); break;
+    case 6: CARMA_SPAN(6, 0x3f); break;
+    case 7: CARMA_SPAN(7, 0x7f); break;
+    case 8: CARMA_SPAN(8, 0xff); break;
+    default: CARMA_SPAN(pow2, mask); break;
+    }
+#undef CARMA_SPAN
+#else
 drawPixel:
     // shr eax,16
     eax.v >>= 16;
@@ -146,6 +211,7 @@ noPlot:
     // ; cycle wasted
     // jle_d drawPixel,direction
     JLE_D(ecx.int_val, drawPixel, direction);
+#endif
 
 lineDrawn:
     // ;perform per line updates
@@ -262,6 +328,15 @@ void BR_ASM_CALL TriangleRender_ZTI_I8_D16_POW2(brp_block *block, int pow2, int 
 
 // ;										st(0)		st(1)		st(2)		st(3)		st(4)		st(5)		st(6)		st(7)
 // 	fild work.colour.base			;	cb
+#ifdef CARMA_C_SETUP
+	CARMA_SCAN_ADDRESSES();
+    eax.v = workspace.xm;
+	ebx.v = workspace.d_xm;
+	eax.v <<= 16;
+	edx.v = workspace.d_z_x;
+	ebx.v <<= 16;
+	workspace.xm_f = eax.v;
+#else
 	FILD(cb);
 // 	fild workspace.t_y				;	ty			cb
 	FILD(workspace.t_y);
@@ -326,6 +401,7 @@ void BR_ASM_CALL TriangleRender_ZTI_I8_D16_POW2(brp_block *block, int pow2, int 
 	FSTP64(&workspace.scanAddress_double);
 // 	fstp qword ptr workspace.depthAddress
 	FSTP64(&workspace.depthAddress_double);
+#endif
 
 // 	mov workspace.d_xm_f,ebx
 	workspace.d_xm_f = ebx.v;

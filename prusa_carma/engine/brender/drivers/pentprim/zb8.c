@@ -13,6 +13,44 @@
 // ; FLAT RASTERISER
 // ;*****************
 
+#ifdef CARMA_C_SPANS
+/*
+ * prusa_carma: the pixel loop of DRAW_Z_I8_D16 in plain C on locals, bit for bit the
+ * transliterated loop (#else below): z is rotated, the carry of each step is added at the
+ * start of the next pixel, and the depth test compares all 32 bits against the previous z's
+ * high half with the stored depth below it. dirn is a constant at both calls.
+ */
+static inline __attribute__((always_inline)) void z_span(int dirn, int32_t n, uint32_t z, uint32_t dz,
+    uint32_t colour_off, uint32_t depth_off, uint8_t colour)
+{
+    uint8_t *const crow = CARMA_COLOUR_ROW(colour_off);
+    uint16_t *const drow = CARMA_DEPTH_ROW(depth_off);
+    uint32_t e = z, cf = 0;
+
+    for(;;) {
+        z = dirn == DIR_F ? z + cf : z - cf;
+        e = (e & 0xffff0000u) | drow[n];
+        if(z <= e) {
+            drow[n] = (uint16_t)z;
+            crow[n] = colour;
+        }
+        if(dirn == DIR_F) {
+            z += dz;
+            cf = z < dz;
+            e = z;
+            if(++n > 0)
+                break;
+        } else {
+            cf = z < dz;
+            z -= dz;
+            e = z;
+            if(--n < 0)
+                break;
+        }
+    }
+}
+#endif
+
 void DRAW_Z_I8_D16(uint32_t *minorX, uint32_t *d_minorX, char direction, int32_t *halfCount) {
 	X86_LOCAL_REGS; /* prusa_carma: registers as locals (x86emu.h) */
     // local drawPixel,drawLine,done,lineDrawn,noPlot
@@ -58,6 +96,13 @@ drawLine:
     edx.v = eax.v;
     // mov bl,byte ptr workspace.colour
     ebx.l = workspace.colour & 0xff;
+#ifdef CARMA_C_SPANS
+    if (direction == DIR_F) {
+        z_span(DIR_F, ecx.int_val, eax.v, esi.v, edi.v, ebp.v, ebx.l);
+    } else {
+        z_span(DIR_B, ecx.int_val, eax.v, esi.v, edi.v, ebp.v, ebx.l);
+    }
+#else
 drawPixel:
     // ;regs ebp,depth edi,dest esi,dz eax,c_z ebx, ecx,count edx,old_z
     // adc_d eax,0,direction
@@ -85,6 +130,7 @@ noPlot:
     edx.v = eax.v;
     // jle_d drawPixel,direction
     JLE_D(ecx.int_val, drawPixel, direction);
+#endif
 lineDrawn:
     // ;perform per line updates
     // mov ebp,workspace.xm_f
@@ -167,6 +213,9 @@ void BR_ASM_CALL TriangleRender_Z_I8_D16(brp_block *block, brp_vertex *v0, brp_v
     // ; Floating point address calculation - 20 cycles, (Integer=26)
     // ;										st(0)		st(1)		st(2)		st(3)		st(4)		st(5)		st(6)		st(7)
     // fild work.colour.base			;	cb
+#ifdef CARMA_C_SETUP
+    CARMA_SCAN_ADDRESSES();
+#else
     FILD(0);
     // fild workspace.t_y				;	ty			cb
     FILD(workspace.t_y);
@@ -213,6 +262,7 @@ void BR_ASM_CALL TriangleRender_Z_I8_D16(brp_block *block, brp_vertex *v0, brp_v
     FSTP64(&workspace.scanAddress_double);
     // fstp qword ptr workspace.depthAddress
     FSTP64(&workspace.depthAddress_double);
+#endif
     // mov eax,workspace.xm
     eax.v = workspace.xm;
     // shl eax,16

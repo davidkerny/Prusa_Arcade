@@ -278,6 +278,8 @@ static const scene_t scenes[] = {
     { "tex_persp", BR_MATF_PERSPECTIVE | BR_MATF_SMOOTH, 2, 255 },
     { "tex_persp_lit", BR_MATF_PERSPECTIVE | BR_MATF_LIGHT | BR_MATF_SMOOTH, 2, 255 },
     { "tex_blend", BR_MATF_SMOOTH, 1, 128 },
+    { "tex_npow2", BR_MATF_SMOOTH, 3, 255 },
+    { "tex_npow2_blend", BR_MATF_SMOOTH, 3, 128 },
 };
 
 int main(int argc, char** argv) {

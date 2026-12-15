@@ -1,6 +1,6 @@
 # Details: hardware, memory, measurements
 
-State 0.0.4: the engine builds for the PC (headless test) and for Cortex-M4F (`make arm-probe`,
+State 0.0.5: the engine builds for the PC (headless test) and for Cortex-M4F (`make arm-probe`,
 the whole game with board stubs, not runnable); the render demo firmware (BRender only) builds
 for the printer. No run with game data yet (HANDOFF.md, Next steps).
 
@@ -100,11 +100,11 @@ Render demo scene (`make demo-test`; 2 models: cube 24 vertices / 12 faces, grou
 | OBJECT, REGISTRY, STRING, lists, tokens, actors, materials, models | the rest |
 | TOKEN_MAP (0.0.1: 11 780; gone in 0.0.2) | 0 |
 
-## Render demo (0.0.2-0.0.4)
+## Render demo (0.0.2-0.0.5)
 
 | | xBuddy image | XLBuddy image |
 |---|---|---|
-| flash (0.0.3: float x87 +20 KB of inlined helpers; 0.0.4: +1.7 KB, token index; `-x87double` 399 908 / 375 920) | 0.0.2: 397 972 B, 0.0.3: 418 160 B, 0.0.4: 419 836 B (21 %) | 0.0.4: 395 848 B |
+| flash (0.0.3: float x87 +20 KB of inlined helpers; 0.0.4: +1.7 KB, token index; 0.0.5: +7 KB, span loop copies; `-x87double` 413 284 / 389 296) | 0.0.2: 397 972 B, 0.0.3: 418 160 B, 0.0.4: 419 836 B, 0.0.5: 426 876 B (22 %) | 0.0.5: 402 888 B |
 | SRAM static (`.data` + `.bss`: depth buffer 65 536, BRender, board, TinyUSB) | 91 432 B of 196 352 (`-x87double` 91 392) | 89 344 B |
 | heap (SRAM left after `.bss`) | 104 960 B, the scene needs 83 816 + block overhead | ~107 000 B |
 | CCM (colour buffer 32 768, log) | 34 392 B of 65 536; the stack gets the other 31 KB | same |
@@ -122,31 +122,42 @@ between the frame marks, i.e. one `BrZbSceneRender()` of a 320x200 frame with ~2
 (cube + 12x12 ground, mostly small triangles). The milliseconds are a rough Cortex-M4 model
 (1 cycle per instruction, +1 per load, +1 per block for its branch, no flash wait states):
 compare versions by instructions, take the ms as +-30 % until the demo is timed on a printer.
+Each version measured from its own commit with the same test (0.0.3: 6b75cba, 0.0.4:
+c2311d7, `git worktree` + the current `render_test.c`/`m4_linux.c`).
 
-| Scene | 0.0.3 instructions | est. ms | 0.0.4 instructions | loads | est. ms | |
-|---|---|---|---|---|---|---|
-| flat lit | 1 534 326 | 13.7 | 1 143 444 | 214 344 | 9.2 | -33 % |
-| Gouraud lit | 1 595 952 | 14.7 | 1 250 218 | 294 604 | 10.2 | -30 % |
-| texture 64x64 | 1 919 958 | 17.6 | 1 554 485 | 470 268 | 13.6 | -23 % |
-| texture 64x64 lit | 1 919 910 | 17.3 | 1 501 992 | 501 534 | 13.3 | -23 % |
-| texture 48x48 lit (AWTM) | 3 543 128 | 30.5 | 2 591 574 | 728 556 | 22.6 | -26 % |
-| perspective 256x256 | 5 293 380 | 44.0 | 3 626 657 | 778 236 | 30.1 | -32 % |
-| perspective lit | 5 763 734 | 47.5 | 3 768 659 | 827 988 | 31.1 | -34 % |
-| texture 64x64 blended | 2 010 767 | 18.2 | 1 579 943 | 547 136 | 14.0 | -23 % |
+| Scene | 0.0.3 instructions / est. ms | 0.0.4 | 0.0.5 | 0.0.5 against 0.0.3 |
+|---|---|---|---|---|
+| flat lit | 2 261 208 / 19.1 | 1 485 434 / 11.8 | 891 677 / 6.6 | -65 % (ms) |
+| Gouraud lit | 2 475 210 / 20.8 | 1 574 800 / 12.7 | 973 040 / 7.1 | -66 % |
+| texture 64x64 | 3 301 782 / 27.7 | 1 955 984 / 16.6 | 1 151 744 / 9.2 | -67 % |
+| texture 64x64 lit | 3 812 380 / 31.7 | 2 253 307 / 19.1 | 1 403 442 / 11.4 | -64 % |
+| texture 64x64 blended | 3 594 650 / 30.4 | 2 164 298 / 18.3 | 1 220 527 / 9.8 | -68 % |
+| texture 48x48 (AWTM) | 4 411 956 / 37.3 | 3 158 726 / 26.7 | 2 174 201 / 18.3 | -51 % |
+| texture 48x48 lit (AWTM) | 4 738 226 / 40.2 | 3 399 218 / 28.9 | 2 378 608 / 19.8 | -51 % |
+| texture 48x48 blended (AWTM) | 4 514 404 / 38.4 | 3 286 831 / 28.1 | 2 212 172 / 18.9 | -51 % |
+| perspective 256x256 | 6 837 276 / 55.7 | 4 381 612 / 35.7 | 4 304 158 / 35.0 | -37 % |
+| perspective lit | 7 298 976 / 59.8 | 4 648 688 / 37.8 | 4 568 072 / 37.1 | -38 % |
 
-(0.0.3 = the same code built with `-DCARMA_GLOBAL_REGS`.) What 0.0.4 changed: the x86
-registers and flags of the transliterated span loops as locals (`X86_LOCAL_REGS`, loads
--30 to -50 %), `BrTokenType` by table, no 64-bit int-to-float call in the x87 stores.
+(The 0.0.4 release notes quoted -23 to -34 % from a counter that read only the first 32 bytes
+of each code block; fixed in 0.0.5, the table above is the corrected one.)
 
-Where the time goes now (all scenes): perspective scanlines 29 %, AWTM span loop 10 %, the
-2^n textured span loops 19 %, triangle setup (`SETUP_FLOAT`, `x87_store_m64`,
-`SETUP_FLOAT_PARAM`, `x87_add_*`) about 16 %, `TRAPEZIUM_ZI` (Gouraud) 5 %, flat 4 %. The span
-loops still keep the original's memory variables (`work.tsl.*`, `workspace.c_*`) and reload
-globals after every byte store (a `uint8_t` store may alias anything); `sized_params` and the
-scan directions of the perspective loops are run-time values. Next: plain C span loops with
-locals for the hot few, once the game's "prim" lines say which (HANDOFF.md, phase E).
+What changed:
+- 0.0.4: the x86 registers and flags of the transliterated span loops as locals
+  (`X86_LOCAL_REGS`), `BrTokenType` by table, no 64-bit int-to-float call in x87 stores.
+- 0.0.5: the span loops of the flat, Gouraud, 2^n textured (lit, unlit, blended) and AWTM
+  rasterisers in plain C on locals (`CARMA_C_SPANS`, bit for bit the transliterated arithmetic,
+  a copy per scan direction and texture size 16-256); the triangle setup `SETUP_FLOAT`
+  (`fpsetup.c`) and the first-scanline address setup of the rasterisers in float C
+  (`CARMA_C_SETUP`), the fixed-point stores through the emulation's own code
+  (`x87_magic_store_*`, now inline).
 
-## Double precision
+Where the time goes now (all scenes): perspective scanlines 25 % (`fti8pizp.c`, still the
+transliteration with locals: one out-of-line copy with run-time scan directions and texture
+size), AWTM span loops 18 %, 2^n span loops 13 %, triangle setup about 15 % (`SETUP_FLOAT`
+of the perspective path is still emulated, `SETUP_FLOAT_PARAM`, `x87_store_m64` from the
+perspective setup), Gouraud and flat 5 %.
+
+## Double precision## Double precision
 
 Hardware floating point on the M4F is single precision only; `double` arithmetic is
 software (`__aeabi_dmul` & co., tens of cycles each, division hundreds).
@@ -195,7 +206,7 @@ functions, `f` literals where the game's physics allows.
 | `make unit-test` | `port/script.c` parser (good and bad scripts); BRender token table with prusa_carma's const predefined tokens and index: the dump (1162 lines: count, every token in walk order, every value 0-599 looked up, new tokens) must equal upstream's `token.c`'s |
 | `make DATA=... host-test` | the game on the PC (ASan, UBSan), `tools/host_test/*.txt`: shots, "mem" and "prim" lines, peaks (datafile stack, renderer state stack, lights); not run yet (no data) |
 | `make arm-probe` | size report above, `build/arm/report.txt` |
-| `make render-test` | 8 synthetic BRender scenes (flat, Gouraud, textured 64x64 lit, unlit and blended, 48x48 lit, perspective 256x256 lit and unlit), 8 frames each: CRC per frame = `tools/render_test/golden.txt` (64 frames); "nodev"/"mem" modes (memory pixelmaps without a device) give the same CRCs; `RENDER_SCENE=<name>` runs one scene |
+| `make render-test` | 10 synthetic BRender scenes (flat, Gouraud, textured 64x64 lit, unlit and blended, 48x48 lit, unlit and blended (AWTM), perspective 256x256 lit and unlit), 8 frames each: CRC per frame = `tools/render_test/golden.txt` (80 frames); "nodev"/"mem" modes (memory pixelmaps without a device) give the same CRCs; `RENDER_SCENE=<name>` runs one scene. The C span loops and the C setup are checked against the transliterated originals over 2560 frames: `render_test - 256` built with and without `-DCARMA_X86_SPANS -DCARMA_X87_SETUP`, CRCs identical |
 | `make qemu-render-test` | the same compiled for 32-bit ARM (Thumb-2, VFPv4 single precision, unsigned char) under qemu-arm: CRCs = `golden.txt` (0.0.4; before, a stale PC object made the PC the odd one out) |
 | `make m4-render-test` | the same built as the firmware (arm-none-eabi, M4F, newlib-nano, `-O2`) under qemu-arm: CRCs = `golden.txt`, software double calls per frame and their callers, `x87_tag_misuse` |
 | `make m4-count` | instructions per frame of that build (Speed above) |

@@ -38,6 +38,53 @@
 #define work_pi_d_nocarry		workspace.d_i_y_0
 #define work_pi_d_carry			workspace.d_i_y_1
 
+#ifdef CARMA_C_SPANS
+/*
+ * prusa_carma: the pixel loop of TRAPEZIUM_ZI_I8_D16 in plain C on locals, bit for bit the
+ * transliterated loop (#else below). i (intensity) and z are rotated 16.16 and step with the
+ * carry added back; i arrives already stepped back once, and cf is the flag that pre-step left:
+ * the first pixel's z gets it (as in the x86 code), later pixels the carry of the z step. The
+ * depth test compares all 32 bits against the previous z's high half with the stored depth.
+ */
+static inline __attribute__((always_inline)) void zi_span(int dirn, int32_t n, uint32_t i, uint32_t z,
+    uint32_t cf, uint32_t di, uint32_t dz, uint32_t colour_off, uint32_t depth_off)
+{
+    uint8_t *const crow = CARMA_COLOUR_ROW(colour_off);
+    uint16_t *const drow = CARMA_DEPTH_ROW(depth_off);
+    uint32_t e = z;
+
+    for(;;) {
+        z = dirn == DIR_F ? z + cf : z - cf;
+        e = (e & 0xffff0000u) | drow[n];
+        if(dirn == DIR_F) {
+            i += di;
+            i += i < di;
+        } else {
+            const uint32_t c = i < di;
+            i -= di;
+            i -= c;
+        }
+        if(z <= e) {
+            drow[n] = (uint16_t)z;
+            crow[n] = (uint8_t)i;
+        }
+        if(dirn == DIR_F) {
+            z += dz;
+            cf = z < dz;
+            e = z;
+            if(++n > 0)
+                break;
+        } else {
+            cf = z < dz;
+            z -= dz;
+            e = z;
+            if(--n < 0)
+                break;
+        }
+    }
+}
+#endif
+
 void TRAPEZIUM_ZI_I8_D16(int32_t *half_count, uint32_t *half_i, uint32_t *half_d_i, int dirn) {
 	X86_LOCAL_REGS; /* prusa_carma: registers as locals (x86emu.h) */
 
@@ -116,6 +163,13 @@ scan_loop:
 	// ; esi =	frame buffer ptr
 	// ; edi =	z buffer ptr
 
+#ifdef CARMA_C_SPANS
+    if (dirn == DIR_F) {
+        zi_span(DIR_F, ebp.int_val, eax.v, edx.v, x86_state.cf, ecx.v, work_pz_grad_x, esi.v, edi.v);
+    } else {
+        zi_span(DIR_B, ebp.int_val, eax.v, edx.v, x86_state.cf, ecx.v, work_pz_grad_x, esi.v, edi.v);
+    }
+#else
 pixel_loop:
 
     // adc_&dirn	edx,0		; carry into integer part of z
@@ -162,6 +216,7 @@ pixel_behind:
     ebx.v = edx.v;
     // jle_&dirn	pixel_loop	; loop
     JLE_D(ebp.int_val, pixel_loop, dirn);
+#endif
 
 no_pixels:
 

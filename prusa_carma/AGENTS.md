@@ -58,7 +58,11 @@ Needs gcc with 32-bit support (gcc-multilib), arm-none-eabi-gcc + newlib; for
   (DETAILS.md, Speed). `X86_LOCAL_REGS` only in a function that sets each register before
   reading it, nobody reads registers or flags it leaves, and no FPU macro in it (it would not
   compile); check `-Wmaybe-uninitialized` on the file and the CRCs against
-  `-DCARMA_GLOBAL_REGS` over many frames (`render_test - 256`).
+  `-DCARMA_GLOBAL_REGS` over many frames (`render_test - 256`). A transliterated loop or x87
+  sequence rewritten in C stays bit-exact and keeps the original in `#else` behind a switch
+  (`CARMA_X86_SPANS`, `CARMA_X87_SETUP`): compare both builds over many frames (HANDOFF.md,
+  phase E); a scene for every rasteriser path changed (new scenes' golden CRCs come from the
+  original code).
 - Every new static buffer or table in RAM costs: rerun `make arm-probe` (game) and check
   the firmware's `--print-memory-usage` (demo); update DETAILS.md's numbers.
 - Board rules (as prusa_duke3d's AGENTS.md and SAFETY.md): never touch I2C2 EEPROM, SPI5

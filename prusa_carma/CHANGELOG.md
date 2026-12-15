@@ -1,5 +1,30 @@
 # Changelog
 
+## 0.0.5 (Dec 2026): span loops and triangle setup in plain C
+
+- BRender rasterisers (`#ifdef PRUSA_CARMA`, `CARMA_C_SPANS`): the pixel loops of the
+  z-buffered flat (`zb8.c`), Gouraud (`fti8_piz.c`), 2^n textured lit / unlit / blended
+  (`zb8p2*.c`) and arbitrary-width textured (`zb8awtm.c`, no fog) rasterisers in plain C on
+  locals: the transliterated arithmetic bit for bit (rotated z with add-with-carry, the carry
+  of one step into the next pixel, 32-bit depth compares, texel/shade/blend indices, AWTM's
+  wrap loops), a copy per scan direction and texture size 16-256 (constant shifts and masks);
+  helpers in `common.h`. `-DCARMA_X86_SPANS` keeps the transliterated loops.
+- Triangle setup in float C (`CARMA_C_SETUP`, float x87 builds): `fpsetup.c` `SETUP_FLOAT` (each
+  statement one x87 operation of the original, same order and rounding) and the rasterisers'
+  first-scanline offsets (`CARMA_SCAN_ADDRESSES()`); the fixed-point stores go through
+  `x87_magic_store_m32/m64()` (`x86emu.h`, inline, the emulation's own arithmetic).
+  `-DCARMA_X87_SETUP` keeps the emulated sequences. The perspective path's own `SETUP_FLOAT`
+  (`pfpsetup.c`) is still emulated.
+- M4 build (`make m4-count`), against 0.0.3: flat -65 %, Gouraud -66 %, 2^n textures -64 to
+  -68 %, AWTM -51 %, perspective -37 % per frame (DETAILS.md, Speed). The C loops and setup
+  give the same CRCs as the originals over 2560 frames (10 scenes x 256, `render_test - 256`).
+- Render test: scenes `tex_npow2` and `tex_npow2_blend` (AWTM unlit and blended had none):
+  10 scenes, 80 frames in `golden.txt` (the first 64 unchanged; the new ones from the
+  transliterated loops).
+- `m4_count.py` read only the first 32 bytes of each code block (qemu prints longer blocks
+  over several lines): every count was low, and 0.0.4's quoted savings (-23 to -34 %) were
+  really -34 to -41 %. Fixed; DETAILS.md's table measured again from each version's commit.
+
 ## 0.0.4 (Dec 2026): faster rasterisers, one picture on every build
 
 - BRender rasterisers (`#ifdef PRUSA_CARMA`, `x86emu.h` `X86_LOCAL_REGS`): the emulated x86

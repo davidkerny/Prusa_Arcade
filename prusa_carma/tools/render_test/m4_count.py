@@ -94,6 +94,7 @@ def main():
                             stdout=out, stderr=subprocess.PIPE, env=env, text=True, bufsize=1 << 20)
     blocks = {}  # guest pc -> (insns, loads, stores) of its latest translation
     pending_pc = None
+    pending_size = 0
     after_in = False
     counting = False
     cur = [0, 0, 0, 0]  # insns, loads, stores, blocks
@@ -102,6 +103,12 @@ def main():
     intervals = []
     for line in proc.stderr:
         c = line[0]
+        if c == "O" and line.startswith("OBJD-T:"):  # a block's code bytes (qemu without
+            pending_size += len(line[7:].strip()) // 2  # capstone): 32 a line, as many lines as needed
+            continue
+        if pending_pc is not None and pending_size:  # the block's last OBJD-T line was the one before
+            blocks[pending_pc] = block_stats(table, pending_pc, pending_size)
+            pending_pc = None
         if c == "T":  # Trace 0: 0x7f.. [flags/pc/../..] func
             i = line.index("[")
             j = line.index("/", i)
@@ -123,17 +130,16 @@ def main():
                 cur[3] += 1
                 per_func[line[line.index("]", k) + 2:].strip()] += st[0]
                 per_block[pc] += 1
+            after_in = False
         elif c == "I" and line.startswith("IN:"):  # a block was translated
             after_in = True
-            continue
+            pending_size = 0
         elif c == "0" and after_in and line.startswith("0x"):  # its address
             pending_pc = int(line.split(":")[0], 16)
-        elif c == "O" and line.startswith("OBJD-T:"):  # its code bytes (qemu without capstone)
-            if pending_pc is not None:
-                size = len(line[7:].strip()) // 2
-                blocks[pending_pc] = block_stats(table, pending_pc, size)
-                pending_pc = None
-        after_in = False
+            pending_size = 0
+            after_in = False
+        else:
+            after_in = False
     proc.wait()
     out.seek(0)
     frame_lines = [l.split() for l in out if l.startswith("frame ")]

@@ -321,6 +321,75 @@ uPerLineNoWrapPositive:
 }
 
 // DRAW_ZT_I8 macro minorX,direction,half,wrap_flag,fogging,blend
+#ifdef CARMA_C_SPANS
+/*
+ * prusa_carma: the pixel loops of DRAW_ZT_I8 and DRAW_ZTI_I8 (arbitrary-width textures, no
+ * fog) in plain C on locals, bit for bit the transliterated loops below: u and the texel row
+ * offset s wrap into the texture after every step, v's fraction picks the row step (dvx or,
+ * with its carry, dvxc). dirn, lit and blend are constants at each call.
+ */
+static inline __attribute__((always_inline)) void awtm_span(int dirn, int lit, int blend, int32_t n,
+    uint32_t ui, uint32_t s, uint32_t colour_off, uint32_t depth_off)
+{
+    uint8_t *const crow = CARMA_COLOUR_ROW(colour_off);
+    uint16_t *const drow = CARMA_DEPTH_ROW(depth_off);
+    const uint8_t *const tex = (const uint8_t *)work.texture.base;
+    const uint8_t *const shade = (const uint8_t *)work.shade_table;
+    const uint8_t *const blend_table = (const uint8_t *)work.blend_table;
+    const uint32_t dvxf = workspaceA.dvxf, dvx = workspaceA.dvx, dvxc = workspaceA.dvxc;
+    const uint32_t dux = workspaceA.dux, vbound = workspaceA.vUpperBound, tsize = work.texture.size;
+    const int32_t ubound = workspaceA.uUpperBound;
+    const uint32_t dz = workspace.d_z_x, di = workspace.d_i_x;
+    uint32_t u = workspace.c_u, vf = workspace.c_v, z = workspace.c_z, i = workspace.c_i;
+
+    for(;;) {
+        const uint32_t zi = z >> 16;
+        if(zi <= drow[n]) {
+            const uint32_t texel = tex[s + ui];
+            if(texel != 0) {
+                const uint32_t c = lit ? shade[(((i >> 16) & 0xff) << 8) | texel] : texel;
+                if(blend) {
+                    crow[n] = blend_table[((uint32_t)crow[n] << 8) | c];
+                } else {
+                    drow[n] = (uint16_t)zi;
+                    crow[n] = (uint8_t)c;
+                }
+            }
+        }
+        if(dirn == DIR_F) {
+            if(lit)
+                i += di;
+            vf += dvxf;
+            s += vf < dvxf ? dvxc : dvx;
+        } else {
+            const uint32_t borrow = vf < dvxf;
+            if(lit)
+                i -= di;
+            vf -= dvxf;
+            s -= borrow ? dvxc : dvx;
+        }
+        while((int32_t)s < 0)
+            s += tsize;
+        while(s >= vbound)
+            s -= tsize;
+        u = dirn == DIR_F ? u + dux : u - dux;
+        while((int32_t)u < 0)
+            u += (uint32_t)ubound;
+        while((int32_t)u >= ubound)
+            u -= (uint32_t)ubound;
+        ui = (uint32_t)((int32_t)u >> 16);
+        z = dirn == DIR_F ? z + dz : z - dz;
+        if(dirn == DIR_F ? ++n > 0 : --n < 0)
+            break;
+    }
+    workspace.c_u = u;
+    workspace.c_v = vf;
+    workspace.c_z = z;
+    if(lit)
+        workspace.c_i = i;
+}
+#endif
+
 static inline void DRAW_ZT_I8(uint32_t *minorX, uint32_t *d_minorX, char direction, int32_t *halfCount, char wrap_flag, tFog_enabled fogging, tBlend_enabled blend)
 {
 	X86_LOCAL_REGS; /* prusa_carma: registers as locals (x86emu.h) */
@@ -383,6 +452,15 @@ drawLine:
     // 	lea ebp,[ebp+2*ebx]
     ebp.v += ebx.v * 2;
 
+#ifdef CARMA_C_SPANS
+    if (fogging == eFog_no) {
+        if (direction == DRAW_LR)
+            awtm_span(DIR_F, 0, blend == eBlend_yes, ecx.int_val, eax.v, esi.v, edi.v, ebp.v);
+        else
+            awtm_span(DIR_B, 0, blend == eBlend_yes, ecx.int_val, eax.v, esi.v, edi.v, ebp.v);
+        goto lineDrawn;
+    }
+#endif
 drawPixel:
     // 	mov bx,[ebp+2*ecx]
     ebx.short_low = DEPTH_READ16(work.depth.base, ebp.v, ecx.v);
@@ -620,6 +698,15 @@ drawLine:
     // 	lea ebp,[ebp+2*ebx]
     ebp.v += ebx.v * 2;
 
+#ifdef CARMA_C_SPANS
+    if (fogging == eFog_no) {
+        if (direction == DRAW_LR)
+            awtm_span(DIR_F, 1, blend == eBlend_yes, ecx.int_val, eax.v, esi.v, edi.v, ebp.v);
+        else
+            awtm_span(DIR_B, 1, blend == eBlend_yes, ecx.int_val, eax.v, esi.v, edi.v, ebp.v);
+        goto lineDrawn;
+    }
+#endif
 drawPixel:
     // 	mov bx,[ebp+2*ecx]
     ebx.short_low = DEPTH_READ16(work.depth.base, ebp.v, ecx.v);
@@ -818,6 +905,9 @@ void TriangleRender_ZT_I8_D16(brp_block *block, brp_vertex *v0, brp_vertex *v1,b
     //     ; Floating point address calculation - 20 cycles, (Integer=26)
     // ;										st(0)		st(1)		st(2)		st(3)		st(4)		st(5) st(6) st(7)
     // 	fild work.colour.base			;	cb
+#ifdef CARMA_C_SETUP
+    CARMA_SCAN_ADDRESSES();
+#else
     FILD(WORK_COLOUR_BASE);
     // 	fild workspace.t_y				;	ty			cb
     FILD(workspace.t_y);
@@ -864,6 +954,7 @@ void TriangleRender_ZT_I8_D16(brp_block *block, brp_vertex *v0, brp_vertex *v1,b
     FSTP64(&workspace.scanAddress_double);
     // 	fstp qword ptr workspace.depthAddress
     FSTP64(&workspace.depthAddress_double);
+#endif
 
     // 	mov eax,work.texture.base
     eax.v = WORK_TEXTURE_BASE;
@@ -926,6 +1017,9 @@ void BR_ASM_CALL TriangleRender_ZTI_I8_D16(brp_block *block, brp_vertex *v0, brp
     //     ; Floating point address calculation - 20 cycles, (Integer=26)
     // ;										st(0)		st(1)		st(2)		st(3)		st(4)		st(5) st(6) st(7)
     // 	fild work.colour.base			;	cb
+#ifdef CARMA_C_SETUP
+    CARMA_SCAN_ADDRESSES();
+#else
     FILD(WORK_COLOUR_BASE);
     // 	fild workspace.t_y				;	ty			cb
     FILD(workspace.t_y);
@@ -972,6 +1066,7 @@ void BR_ASM_CALL TriangleRender_ZTI_I8_D16(brp_block *block, brp_vertex *v0, brp
     FSTP64(&workspace.scanAddress_double);
     // 	fstp qword ptr workspace.depthAddress
     FSTP64(&workspace.depthAddress_double);
+#endif
 
     // 	mov eax,work.texture.base
     eax.v = WORK_TEXTURE_BASE;
@@ -1066,6 +1161,9 @@ void BR_ASM_CALL TriangleRender_ZTB_I8_D16(brp_block *block, brp_vertex *v0, brp
     //     ; Floating point address calculation - 20 cycles, (Integer=26)
     // ;										st(0)		st(1)		st(2)		st(3)		st(4)		st(5) st(6) st(7)
     // 	fild work.colour.base			;	cb
+#ifdef CARMA_C_SETUP
+    CARMA_SCAN_ADDRESSES();
+#else
     FILD(WORK_COLOUR_BASE);
     // 	fild workspace.t_y				;	ty			cb
     FILD(workspace.t_y);
@@ -1112,6 +1210,7 @@ void BR_ASM_CALL TriangleRender_ZTB_I8_D16(brp_block *block, brp_vertex *v0, brp
     FSTP64(&workspace.scanAddress_double);
     // 	fstp qword ptr workspace.depthAddress
     FSTP64(&workspace.depthAddress_double);
+#endif
 
     // 	mov eax,work.texture.base
     eax.v = WORK_TEXTURE_BASE;
