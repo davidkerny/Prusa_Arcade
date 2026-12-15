@@ -70,7 +70,7 @@ WARN    := -w
 # --- PC build ------------------------------------------------------------------------------
 HOST       := $(BUILD)/host
 SAN        := -fsanitize=address,undefined -fno-sanitize=shift-base,alignment
-HOST_FLAGS := $(M32) -O1 -g -std=gnu99 $(WARN) $(DEFS) -DPRUSA_CARMA_PRIM_STATS $(INC) -fno-strict-aliasing -fno-common $(SAN)
+HOST_FLAGS := $(M32) -O1 -g -std=gnu99 $(WARN) $(DEFS) -DPRUSA_CARMA_PRIM_STATS -DCARMA_MEM_CLASSES $(INC) -fno-strict-aliasing -fno-common $(SAN)
 HOST_SRC   := $(BR_SRC) $(DR_SRC) $(PORT_SRC) $(HOST_PORT_SRC)
 HOST_OBJS  := $(patsubst %.c,$(HOST)/%.o,$(HOST_SRC))
 
@@ -109,7 +109,7 @@ host-test: $(HOST)/carmahost
 ARM        := $(BUILD)/arm
 ARM_CFLAGS := -mcpu=cortex-m4 -mthumb -mfpu=fpv4-sp-d16 -mfloat-abi=hard -Os -g -std=gnu99 $(WARN) \
               $(DEFS) $(INC) -fno-strict-aliasing -fno-common -ffunction-sections -fdata-sections
-ARM_SRC    := $(BR_SRC) $(DR_SRC) $(PORT_SRC) port/arm_probe.c
+ARM_SRC    := $(BR_SRC) $(DR_SRC) $(PORT_SRC) port/arm_probe.c port/br_host_null.c
 ARM_OBJS   := $(patsubst %.c,$(ARM)/%.o,$(ARM_SRC))
 
 $(ARM)/engine/brender/core/fw/%.o $(ARM)/engine/brender/core/math/%.o \
@@ -130,6 +130,51 @@ $(ARM)/probe.elf: $(ARM_OBJS) tools/arm_probe.ld
 arm-probe: $(ARM)/probe.elf
 	$(PYTHON) tools/static_ram.py $(ARM)/probe.elf $(CROSS)nm | tee $(ARM)/report.txt
 
+# --- firmware: the render demo (no game yet) ------------------------------------------------
+# BRender + port/demo_scene.c + port/xb_demo.c on platform/xbuddy (prusa_duke3d's board code,
+# unchanged but the linker script) -> build/prusa_carma-<printer>-<version>-renderdemo.bbf.
+# The XLBuddy image has no USB host (as prusa_duke3d). Without Dethrace's include paths: its
+# DETHRACE/common/input.h would hide platform/xbuddy/input.h (to solve when the game links).
+FW         := $(BUILD)/fw
+FW_CPU     := -mcpu=cortex-m4 -mthumb -mfpu=fpv4-sp-d16 -mfloat-abi=hard
+FW_CFLAGS  := $(FW_CPU) -DXBUDDY -DSTM32F427xx -DXB_VERSION=\"$(VERSION)\" -DDEMO_W=256 -DDEMO_H=128 \
+              $(DEFS) -Iport $(BR_INC) -Iplatform/xbuddy -Ithird_party/cmsis -Ithird_party/tinyusb/src $(WARN) \
+              -std=gnu11 -O2 -g -ffunction-sections -fdata-sections -fno-common -fno-strict-aliasing
+FW_LDFLAGS := $(FW_CPU) -T platform/xbuddy/xbuddy.ld -nostartfiles --specs=nano.specs -Wl,--gc-sections
+PLAT_SRC   := $(wildcard platform/xbuddy/*.c)
+USB_SRC    := $(addprefix third_party/tinyusb/src/,tusb.c common/tusb_fifo.c host/usbh.c host/hub.c \
+              class/hid/hid_host.c portable/synopsys/dwc2/hcd_dwc2.c portable/synopsys/dwc2/dwc2_common.c)
+DEMO_SRC   := $(BR_SRC) port/mem_track.c port/demo_scene.c port/xb_demo.c port/xb_controls.c port/br_host_null.c
+FW_DEMO    := $(patsubst %.c,$(FW)/%.o,$(DEMO_SRC))
+FW_XBUDDY  := $(patsubst %.c,$(FW)/%.o,$(PLAT_SRC) $(USB_SRC))
+FW_XL      := $(patsubst platform/xbuddy/%.c,$(FW)/platform-xl/%.o,$(PLAT_SRC))
+
+$(FW)/engine/brender/core/fw/%.o $(FW)/engine/brender/core/math/%.o \
+$(FW)/engine/brender/core/nulldev/%.o $(FW)/engine/brender/core/pixelmap/%.o \
+$(FW)/engine/brender/core/std/%.o: EXTRA := $(NOV1DB)
+$(FW)/engine/brender/drivers/pentprim/%.o: EXTRA := -DDEFINE_BR_ENTRY_POINT -DPARTS=0xffff
+
+$(FW)/%.o: %.c
+	@mkdir -p $(dir $@)
+	@$(CROSS)gcc $(FW_CFLAGS) $(EXTRA) -MMD -MP -c $< -o $@
+$(FW)/platform-xl/%.o: platform/xbuddy/%.c
+	@mkdir -p $(dir $@)
+	@$(CROSS)gcc $(FW_CFLAGS) -DXB_XL=1 -MMD -MP -c $< -o $@
+
+$(FW)/demo-xbuddy.elf: $(FW_DEMO) $(FW_XBUDDY) platform/xbuddy/xbuddy.ld
+	@echo "  LD    $@"
+	@$(CROSS)gcc $(FW_LDFLAGS) -Wl,-Map=$(@:.elf=.map) -Wl,--print-memory-usage $(FW_DEMO) $(FW_XBUDDY) -lm -o $@
+$(FW)/demo-xl.elf: $(FW_DEMO) $(FW_XL) platform/xbuddy/xbuddy.ld
+	@echo "  LD    $@"
+	@$(CROSS)gcc $(FW_LDFLAGS) -Wl,-Map=$(@:.elf=.map) -Wl,--print-memory-usage $(FW_DEMO) $(FW_XL) -lm -o $@
+%.bin: %.elf
+	$(CROSS)objcopy -O binary $< $@
+
+bbf: $(FW)/demo-xbuddy.bin $(FW)/demo-xl.bin tools/pack_bbf.py
+	$(PYTHON) tools/pack_bbf.py $(FW)/demo-xbuddy.bin $(BUILD) $(VERSION) -renderdemo mk4 mk3.5 coreone coreonel
+	$(PYTHON) tools/pack_bbf.py $(FW)/demo-xl.bin $(BUILD) $(VERSION) -renderdemo xl
+	@sha256sum $(BUILD)/*.bbf
+
 # --- unit tests -----------------------------------------------------------------------------
 UNIT := $(BUILD)/unit
 unit-test:
@@ -137,7 +182,24 @@ unit-test:
 	$(HOSTCC) -O1 -g -Wall -Wextra -Iport -Iengine/dethrace/harness -o $(UNIT)/script_test \
 	    tools/unit_test/script_test.c port/script.c
 	$(UNIT)/script_test $(UNIT)
-	$(MAKE) --no-print-directory token-test
+	$(MAKE) --no-print-directory token-test platform-test
+
+# The board logic and the safe state of both boards, compiled from the unchanged sources
+# (prusa_duke3d's test, unchanged).
+UNIT_CC := $(HOSTCC) -O1 -g -Wall -Wextra -Iport '-DOTP_BASE=((unsigned long)fake_otp)'
+platform-test:
+	@mkdir -p $(UNIT)/src
+	@cp tools/unit_test/platform_test.c tools/unit_test/fake/board.h tools/unit_test/fake/touch.h \
+	    platform/xbuddy/input.c platform/xbuddy/input.h platform/xbuddy/fans.c platform/xbuddy/fans.h \
+	    platform/xbuddy/otp.c platform/xbuddy/otp.h platform/xbuddy/safe_state.c \
+	    platform/xbuddy/leds.c platform/xbuddy/leds.h platform/xbuddy/lcd.h $(UNIT)/src/
+	$(UNIT_CC) -DXB_XL=0 -Dboard_safe_state=board_safe_state_xbuddy -Dboard_describe=board_describe_xbuddy \
+	    -c $(UNIT)/src/safe_state.c -o $(UNIT)/safe_xbuddy.o
+	$(UNIT_CC) -DXB_XL=1 -Dboard_safe_state=board_safe_state_xl -Dboard_describe=board_describe_xl \
+	    -c $(UNIT)/src/safe_state.c -o $(UNIT)/safe_xl.o
+	$(UNIT_CC) -o $(UNIT)/platform_test $(UNIT)/src/platform_test.c $(UNIT)/src/input.c \
+	    $(UNIT)/src/fans.c $(UNIT)/src/otp.c $(UNIT)/src/leds.c $(UNIT)/safe_xbuddy.o $(UNIT)/safe_xl.o
+	$(UNIT)/platform_test
 
 # BRender's const predefined tokens (core/fw/token.c, PRUSA_CARMA) against upstream's list:
 # the same test linked with each token.c must print the same dump.
@@ -197,7 +259,7 @@ QEMU_ARM ?= qemu-arm
 ARMLINUX ?= arm-linux-gnueabihf-
 QRENDER  := $(BUILD)/qemu-render
 Q_CFLAGS := -march=armv7-a -mthumb -mfpu=vfpv4-d16 -mfloat-abi=hard -O1 -g -std=gnu99 $(WARN) $(DEFS) \
-            -DPRUSA_CARMA_PRIM_STATS $(INC) -fno-strict-aliasing -fno-common $(QEXTRA)
+            -DPRUSA_CARMA_PRIM_STATS -DCARMA_MEM_CLASSES $(INC) -fno-strict-aliasing -fno-common $(QEXTRA)
 Q_OBJS   := $(patsubst %.c,$(QRENDER)/%.o,$(BR_SRC) port/mem_track.c tools/render_test/render_test.c)
 $(QRENDER)/engine/brender/core/fw/%.o $(QRENDER)/engine/brender/core/math/%.o \
 $(QRENDER)/engine/brender/core/nulldev/%.o $(QRENDER)/engine/brender/core/pixelmap/%.o \
@@ -217,6 +279,6 @@ qemu-render-test: $(QRENDER)/render_test $(RENDER)/render_test
 clean:
 	rm -rf $(BUILD)
 
-.PHONY: host host-test arm-probe unit-test token-test render-test render-golden clean
+.PHONY: host host-test arm-probe unit-test token-test platform-test render-test render-golden demo-test qemu-render-test bbf clean
 
 -include $(HOST_OBJS:.o=.d) $(ARM_OBJS:.o=.d)

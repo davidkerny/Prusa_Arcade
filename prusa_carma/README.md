@@ -1,10 +1,15 @@
 # prusa_carma: Carmageddon for Prusa printers (in development)
 
-**Status 0.0.1: nothing to flash yet.** [Dethrace](https://github.com/dethrace-labs/dethrace)
-(Carmageddon rebuilt in C) with BRender's original 8-bit software renderer builds for a PC
-test without a window and for the printer's CPU. The work now is fitting the game into the
-printer's 256 KB of RAM: the static part is down from 296 KB to 198 KB, the game data's part
-is measured next. State and plan: [HANDOFF.md](HANDOFF.md); numbers: [DETAILS.md](DETAILS.md).
+**Status 0.0.2: no game yet. There is a render demo to flash**: BRender, the software
+renderer Carmageddon uses, draws synthetic scenes (a spinning cube over a road, flat, shaded,
+textured and perspective-correct) on the printer and shows how long a frame takes. It measures
+the renderer on the real hardware before the game is fitted in. Please report the numbers on
+the screen (see below).
+
+[Dethrace](https://github.com/dethrace-labs/dethrace) (Carmageddon rebuilt in C) with
+BRender's original 8-bit software renderer builds for a PC test and for the printer's CPU.
+The work now is fitting the game into the printer's 256 KB of RAM. State and plan:
+[HANDOFF.md](HANDOFF.md); numbers: [DETAILS.md](DETAILS.md).
 
 Carmageddon (1997) wanted a Pentium with 16 MB of RAM. The printer's STM32F427 has 256 KB
 and no external RAM, the same squeeze as [prusa_quake](../prusa_quake/) and
@@ -13,18 +18,47 @@ and no external RAM, the same squeeze as [prusa_quake](../prusa_quake/) and
 A fan project, not affiliated with Prusa Research, SCi, Stainless Software or THQ Nordic.
 Part of [prusa_arcade](../README.md).
 
+## The render demo
+
+| Printer | File |
+|---|---|
+| MK4, MK4S, MK3.9, MK3.9S | `prusa_carma-mk4-0.0.2-renderdemo.bbf` |
+| MK3.5, MK3.5S | `prusa_carma-mk3.5-0.0.2-renderdemo.bbf` |
+| CORE One | `prusa_carma-coreone-0.0.2-renderdemo.bbf` |
+| CORE One L | `prusa_carma-coreonel-0.0.2-renderdemo.bbf` |
+| XL | `prusa_carma-xl-0.0.2-renderdemo.bbf` |
+
+`make bbf` builds them (no game data needed). Flashing and the way back as the other games:
+appendix broken off, the official `.bbf` on a USB stick to go back. Safety: [SAFETY.md](SAFETY.md).
+
+On the screen: a 256x128 picture, the scene's name, the time BRender took for the frame
+("render"), the time to send it to the display ("display"), frames per second, heap and free
+stack. Seven scenes change every 120 frames.
+
+| Control | |
+|---|---|
+| knob turn | next / previous scene |
+| knob click | automatic scene change on / off |
+| knob held 10 s | restart into the bootloader |
+| USB keyboard (xBuddy) | arrows: next / previous scene |
+
+**Wanted:** a photo of the screen in each scene (or the render/display/fps numbers), and
+which printer.
+
 ## Game data
 
-Not in this repository and never will be. You need the freeware Carmageddon demo
+Not in this repository and never will be. The game will need the freeware Carmageddon demo
 (`carmdemo.zip`, linked from Dethrace's README) or the `DATA/` folder of your own copy of the
 game (for example GOG's Carmageddon Max Pack).
 
 ## Build and test on a PC
 
 ```bash
+make bbf                           # the render demo firmware (build/*.bbf)
 make host                          # the game without a window, 32-bit, sanitizers
 make DATA=path/to/carma host-test  # path/to/carma holds DATA/
-make arm-probe                     # code size and static RAM for the printer's CPU
+make render-test demo-test         # BRender scenes, CRC checked; the demo with the printer's heap
+make arm-probe                     # the whole game's code size and static RAM for the printer's CPU
 make unit-test
 ```
 
@@ -33,4 +67,6 @@ make unit-test
 GNU GPL v3 ([LICENSE](LICENSE)), as Dethrace (`engine/dethrace/LICENSE`); Dethrace's README
 also asks for non-commercial use and use only with assets from an owned copy of Carmageddon,
 which this folder follows (nothing sold, no game data). BRender: MIT
-(`engine/brender/LICENSE`). inih: BSD (`engine/inih/LICENSE.TXT`).
+(`engine/brender/LICENSE`). inih: BSD (`engine/inih/LICENSE.TXT`). Board code: prusa_duke3d's
+(prusa_doomed's), GPL v3 or later; TinyUSB: MIT (`third_party/tinyusb/LICENSE`); CMSIS: Apache 2.0
+(`third_party/cmsis/LICENSE`).

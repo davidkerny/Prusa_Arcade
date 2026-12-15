@@ -5,6 +5,8 @@
  * per class, now and at its peak, and every class at the moment of the total's peak (the
  * number that has to fit in the printer's RAM). The header and the C library's own block
  * overhead are not in the payload numbers; "allocs" tells how many blocks they cost.
+ * Per-class statistics (5 KB of tables) only with CARMA_MEM_CLASSES (the PC builds); the
+ * printer keeps the totals.
  */
 #include "carma_port.h"
 
@@ -24,13 +26,16 @@ typedef struct {
 size_t carma_heap_limit;
 unsigned carma_alloc_failures;
 
+#ifdef CARMA_MEM_CLASSES
 static size_t cur[NCLASS], peak[NCLASS], at_peak[NCLASS];
 static unsigned live[NCLASS], total_n[NCLASS];
+#endif
 static size_t total_cur, total_peak;
 static unsigned total_live, total_live_peak;
 
 extern char* gMem_names[]; /* engine/dethrace/DETHRACE/common/drmem.c */
 
+#ifdef CARMA_MEM_CLASSES
 static const char* class_name(unsigned type) {
     if (type == 0) {
         return "malloc";
@@ -40,6 +45,12 @@ static const char* class_name(unsigned type) {
     }
     return "?";
 }
+#else
+static const char* class_name(unsigned type) {
+    (void)type;
+    return "";
+}
+#endif
 
 void* carma_alloc(size_t size, unsigned type) {
     hdr_t* h;
@@ -60,12 +71,14 @@ void* carma_alloc(size_t size, unsigned type) {
     h->type = (uint16_t)type;
     h->magic = MAGIC;
 
+#ifdef CARMA_MEM_CLASSES
     cur[type] += size;
     live[type]++;
     total_n[type]++;
     if (cur[type] > peak[type]) {
         peak[type] = cur[type];
     }
+#endif
     total_cur += size;
     total_live++;
     if (total_live > total_live_peak) {
@@ -73,7 +86,9 @@ void* carma_alloc(size_t size, unsigned type) {
     }
     if (total_cur > total_peak) {
         total_peak = total_cur;
+#ifdef CARMA_MEM_CLASSES
         memcpy(at_peak, cur, sizeof(cur));
+#endif
     }
     return h + 1;
 }
@@ -90,8 +105,10 @@ void carma_free(void* p) {
         abort();
     }
     h->magic = 0;
+#ifdef CARMA_MEM_CLASSES
     cur[h->type] -= h->size;
     live[h->type]--;
+#endif
     total_cur -= h->size;
     total_live--;
     free(h);
@@ -107,16 +124,21 @@ size_t carma_mem_peak(void) {
 
 void carma_mem_reset_peak(void) {
     total_peak = total_cur;
+#ifdef CARMA_MEM_CLASSES
     memcpy(at_peak, cur, sizeof(cur));
     memcpy(peak, cur, sizeof(cur));
+#endif
     total_live_peak = total_live;
 }
 
 void carma_mem_report(const char* tag) {
+#ifdef CARMA_MEM_CLASSES
     unsigned i;
+#endif
 
     printf("mem %s: in use %u B in %u blocks, peak %u B (%u blocks max), failures %u\n", tag,
         (unsigned)total_cur, total_live, (unsigned)total_peak, total_live_peak, carma_alloc_failures);
+#ifdef CARMA_MEM_CLASSES
     for (i = 0; i < NCLASS; i++) {
         if (peak[i] == 0 && cur[i] == 0) {
             continue;
@@ -124,5 +146,6 @@ void carma_mem_report(const char* tag) {
         printf("mem %s:   %-28s now %8u (%5u blocks) at-peak %8u  own-peak %8u  allocs %6u\n", tag,
             class_name(i), (unsigned)cur[i], live[i], (unsigned)at_peak[i], (unsigned)peak[i], total_n[i]);
     }
+#endif
     fflush(stdout);
 }

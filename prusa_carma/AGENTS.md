@@ -2,8 +2,9 @@
 
 Carmageddon (Dethrace + BRender 1.3.2 software renderer) for Prusa printers with an xBuddy
 board (STM32F427, 192 KB SRAM + 64 KB CCM, 1919 KB flash for the firmware, ILI9488 on SPI6,
-knob, GT911, beeper, USB-A host). **In development: no firmware yet, PC test and ARM size
-probe only.** Start with HANDOFF.md (state, plan), DETAILS.md (numbers), SAFETY.md.
+knob, GT911, beeper, USB-A host). **No game yet**: the game on a PC test, the game's size on
+the ARM probe, and a render demo firmware (BRender alone on the printer). Start with
+HANDOFF.md (state, plan), DETAILS.md (numbers), SAFETY.md (claims of the firmware).
 
 ## Layout
 
@@ -12,26 +13,30 @@ probe only.** Start with HANDOFF.md (state, plan), DETAILS.md (numbers), SAFETY.
 | `engine/dethrace/` | Dethrace `776c14c` (`DETHRACE/` game, `harness/` its platform glue, `S3/` sound); edits `#ifdef PRUSA_CARMA` |
 | `engine/brender/` | BRender 1.3.2 fork `d874c6f`: `core/`, `drivers/softrend`, `drivers/pentprim`, `drivers/virtual_fb`, `x86emu/`; edits `#ifdef PRUSA_CARMA` |
 | `engine/inih/`, `engine/UPSTREAM.md` | ini parser (harness); sources, commits, what was left out |
-| `port/carma_port.h` | the hooks between engine and platform |
-| `port/host_main.c`, `plat_host.c`, `os_host.c` | the PC test: main, headless tHarness_platform, OS layer |
-| `port/mem_track.c` | `carma_alloc()`: every engine allocation, statistics per memory class, emulated heap limit |
-| `port/script.c`, `key_names.h` | test scripts (frames, keys, shots, mem) |
-| `port/net_null.c`, `smack_null.c` | no network play, no Smacker videos (all builds) |
-| `port/arm_probe.c`, `tools/arm_probe.ld`, `tools/static_ram.py` | ARM size probe (not a firmware) |
-| `tools/host_test/` | test scripts (`*.txt`), contact sheet |
-| `tools/unit_test/` | PC unit tests |
+| `platform/xbuddy/` | board code from prusa_duke3d, unchanged but `xbuddy.ld` (this folder's memory split) |
+| `third_party/cmsis`, `third_party/tinyusb` | device headers; USB host (from prusa_duke3d) |
+| `port/carma_port.h`, `mem_track.c` | engine <-> platform hooks; `carma_alloc()` for every engine allocation (per-class statistics with `CARMA_MEM_CLASSES`, the PC builds) |
+| `port/host_main.c`, `plat_host.c`, `os_host.c`, `script.c`, `key_names.h` | the PC test: main, headless tHarness_platform, OS layer (refuses writes), test scripts |
+| `port/net_null.c`, `smack_null.c` | no network play, no Smacker videos (all game builds) |
+| `port/arm_probe.c`, `tools/arm_probe.ld`, `tools/static_ram.py` | ARM size probe of the whole game (not a firmware) |
+| `port/xb_demo.c`, `xb_controls.c`, `demo_scene.c`, `br_host_null.c` | the render demo firmware: printer main, USB keyboard state, the scene (also on the PC), BRender host-image stubs |
+| `tools/render_test/` | synthetic BRender scenes (`render_test.c`, `golden.txt`), the demo on the PC (`demo_host.c`), run comparison (`compare.py`) |
+| `tools/host_test/`, `tools/unit_test/`, `tools/pack_bbf.py` | game test scripts and contact sheet; unit tests; `.bbf` packer |
 
 ## Commands
 
 ```bash
+make bbf                          # render demo firmware: build/prusa_carma-<printer>-<version>-renderdemo.bbf
+make unit-test                    # script parser, token table, board logic
+make render-test demo-test        # BRender scenes against golden.txt; the demo with the printer's heap
+make qemu-render-test             # the scenes as ARM code under qemu-arm
 make host                         # build/host/carmahost
 make DATA=../../data/carma host-test   # DATA = the folder that holds DATA/ (demo or game)
 make arm-probe                    # build/arm/report.txt: flash, static RAM, biggest symbols
-make unit-test
 ```
 
-Needs gcc with 32-bit support (gcc-multilib) and arm-none-eabi-gcc + newlib (HANDOFF.md,
-Environment).
+Needs gcc with 32-bit support (gcc-multilib), arm-none-eabi-gcc + newlib; for
+`qemu-render-test` gcc-arm-linux-gnueabihf and qemu-user (HANDOFF.md, Environment).
 
 ## Hard rules
 
@@ -40,13 +45,17 @@ Environment).
   extensions.
 - Engine edits only under `#ifdef PRUSA_CARMA`, so upstream behaviour stays readable; list
   bigger ones in CHANGELOG.md. A table made `const` needs proof that nothing writes it: the
-  compiler with warnings on that file, and a test if the access pattern changes (see
-  `tools/unit_test/token_test.c`).
-- Every new static buffer or table in RAM costs: rerun `make arm-probe` and update
-  DETAILS.md's numbers.
-- When the board code arrives: the rules of prusa_duke3d's AGENTS.md and SAFETY.md apply
-  unchanged (never touch I2C2 EEPROM, SPI5 xFLASH, flash erase/program, OTP writes, backup
-  SRAM, GT911 config; heaters off and steppers disabled first thing; fans as the idle
-  official firmware). VERSION < 1.0. Reproducible builds (no `__DATE__`).
+  compiler with warnings on that file, and a test if the access pattern changes
+  (`tools/unit_test/token_test.c`). A renderer change keeps `make render-test` (CRCs) or
+  explains each changed frame and updates `golden.txt` with `make render-golden`.
+- Every new static buffer or table in RAM costs: rerun `make arm-probe` (game) and check
+  the firmware's `--print-memory-usage` (demo); update DETAILS.md's numbers.
+- Board rules (as prusa_duke3d's AGENTS.md and SAFETY.md): never touch I2C2 EEPROM, SPI5
+  xFLASH, flash erase/program, OTP writes, backup SRAM, GT911 config; heaters off and steppers
+  disabled first thing; fans as the idle official firmware; USB host for mice and keyboards
+  only. `platform/xbuddy/` stays unchanged (copy fixes from the other games, don't fork).
+  Every claim in SAFETY.md has a grep or test over everything compiled; rerun after a change.
+- No file writes on the printer (`_open()` refuses); the PC test refuses them too.
+- VERSION < 1.0. Reproducible builds (no `__DATE__`).
 - One folder per game: never edit other game folders from this folder's work.
 - Docs: English, terse; update CHANGELOG.md, DETAILS.md, HANDOFF.md.

@@ -1,5 +1,23 @@
 # Changelog
 
+## 0.0.2 (Dec 2026): render demo firmware, BRender fitted for the MCU
+
+- Render demo firmware (`make bbf` -> `prusa_carma-<printer>-0.0.2-renderdemo.bbf`, xBuddy and
+  XLBuddy, reproducible): BRender draws 7 synthetic scenes at 256x128 with the frame times on
+  screen; knob changes the scene, held 10 s restarts into the bootloader; USB keyboard arrows.
+  Board code from prusa_duke3d (`platform/xbuddy/`, unchanged but `xbuddy.ld`), TinyUSB, CMSIS;
+  SAFETY.md claims and greps for it.
+- BRender (`#ifdef PRUSA_CARMA`): renderer state stack 32 -> 8 and lights 48 -> 8 per state
+  (the renderer object 199 KB -> 17 KB; peaks printed by the PC test); no dense token -> entry
+  maps (11.8 KB of heap; entries searched with the same result).
+- Tests without game data: `make render-test` (synthetic scenes, CRC per frame against
+  `tools/render_test/golden.txt`), `make qemu-render-test` (the same as 32-bit ARM code under
+  qemu-arm), `make demo-test` (the demo scene with the printer's heap), `make platform-test`
+  (board logic, from prusa_duke3d) in `make unit-test`.
+- Rasteriser statistics (`PRUSA_CARMA_PRIM_STATS`, PC builds): which pentprim rasterisers a
+  run draws with.
+- `port/mem_track.c`: per-class tables only on the PC (`CARMA_MEM_CLASSES`).
+
 ## 0.0.1 (Dec 2026): PC test, ARM size probe, static RAM 296 -> 198 KB
 
 - Imported Dethrace `776c14c` and the BRender 1.3.2 fork `d874c6f` (subset, unmodified first

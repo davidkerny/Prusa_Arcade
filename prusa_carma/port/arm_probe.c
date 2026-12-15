@@ -168,26 +168,6 @@ int OS_CloseSocket(int s) {
     return 0;
 }
 
-/* ---- BRender's loadable driver images (core/host/himage.c has them for Windows/Linux only) */
-void* HostImageLoad(char* name) {
-    (void)name;
-    return NULL;
-}
-void HostImageUnload(void* image) {
-    (void)image;
-}
-void* HostImageLookupName(void* img, char* name, br_uint_32 hint) {
-    (void)img;
-    (void)name;
-    (void)hint;
-    return NULL;
-}
-void* HostImageLookupOrdinal(void* img, br_uint_32 ordinal) {
-    (void)img;
-    (void)ordinal;
-    return NULL;
-}
-
 /* ---- C library: newlib system calls that harness.c and stdio need ---------------------- */
 int chdir(const char* p) {
     (void)p;

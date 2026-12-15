@@ -1,7 +1,8 @@
 # Details: hardware, memory, measurements
 
-State 0.0.1: the engine builds for the PC (headless test) and for Cortex-M4F (`make arm-probe`,
-not runnable: board code missing). No run with game data yet (see HANDOFF.md, "Game data").
+State 0.0.2: the engine builds for the PC (headless test) and for Cortex-M4F (`make arm-probe`,
+the whole game with board stubs, not runnable); the render demo firmware (BRender only) builds
+for the printer. No run with game data yet (HANDOFF.md, Next steps).
 
 ## Hardware against the game
 
@@ -53,6 +54,7 @@ buffers, depth buffer and stack come on top. Limit: 255.75 KB (SRAM minus the bo
 | font widths as bytes, harness config buffers small | 906 KB | 228 KB |
 | BRender predefined tokens const, edit-mode table const | 906 KB | 210 KB |
 | BRender datafile stack 1024 -> 64 entries | 906 KB | 198 KB (78 %) |
+| 0.0.2: tokenval without maps, mem_track per-class tables PC only | 905 KB | 189 KB (74 %) |
 
 By part (0.0.1):
 
@@ -79,6 +81,39 @@ Not linked: BRender `core/pixelmap/quantize.c` (1 MB of colour quantiser tables,
 `core/fmt/*` (3DS/ASC/BMP/GIF/IFF/NFF/TGA/VUE loaders: the game loads only BRender datafiles),
 the OpenGL, 3dfx, DirectDraw and VESA drivers, Smacker, miniaudio, sockets.
 
+## BRender heap (render tests, 32-bit PC, `port/mem_track.c`)
+
+BRender alone, before any game data, at the start of the work: renderer objects
+(BR_MEMORY_OBJECT_DATA) 212 KB, because `struct br_renderer` held 33 full renderer states
+(6024 B each, 4992 B of them 48 lights): 198 828 B. With 8 + 8 (0.0.2): 26 KB in the render
+test, 24.7 KB in the demo.
+
+Render demo scene (`make demo-test`; 2 models: cube 24 vertices / 12 faces, ground 81 / 128;
+7 materials; textures 64x64, 64x64, 48x48; shade table 256x32), peak 83 816 B:
+
+| Class | Bytes at the peak |
+|---|---|
+| OBJECT_DATA (renderer, primitive library, stored states) | 24 660 |
+| PIXELS (3 textures, shade table) | 18 896 |
+| PREPARED_MODEL (2 models) | 10 408 |
+| SCRATCH (grows to the largest need and stays; 32 767 at its own peak while preparing) | 8 228 |
+| OBJECT, REGISTRY, STRING, lists, tokens, actors, materials, models | the rest |
+| TOKEN_MAP (0.0.1: 11 780; gone in 0.0.2) | 0 |
+
+## Render demo (0.0.2)
+
+| | xBuddy image | XLBuddy image |
+|---|---|---|
+| flash | 397 972 B (20 %) | 373 984 B |
+| SRAM static (`.data` + `.bss`: depth buffer 65 536, BRender, board, TinyUSB) | 91 392 B of 196 352 | 89 304 B |
+| heap (SRAM left after `.bss`) | 104 960 B, the scene needs 83 816 + block overhead | ~107 000 B |
+| CCM (colour buffer 32 768, log) | 34 392 B of 65 536; the stack gets the other 31 KB | same |
+
+256x128 8-bit, 16-bit depth, centred on the display (the other 3D window sizes need the heap
+the demo leaves; DETAILS of the game's budget in HANDOFF.md, phase C). Display push: 256 x 128
+x 3 B = 98 304 B per frame, at 5.25 MB/s about 19 ms (at most ~53 fps from the display alone).
+Frame rates on a printer: **not measured yet** (HANDOFF.md, Next steps).
+
 ## Double precision
 
 Hardware floating point on the M4F is single precision only; `double` arithmetic is
@@ -94,5 +129,9 @@ math, `float` in `x86emu.h`'s FPU stack, plain-C float rasterisers (HANDOFF.md, 
 | Test | What |
 |---|---|
 | `make unit-test` | `port/script.c` parser (good and bad scripts); BRender token table with prusa_carma's const predefined tokens: the dump (561 lines: count, every token in walk order, lookups, new tokens) must equal upstream's `token.c`'s |
-| `make DATA=... host-test` | the game on the PC (ASan, UBSan), `tools/host_test/*.txt`: shots, "mem" lines, the datafile stack's peak; not run yet (no data) |
+| `make DATA=... host-test` | the game on the PC (ASan, UBSan), `tools/host_test/*.txt`: shots, "mem" and "prim" lines, peaks (datafile stack, renderer state stack, lights); not run yet (no data) |
 | `make arm-probe` | size report above, `build/arm/report.txt` |
+| `make render-test` | 7 synthetic BRender scenes (flat, Gouraud, textured 64x64 lit and unlit, 48x48 lit, perspective 256x256 lit and unlit), 8 frames each: CRC per frame = `tools/render_test/golden.txt` (56 frames); "nodev"/"mem" modes (memory pixelmaps without a device) give the same CRCs |
+| `make qemu-render-test` | the same compiled for 32-bit ARM (Thumb-2, VFPv4 single precision with FMA, unsigned char) under qemu-arm: flat and Gouraud bit-identical, textured scenes <= 9 pixels differ (0.01 %, edge rounding: x87 80-bit on the PC vs 64-bit `long double` on ARM) |
+| `make demo-test` | the demo scene with the printer's heap (`DEMO_HEAP=`), its peak, shots |
+| `make bbf` | the render demo `.bbf` files (reproducible) |

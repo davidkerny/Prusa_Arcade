@@ -24,8 +24,9 @@ An unofficial community project, not affiliated with Prusa Research.
 
 Ready-made `.bbf` files are on the [Releases](../../releases) page. 
 
-In development, nothing to flash yet: [prusa_carma](prusa_carma/), **Carmageddon** (Dethrace
-engine, BRender software renderer); state and plan in its HANDOFF.md.
+In development: [prusa_carma](prusa_carma/), **Carmageddon** (Dethrace engine, BRender
+software renderer). No game yet; a render demo firmware measures the renderer on the printer.
+State and plan in its HANDOFF.md.
 
 ## What they run on
 
@@ -81,7 +82,7 @@ Each game's `SAFETY.md` shows every rule in its code, with a command to check it
 | `ZX_Spectrum_Emulator/` | ZX Spectrum: emulator core (z80emu), USB host (TinyUSB + FatFs), board layer for xBuddy, PC tests |
 | `prusa_duke3d/` | Duke Nukem 3D: engine (next-hack 256 KB RAM port), board layer from prusa_wolf3d, USB host from ZX_Spectrum_Emulator, GRP tools, PC and qemu tests |
 | `prusa_quake/` | Quake: engine (MG24Quake by next-hack), board layer from prusa_wolf3d / prusa_doomed, USB host from ZX_Spectrum_Emulator, littlefs for the xFLASH cache, PAK tools, PC tests |
-| `prusa_carma/` | Carmageddon, in development: engine (Dethrace + BRender 1.3.2), headless PC test, ARM size probe; no board layer yet |
+| `prusa_carma/` | Carmageddon, in development: engine (Dethrace + BRender 1.3.2), headless PC test, ARM size probe, render demo firmware on prusa_duke3d's board layer |
 
 Each game folder has `README.md` (flash it, controls), `SAFETY.md`, `VERSION` and a
 `Makefile` with `make bbf` and PC tests. For further development,
