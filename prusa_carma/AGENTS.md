@@ -26,10 +26,11 @@ HANDOFF.md (state, plan), DETAILS.md (numbers), SAFETY.md (claims of the firmwar
 ## Commands
 
 ```bash
-make bbf                          # render demo firmware: build/prusa_carma-<printer>-<version>-renderdemo.bbf
+make bbf                          # render demo firmware: build/prusa_carma-<printer>-<version>-renderdemo[-x87double].bbf
 make unit-test                    # script parser, token table, board logic
 make render-test demo-test        # BRender scenes against golden.txt; the demo with the printer's heap
 make qemu-render-test             # the scenes as ARM code under qemu-arm
+make m4-render-test               # ... built exactly as the firmware: software double calls counted, callers named
 make host                         # build/host/carmahost
 make DATA=../../data/carma host-test   # DATA = the folder that holds DATA/ (demo or game)
 make arm-probe                    # build/arm/report.txt: flash, static RAM, biggest symbols
@@ -47,7 +48,10 @@ Needs gcc with 32-bit support (gcc-multilib), arm-none-eabi-gcc + newlib; for
   bigger ones in CHANGELOG.md. A table made `const` needs proof that nothing writes it: the
   compiler with warnings on that file, and a test if the access pattern changes
   (`tools/unit_test/token_test.c`). A renderer change keeps `make render-test` (CRCs) or
-  explains each changed frame and updates `golden.txt` with `make render-golden`.
+  explains each changed frame and updates `golden.txt` with `make render-golden`; compare the
+  pictures with `tools/render_test/compare.py` (a run before the change against after it). Any
+  change in BRender's arithmetic: `make m4-render-test` (no new software double calls,
+  `x87_tag_misuse` 0).
 - Every new static buffer or table in RAM costs: rerun `make arm-probe` (game) and check
   the firmware's `--print-memory-usage` (demo); update DETAILS.md's numbers.
 - Board rules (as prusa_duke3d's AGENTS.md and SAFETY.md): never touch I2C2 EEPROM, SPI5

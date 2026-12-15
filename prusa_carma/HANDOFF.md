@@ -1,6 +1,6 @@
 # HANDOFF: prusa_carma
 
-Version 0.0.2 (`VERSION`), Dec 2026. **No game yet.** Goal: Carmageddon (Dethrace engine,
+Version 0.0.3 (`VERSION`), Dec 2026. **No game yet.** Goal: Carmageddon (Dethrace engine,
 BRender software renderer) as a standalone firmware for the xBuddy printers like the other
 games here. What exists: the engine on a PC test, size and RAM work on the engine, and a
 **render demo firmware** (BRender on the printer, synthetic scenes, frame times on screen).
@@ -15,27 +15,34 @@ Done:
   `plat_host.c`: virtual time, scripted keys, PPM shots; `os_host.c` refuses file writes);
   heap accounting per memory class (`port/mem_track.c`); no network, no Smacker.
   **Never run with game data yet** (below).
-- `make arm-probe`: the whole game for Cortex-M4F with board stubs: flash 906 KB of 1919 KB,
+- `make arm-probe`: the whole game for Cortex-M4F with board stubs: flash 920 KB of 1919 KB,
   **static RAM 296 -> 179 KB** of 255.75 KB (DETAILS.md, Static RAM).
 - BRender fitted for the MCU (all checked by the render test, CRC per frame unchanged):
   primitive tables and predefined tokens `const`; renderer object 199 -> 17 KB (state stack
   8, lights 8); no dense token maps (11.8 KB); datafile stack 64.
 - Render tests without game data: `make render-test` (7 synthetic scenes over the
   rasterisers the game uses, CRCs in `tools/render_test/golden.txt`), `make qemu-render-test`
-  (the same as 32-bit ARM code under qemu-arm: identical but for <= 9 edge pixels),
-  `make demo-test` (the demo scene with the printer's heap).
+  (the same as 32-bit ARM code under qemu-arm), `make m4-render-test` (built exactly as the
+  firmware, under qemu-arm: software double calls counted, callers named), `make demo-test`
+  (the demo scene with the printer's heap).
+- **0.0.3: BRender's rasteriser setup without software doubles**: the emulated x87 in float
+  with the magic-constant conversions done exactly in integers (`engine/brender/x86emu`):
+  36 000-75 000 double helper calls per frame -> ~860 (roughly 10-21 ms -> 0.2 ms per frame of
+  the demo scene at 168 MHz); pictures within 15 pixels of upstream's (DETAILS.md, Double
+  precision).
 - **Render demo firmware** (`make bbf`, reproducible): `platform/xbuddy` (prusa_duke3d's board
   code, unchanged but `xbuddy.ld`), `port/xb_demo.c` + `port/demo_scene.c`, 256x128, colour
-  buffer in CCM, depth buffer and heap in SRAM; SAFETY.md claims checked. **Not yet run on a
+  buffer in CCM, depth buffer and heap in SRAM; SAFETY.md claims checked. Two variants:
+  `-renderdemo` (float x87) and `-renderdemo-x87double` (upstream's). **Not yet run on a
   printer.**
 
 ## Next steps
 
-1. **Flash the render demo on a printer** (Kerny) and note per scene: "render" ms,
-   "display" ms, fps, stack free (README.md, The render demo). That answers phase E's first
-   question: how fast the transliterated x86 rasterisers and the x87 emulation (software
-   doubles on the M4F) are on the real CPU, and whether textures in internal flash (later)
-   are fast enough. If it crashes: the error screen shows the log tail; a photo of it.
+1. **Flash the render demo on a printer** (Kerny), both variants, and note per scene: "render"
+   ms, "display" ms, fps, stack free (README.md, The render demo). That gives the renderer's
+   real speed, the saving of the float x87 (estimated 10-21 ms per frame of the demo scene),
+   and what is left for phase E. If it crashes: the error screen shows the log tail; a photo
+   of it.
 2. **Game data** (needed for everything in phase B onwards): the freeware demo
    `carmdemo.zip` (`https://rr2000.cwaboard.co.uk/R4/PC/carmdemo.zip`, linked from Dethrace's
    README) or `DATA/` of an owned copy. The cloud session that wrote 0.0.1/0.0.2 could not
@@ -90,12 +97,14 @@ into a flash cache like prusa_quake (Releases could then carry the firmware alon
 `DETHRACE/common/input.h` hides `platform/xbuddy/input.h` on the include path (the demo builds
 without Dethrace's paths): rename or include by path. SAFETY.md gets the game's claims first.
 
-**E. Speed.** Start from the demo's numbers. The rasterisers: the BRender fork ported only the
-81 the game uses from assembly (`drivers/pentprim`, the other 138 are `BrAbort()` stubs);
-`PRUSA_CARMA_PRIM_STATS` shows which ones a run draws with. Rewrite the hot few in plain C
-with float setup (the transliteration keeps x86 registers as globals; the x87 stack is
-`long double` = software double on the M4F); single-precision maths in the game
-(DETAILS.md, Double precision); `-O2` (already) and hot data in CCM.
+**E. Speed.** Done: the x87 emulation in float (0.0.3). Next, from the demo's numbers on a
+printer: the rasterisers' inner loops (the transliteration keeps x86 registers as globals, so
+every register access is a memory access; the BRender fork ported only the 81 rasterisers the
+game uses, the other 138 are `BrAbort()` stubs; `PRUSA_CARMA_PRIM_STATS` shows which ones a run
+draws with): rewrite the hot few in plain C, keeping the pictures (`make render-test` +
+`compare.py`). The remaining doubles: `BrMatrix34Inverse`, `BR_SQRT`/`sin`/`cos` through
+newlib's double functions; the game's own (DETAILS.md, Double precision, once it runs).
+`-O2` (already) and hot data in CCM.
 
 **F. Controls and polish.** Knob = steering, touch zones = throttle/brake (or the knob click),
 USB keyboard and gamepad (`platform/xbuddy/usb.c` boot-protocol keyboard and mouse now;

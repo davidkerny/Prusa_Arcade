@@ -41,6 +41,12 @@ void BR_CALLBACK _BrEndHook(void) {
 extern void carma_prim_stats_print(void);
 extern void carma_prim_stats_reset(void);
 
+/* tools/render_test/m4_linux.c (the M4 build under qemu-arm) prints its counters here. */
+__attribute__((weak)) void carma_scene_report(const char* name, int frames) {
+    (void)name;
+    (void)frames;
+}
+
 #define W 320
 #define H 200
 #define SHADES 32
@@ -202,6 +208,9 @@ static void save_ppm(const char* dir, const char* name, int n) {
     char path[512];
     FILE* f;
     int x, y;
+    if (strcmp(dir, "-") == 0) {
+        return; /* no shots (the M4 build under qemu has no files) */
+    }
     snprintf(path, sizeof(path), "%s/%s-%03d.ppm", dir, name, n);
     f = fopen(path, "wb");
     if (f == NULL) {
@@ -334,6 +343,7 @@ int main(int argc, char** argv) {
         }
         printf("time %s %.2f ms/frame (host, ASan)\n", sc->name, total_ms / frames);
         printf("heap %s in use %u B, peak %u B\n", sc->name, (unsigned)carma_mem_current(), (unsigned)carma_mem_peak());
+        carma_scene_report(sc->name, frames);
         carma_prim_stats_print();
         BrActorRemove(cube);
         BrActorRemove(ground);
@@ -345,6 +355,12 @@ int main(int argc, char** argv) {
         printf("renderer state stack peak %d, overflows %d; lights peak %d\n", carma_state_stack_peak,
             carma_state_stack_overflows, carma_lights_peak);
     }
+#if defined(PRUSA_CARMA) && !defined(CARMA_X87_DOUBLE)
+    {
+        extern unsigned x87_tag_misuse; /* engine/brender/x86emu: must stay 0 */
+        printf("x87 tagged-register misuse %u\n", x87_tag_misuse);
+    }
+#endif
     carma_mem_report("render");
     BrEnd();
     return 0;

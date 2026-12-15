@@ -100,11 +100,11 @@ Render demo scene (`make demo-test`; 2 models: cube 24 vertices / 12 faces, grou
 | OBJECT, REGISTRY, STRING, lists, tokens, actors, materials, models | the rest |
 | TOKEN_MAP (0.0.1: 11 780; gone in 0.0.2) | 0 |
 
-## Render demo (0.0.2)
+## Render demo (0.0.2, 0.0.3)
 
 | | xBuddy image | XLBuddy image |
 |---|---|---|
-| flash | 397 972 B (20 %) | 373 984 B |
+| flash (0.0.3: float x87 +20 KB of inlined helpers; `-x87double` as 0.0.2) | 397 972 B (20 %), 0.0.3: 418 160 B | 373 984 B |
 | SRAM static (`.data` + `.bss`: depth buffer 65 536, BRender, board, TinyUSB) | 91 392 B of 196 352 | 89 304 B |
 | heap (SRAM left after `.bss`) | 104 960 B, the scene needs 83 816 + block overhead | ~107 000 B |
 | CCM (colour buffer 32 768, log) | 34 392 B of 65 536; the stack gets the other 31 KB | same |
@@ -117,12 +117,43 @@ Frame rates on a printer: **not measured yet** (HANDOFF.md, Next steps).
 ## Double precision
 
 Hardware floating point on the M4F is single precision only; `double` arithmetic is
-software (`__aeabi_dmul` & co., tens of cycles each). The ARM probe pulls in double
-arithmetic from nearly every game file (literals without `f`, `sqrt`/`sin`/`cos`/`fabs` of
-floats through the double functions, explicit doubles) and from pentprim's triangle setup
-(x87 emulation in `long double`). `-fsingle-precision-constant` removes only part of it
-(tested: still ~60 objects call double helpers). Candidates: `-include tgmath.h`-style float
-math, `float` in `x86emu.h`'s FPU stack, plain-C float rasterisers (HANDOFF.md, phase E).
+software (`__aeabi_dmul` & co., tens of cycles each, division hundreds).
+
+**BRender's rasterisers (fixed in 0.0.3).** pentprim's triangle setup is the original x87
+assembly transliterated over an emulated FPU stack of `long double`: software double on the
+M4F. `make m4-render-test` (the render test compiled exactly as the firmware, run under
+qemu-arm, every `__aeabi_d*` call counted with `-Wl,--wrap`, callers named by addr2line):
+
+| Scene (~285 primitives per frame) | double helper calls per frame, 0.0.2 | 0.0.3 | cost at 168 MHz (rough cycle table in `m4_linux.c`), 0.0.2 -> 0.0.3 |
+|---|---|---|---|
+| flat lit | 36 145 | 880 | 10.6 -> 0.2 ms |
+| smooth lit | 39 662 | 857 | 11.7 -> 0.2 ms |
+| texture 64x64 | 52 607 | 857 | 15.2 -> 0.2 ms |
+| texture lit | 61 277 | 857 | 17.6 -> 0.2 ms |
+| texture lit 48x48 (AWTM) | 75 302 | 857 | 21.4 -> 0.2 ms |
+| perspective 256x256 | 62 561 | 857 | 18.1 -> 0.2 ms |
+| perspective lit | 71 231 | 857 | 20.5 -> 0.2 ms |
+
+Before: most in the triangle setups `SETUP_FLOAT` and `SETUP_FLOAT_PARAM` (`fpsetup.c`,
+`pfpsetup.c`), then the perspective (`SETUP_FLOAT_UV_PERSPECTIVE`) and AWTM setups and the
+rasterisers' own address setup. The fix (`engine/brender/x86emu`, `#ifdef
+PRUSA_CARMA`): the FPU stack in `float`; the x87 idiom "add C = 1.5 * 2^e, store as double, use
+the low word" (float to fixed point, e from 20 to 60) is kept as a tag on the register and
+`FSTP64` builds the exact double with integer arithmetic; a tagged register plus or minus a
+plain one stays tagged (address = C + base + stride * y); anything else would count
+`x87_tag_misuse` (0 in every test). `SETUP_FLOAT_PARAM` is plain float C. Pictures: the PC's
+float version against upstream's `long double` build differs in at most 3 pixels per frame,
+the M4 build in at most 15 (0.02 %, texel-edge rounding); flat and Gouraud scenes are
+bit-identical. `-DCARMA_X87_DOUBLE` builds upstream's version.
+
+What is left in the render test (about 860 calls per frame): `BrMatrix34Inverse` (408, the camera
+per frame), newlib's double `sqrt`/`sin`/`cos` (BRender's `BR_SQRT` & co.), model preparation.
+
+**The game.** The ARM probe still pulls double arithmetic from nearly every Dethrace file
+(literals without `f`, `sqrt`/`sin`/`cos`/`fabs` of floats through the double functions,
+explicit doubles). `-fsingle-precision-constant` removes only part of it (tested: still ~60
+objects call double helpers). Measure with the game running (phase B), then: float maths
+functions, `f` literals where the game's physics allows.
 
 ## Tests
 

@@ -70,8 +70,11 @@ HOST_PORT_SRC := port/host_main.c port/plat_host.c port/os_host.c
 BR_INC  := $(addprefix -I$(BR)/core/,include inc host/include fw/include fmt/include math/include \
              pixelmap/include v1db/include host/ddi fw/ddi fmt/ddi math/ddi pixelmap/ddi v1db/ddi) \
            -I$(BR)/drivers/softrend/ddi -I$(BR)/x86emu/include
+# CARMA_DEFS: extra switches, e.g. CARMA_DEFS=-DCARMA_X87_DOUBLE (upstream's long double FPU
+# emulation in BRender's rasterisers, to compare; with HOST=/RENDER= other build folders)
+CARMA_DEFS ?=
 DEFS    := -DBASED_FIXED=0 -DBASED_FLOAT=1 -DBR_ENDIAN_BIG=0 -DBR_ENDIAN_LITTLE=1 -DPARANOID=1 \
-           -DDETHRACE_FIX_BUGS -DDETHRACE_3DFX_PATCH -DPRUSA_CARMA -DNDEBUG
+           -DDETHRACE_FIX_BUGS -DDETHRACE_3DFX_PATCH -DPRUSA_CARMA -DNDEBUG $(CARMA_DEFS)
 DR_INC  := -I$(DR)/DETHRACE -I$(DR)/DETHRACE/common -I$(DR)/DETHRACE/pd -I$(DR)/smackw32/include \
            -I$(DR)/harness -I$(DR)/harness/include -I$(DR)/S3/include -Iengine/inih -Iport
 INC     := $(DR_INC) $(BR_INC)
@@ -82,7 +85,8 @@ WARN    := -w
 # --- PC build ------------------------------------------------------------------------------
 HOST       := $(BUILD)/host
 SAN        := -fsanitize=address,undefined -fno-sanitize=shift-base,alignment
-HOST_FLAGS := $(M32) -O1 -g -std=gnu99 $(WARN) $(DEFS) -DPRUSA_CARMA_PRIM_STATS -DCARMA_MEM_CLASSES $(INC) -fno-strict-aliasing -fno-common $(SAN)
+# -msse2 -mfpmath=sse: float maths in single precision as on the M4F (no x87 excess precision)
+HOST_FLAGS := $(M32) -msse2 -mfpmath=sse -O1 -g -std=gnu99 $(WARN) $(DEFS) -DPRUSA_CARMA_PRIM_STATS -DCARMA_MEM_CLASSES $(INC) -fno-strict-aliasing -fno-common $(SAN)
 HOST_SRC   := $(BR_SRC) $(DR_SRC) $(PORT_SRC) $(HOST_PORT_SRC)
 HOST_OBJS  := $(patsubst %.c,$(HOST)/%.o,$(HOST_SRC))
 
@@ -182,9 +186,17 @@ $(FW)/demo-xl.elf: $(FW_DEMO) $(FW_XL) platform/xbuddy/xbuddy.ld
 %.bin: %.elf
 	$(CROSS)objcopy -O binary $< $@
 
-bbf: $(FW)/demo-xbuddy.bin $(FW)/demo-xl.bin tools/pack_bbf.py
-	$(PYTHON) tools/pack_bbf.py $(FW)/demo-xbuddy.bin $(BUILD) $(VERSION) -renderdemo mk4 mk3.5 coreone coreonel
-	$(PYTHON) tools/pack_bbf.py $(FW)/demo-xl.bin $(BUILD) $(VERSION) -renderdemo xl
+# Two demo variants: -renderdemo (BRender's rasteriser setup on the float x87 emulation, the
+# default) and -renderdemo-x87double (upstream's long double emulation: software doubles on the
+# M4F), to measure the difference on a printer.
+DEMO_SUFFIX ?= -renderdemo
+bbf-variant: $(FW)/demo-xbuddy.bin $(FW)/demo-xl.bin tools/pack_bbf.py
+	$(PYTHON) tools/pack_bbf.py $(FW)/demo-xbuddy.bin $(BUILD) $(VERSION) $(DEMO_SUFFIX) mk4 mk3.5 coreone coreonel
+	$(PYTHON) tools/pack_bbf.py $(FW)/demo-xl.bin $(BUILD) $(VERSION) $(DEMO_SUFFIX) xl
+bbf:
+	@$(MAKE) --no-print-directory bbf-variant
+	@$(MAKE) --no-print-directory bbf-variant FW=$(BUILD)/fw-x87double CARMA_DEFS=-DCARMA_X87_DOUBLE \
+	    DEMO_SUFFIX=-renderdemo-x87double
 	@sha256sum $(BUILD)/*.bbf
 
 # --- unit tests -----------------------------------------------------------------------------
@@ -283,6 +295,39 @@ $(QRENDER)/%.o: %.c
 $(QRENDER)/render_test: $(Q_OBJS)
 	@echo "  LD    $@"
 	@$(ARMLINUX)gcc -static -o $@ $^ -lm
+# The render test compiled exactly as the firmware (arm-none-eabi-gcc, Cortex-M4F, single-
+# precision FPU, newlib-nano, -O2) and run under qemu-arm as a Linux process
+# (tools/render_test/m4_linux.c): same CRCs as golden.txt expected, plus the number of
+# software double operations (__aeabi_d*) per frame and a rough M4F cycle estimate for them.
+M4RENDER := $(BUILD)/m4-render
+comma    := ,
+M4_WRAP  := $(addprefix -Wl$(comma)--wrap=,__aeabi_dadd __aeabi_dsub __aeabi_drsub __aeabi_dmul __aeabi_ddiv \
+            __aeabi_f2d __aeabi_d2f __aeabi_i2d __aeabi_ui2d __aeabi_d2iz __aeabi_d2uiz __aeabi_dcmpeq \
+            __aeabi_dcmplt __aeabi_dcmple __aeabi_dcmpge __aeabi_dcmpgt __aeabi_dcmpun)
+M4_CFLAGS := $(FW_CPU) -O2 -g -std=gnu99 $(WARN) $(DEFS) -DPRUSA_CARMA_PRIM_STATS -DCARMA_MEM_CLASSES -Iport \
+             $(BR_INC) -Itools/render_test -fno-strict-aliasing -fno-common -ffunction-sections -fdata-sections
+M4_OBJS  := $(patsubst %.c,$(M4RENDER)/%.o,$(BR_SRC) port/mem_track.c port/br_host_null.c \
+            tools/render_test/render_test.c tools/render_test/m4_linux.c)
+$(M4RENDER)/engine/brender/core/fw/%.o $(M4RENDER)/engine/brender/core/math/%.o \
+$(M4RENDER)/engine/brender/core/nulldev/%.o $(M4RENDER)/engine/brender/core/pixelmap/%.o \
+$(M4RENDER)/engine/brender/core/std/%.o: EXTRA := $(NOV1DB)
+$(M4RENDER)/engine/brender/drivers/pentprim/%.o: EXTRA := -DDEFINE_BR_ENTRY_POINT -DPARTS=0xffff
+$(M4RENDER)/%.o: %.c
+	@mkdir -p $(dir $@)
+	@$(CROSS)gcc $(M4_CFLAGS) $(EXTRA) -MMD -MP -c $< -o $@
+$(M4RENDER)/render_test: $(M4_OBJS)
+	@echo "  LD    $@"
+	@$(CROSS)gcc $(FW_CPU) -nostartfiles -specs=nano.specs -Wl,-e,_start -Wl,--gc-sections $(M4_WRAP) -o $@ $^ -lm
+m4-render-test: $(M4RENDER)/render_test $(RENDER)/render_test
+	ASAN_OPTIONS=detect_leaks=0 $(RUN32) $(RENDER)/render_test $(RENDER) > $(RENDER)/run.log
+	$(QEMU_ARM) $(M4RENDER)/render_test > $(M4RENDER)/run.log
+	@grep -E "^doubles" $(M4RENDER)/run.log
+	@$(PYTHON) tools/render_test/callers.py $(M4RENDER)/run.log $(M4RENDER)/render_test $(CROSS)addr2line
+	@$(PYTHON) tools/render_test/compare.py $(RENDER) $(M4RENDER) || true
+	@grep "^frame" $(M4RENDER)/run.log > $(M4RENDER)/crc.txt
+	@if cmp -s $(M4RENDER)/crc.txt tools/render_test/golden.txt; then echo "m4-render-test: CRCs = golden.txt"; \
+	 else echo "m4-render-test: $$(diff $(M4RENDER)/crc.txt tools/render_test/golden.txt | grep -c '^<') of $$(wc -l < $(M4RENDER)/crc.txt) frames differ from golden.txt (float rounding: compare shots with qemu-render-test)"; fi
+
 qemu-render-test: $(QRENDER)/render_test $(RENDER)/render_test
 	ASAN_OPTIONS=detect_leaks=0 $(RUN32) $(RENDER)/render_test $(RENDER) > $(RENDER)/run.log
 	$(QEMU_ARM) $(QRENDER)/render_test $(QRENDER) > $(QRENDER)/run.log
@@ -291,6 +336,9 @@ qemu-render-test: $(QRENDER)/render_test $(RENDER)/render_test
 clean:
 	rm -rf $(BUILD)
 
-.PHONY: host host-test arm-probe unit-test token-test platform-test render-test render-golden demo-test qemu-render-test bbf clean
+.PHONY: host host-test arm-probe unit-test token-test platform-test render-test render-golden demo-test qemu-render-test m4-render-test bbf bbf-variant clean
 
--include $(HOST_OBJS:.o=.d) $(ARM_OBJS:.o=.d)
+# header dependencies of every object set (a stale object after a header change gives
+# wrong numbers: x86emu.h changes the FPU stack's layout)
+-include $(HOST_OBJS:.o=.d) $(ARM_OBJS:.o=.d) $(FW_DEMO:.o=.d) $(FW_XBUDDY:.o=.d) $(FW_XL:.o=.d) \
+         $(Q_OBJS:.o=.d) $(M4_OBJS:.o=.d)

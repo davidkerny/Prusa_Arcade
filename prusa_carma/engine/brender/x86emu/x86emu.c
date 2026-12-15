@@ -8,6 +8,138 @@
 x86emu_state_t x86_state = { .x87_stack_top = -1 };
 x86_reg eax, ebx, ecx, edx, ebp, edi, esi;
 
+#if defined(PRUSA_CARMA) && !defined(CARMA_X87_DOUBLE)
+/* prusa_carma: the float x87 stack with tagged magic adds (include/x86emu.h). */
+unsigned x87_tag_misuse;
+
+/* The double C = 1.5 * 2^e as bits. */
+static uint64_t magic_bits(int e)
+{
+    return ((uint64_t)(e + 1023) << 52) | ((uint64_t)1 << 51);
+}
+
+/* A tagged register used in arithmetic: as plain float C + k + x (the x87 had it exact). */
+float x87_untag(x87_reg *r)
+{
+    double c;
+    uint64_t b = magic_bits(r->e) + (uint64_t)(int64_t)r->k;
+    memcpy(&c, &b, 8);
+    x87_tag_misuse++;
+    r->v = (float)(c + (double)r->v);
+    r->e = 0;
+    r->k = 0;
+    return r->v;
+}
+
+/* FADD m32: a float 1.5 * 2^e with e >= 20 (fp_conv_d32 .. fp_conv_d8r) tags the register. */
+void x87_add_m32(x87_reg *r, uint32_t bits)
+{
+    const int e = (int)((bits >> 23) & 0xFF) - 127;
+    float f;
+
+    if((bits & 0x807FFFFFu) == 0x00400000u && e >= 20 && e <= 60) {
+        if(r->e == 0) {
+            r->e = (int16_t)e;
+            r->k = 0;
+            return;
+        }
+        x87_untag(r); /* a second magic add: not expected */
+    }
+    memcpy(&f, &bits, 4);
+    r->v += f; /* plain, or C + x + f for a tagged register */
+}
+
+/* FADD m64: a double 1.5 * 2^e (+ k units of its last place, |k| < 2^24) tags the register. */
+void x87_add_m64(x87_reg *r, uint64_t bits)
+{
+    const int e = (int)((bits >> 52) & 0x7FF) - 1023;
+    const int64_t k = (int64_t)(bits & 0xFFFFFFFFFFFFFull) - ((int64_t)1 << 51);
+    double d;
+
+    if(!(bits >> 63) && e >= 20 && e <= 60 && k > -(1 << 24) && k < (1 << 24)) {
+        if(r->e == 0) {
+            r->e = (int16_t)e;
+            r->k = (int32_t)k;
+            return;
+        }
+        x87_untag(r); /* a second magic add: not expected */
+    }
+    memcpy(&d, &bits, 8);
+    r->v = (float)((double)r->v + d); /* plain, or C + x + d for a tagged register */
+}
+
+/* x87_arith() with a tagged operand: tagged +- plain and plain + tagged stay tagged
+ * (C + x + y), plain - tagged would be -C: not expected (as two tagged operands). */
+void x87_arith_tagged(x87_reg *d, x87_reg *s, int op)
+{
+    if(d->e && !s->e) {
+        if(op == X87_ADD) {
+            d->v += s->v;
+            return;
+        }
+        if(op == X87_SUB) {
+            d->v -= s->v;
+            return;
+        }
+    } else if(!d->e && s->e) {
+        if(op == X87_ADD) {
+            const float v = s->v + d->v;
+            *d = *s;
+            d->v = v;
+            return;
+        }
+        if(op == X87_SUBR) { /* d = s - d */
+            const float v = s->v - d->v;
+            *d = *s;
+            d->v = v;
+            return;
+        }
+    }
+    {
+        const float a = d->e ? x87_untag(d) : d->v;
+        const float b = s->e ? x87_untag(s) : s->v;
+        d->v = op == X87_ADD ? a + b : op == X87_SUB ? a - b : b - a;
+    }
+}
+
+/* Round to the nearest integer, ties to even, as the x87 in its default mode. */
+static int64_t round_even(float s)
+{
+    if(s >= 8388608.0f || s <= -8388608.0f) /* |s| >= 2^23: already an integer */
+        return (s < 2147483648.0f && s >= -2147483648.0f) ? (int64_t)(int32_t)s : (int64_t)s;
+    /* volatile: each step rounded to float (no excess precision on a PC's x87) */
+    volatile float t;
+    if(s >= 0.0f) {
+        t = s + 8388608.0f;
+        t -= 8388608.0f;
+    } else {
+        t = s - 8388608.0f;
+        t += 8388608.0f;
+    }
+    return (int32_t)t;
+}
+
+/* FSTP m64: the double the x87 would store; for a tagged register C + k + round(x * 2^(52-e)). */
+void x87_store_m64(void *dest, const x87_reg *r)
+{
+    if(r->e) {
+        /* 2^(52-e): e is 20..60 (fp_conv_d8r: 60, a scale of 1/256) */
+        const float scale = r->e <= 52 ? (float)((uint64_t)1 << (52 - r->e)) : 1.0f / (float)(1u << (r->e - 52));
+        uint64_t b = magic_bits(r->e) + (uint64_t)(round_even(r->v * scale) + r->k);
+        memcpy(dest, &b, 8);
+    } else {
+        double d = r->v;
+        memcpy(dest, &d, 8);
+    }
+}
+
+/* FISTP: upstream used round() (ties away from zero) */
+int32_t x87_round(float v)
+{
+    return (int32_t)(v >= 0.0f ? v + 0.5f : v - 0.5f);
+}
+#endif
+
 
 // long double* ST_debug(int i)
 // {

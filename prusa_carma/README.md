@@ -1,6 +1,6 @@
 # prusa_carma: Carmageddon for Prusa printers (in development)
 
-**Status 0.0.2: no game yet. There is a render demo to flash**: BRender, the software
+**Status 0.0.3: no game yet. There is a render demo to flash**: BRender, the software
 renderer Carmageddon uses, draws synthetic scenes (a spinning cube over a road, flat, shaded,
 textured and perspective-correct) on the printer and shows how long a frame takes. It measures
 the renderer on the real hardware before the game is fitted in. Please report the numbers on
@@ -22,13 +22,18 @@ Part of [prusa_arcade](../README.md).
 
 | Printer | File |
 |---|---|
-| MK4, MK4S, MK3.9, MK3.9S | `prusa_carma-mk4-0.0.2-renderdemo.bbf` |
-| MK3.5, MK3.5S | `prusa_carma-mk3.5-0.0.2-renderdemo.bbf` |
-| CORE One | `prusa_carma-coreone-0.0.2-renderdemo.bbf` |
-| CORE One L | `prusa_carma-coreonel-0.0.2-renderdemo.bbf` |
-| XL | `prusa_carma-xl-0.0.2-renderdemo.bbf` |
+| MK4, MK4S, MK3.9, MK3.9S | `prusa_carma-mk4-0.0.3-renderdemo.bbf` |
+| MK3.5, MK3.5S | `prusa_carma-mk3.5-0.0.3-renderdemo.bbf` |
+| CORE One | `prusa_carma-coreone-0.0.3-renderdemo.bbf` |
+| CORE One L | `prusa_carma-coreonel-0.0.3-renderdemo.bbf` |
+| XL | `prusa_carma-xl-0.0.3-renderdemo.bbf` |
 
-`make bbf` builds them (no game data needed). Flashing and the way back as the other games:
+Each also comes as `...-renderdemo-x87double.bbf`: the same demo with BRender's original
+triangle setup arithmetic (emulated x87 in double precision, which the printer's CPU can only
+do in software). 0.0.3's default does that setup in single precision (DETAILS.md, Double
+precision); the two together show how much that saves on a real printer.
+
+`make bbf` builds all of them (no game data needed). Flashing and the way back as the other games:
 appendix broken off, the official `.bbf` on a USB stick to go back. Safety: [SAFETY.md](SAFETY.md).
 
 On the screen: a 256x128 picture, the scene's name, the time BRender took for the frame
@@ -42,8 +47,8 @@ stack. Seven scenes change every 120 frames.
 | knob held 10 s | restart into the bootloader |
 | USB keyboard (xBuddy) | arrows: next / previous scene |
 
-**Wanted:** a photo of the screen in each scene (or the render/display/fps numbers), and
-which printer.
+**Wanted:** a photo of the screen in each scene (or the render/display/fps numbers) of both
+variants, and which printer.
 
 ## Game data
 
@@ -54,10 +59,11 @@ game (for example GOG's Carmageddon Max Pack).
 ## Build and test on a PC
 
 ```bash
-make bbf                           # the render demo firmware (build/*.bbf)
+make bbf                           # the render demo firmware, both variants (build/*.bbf)
 make host                          # the game without a window, 32-bit, sanitizers
 make DATA=path/to/carma host-test  # path/to/carma holds DATA/
 make render-test demo-test         # BRender scenes, CRC checked; the demo with the printer's heap
+make m4-render-test                # the scenes as the printer's code under qemu-arm, doubles counted
 make arm-probe                     # the whole game's code size and static RAM for the printer's CPU
 make unit-test
 ```

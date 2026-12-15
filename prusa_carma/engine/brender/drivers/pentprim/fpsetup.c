@@ -528,6 +528,54 @@ ecx : ptr to       vertex1;
 edx : ptr to       vertex2;
 ebp : ptr to param block;
 ;*/
+#ifdef PRUSA_CARMA
+/*
+ * prusa_carma: the parameter setup below in single-precision float. The x87 sequence runs
+ * on x86emu's stack of long double, software double on the M4F: 95 % of a frame's double
+ * operations (make m4-render-test). Same formulas, same outputs and registers; the x87
+ * conversion "add conv (1.5 * 2^e), store as double, take the low word" is round(x * 2^(52-e))
+ * to 32 bits (conv d16: 16.16, d24: 8.24), here from a float product, ties away from zero.
+ * The pictures differ from upstream's in a few edge pixels (make render-test, compare.py).
+ */
+static uint32_t carma_fixed(float v, float scale)
+{
+	float s = v * scale;
+
+	s = s >= 0.0f ? s + 0.5f : s - 0.5f;
+	if(s >= 2147483648.0f || s < -2147483648.0f)
+		return (uint32_t)(int64_t)s; /* the x87 trick keeps the low 32 bits */
+	return (uint32_t)(int32_t)s;
+}
+
+void SETUP_FLOAT_PARAM(int comp, char *param /*unused*/, fp64_t *s_p, fp64_t *d_p_x, uint32_t conv, int is_unsigned)
+{
+	const float p0 = ((brp_vertex *)ebx.ptr_v)->comp_f[comp];
+	const float dp1 = ((brp_vertex *)ecx.ptr_v)->comp_f[comp] - p0;
+	const float dp2 = ((brp_vertex *)edx.ptr_v)->comp_f[comp] - p0;
+	const float pdx = dp1 * *(float *)&workspace.dy2_a - dp2 * *(float *)&workspace.dy1_a;
+	const float pdy = dp2 * *(float *)&workspace.dx1_a - dp1 * *(float *)&workspace.dx2_a;
+	const float pdy_0 = pdy + pdx * *(float *)&workspace.xstep_0;
+	const float pdy_1 = pdy + pdx * *(float *)&workspace.xstep_1;
+	const float pstart = ((brp_vertex *)eax.ptr_v)->comp_f[comp] + pdx * *(float *)&workspace.t_dx
+		+ pdy * *(float *)&workspace.t_dy;
+	/* conv is a float 1.5 * 2^e; one unit of the double's low word is 2^(e-52) */
+	const int e = (int)((conv >> 23) & 0xFF) - 127;
+	const float scale = e <= 52 ? (float)((uint64_t)1 << (52 - e)) : 1.0f / (float)(1u << (e - 52));
+
+	(void)param;
+	d_p_x->dword_high = carma_fixed(pdy_0, scale);
+	d_p_x->dword_low = carma_fixed(pdx, scale);
+	s_p->dword_high = carma_fixed(pdy_1, scale);
+	s_p->dword_low = carma_fixed(pstart, scale);
+	/* registers as the x87 version leaves them */
+	esi.v = s_p->dword_high;
+	edi.v = d_p_x->dword_high;
+	if(is_unsigned) {
+		s_p->dword_low ^= 0x80000000;
+		esi.v = s_p->dword_low;
+	}
+}
+#else
 void SETUP_FLOAT_PARAM(int comp, char *param /*unused*/, fp64_t *s_p, fp64_t *d_p_x, uint32_t conv, int is_unsigned)
 {
 
@@ -688,6 +736,7 @@ void SETUP_FLOAT_PARAM(int comp, char *param /*unused*/, fp64_t *s_p, fp64_t *d_
         // endif
     }
 }
+#endif /* PRUSA_CARMA */
 
 // SETUP_FLAGS macro ; approx 21 cycles fixed, 45 cycles float
 static void SETUP_FLAGS()

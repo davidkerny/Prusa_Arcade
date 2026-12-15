@@ -271,10 +271,19 @@ int main(void) {
     has_touch = touch_init();
     input_init(has_touch);
     usb_init(); /* xBuddy: the USB-A port's power comes on (XLBuddy: nothing) */
-    xb_printf("prusa_carma %s render demo, %s, touch: %s, fans: %s\n", XB_VERSION, board_describe(),
-        has_touch ? "GT911" : "none", fans_describe());
+    xb_printf("prusa_carma %s render demo%s, %s, touch: %s, fans: %s\n", XB_VERSION,
+#ifdef CARMA_X87_DOUBLE
+        " (x87 double)",
+#else
+        "",
+#endif
+        board_describe(), has_touch ? "GT911" : "none", fans_describe());
     lcd_text(FB_X, 12, "prusa_carma " XB_VERSION " render demo", 0xFFC000, 0x000000, 2);
-    lcd_text(FB_X, 36, "BRender 1.3.2 software renderer, as in Carmageddon", 0xC0C0C0, 0x000000, 1);
+#ifdef CARMA_X87_DOUBLE
+    lcd_text(FB_X, 36, "BRender 1.3.2, upstream x87 emulation (software double)", 0xC0C0C0, 0x000000, 1);
+#else
+    lcd_text(FB_X, 36, "BRender 1.3.2 software renderer, x87 emulation in float", 0xC0C0C0, 0x000000, 1);
+#endif
     lcd_text(FB_X, 292, "knob: scene, click: auto on/off, hold 10 s: bootloader", 0x808080, 0x000000, 1);
 
     BrDiagHandlerSet(&diag_handler);

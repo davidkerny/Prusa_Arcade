@@ -1,5 +1,23 @@
 # Changelog
 
+## 0.0.3 (Dec 2026): BRender's rasteriser setup without software doubles
+
+- BRender x86emu (`#ifdef PRUSA_CARMA`): the emulated x87 stack in `float` instead of `long
+  double` (software double on the M4F). The x87 "add 1.5 * 2^e, store as double" conversion to
+  fixed point is a tag on the register, `FSTP64` builds the exact double with integers; tagged
+  plus or minus plain stays tagged. `SETUP_FLOAT_PARAM` in plain float C. Double helper calls
+  in the render test on the M4 code: 36 000-75 000 -> ~860 per frame (about 10-21 ms -> 0.2 ms
+  at 168 MHz); pictures within 3 (PC) / 15 (M4) pixels of upstream's. `-DCARMA_X87_DOUBLE`
+  (`make CARMA_DEFS=...`) builds upstream's version.
+- Render demo in two variants: `-renderdemo` (float) and `-renderdemo-x87double` (upstream), to
+  measure the difference on a printer; the screen names the variant.
+- `make m4-render-test`: the render test built exactly as the firmware (arm-none-eabi, M4F,
+  newlib-nano) under qemu-arm (`tools/render_test/m4_linux.c`: Linux system calls), every
+  `__aeabi_d*` call counted and its callers named (`callers.py`), shots compared with the PC's.
+- Host builds: `-msse2 -mfpmath=sse` (single-precision float as on the M4F; `golden.txt` new).
+- Makefile: header dependencies for the firmware, qemu and M4 objects too (a stale object after
+  `x86emu.h` changed gave wrong measurements).
+
 ## 0.0.2 (Dec 2026): render demo firmware, BRender fitted for the MCU
 
 - Render demo firmware (`make bbf` -> `prusa_carma-<printer>-0.0.2-renderdemo.bbf`, xBuddy and
