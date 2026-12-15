@@ -25,7 +25,7 @@ tU32 gStart_time;
 int gCurrent_choice;
 
 // GLOBAL: CARM95 0x0053a4c8
-tInterface_spec* gSpec;
+CARMA_CONST tInterface_spec* gSpec;
 
 // GLOBAL: CARM95 0x0053a4d0
 int gAlways_typing;
@@ -69,7 +69,7 @@ void ResetInterfaceTimeout(void) {
 
 // IDA: void __usercall ChangeSelection(tInterface_spec *pSpec@<EAX>, int *pOld_selection@<EDX>, int *pNew_selection@<EBX>, int pMode@<ECX>, int pSkip_disabled)
 // FUNCTION: CARM95 0x00474d84
-void ChangeSelection(tInterface_spec* pSpec, int* pOld_selection, int* pNew_selection, int pMode, int pSkip_disabled) {
+void ChangeSelection(CARMA_CONST tInterface_spec* pSpec, int* pOld_selection, int* pNew_selection, int pMode, int pSkip_disabled) {
     int i;
 
     if (ChoiceDisabled(*pNew_selection)) {
@@ -122,7 +122,7 @@ void ChangeSelection(tInterface_spec* pSpec, int* pOld_selection, int* pNew_sele
 
 // IDA: void __usercall RecopyAreas(tInterface_spec *pSpec@<EAX>, br_pixelmap **pCopy_areas@<EDX>)
 // FUNCTION: CARM95 0x0047507b
-void RecopyAreas(tInterface_spec* pSpec, br_pixelmap** pCopy_areas) {
+void RecopyAreas(CARMA_CONST tInterface_spec* pSpec, br_pixelmap** pCopy_areas) {
     int i;
 
     for (i = 0; i < pSpec->number_of_recopy_areas; i++) {
@@ -173,7 +173,7 @@ void EnableChoice(int pChoice) {
 
 // IDA: int __usercall DoInterfaceScreen@<EAX>(tInterface_spec *pSpec@<EAX>, int pOptions@<EDX>, int pCurrent_choice@<EBX>)
 // FUNCTION: CARM95 0x004736cc
-int DoInterfaceScreen(tInterface_spec* pSpec, int pOptions, int pCurrent_choice) {
+int DoInterfaceScreen(CARMA_CONST tInterface_spec* pSpec, int pOptions, int pCurrent_choice) {
     tProg_status entry_status; //
     int x_coord;               //
     int y_coord;               //

@@ -6,7 +6,7 @@
 #include "pd/sys.h"
 
 // GLOBAL: CARM95 0x0050bcf0
-tGraf_data gGraf_data[2] = {
+CARMA_CONST tGraf_data gGraf_data[2] = {
     { 320,
         200,
         21,
@@ -568,7 +568,7 @@ tGraf_data gGraf_data[2] = {
 };
 
 // GLOBAL: CARM95 0x00551d88
-tGraf_data* gCurrent_graf_data;
+CARMA_CONST tGraf_data* gCurrent_graf_data;
 
 // GLOBAL: CARM95 0x00551d84
 int gGraf_data_index;

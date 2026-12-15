@@ -206,7 +206,7 @@ br_scalar gShadow_hither_min_move = 0.0002f;
 /* clang-format off */
 // arrows pointing to 180, 202, 224, 246 degrees (step = 90 / 4 = 22(.5) degrees)
 // GLOBAL: CARM95 0x00520238
-int gArrows[2][4][60] = {
+CARMA_CONST int gArrows[2][4][60] = {
     {
         // inner arrow (=fill)
         { 10,  0,  0, -1,  0,  1,  0,  0, -1,  0, -2,  0,  1, -1,  1,  1,  1, -2,  2,  2,  2, },
@@ -1230,7 +1230,7 @@ int OppositeColour(int pColour) {
 void DrawMapBlip(tCar_spec* pCar, tU32 pTime, br_matrix34* pTrans, br_vector3* pPos, int pColour) {
     br_vector3 map_pos;
     int offset;
-    int* arrow_ptr;
+    CARMA_CONST int* arrow_ptr;
     int point_count;
     int colours[2];
     int x;

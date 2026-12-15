@@ -1,5 +1,25 @@
 # Changelog
 
+## 0.0.6 (Dec 2026): static RAM 179 -> 136 KB
+
+- Tables nothing writes are `const`, so the firmware keeps them in flash (`CARMA_CONST` in
+  Dethrace's `dr_types.h` and the harness `config.h`, `BR_CARMA_CONST` in BRender's
+  `compiler.h`: `const` under `PRUSA_CARMA`, empty upstream). ARM probe static RAM 179.2 ->
+  136.1 KB (`.data` 60.6 -> 16.6 KB), flash unchanged:
+  - Dethrace front-end screens: 142 of 145 static `tInterface_spec`, `tMouse_area`,
+    `tFlicette` and `tRectile` tables (~23 KB) and the spec pointers and parameters;
+  - Dethrace `gGraf_data` (and `gCurrent_graf_data` as a pointer to const), `gArrows`,
+    `gKev_keys`, `gError_messages`, `gHeadup_image_info`, `gOpponent_mix`; the harness's four
+    keyboard ASCII tables;
+  - BRender's built-in fonts' arrays, the BRCORE1/BRPMAP1/BRHOST1 export tables (`br_image`
+    fields; `loader.c` relocates through its own pointers), datafile struct and enum
+    descriptions (`*_FM`), token-value templates without names or custom converters.
+- Kept writable, with the reason in DETAILS.md: two main menu specs, the wrecks gallery's mouse
+  areas (`memcpy` into it, found by `-Wdiscarded-qualifiers`), `br_font` itself, templates with
+  `DEV()` or custom-converter entries (custom converters write `tep->mask`: found by `make
+  render-test`).
+- Render demo: SRAM static 91 432 -> 88 000 B (xBuddy), the heap gets the 3.4 KB.
+
 ## 0.0.5 (Dec 2026): span loops and triangle setup in plain C
 
 - BRender rasterisers (`#ifdef PRUSA_CARMA`, `CARMA_C_SPANS`): the pixel loops of the

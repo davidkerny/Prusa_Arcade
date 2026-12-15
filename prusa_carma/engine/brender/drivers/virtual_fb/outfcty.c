@@ -21,7 +21,7 @@ static struct br_output_facility_dispatch outputFacilityDispatch;
  */
 #define F(f) offsetof(struct br_output_facility, f)
 
-static struct br_tv_template_entry outputFacilityTemplateEntries[] = {
+static BR_CARMA_CONST struct br_tv_template_entry outputFacilityTemplateEntries[] = {
     {
         BRT(IDENTIFIER_CSTR),
         F(identifier),

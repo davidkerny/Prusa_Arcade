@@ -33,7 +33,7 @@ BR_RCS_ID("$Id: v1dbfile.c 1.9 1998/07/21 19:35:59 jon Exp $")
 
 #define _STRUCT_NAME struct br_vertex
 
-static br_file_struct_member br_vertex_FM[] =
+static BR_CARMA_CONST br_file_struct_member br_vertex_FM[] =
 {
 	_SCALAR(p.v[X]),
 	_SCALAR(p.v[Y]),
@@ -94,7 +94,7 @@ static int FopRead_OLD_VERTICES(br_datafile *df, br_uint_32 id, br_uint_32 lengt
  ** Per Vertex UV
  **/
 #define _STRUCT_NAME struct br_vertex
-static br_file_struct_member br_vertex_uv_FM[] = {
+static BR_CARMA_CONST br_file_struct_member br_vertex_uv_FM[] = {
 	_SCALAR(map.v[0]),
 	_SCALAR(map.v[1]),
 };
@@ -136,7 +136,7 @@ static int FopRead_VERTEX_UV(br_datafile *df, br_uint_32 id, br_uint_32 length, 
  ** Per Vertex colour
  **/
 #define _STRUCT_NAME struct br_vertex
-static br_file_struct_member br_vertex_colour_FM[] = {
+static BR_CARMA_CONST br_file_struct_member br_vertex_colour_FM[] = {
 	_UINT_8(index),
 	_UINT_8(red),
 	_UINT_8(grn),
@@ -180,7 +180,7 @@ static int FopRead_VERTEX_COLOUR(br_datafile *df, br_uint_32 id, br_uint_32 leng
  ** Per Vertex normal
  **/
 #define _STRUCT_NAME struct br_vertex
-static br_file_struct_member br_vertex_normal_FM[] = {
+static BR_CARMA_CONST br_file_struct_member br_vertex_normal_FM[] = {
 	_FVECTOR3(n),
 };
 static _FILE_STRUCT(br_vertex_normal);
@@ -219,7 +219,7 @@ static int FopRead_VERTEX_NORMAL(br_datafile *df, br_uint_32 id, br_uint_32 leng
 
 
 #define _STRUCT_NAME struct br_vertex
-static br_file_struct_member br_old_vertex_uv_FM[] = {
+static BR_CARMA_CONST br_file_struct_member br_old_vertex_uv_FM[] = {
 	_SCALAR(p.v[X]),
 	_SCALAR(p.v[Y]),
 	_SCALAR(p.v[Z]),
@@ -364,7 +364,7 @@ static int FopRead_OLD_MATERIAL_INDEX(br_datafile *df, br_uint_32 id, br_uint_32
  ** Faces
  **/
 #define _STRUCT_NAME struct br_face
-static br_file_struct_member br_face_FM[] = {
+static BR_CARMA_CONST br_file_struct_member br_face_FM[] = {
 	_UINT_16(vertices[0]),
 	_UINT_16(vertices[1]),
 	_UINT_16(vertices[2]),
@@ -416,7 +416,7 @@ static int FopWrite_FACES(br_datafile *df, br_face *faces, int nfaces)
  ** Per Face colour
  **/
 #define _STRUCT_NAME struct br_face
-static br_file_struct_member br_face_colour_FM[] = {
+static BR_CARMA_CONST br_file_struct_member br_face_colour_FM[] = {
 	_UINT_8(index),
 	_UINT_8(red),
 	_UINT_8(grn),
@@ -460,7 +460,7 @@ static int FopRead_FACE_COLOUR(br_datafile *df, br_uint_32 id, br_uint_32 length
  ** Per Face equation
  **/
 #define _STRUCT_NAME struct br_face
-static br_file_struct_member br_face_equation_FM[] = {
+static BR_CARMA_CONST br_file_struct_member br_face_equation_FM[] = {
 	_FVECTOR3(n),
 	_SCALAR(d),
 };
@@ -503,7 +503,7 @@ static int FopRead_FACE_EQUATION(br_datafile *df, br_uint_32 id, br_uint_32 leng
  ** Obselete Faces (before 16 bit smoothing values)
  **/
 #define _STRUCT_NAME struct br_face
-static br_file_struct_member br_old_face_1_FM[] = {
+static BR_CARMA_CONST br_file_struct_member br_old_face_1_FM[] = {
 	_UINT_16(vertices[0]),
 	_UINT_16(vertices[1]),
 	_UINT_16(vertices[2]),
@@ -554,7 +554,7 @@ static int FopRead_OLD_FACES_1(br_datafile *df, br_uint_32 id, br_uint_32 length
  * Old faces
  */
 #define _STRUCT_NAME struct br_face
-static br_file_struct_member br_old_face_FM[] = {
+static BR_CARMA_CONST br_file_struct_member br_old_face_FM[] = {
 	_UINT_16(vertices[0]),
 	_UINT_16(vertices[1]),
 	_UINT_16(vertices[2]),
@@ -706,7 +706,7 @@ static int FopRead_FACE_MATERIAL(br_datafile *df, br_uint_32 id, br_uint_32 leng
  ** Model
  **/
 #define _STRUCT_NAME struct br_model
-static br_file_struct_member br_model_FM[] = {
+static BR_CARMA_CONST br_file_struct_member br_model_FM[] = {
 	_UINT_16(flags),
 	_VECTOR3(pivot),
 	_ANGLE(crease_angle),
@@ -780,7 +780,7 @@ static int FopWrite_MODEL(br_datafile *df, br_model *mp)
  ** Old model
  **/
 #define _STRUCT_NAME struct br_model
-static br_file_struct_member br_old_model_2_FM[] = {
+static BR_CARMA_CONST br_file_struct_member br_old_model_2_FM[] = {
 	_UINT_16(flags),
 	_ASCIZ(identifier),
 };
@@ -836,7 +836,7 @@ static int FopWrite_OLD_MODEL_2(br_datafile *df, br_model *mp)
 }
 
 #define _STRUCT_NAME struct br_model
-static br_file_struct_member br_old_model_1_FM[] = {
+static BR_CARMA_CONST br_file_struct_member br_old_model_1_FM[] = {
 	_ASCIZ(identifier),
 };
 static _FILE_STRUCT(br_old_model_1);
@@ -909,7 +909,7 @@ static int FopRead_OLD_MODEL(br_datafile *df, br_uint_32 id, br_uint_32 length, 
  ** Pivot
  **/
 #define _STRUCT_NAME struct br_model
-static br_file_struct_member br_pivot_FM[] = {
+static BR_CARMA_CONST br_file_struct_member br_pivot_FM[] = {
 	_SCALAR(pivot.v[X]),
 	_SCALAR(pivot.v[Y]),
 	_SCALAR(pivot.v[Z]),
@@ -934,7 +934,7 @@ static int FopRead_PIVOT(br_datafile *df, br_uint_32 id, br_uint_32 length, br_u
  ** Material
  **/
 #define _STRUCT_NAME struct br_material
-static br_file_struct_member br_material_oldest_FM[] = {
+static BR_CARMA_CONST br_file_struct_member br_material_oldest_FM[] = {
 	_COLOUR(colour),
 	_UINT_8(opacity),
 	_UFRACTION(ka),
@@ -954,7 +954,7 @@ static _FILE_STRUCT(br_material_oldest);
 #undef _STRUCT_NAME
 
 #define _STRUCT_NAME struct br_material
-static br_file_struct_member br_material_old_FM[] = {
+static BR_CARMA_CONST br_file_struct_member br_material_old_FM[] = {
 	_COLOUR(colour),
 	_UINT_8(opacity),
 	_UFRACTION(ka),
@@ -978,7 +978,7 @@ static _FILE_STRUCT(br_material_old);
 #undef _STRUCT_NAME
 
 #define _STRUCT_NAME struct br_material
-static br_file_struct_member br_material_FM[] = {
+static BR_CARMA_CONST br_file_struct_member br_material_FM[] = {
 	_COLOUR(colour),
 	_UINT_8(opacity),
 	_UFRACTION(ka),
@@ -1140,7 +1140,7 @@ static int FopWrite_PIXELMAP_REF(br_datafile *df, int id, br_pixelmap *pixelmap)
  ** Actor
  **/
 
-static br_file_enum_member actor_type_FM[] = {
+static BR_CARMA_CONST br_file_enum_member actor_type_FM[] = {
 	_ENUM_MEMBER(BR_ACTOR_NONE),
 	_ENUM_MEMBER(BR_ACTOR_MODEL),
 	_ENUM_MEMBER(BR_ACTOR_LIGHT),
@@ -1153,7 +1153,7 @@ static br_file_enum_member actor_type_FM[] = {
 
 static _FILE_ENUM(actor_type);
 
-static br_file_enum_member render_style_FM[] = {
+static BR_CARMA_CONST br_file_enum_member render_style_FM[] = {
 	_ENUM_MEMBER(BR_RSTYLE_DEFAULT),
 	_ENUM_MEMBER(BR_RSTYLE_NONE),
 	_ENUM_MEMBER(BR_RSTYLE_POINTS),
@@ -1167,7 +1167,7 @@ static br_file_enum_member render_style_FM[] = {
 static _FILE_ENUM(render_style);
 
 #define _STRUCT_NAME struct br_actor
-static br_file_struct_member br_actor_FM[] = {
+static BR_CARMA_CONST br_file_struct_member br_actor_FM[] = {
 	_ENUM_8(type,actor_type_F),
 	_ENUM_8(render_style,render_style_F),
 	_ASCIZ(identifier),
@@ -1439,7 +1439,7 @@ static int FopRead_ACTOR_ADD_CHILD(br_datafile *df, br_uint_32 id, br_uint_32 le
  ** Transforms
  **/
 #define _STRUCT_NAME struct br_transform
-static br_file_struct_member br_transform_matrix34_FM[] = {
+static BR_CARMA_CONST br_file_struct_member br_transform_matrix34_FM[] = {
 	/*
 	 * XXX Assumes rows of matrix can be cast to vectors
 	 */
@@ -1453,7 +1453,7 @@ static _FILE_STRUCT(br_transform_matrix34);
 #undef _STRUCT_NAME
 
 #define _STRUCT_NAME struct br_transform
-static br_file_struct_member br_transform_quat_FM[] = {
+static BR_CARMA_CONST br_file_struct_member br_transform_quat_FM[] = {
 	_SCALAR(t.quat.q.x),
 	_SCALAR(t.quat.q.y),
 	_SCALAR(t.quat.q.z),
@@ -1465,7 +1465,7 @@ static br_file_struct_member br_transform_quat_FM[] = {
 static _FILE_STRUCT(br_transform_quat);
 #undef _STRUCT_NAME
 
-static br_file_enum_member angle_order_FM[] = {
+static BR_CARMA_CONST br_file_enum_member angle_order_FM[] = {
 	_ENUM_MEMBER(BR_EULER_XYZ_S),
 	_ENUM_MEMBER(BR_EULER_XYX_S),
 	_ENUM_MEMBER(BR_EULER_XZY_S),
@@ -1496,7 +1496,7 @@ static br_file_enum_member angle_order_FM[] = {
 static _FILE_ENUM(angle_order);
 
 #define _STRUCT_NAME struct br_transform
-static br_file_struct_member br_transform_euler_FM[] = {
+static BR_CARMA_CONST br_file_struct_member br_transform_euler_FM[] = {
 	_ENUM_8(t.euler.e.order,angle_order_F),
 	_ANGLE(t.euler.e.a),
 	_ANGLE(t.euler.e.b),
@@ -1509,7 +1509,7 @@ static _FILE_STRUCT(br_transform_euler);
 #undef _STRUCT_NAME
 
 #define _STRUCT_NAME struct br_transform
-static br_file_struct_member br_transform_look_up_FM[] = {
+static BR_CARMA_CONST br_file_struct_member br_transform_look_up_FM[] = {
 	_VECTOR3(t.look_up.look),
 	_VECTOR3(t.look_up.up),
 	_VECTOR3(t.look_up.t),
@@ -1519,7 +1519,7 @@ static _FILE_STRUCT(br_transform_look_up);
 #undef _STRUCT_NAME
 
 #define _STRUCT_NAME struct br_transform
-static br_file_struct_member br_transform_translation_FM[] = {
+static BR_CARMA_CONST br_file_struct_member br_transform_translation_FM[] = {
 	_VECTOR3(t.translate.t),
 };
 
@@ -1600,7 +1600,7 @@ static int FopRead_TRANSFORM(br_datafile *df, br_uint_32 id, br_uint_32 length, 
  **/
 
 #define _STRUCT_NAME struct br_bounds3
-static br_file_struct_member br_bounds3_FM[] = {
+static BR_CARMA_CONST br_file_struct_member br_bounds3_FM[] = {
 	_VECTOR3(min),
 	_VECTOR3(max),
 };
@@ -1642,7 +1642,7 @@ int FopRead_BOUNDS(br_datafile *df, br_uint_32 id, br_uint_32 length, br_uint_32
 struct br_plane { br_vector4 *eqn; };
 
 #define _STRUCT_NAME struct br_plane
-static br_file_struct_member br_plane_FM[] = {
+static BR_CARMA_CONST br_file_struct_member br_plane_FM[] = {
 	_VECTOR4(eqn),
 };
 
@@ -1681,7 +1681,7 @@ static int FopRead_PLANE(br_datafile *df, br_uint_32 id, br_uint_32 length, br_u
 /**
  ** Light
  **/
-static br_file_enum_member light_type_FM[] = {
+static BR_CARMA_CONST br_file_enum_member light_type_FM[] = {
 	 _ENUM_MEMBER(BR_LIGHT_POINT),
  	 _ENUM_MEMBER(BR_LIGHT_DIRECT),
 	 _ENUM_MEMBER(BR_LIGHT_SPOT),
@@ -1706,7 +1706,7 @@ static br_file_enum_member light_type_FM[] = {
 static _FILE_ENUM(light_type);
 
 #define _STRUCT_NAME struct br_light
-static br_file_struct_member br_light_FM[] = {
+static BR_CARMA_CONST br_file_struct_member br_light_FM[] = {
 	_ENUM_8(type,light_type_F),
 
 	_COLOUR(colour),
@@ -1730,14 +1730,14 @@ static _FILE_STRUCT(br_light);
 #undef _STRUCT_NAME
 
 #define _STRUCT_NAME struct br_convex_region
-static br_file_struct_member br_convex_region_FM[] = {
+static BR_CARMA_CONST br_file_struct_member br_convex_region_FM[] = {
 	_UINT_32(nplanes),
 };
 static _FILE_STRUCT(br_convex_region);
 #undef _STRUCT_NAME
 
 #define _STRUCT_NAME struct br_light
-static br_file_struct_member br_light_old_FM[] = {
+static BR_CARMA_CONST br_file_struct_member br_light_old_FM[] = {
 	_ENUM_8(type,light_type_F),
 
 	_COLOUR(colour),
@@ -1839,7 +1839,7 @@ static int FopRead_LIGHT(br_datafile *df, br_uint_32 id, br_uint_32 length, br_u
 /**
  ** Camera
  **/
-static br_file_enum_member camera_type_FM[] = {
+static BR_CARMA_CONST br_file_enum_member camera_type_FM[] = {
 	 _ENUM_MEMBER(BR_CAMERA_PARALLEL),
 	 _ENUM_MEMBER(BR_CAMERA_PERSPECTIVE),
 };
@@ -1847,7 +1847,7 @@ static br_file_enum_member camera_type_FM[] = {
 static _FILE_ENUM(camera_type);
 
 #define _STRUCT_NAME struct br_camera
-static br_file_struct_member br_camera_FM[] = {
+static BR_CARMA_CONST br_file_struct_member br_camera_FM[] = {
 	_ENUM_8(type,camera_type_F),
 	_ANGLE(field_of_view),
 	_SCALAR(hither_z),

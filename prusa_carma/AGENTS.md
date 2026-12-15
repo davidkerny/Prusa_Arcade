@@ -46,10 +46,15 @@ Needs gcc with 32-bit support (gcc-multilib), arm-none-eabi-gcc + newlib; for
 - No game data (anything from Carmageddon's `DATA/`: `.PIX .MAT .DAT .ACT .TXT .FLI .PAL`,
   demo zips) and no `.bbf` in git. Data lives outside the repo; `.gitignore` covers the usual
   extensions.
-- Engine edits only under `#ifdef PRUSA_CARMA`, so upstream behaviour stays readable; list
+- Engine edits only under `#ifdef PRUSA_CARMA` (or the `CARMA_CONST` / `BR_CARMA_CONST` /
+  `X86_LOCAL_REGS` macros, empty without it), so upstream behaviour stays readable; list
   bigger ones in CHANGELOG.md. A table made `const` needs proof that nothing writes it: the
-  compiler with warnings on that file, and a test if the access pattern changes
-  (`tools/unit_test/token_test.c`). A renderer change keeps `make render-test` (CRCs) or
+  compiler with warnings on every file that sees it (`-Wdiscarded-qualifiers`: a `memcpy`
+  into it shows up there), a grep for casts and `mem*`/`str*` destinations, and a test that
+  runs the code (callbacks get non-const pointers: BRender's custom converters write template
+  entries, only `make render-test` caught it); `tools/unit_test/token_test.c` for changed
+  access patterns. A write to a `const` table is a fault on the printer (flash), a crash on
+  the PC test. A renderer change keeps `make render-test` (CRCs) or
   explains each changed frame and updates `golden.txt` with `make render-golden`; compare the
   pictures with `tools/render_test/compare.py` (a run before the change against after it).
   `qemu-render-test` and `m4-render-test` must give the same CRCs (no fused multiply-add:

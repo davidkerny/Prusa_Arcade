@@ -324,7 +324,7 @@ static br_uint_32 DfStructWriteBinary(br_datafile *df, br_file_struct *str, void
 	unsigned int m;
 	int i,n;
 	unsigned char *mp;
-	br_file_struct_member *sm;
+	BR_CARMA_CONST br_file_struct_member *sm; /* prusa_carma */
 
 	union {
 		unsigned char b[8];
@@ -525,7 +525,7 @@ static br_uint_32 DfStructReadBinary(br_datafile *df, br_file_struct *str, void 
 	unsigned int m;
 	int i,c,n;
 	unsigned char *mp;
-	br_file_struct_member *sm;
+	BR_CARMA_CONST br_file_struct_member *sm; /* prusa_carma */
 
 	union {
 		unsigned char b[8];
@@ -754,7 +754,7 @@ static int DfStructSizeBinary(br_datafile *df, br_file_struct *str, void *base)
 {
 	unsigned char *mp;
 	unsigned int m;
-	br_file_struct_member *sm;
+	BR_CARMA_CONST br_file_struct_member *sm; /* prusa_carma */
 	int bytes = 0;
 
 	for(m = 0, sm = str->members ; m < str->nmembers; m++, sm++) {
@@ -888,7 +888,7 @@ static br_uint_32 StructWriteTextSub(br_datafile *df, br_file_struct *str, void 
 	unsigned int m;
 	int i,w,add_comment;
 	void *mp;
-	br_file_struct_member *sm;
+	BR_CARMA_CONST br_file_struct_member *sm; /* prusa_carma */
 
 	for(m = 0, sm = str->members ; m < str->nmembers; m++, sm++) {
 		/*
@@ -1147,7 +1147,7 @@ static br_uint_32 StructReadTextSub(br_datafile *df, br_file_struct *str, void *
 	unsigned int m,r,g,b,a;
 	int i,n;
 	void *mp;
-	br_file_struct_member *sm;
+	BR_CARMA_CONST br_file_struct_member *sm; /* prusa_carma */
 	char *id,*data,*ep;
 
 	/*
@@ -1394,7 +1394,7 @@ static br_uint_32 StructReadTextSub(br_datafile *df, br_file_struct *str, void *
 static int DfStructSizeText(br_datafile *df, br_file_struct *str, void *base)
 {
 	unsigned int m;
-	br_file_struct_member *sm;
+	BR_CARMA_CONST br_file_struct_member *sm; /* prusa_carma */
 	int lines = 1;	/* Structure has 1 line header */
 
 	/*

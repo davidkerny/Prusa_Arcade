@@ -265,7 +265,7 @@ void LoadStart(void) {
 // FUNCTION: CARM95 0x0044bf62
 int DoLoadGame(void) {
     // GLOBAL: CARM95 0x0050dd98
-    static tFlicette flicker_on[9] = {
+    static CARMA_CONST tFlicette flicker_on[9] = {
         { 74, { 47, 94 }, { 23, 55 } },
         { 74, { 47, 94 }, { 44, 110 } },
         { 74, { 47, 94 }, { 65, 156 } },
@@ -277,7 +277,7 @@ int DoLoadGame(void) {
         { 57, { 255, 510 }, { 151, 362 } },
     };
     // GLOBAL: CARM95 0x0050de50
-    static tFlicette flicker_off[9] = {
+    static CARMA_CONST tFlicette flicker_off[9] = {
         { 73, { 47, 94 }, { 23, 55 } },
         { 73, { 47, 94 }, { 44, 110 } },
         { 73, { 47, 94 }, { 65, 156 } },
@@ -289,7 +289,7 @@ int DoLoadGame(void) {
         { 56, { 255, 510 }, { 151, 362 } },
     };
     // GLOBAL: CARM95 0x0050df08
-    static tFlicette push[9] = {
+    static CARMA_CONST tFlicette push[9] = {
         { 74, { 47, 94 }, { 23, 55 } },
         { 74, { 47, 94 }, { 44, 110 } },
         { 74, { 47, 94 }, { 65, 156 } },
@@ -301,7 +301,7 @@ int DoLoadGame(void) {
         { 59, { 255, 510 }, { 151, 362 } },
     };
     // GLOBAL: CARM95 0x0050dfc0
-    static tMouse_area mouse_areas[9] = {
+    static CARMA_CONST tMouse_area mouse_areas[9] = {
         { { 48, 96 }, { 17, 41 }, { 250, 500 }, { 33, 79 }, 0, 0, 0, NULL },
         { { 48, 96 }, { 39, 94 }, { 250, 500 }, { 55, 132 }, 1, 0, 0, NULL },
         { { 48, 96 }, { 59, 142 }, { 250, 500 }, { 75, 180 }, 2, 0, 0, NULL },
@@ -313,7 +313,7 @@ int DoLoadGame(void) {
         { { 152, 304 }, { 151, 362 }, { 299, 598 }, { 171, 410 }, 8, 1, 0, NULL },
     };
     // GLOBAL: CARM95 0x0050e170
-    static tRectile recopy_areas[24] = {
+    static CARMA_CONST tRectile recopy_areas[24] = {
         {
             { 53, 106 },
             { 17, 41 },
@@ -461,7 +461,7 @@ int DoLoadGame(void) {
     };
 
     // GLOBAL: CARM95 0x0050e470
-    static tInterface_spec interface_spec = {
+    static CARMA_CONST tInterface_spec interface_spec = {
         0,
         71,
         70,
@@ -618,27 +618,27 @@ void SaveTheGame(int pSlot_number) {
 // FUNCTION: CARM95 0x0044ceb9
 int ConfirmMidGameSave(void) {
     // GLOBAL: CARM95 0x0050e5a0
-    static tFlicette flicker_on[2] = {
+    static CARMA_CONST tFlicette flicker_on[2] = {
         { 43, { 84, 168 }, { 124, 298 } },
         { 43, { 181, 362 }, { 124, 298 } },
     };
     // GLOBAL: CARM95 0x0050e5c8
-    static tFlicette flicker_off[2] = {
+    static CARMA_CONST tFlicette flicker_off[2] = {
         { 42, { 84, 168 }, { 124, 298 } },
         { 42, { 181, 362 }, { 124, 298 } },
     };
     // GLOBAL: CARM95 0x0050e5f0
-    static tFlicette push[2] = {
+    static CARMA_CONST tFlicette push[2] = {
         { 44, { 84, 168 }, { 124, 298 } },
         { 45, { 181, 362 }, { 124, 298 } },
     };
     // GLOBAL: CARM95 0x0050e618
-    static tMouse_area mouse_areas[2] = {
+    static CARMA_CONST tMouse_area mouse_areas[2] = {
         { { 84, 168 }, { 124, 298 }, { 147, 294 }, { 144, 346 }, 0, 0, 0, NULL },
         { { 181, 362 }, { 124, 298 }, { 244, 488 }, { 144, 346 }, 1, 0, 0, NULL },
     };
     // GLOBAL: CARM95 0x0050e678
-    static tInterface_spec interface_spec = {
+    static CARMA_CONST tInterface_spec interface_spec = {
         0, 40, 0, 41, -1, -1, 0,
         { -1, 0 }, { -1, 0 }, { 0, 0 }, { 1, 0 }, { NULL, NULL },
         { -1, 0 }, { 1, 0 }, { 0, 0 }, { 1, 0 }, { NULL, NULL },
@@ -794,7 +794,7 @@ int SaveEscape(int* pCurrent_choice, int* pCurrent_mode) {
 // FUNCTION: CARM95 0x0044ceee
 int SaveGameInterface(int pDefault_choice) {
     // GLOBAL: CARM95 0x0050e7a8
-    static tFlicette flicker_on[9] = {
+    static CARMA_CONST tFlicette flicker_on[9] = {
         { 74, { 47, 94 }, { 23, 55 } },
         { 74, { 47, 94 }, { 44, 106 } },
         { 74, { 47, 94 }, { 65, 156 } },
@@ -806,7 +806,7 @@ int SaveGameInterface(int pDefault_choice) {
         { 57, { 255, 510 }, { 151, 362 } },
     };
     // GLOBAL: CARM95 0x0050e860
-    static tFlicette flicker_off[9] = {
+    static CARMA_CONST tFlicette flicker_off[9] = {
         { 73, { 47, 94 }, { 23, 55 } },
         { 73, { 47, 94 }, { 44, 106 } },
         { 73, { 47, 94 }, { 65, 156 } },
@@ -818,7 +818,7 @@ int SaveGameInterface(int pDefault_choice) {
         { 56, { 255, 510 }, { 151, 362 } },
     };
     // GLOBAL: CARM95 0x0050e918
-    static tFlicette push[9] = {
+    static CARMA_CONST tFlicette push[9] = {
         { 74, { 47, 94 }, { 23, 55 } },
         { 74, { 47, 94 }, { 44, 106 } },
         { 74, { 47, 94 }, { 65, 156 } },
@@ -830,7 +830,7 @@ int SaveGameInterface(int pDefault_choice) {
         { 59, { 255, 510 }, { 151, 362 } },
     };
     // GLOBAL: CARM95 0x0050e9d0
-    static tMouse_area mouse_areas[9] = {
+    static CARMA_CONST tMouse_area mouse_areas[9] = {
         { { 48, 96 }, { 17, 41 }, { 250, 500 }, { 33, 79 }, 0, 0, 0, NULL },
         { { 48, 96 }, { 39, 94 }, { 250, 500 }, { 55, 132 }, 1, 0, 0, NULL },
         { { 48, 96 }, { 59, 142 }, { 250, 500 }, { 75, 180 }, 2, 0, 0, NULL },
@@ -842,7 +842,7 @@ int SaveGameInterface(int pDefault_choice) {
         { { 152, 304 }, { 151, 362 }, { 299, 598 }, { 171, 410 }, 8, 1, 0, NULL },
     };
     // GLOBAL: CARM95 0x0050eb80
-    static tRectile recopy_areas[24] = {
+    static CARMA_CONST tRectile recopy_areas[24] = {
         {
             { 53, 106 },
             { 17, 41 },
@@ -989,7 +989,7 @@ int SaveGameInterface(int pDefault_choice) {
         },
     };
     // GLOBAL: CARM95 0x0050EE80
-    static tInterface_spec interface_spec = {
+    static CARMA_CONST tInterface_spec interface_spec = {
         0, 50, 0, 0, 0, 0, 2,
         { 1, 0 }, { -1, 8 }, { 8, 0 }, { 8, 7 }, { NULL, NULL },
         { 1, 0 }, { 1, 0 }, { 8, 0 }, { 8, 7 }, { NULL, NULL },

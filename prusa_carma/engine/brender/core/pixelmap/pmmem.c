@@ -319,7 +319,7 @@ struct match_tokens {
 
 #define F(f)	offsetof(struct match_tokens, f)
 
-static struct br_tv_template_entry matchTemplateEntries[] = {
+static BR_CARMA_CONST struct br_tv_template_entry matchTemplateEntries[] = {
 	{BRT_USE_T,				0,	F(use),					BRTV_SET,	BRTV_CONV_COPY, },
 	{BRT_PIXEL_TYPE_U8,		0,	F(pixel_type),			BRTV_SET,	BRTV_CONV_COPY, },
 	{BRT_PIXEL_BITS_I32,	0,	F(pixel_bits),			BRTV_SET,	BRTV_CONV_COPY, },

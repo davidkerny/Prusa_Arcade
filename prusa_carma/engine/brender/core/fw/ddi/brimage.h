@@ -46,14 +46,14 @@ typedef struct br_image {
 	 */
 	br_uint_32 ordinal_base;
 	br_uint_32 n_functions;
-	void ** functions;
+	void * BR_CARMA_CONST * functions;
 
 	/*
 	 * Name -> ordinal lookup
 	 */
 	br_uint_32 n_names;
-	char		**names;
-	br_uint_16 *name_ordinals;
+	char * BR_CARMA_CONST *names;
+	BR_CARMA_CONST br_uint_16 *name_ordinals;
 
 	/*
 	 * Table of imported image pointers

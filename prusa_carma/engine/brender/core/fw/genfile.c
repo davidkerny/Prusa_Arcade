@@ -38,7 +38,7 @@ struct file_info {
 	br_uint_32 version;
 };
 
-br_file_enum_member file_type_FM[] = {
+BR_CARMA_CONST br_file_enum_member file_type_FM[] = {
 	_ENUM_MEMBER(FILE_TYPE_NONE),
 
 	_ENUM_MEMBER(FILE_TYPE_ACTORS),
@@ -57,7 +57,7 @@ br_file_enum_member file_type_FM[] = {
 static _FILE_ENUM(file_type);
 
 #define _STRUCT_NAME struct file_info
-static br_file_struct_member file_info_FM[] = {
+static BR_CARMA_CONST br_file_struct_member file_info_FM[] = {
 	_ENUM_32(type,file_type_F),
 	_UINT_32(version),
 };

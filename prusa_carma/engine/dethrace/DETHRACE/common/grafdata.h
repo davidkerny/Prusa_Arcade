@@ -3,8 +3,8 @@
 
 #include "dr_types.h"
 
-extern tGraf_data gGraf_data[2];
-extern tGraf_data* gCurrent_graf_data;
+extern CARMA_CONST tGraf_data gGraf_data[2];
+extern CARMA_CONST tGraf_data* gCurrent_graf_data;
 extern int gGraf_data_index;
 
 void CalcGrafDataIndex(void);

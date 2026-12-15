@@ -4,6 +4,16 @@
 #include "constants.h"
 #include "macros.h"
 
+/* prusa_carma: const on tables nothing writes, so the firmware keeps them in flash (empty
+ * without PRUSA_CARMA: upstream unchanged) */
+#ifndef CARMA_CONST
+#ifdef PRUSA_CARMA
+#define CARMA_CONST const
+#else
+#define CARMA_CONST
+#endif
+#endif
+
 #include "brender.h"
 #include "s3/s3.h"
 #include <assert.h>
@@ -2623,13 +2633,13 @@ typedef struct tInterface_spec {
     int escape_code;
     int dont_save_or_load;
     int number_of_button_flics;
-    tFlicette* flicker_on_flics;
-    tFlicette* flicker_off_flics;
-    tFlicette* pushed_flics;
+    CARMA_CONST tFlicette* flicker_on_flics;
+    CARMA_CONST tFlicette* flicker_off_flics;
+    CARMA_CONST tFlicette* pushed_flics;
     int number_of_mouse_areas;
-    tMouse_area* mouse_areas;
+    CARMA_CONST tMouse_area* mouse_areas;
     int number_of_recopy_areas;
-    tRectile* recopy_areas;
+    CARMA_CONST tRectile* recopy_areas;
 } tInterface_spec;
 
 typedef int dr_modelpick2d_cbfn(br_model*, br_material*, br_vector3*, br_vector3*, br_scalar, int, int, int, br_vector3*, br_vector2*, void*);

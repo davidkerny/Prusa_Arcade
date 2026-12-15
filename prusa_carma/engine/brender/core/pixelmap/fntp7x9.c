@@ -215,7 +215,7 @@ typedef struct {
     br_uint_8 glyph_cursor[9];
 } br_glyphs_t;
 
-static br_glyphs_t glyphs = {
+static BR_CARMA_CONST br_glyphs_t glyphs = {
     {0,   0,   0,   0,   0,   0,   0,   0,   0  }, /* glyph_space */
     {128, 128, 128, 128, 128, 0,   128, 0,   0  }, /* glyph_exclam */
     {160, 160, 160, 0,   0,   0,   0,   0,   0  }, /* glyph_dquote */
@@ -323,7 +323,7 @@ static br_glyphs_t glyphs = {
 };
 
 // clang-format off
-static br_uint_16 encoding[] = {
+static BR_CARMA_CONST br_uint_16 encoding[] = {
     offsetof(br_glyphs_t, glyph_space),
     offsetof(br_glyphs_t, glyph_space),
     offsetof(br_glyphs_t, glyph_space),
@@ -582,7 +582,7 @@ static br_uint_16 encoding[] = {
     offsetof(br_glyphs_t, glyph_space),
 };
 
-static br_int_8 widths[] =
+static BR_CARMA_CONST br_int_8 widths[] =
 {    width_space,
     width_space,
     width_space,
@@ -848,8 +848,8 @@ br_font _FontProp7x9 = {
     /*.glyph_y   =*/ 9,
     /*.spacing_x =*/ 8,
     /*.spacing_y =*/ 10,
-    /*.width     =*/ widths,
-    /*.encoding  =*/ encoding,
+    /*.width     =*/ (br_int_8 *)widths,
+    /*.encoding  =*/ (br_uint_16 *)encoding, /* prusa_carma: const data, only read */
     /*.glyphs    =*/ (br_uint_8 *)&glyphs,
 };
 

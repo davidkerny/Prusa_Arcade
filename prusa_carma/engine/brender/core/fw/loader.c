@@ -221,11 +221,24 @@ br_image *ImageLoad(char *name)
 		/*
 		 * Relocate the tables of pointers
 		 */
+#ifdef PRUSA_CARMA
+		{
+			/* the tables are const in br_image (the resident images' are in flash); these are
+			 * the loaded image's own, in its arena */
+			void **functions = (void **)(arena_base + ed->export_table);
+			char **names = (char **)(arena_base + ed->name_table);
+			for(n=0; n < img->n_functions; n++)
+				functions[n] = (void *)((br_uintptr_t)(functions[n]) + arena_base);
+			for(n=0; n < img->n_names; n++)
+				names[n] = (char *)((br_uintptr_t)(names[n]) + arena_base);
+		}
+#else
 		for(n=0; n < img->n_functions; n++)
 			img->functions[n] = (void *)((br_uintptr_t)(img->functions[n]) + arena_base);
 
 		for(n=0; n < img->n_names; n++)
 			img->names[n] = (char *)((br_uintptr_t)(img->names[n]) + arena_base);
+#endif
 	}
 
 	/*

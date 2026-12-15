@@ -1,6 +1,15 @@
 #ifndef HARNESS_CONFIG_H
 #define HARNESS_CONFIG_H
 
+/* prusa_carma: const on tables nothing writes (flash on the printer); empty upstream */
+#ifndef CARMA_CONST
+#ifdef PRUSA_CARMA
+#define CARMA_CONST const
+#else
+#define CARMA_CONST
+#endif
+#endif
+
 #define MAX_PATH 1024
 
 typedef enum tHarness_game_type {
@@ -30,9 +39,9 @@ typedef struct tHarness_game_info {
         // some versions have an ascii table built-in, others provide it through KEYBOARD.COK
         int requires_ascii_table;
         // built-in keyboard look-up table for certain localized Carmageddon releases
-        int* ascii_table;
+        CARMA_CONST int* ascii_table;
         // built-in shifted keyboard look-up table for certain localized Carmageddon releases
-        int* ascii_shift_table;
+        CARMA_CONST int* ascii_shift_table;
     } defines;
     int data_dir_has_3dfx_assets;
 } tHarness_game_info;

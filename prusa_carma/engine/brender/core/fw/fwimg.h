@@ -1,7 +1,7 @@
 /*
  * Table of exported names
  */
-static char * namePointers_BRCORE1[] = {
+static char * BR_CARMA_CONST namePointers_BRCORE1[] = {
 	"_BrAbort",
 	"_BrAddHead",
 	"_BrAddTail",
@@ -198,7 +198,7 @@ static char * namePointers_BRCORE1[] = {
 /*
  * Table of ordinals
  */
-static br_uint_16 nameOrdinals_BRCORE1[] = {
+static BR_CARMA_CONST br_uint_16 nameOrdinals_BRCORE1[] = {
 	0,
 	1,
 	2,
@@ -395,7 +395,7 @@ static br_uint_16 nameOrdinals_BRCORE1[] = {
 /*
  * Table of ordinals
  */
-static void * functionPointers_BRCORE1[] = {
+static void * BR_CARMA_CONST functionPointers_BRCORE1[] = {
 	BrAbort                                                         , /* 0 */
 	BrAddHead                                                       , /* 1 */
 	BrAddTail                                                       , /* 2 */

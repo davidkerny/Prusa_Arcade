@@ -1,6 +1,6 @@
 # HANDOFF: prusa_carma
 
-Version 0.0.5 (`VERSION`), Dec 2026. **No game yet.** Goal: Carmageddon (Dethrace engine,
+Version 0.0.6 (`VERSION`), Dec 2026. **No game yet.** Goal: Carmageddon (Dethrace engine,
 BRender software renderer) as a standalone firmware for the xBuddy printers like the other
 games here. What exists: the engine on a PC test, size and RAM work on the engine, and a
 **render demo firmware** (BRender on the printer, synthetic scenes, frame times on screen).
@@ -15,8 +15,10 @@ Done:
   `plat_host.c`: virtual time, scripted keys, PPM shots; `os_host.c` refuses file writes);
   heap accounting per memory class (`port/mem_track.c`); no network, no Smacker.
   **Never run with game data yet** (below).
-- `make arm-probe`: the whole game for Cortex-M4F with board stubs: flash 920 KB of 1919 KB,
-  **static RAM 296 -> 179 KB** of 255.75 KB (DETAILS.md, Static RAM).
+- `make arm-probe`: the whole game for Cortex-M4F with board stubs: flash 914 KB of 1919 KB,
+  **static RAM 296 -> 136 KB** of 255.75 KB (DETAILS.md, Static RAM): tables nothing writes are
+  `const` (0.0.6: Dethrace's menu screens, keyboard and layout tables, BRender's fonts, export
+  tables, datafile descriptions, templates; `CARMA_CONST` / `BR_CARMA_CONST`).
 - BRender fitted for the MCU (all checked by the render test, CRC per frame unchanged):
   primitive tables and predefined tokens `const`; renderer object 199 -> 17 KB (state stack
   8, lights 8); no dense token maps (11.8 KB); datafile stack 64.
@@ -80,8 +82,11 @@ Phases; each ends with numbers in DETAILS.md and a commit.
    (of 64), renderer state stack (of 8, overflows must be 0), lights (of 8).
 3. Note per track the files and sizes it loads (a `DRfopen` log is an easy add).
 
-**C. Fit the heap (the hard part).** What B will show, plus what the render demo already
-shows for BRender alone (DETAILS.md, BRender heap):
+**C. Fit the heap (the hard part).** Static RAM first (no data needed): 136 KB left, 122.8 KB
+of it `.bss` game state (DETAILS.md, Static RAM: the biggest; sizes such as smoke columns,
+skid marks, sparks, pedestrian instructions, net players are fixed arrays to shrink once a
+run shows what a race uses). What B will show, plus what the render demo already shows for
+BRender alone (DETAILS.md, BRender heap):
 - Read-only data in flash, read in place: models (vertices, faces), **prepared models**
   (BR_MEMORY_PREPARED_MODEL: ~10 KB for the demo's 105 vertices / 140 faces), pixelmaps
   (textures, shade tables, fonts), materials. A PC converter (`tools/`, like prusa_duke3d's

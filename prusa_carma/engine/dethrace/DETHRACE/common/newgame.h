@@ -13,7 +13,7 @@ extern tJoinable_game gGames_to_join[6];
 extern tNet_game_options* gOptions;
 extern int gNet_target[7];
 extern int gLast_graph_sel__newgame;                   // suffix added to avoid duplicate symbol
-extern tInterface_spec* gThe_interface_spec__newgame;  // suffix added to avoid duplicate symbol
+extern CARMA_CONST tInterface_spec* gThe_interface_spec__newgame;  // suffix added to avoid duplicate symbol
 extern tNet_sequence_type gNet_race_sequence__newgame; // suffix added to avoid duplicate symbol
 extern tNet_game_type gLast_game_type;
 extern int gCurrent_net_game_count;

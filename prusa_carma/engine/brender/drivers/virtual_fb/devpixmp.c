@@ -91,7 +91,7 @@ struct pixelmapNewTokens {
 };
 
 #define F(f) offsetof(struct pixelmapNewTokens, f)
-static struct br_tv_template_entry pixelmapNewTemplateEntries[] = {
+static BR_CARMA_CONST struct br_tv_template_entry pixelmapNewTemplateEntries[] = {
     { BRT(WIDTH_I32), F(width), BRTV_SET, BRTV_CONV_COPY },
     { BRT(HEIGHT_I32), F(height), BRTV_SET, BRTV_CONV_COPY },
     { BRT(VIRTUALFB_CALLBACKS_P), F(callbacks), BRTV_SET, BRTV_CONV_COPY }

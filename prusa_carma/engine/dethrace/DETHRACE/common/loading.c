@@ -44,7 +44,7 @@
 #define OPPONENT_APC_IDX 3
 
 // GLOBAL: CARM95 0x0050a3f0
-tHeadup_info gHeadup_image_info[] = {
+CARMA_CONST tHeadup_info gHeadup_image_info[] = {
     // Modified by DethRace to fit the "demo timeout" fancy head-up.
     { "LADY.PIX", eNet_or_otherwise },
     { "GENT.PIX", eNet_or_otherwise },

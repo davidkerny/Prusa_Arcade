@@ -22,7 +22,7 @@ extern br_matrix34 gIdentity34;
 extern tShadow_level gShadow_level;
 extern br_scalar gShadow_hither_z_move;
 extern br_scalar gShadow_hither_min_move;
-extern int gArrows[2][4][60];
+extern CARMA_CONST int gArrows[2][4][60];
 extern float gMap_render_x;
 extern float gMap_render_y;
 extern float gMap_render_width;

@@ -250,7 +250,7 @@ typedef struct br_file_struct_member {
 typedef struct br_file_struct {
 	char *name;
 	br_uint_32	nmembers;
-	br_file_struct_member *members;
+	BR_CARMA_CONST br_file_struct_member *members; /* prusa_carma: the tables are const */
 	int mem_size;
 } br_file_struct;
 
@@ -325,7 +325,7 @@ typedef struct br_file_enum_member {
 
 typedef struct br_file_enum {
 	br_uint_32	nmembers;
-	br_file_enum_member *members;
+	BR_CARMA_CONST br_file_enum_member *members;
 } br_file_enum;
 
 /*

@@ -43,7 +43,7 @@ int gPratcam_on = 1;
 int gCockpit_on = 1;
 
 // GLOBAL: CARM95 0x00509a70
-int gOpponent_mix[10][5] = {
+CARMA_CONST int gOpponent_mix[10][5] = {
     { 3, 4, 4, 5, 5 },
     { 2, 3, 4, 5, 5 },
     { 2, 3, 4, 4, 5 },

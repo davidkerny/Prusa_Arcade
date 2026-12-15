@@ -9,7 +9,7 @@ extern int gKey_count;
 extern int gLast_graph_sel__options; // suffix added to avoid duplicate symbol
 extern char* gKey_names[125];
 extern int gPending_entry;
-extern tInterface_spec* gThe_interface_spec__options; // suffix added to avoid duplicate symbol
+extern CARMA_CONST tInterface_spec* gThe_interface_spec__options; // suffix added to avoid duplicate symbol
 extern int gOrig_key_mapping[67];
 extern br_pixelmap* gDials_pix;
 extern int gCurrent_key;

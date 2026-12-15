@@ -121,7 +121,7 @@ struct newRendererTokens {
 
 #define F(f)	offsetof(struct newRendererTokens, f)
 
-static struct br_tv_template_entry rendererNewTemplateEntries[] = {
+static BR_CARMA_CONST struct br_tv_template_entry rendererNewTemplateEntries[] = {
 	{BRT_DESTINATION_O,			0,	F(dest),		BRTV_SET,	BRTV_CONV_COPY, },
 	{BRT_OUTPUT_FACILITY_O,		0,	F(dest),		BRTV_SET,	BRTV_CONV_COPY, },
 	{BRT_PRIMITIVE_LIBRARY_O,	0,	F(prims),		BRTV_SET,	BRTV_CONV_COPY, },

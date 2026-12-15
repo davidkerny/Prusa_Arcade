@@ -23,7 +23,7 @@ BR_RCS_ID("$Id: pmfile.c 1.1 1997/12/10 16:41:26 jon Exp $")
 /**
  ** Pixelmap
  **/
-static br_file_enum_member pixelmap_type_FM[] = {
+static BR_CARMA_CONST br_file_enum_member pixelmap_type_FM[] = {
 	_ENUM_MEMBER(BR_PMT_INDEX_1),
 	_ENUM_MEMBER(BR_PMT_INDEX_2),
 	_ENUM_MEMBER(BR_PMT_INDEX_4),
@@ -44,7 +44,7 @@ static br_file_enum_member pixelmap_type_FM[] = {
 static _FILE_ENUM(pixelmap_type);
 
 #define _STRUCT_NAME struct br_pixelmap
-static br_file_struct_member br_old_pixelmap_FM[] = {
+static BR_CARMA_CONST br_file_struct_member br_old_pixelmap_FM[] = {
 	_ENUM_8(type,pixelmap_type_F),
 	_UINT_16(row_bytes),
 	_UINT_16(width),
@@ -54,7 +54,7 @@ static br_file_struct_member br_old_pixelmap_FM[] = {
 	_ASCIZ(identifier),
 };
 
-static br_file_struct_member br_pixelmap_FM[] = {
+static BR_CARMA_CONST br_file_struct_member br_pixelmap_FM[] = {
 	_ENUM_8(type,pixelmap_type_F),
 	_UINT_16(row_bytes),
 	_UINT_16(width),

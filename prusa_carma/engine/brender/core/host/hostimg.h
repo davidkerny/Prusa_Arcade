@@ -1,7 +1,7 @@
 /*
  * Table of exported names
  */
-static char * namePointers_BRHOST1[] = {
+static char * BR_CARMA_CONST namePointers_BRHOST1[] = {
 	"_HostExceptionHook",
 	"_HostExceptionUnhook",
 	"_HostFarBlockFill",
@@ -57,7 +57,7 @@ static char * namePointers_BRHOST1[] = {
 /*
  * Table of ordinals
  */
-static br_uint_16 nameOrdinals_BRHOST1[] = {
+static BR_CARMA_CONST br_uint_16 nameOrdinals_BRHOST1[] = {
 	0,
 	1,
 	2,
@@ -113,7 +113,7 @@ static br_uint_16 nameOrdinals_BRHOST1[] = {
 /*
  * Table of ordinals
  */
-static void * functionPointers_BRHOST1[] = {
+static void * BR_CARMA_CONST functionPointers_BRHOST1[] = {
 	HostExceptionHook                                               , /* 0 */
 	HostExceptionUnhook                                             , /* 1 */
 	HostFarBlockFill                                                , /* 2 */

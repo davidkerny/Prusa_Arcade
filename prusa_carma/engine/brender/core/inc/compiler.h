@@ -532,4 +532,15 @@ static const char rscid[] = str;
 #define NULL	0
 #endif
 
+
+/*
+ * prusa_carma: const on tables nothing writes, so the firmware keeps them in flash; empty
+ * without PRUSA_CARMA (upstream unchanged)
+ */
+#ifdef PRUSA_CARMA
+#define BR_CARMA_CONST const
+#else
+#define BR_CARMA_CONST
+#endif
+
 #endif

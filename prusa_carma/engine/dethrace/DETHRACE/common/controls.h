@@ -14,7 +14,7 @@ extern tEdit_func* const gEdit_funcs[10][18][8]; /* read only: flash */
 #else
 extern tEdit_func* gEdit_funcs[10][18][8];
 #endif
-extern tCheat gKev_keys[43];
+extern CARMA_CONST tCheat gKev_keys[43];
 extern int gAllow_car_flying;
 extern int gEntering_message;
 extern tU32 gPalette_fade_time;

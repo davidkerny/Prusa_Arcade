@@ -437,24 +437,24 @@ int SummCheckGameOver(int* pCurrent_choice, int* pCurrent_mode) {
 // FUNCTION: CARM95 0x004161dd
 tSO_result DoEndRaceSummary1(void) {
     // GLOBAL: CARM95 0x00509bc0
-    static tFlicette flicker_on[1] = {
+    static CARMA_CONST tFlicette flicker_on[1] = {
         { 43, { 218, 436 }, { 147, 353 } },
     };
     // GLOBAL: CARM95 0x00509bd8
-    static tFlicette flicker_off[1] = {
+    static CARMA_CONST tFlicette flicker_off[1] = {
         { 42, { 218, 436 }, { 147, 353 } },
     };
     // GLOBAL: CARM95 0x00509bf0
-    static tFlicette push[1] = {
+    static CARMA_CONST tFlicette push[1] = {
         { 154, { 218, 436 }, { 147, 353 } },
     };
     // GLOBAL: CARM95 0x00509c08
-    static tMouse_area mouse_areas[1] = {
+    static CARMA_CONST tMouse_area mouse_areas[1] = {
         { { 218, 436 }, { 147, 353 }, { 281, 562 }, { 167, 401 }, 0, 0, 0, NULL },
     };
 
     // GLOBAL: CARM95 0x00509C38
-    static tInterface_spec interface_spec = {
+    static CARMA_CONST tInterface_spec interface_spec = {
         0,
         310,
         0,
@@ -1244,25 +1244,26 @@ int DamageScrnDone(int pCurrent_choice, int pCurrent_mode, int pGo_ahead, int pE
 // FUNCTION: CARM95 0x0041797b
 tSO_result DoEndRaceSummary2(void) {
     // GLOBAL: CARM95 0x00509d68
-    static tFlicette flicker_on[3] = {
+    static CARMA_CONST tFlicette flicker_on[3] = {
         { -1, { 0, 0 }, { 0, 0 } },
         { 321, { 9, 18 }, { 174, 418 } },
         { 321, { 247, 494 }, { 174, 418 } },
     };
     // GLOBAL: CARM95 0x00509da8
-    static tFlicette flicker_off[3] = {
+    static CARMA_CONST tFlicette flicker_off[3] = {
         { -1, { 0, 0 }, { 0, 0 } },
         { 322, { 9, 18 }, { 174, 418 } },
         { 322, { 247, 494 }, { 174, 418 } },
     };
     // GLOBAL: CARM95 0x00509de8
-    static tFlicette push[3] = {
+    static CARMA_CONST tFlicette push[3] = {
         { -1, { 0, 0 }, { 0, 0 } },
         { 324, { 9, 18 }, { 174, 418 } },
         { 323, { 247, 494 }, { 174, 418 } },
     };
 
     // GLOBAL: CARM95 0x00509E28
+    /* prusa_carma: not const, the wrecks gallery rewrites mouse_areas[1] (gBack_button_ptr) */
     static tMouse_area mouse_areas[3] = {
         { { 11, 22 }, { 20, 48 }, { 309, 618 }, { 169, 406 }, 0, 0, 0, ClickDamage },
         { { 9, 18 }, { 174, 418 }, { 72, 144 }, { 194, 466 }, 1, 1, 0, NULL },
@@ -1270,7 +1271,7 @@ tSO_result DoEndRaceSummary2(void) {
     };
 
     // GLOBAL: CARM95 0x00509EB8
-    static tInterface_spec interface_spec = {
+    static CARMA_CONST tInterface_spec interface_spec = {
         1, 320, 0, -1, -1, -1, -1,
         { -1, -1 }, { 0, 0 }, { 0, 0 }, { 0, 2 }, { DamageScrnLeft, DamageScrnLeft },
         { -1, -1 }, { 0, 0 }, { 0, 0 }, { 0, 2 }, { DamageScrnRight, DamageScrnRight },
@@ -1425,16 +1426,16 @@ void NetSumDraw(int pCurrent_choice, int pCurrent_mode) {
 // FUNCTION: CARM95 0x00418452
 void DoNetRaceSummary(void) {
     // GLOBAL: CARM95 0x00509fe8
-    static tFlicette flicker_on[1] = { { 321, { 219, 112 }, { 172, 362 } } };
+    static CARMA_CONST tFlicette flicker_on[1] = { { 321, { 219, 112 }, { 172, 362 } } };
     // GLOBAL: CARM95 0x0050a000
-    static tFlicette flicker_off[1] = { { 322, { 219, 112 }, { 172, 362 } } };
+    static CARMA_CONST tFlicette flicker_off[1] = { { 322, { 219, 112 }, { 172, 362 } } };
     // GLOBAL: CARM95 0x0050a018
-    static tFlicette push[1] = { { 323, { 219, 112 }, { 172, 362 } } };
+    static CARMA_CONST tFlicette push[1] = { { 323, { 219, 112 }, { 172, 362 } } };
     // GLOBAL: CARM95 0x0050a030
-    static tMouse_area mouse_areas[1] = { { { 219, 112 }, { 172, 362 }, { 282, 182 }, { 192, 379 }, 0, 0, 0, NULL } };
+    static CARMA_CONST tMouse_area mouse_areas[1] = { { { 219, 112 }, { 172, 362 }, { 282, 182 }, { 192, 379 }, 0, 0, 0, NULL } };
 
     // GLOBAL: CARM95 0x0050A060
-    static tInterface_spec interface_spec = {
+    static CARMA_CONST tInterface_spec interface_spec = {
         0,              // initial_imode
         63,             // first_opening_flic
         0,              // second_opening_flic

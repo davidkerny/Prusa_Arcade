@@ -6,7 +6,16 @@ typedef struct {
     int ascii_shift[128];
 } dethrace_ascii_tables;
 
-dethrace_ascii_tables carmageddon_ascii_tables = {
+/* prusa_carma: const, the firmware keeps them in flash (allsys.c copies the one it uses) */
+#ifndef CARMA_CONST
+#ifdef PRUSA_CARMA
+#define CARMA_CONST const
+#else
+#define CARMA_CONST
+#endif
+#endif
+
+CARMA_CONST dethrace_ascii_tables carmageddon_ascii_tables = {
     {
         0,    /* KEY_SHIFT_ANY */
         0,    /* KEY_ALT_ANY */
@@ -227,7 +236,7 @@ dethrace_ascii_tables carmageddon_ascii_tables = {
     },
 };
 
-dethrace_ascii_tables carmageddon_german_ascii_tables = {
+CARMA_CONST dethrace_ascii_tables carmageddon_german_ascii_tables = {
     {
         0,    /* KEY_SHIFT_ANY */
         0,    /* KEY_ALT_ANY */
@@ -448,7 +457,7 @@ dethrace_ascii_tables carmageddon_german_ascii_tables = {
     },
 };
 
-dethrace_ascii_tables demo_ascii_tables = {
+CARMA_CONST dethrace_ascii_tables demo_ascii_tables = {
     {
         0,    /* KEY_SHIFT_ANY */
         0,    /* KEY_ALT_ANY */
@@ -669,7 +678,7 @@ dethrace_ascii_tables demo_ascii_tables = {
     },
 };
 
-dethrace_ascii_tables xmas_ascii_tables = {
+CARMA_CONST dethrace_ascii_tables xmas_ascii_tables = {
     {
         0,    /* KEY_SHIFT_ANY */
         0,    /* KEY_ALT_ANY */

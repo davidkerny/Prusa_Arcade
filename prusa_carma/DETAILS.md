@@ -1,6 +1,6 @@
 # Details: hardware, memory, measurements
 
-State 0.0.5: the engine builds for the PC (headless test) and for Cortex-M4F (`make arm-probe`,
+State 0.0.6: the engine builds for the PC (headless test) and for Cortex-M4F (`make arm-probe`,
 the whole game with board stubs, not runnable); the render demo firmware (BRender only) builds
 for the printer. No run with game data yet (HANDOFF.md, Next steps).
 
@@ -56,6 +56,9 @@ buffers, depth buffer and stack come on top. Limit: 255.75 KB (SRAM minus the bo
 | BRender datafile stack 1024 -> 64 entries | 906 KB | 198 KB (78 %) |
 | 0.0.2: tokenval without maps, mem_track per-class tables PC only | 905 KB | 189 KB (74 %) |
 | 0.0.2: `gMain_flic_list` const, its data pointers and sizes in two small arrays | 905 KB | 179 KB (70 %) |
+| 0.0.6: Dethrace's front-end screen tables const (`tInterface_spec`, mouse areas, flicettes, recopy areas: 142 of 145) | 914 KB | 156 KB |
+| 0.0.6: more Dethrace tables const (`gGraf_data`, `gArrows`, `gKev_keys`, `gError_messages`, `gHeadup_image_info`, `gOpponent_mix`, the 4 keyboard ASCII tables) | 914 KB | 146 KB |
+| 0.0.6: BRender's built-in fonts, image export tables, datafile struct descriptions, token-value templates without names or custom converters const | 914 KB | 136 KB (53 %) |
 
 By part (0.0.1):
 
@@ -71,11 +74,21 @@ By part (0.0.1):
 | libc/libgcc | 67 175 | 556 | 368 | 924 |
 | Dethrace S3 (sound) | 9 170 | 0 | 616 | 616 |
 
-Biggest left (0.0.2): `gProgram_state` 13 528 (whole game state, includes the player's
-`tCar_spec`), `gFace_list__car` 10 800 (collision face list),
-`gFonts` 5 292, BRender `scache` 5 136, `gHeadups` 4 980, `gRace_list` 4 800,
-`gGuarantee_list` 4 800, `gCurrent_race` 4 468, `gAdditional_models` 4 000,
-`gGroove_funk_bindings` 3 840, `gWreck_array` 3 720, `gSmoke_column` 3 100, `gSkids` 2 800.
+Static RAM 0.0.6: `.data` 16.6 KB, `.bss` 122.8 KB. Biggest left (all `.bss`, game state the
+race needs, to size with game data): `gProgram_state` 13 528 (whole game state, includes the
+player's `tCar_spec`), `gFace_list__car` 10 800 (collision face list), `gFonts` 5 292,
+`gHeadups` 4 980, `gRace_list` 4 800, `gGuarantee_list` 4 800, `gCurrent_race` 4 468,
+`gAdditional_models` 4 000, `gGroove_funk_bindings` 3 840, `gWreck_array` 3 720,
+`gSmoke_column` 3 100, `gSkids` 2 800. `.data` left: tables the code writes (`gToggle_array`,
+the radio buttons, two main menu specs, templates with custom converters) and small ones.
+
+Kept writable on purpose (0.0.6): `mainmenu.c` `interface_spec2` (`time_out` set per call) and
+`DoVerifyQuit`'s `interface_spec` (`first_opening_flic`); `racesumm.c` wrecks gallery
+`mouse_areas` (`gBack_button_ptr` rewrites entry 1 with `memcpy`, found by the compiler with
+`-Wdiscarded-qualifiers`); `br_font` itself (Dethrace builds its own fonts in it: only the
+built-in fonts' arrays are const); token-value templates with `DEV()` entries (names resolved
+into tokens at run time) or `BRTV_CONV_CUSTOM` entries (`pstate.c` custom converters set
+`tep->mask`: found by `make render-test`, ASan, a write to flash).
 
 Not linked: BRender `core/pixelmap/quantize.c` (1 MB of colour quantiser tables, a tool),
 `core/fmt/*` (3DS/ASC/BMP/GIF/IFF/NFF/TGA/VUE loaders: the game loads only BRender datafiles),
@@ -100,12 +113,12 @@ Render demo scene (`make demo-test`; 2 models: cube 24 vertices / 12 faces, grou
 | OBJECT, REGISTRY, STRING, lists, tokens, actors, materials, models | the rest |
 | TOKEN_MAP (0.0.1: 11 780; gone in 0.0.2) | 0 |
 
-## Render demo (0.0.2-0.0.5)
+## Render demo (0.0.2-0.0.6)
 
 | | xBuddy image | XLBuddy image |
 |---|---|---|
-| flash (0.0.3: float x87 +20 KB of inlined helpers; 0.0.4: +1.7 KB, token index; 0.0.5: +7 KB, span loop copies; `-x87double` 413 284 / 389 296) | 0.0.2: 397 972 B, 0.0.3: 418 160 B, 0.0.4: 419 836 B, 0.0.5: 426 876 B (22 %) | 0.0.5: 402 888 B |
-| SRAM static (`.data` + `.bss`: depth buffer 65 536, BRender, board, TinyUSB) | 91 432 B of 196 352 (`-x87double` 91 392) | 89 344 B |
+| flash (0.0.3: float x87 +20 KB of inlined helpers; 0.0.4: +1.7 KB, token index; 0.0.5: +7 KB, span loop copies; `-x87double` 413 284 / 389 296) | 0.0.2: 397 972 B, 0.0.3: 418 160 B, 0.0.4: 419 836 B, 0.0.5/0.0.6: 426 876 B (22 %) | 402 888 B |
+| SRAM static (`.data` + `.bss`: depth buffer 65 536, BRender, board, TinyUSB) | 0.0.6: 88 000 B of 196 352 (0.0.5: 91 432; `-x87double` 87 960) | 85 912 B |
 | heap (SRAM left after `.bss`) | 104 960 B, the scene needs 83 816 + block overhead | ~107 000 B |
 | CCM (colour buffer 32 768, log) | 34 392 B of 65 536; the stack gets the other 31 KB | same |
 

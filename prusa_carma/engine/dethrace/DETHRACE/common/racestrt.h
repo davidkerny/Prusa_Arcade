@@ -32,7 +32,7 @@ extern int gOpponent_index;
 extern int gChallenge_time;
 extern int gOriginal_position;
 extern int gCurrent_race_index;
-extern tInterface_spec* gStart_interface_spec;
+extern CARMA_CONST tInterface_spec* gStart_interface_spec;
 extern int gCurrent_car_index;
 extern int gOur_starting_position;
 

@@ -28,7 +28,7 @@ char* gPalette_copy__mainmenu; // suffix added to avoid duplicate symbol
 int gPixel_buffer_size__mainmenu; // suffix added to avoid duplicate symbol
 
 // GLOBAL: CARM95 0x00536260
-tInterface_spec* gMain_menu_spec;
+CARMA_CONST tInterface_spec* gMain_menu_spec;
 
 // GLOBAL: CARM95 0x00536268
 int gMouse_was_started__mainmenu; // suffix added to avoid duplicate symbol
@@ -162,7 +162,7 @@ void StartMainMenu(void) {
 // IDA: int __usercall DoMainMenuInterface@<EAX>(tU32 pTime_out@<EAX>, int pContinue_allowed@<EDX>)
 // FUNCTION: CARM95 0x0044b7cc
 int DoMainMenuInterface(tU32 pTime_out, int pContinue_allowed) {
-    static tFlicette flicker_on1[8] = {
+    static CARMA_CONST tFlicette flicker_on1[8] = {
         { 14, { 64, 128 }, { 37, 89 } },
         { 25, { 59, 118 }, { 54, 130 } },
         { 27, { 55, 110 }, { 71, 170 } },
@@ -172,7 +172,7 @@ int DoMainMenuInterface(tU32 pTime_out, int pContinue_allowed) {
         { 17, { 58, 116 }, { 139, 334 } },
         { 19, { 64, 128 }, { 155, 372 } }
     };
-    static tFlicette flicker_off1[8] = {
+    static CARMA_CONST tFlicette flicker_off1[8] = {
         { 13, { 64, 128 }, { 37, 89 } },
         { 24, { 59, 118 }, { 54, 130 } },
         { 26, { 55, 110 }, { 71, 170 } },
@@ -183,7 +183,7 @@ int DoMainMenuInterface(tU32 pTime_out, int pContinue_allowed) {
         { 18, { 64, 128 }, { 155, 372 } }
     };
 
-    static tFlicette push1[8] = {
+    static CARMA_CONST tFlicette push1[8] = {
         { 15, { 63, 126 }, { 36, 86 } },
         { 15, { 58, 116 }, { 53, 127 } },
         { 15, { 54, 108 }, { 70, 168 } },
@@ -194,7 +194,7 @@ int DoMainMenuInterface(tU32 pTime_out, int pContinue_allowed) {
         { 15, { 63, 126 }, { 154, 370 } }
     };
 
-    static tMouse_area mouse_areas1[8] = {
+    static CARMA_CONST tMouse_area mouse_areas1[8] = {
         { { 64, 128 }, { 37, 89 }, { 265, 530 }, { 47, 113 }, 0, 0, 0, NULL },
         { { 59, 118 }, { 54, 130 }, { 265, 530 }, { 64, 154 }, 1, 0, 0, NULL },
         { { 55, 110 }, { 71, 170 }, { 265, 530 }, { 81, 194 }, 2, 0, 0, NULL },
@@ -205,7 +205,7 @@ int DoMainMenuInterface(tU32 pTime_out, int pContinue_allowed) {
         { { 64, 128 }, { 155, 372 }, { 265, 530 }, { 165, 396 }, 7, 0, 0, NULL }
     };
     // GLOBAL: CARM95 0x0050D708
-    static tInterface_spec interface_spec1 = {
+    static CARMA_CONST tInterface_spec interface_spec1 = {
         0,                      // initial_imode
         0,                      // first_opening_flic
         0,                      // second_opening_flic
@@ -258,28 +258,28 @@ int DoMainMenuInterface(tU32 pTime_out, int pContinue_allowed) {
         NULL                    // recopy_areas
     };
 
-    static tFlicette flicker_on2[5] = {
+    static CARMA_CONST tFlicette flicker_on2[5] = {
         { 335, { 58, 116 }, { 51, 122 } },
         { 337, { 53, 106 }, { 74, 178 } },
         { 339, { 51, 102 }, { 96, 230 } },
         { 333, { 52, 104 }, { 119, 286 } },
         { 331, { 58, 116 }, { 142, 341 } }
     };
-    static tFlicette flicker_off2[5] = {
+    static CARMA_CONST tFlicette flicker_off2[5] = {
         { 334, { 58, 116 }, { 51, 122 } },
         { 336, { 53, 106 }, { 74, 178 } },
         { 338, { 51, 102 }, { 96, 230 } },
         { 332, { 52, 104 }, { 119, 286 } },
         { 330, { 58, 116 }, { 142, 341 } }
     };
-    static tFlicette push2[5] = {
+    static CARMA_CONST tFlicette push2[5] = {
         { 15, { 56, 112 }, { 50, 120 } },
         { 15, { 51, 102 }, { 73, 175 } },
         { 15, { 50, 100 }, { 95, 228 } },
         { 15, { 51, 102 }, { 118, 283 } },
         { 15, { 57, 114 }, { 141, 338 } }
     };
-    static tMouse_area mouse_areas2[5] = {
+    static CARMA_CONST tMouse_area mouse_areas2[5] = {
         { { 57, 114 }, { 51, 122 }, { 265, 530 }, { 61, 146 }, 0, 0, 0, NULL },
         { { 52, 104 }, { 74, 178 }, { 265, 530 }, { 84, 202 }, 1, 0, 0, NULL },
         { { 51, 102 }, { 96, 230 }, { 265, 530 }, { 106, 254 }, 2, 0, 0, NULL },
@@ -476,13 +476,13 @@ int QuitVerifyDone(int pCurrent_choice, int pCurrent_mode, int pGo_ahead, int pE
 // FUNCTION: CARM95 0x0044b25a
 int DoVerifyQuit(int pReplace_background) {
     // GLOBAL: CARM95 0x0050db90
-    static tFlicette flicker_on[2] = { { 43, { 181, 362 }, { 124, 298 } }, { 43, { 84, 168 }, { 124, 298 } } };
+    static CARMA_CONST tFlicette flicker_on[2] = { { 43, { 181, 362 }, { 124, 298 } }, { 43, { 84, 168 }, { 124, 298 } } };
     // GLOBAL: CARM95 0x0050dbb8
-    static tFlicette flicker_off[2] = { { 42, { 181, 362 }, { 124, 298 } }, { 42, { 84, 168 }, { 124, 298 } } };
+    static CARMA_CONST tFlicette flicker_off[2] = { { 42, { 181, 362 }, { 124, 298 } }, { 42, { 84, 168 }, { 124, 298 } } };
     // GLOBAL: CARM95 0x0050dbe0
-    static tFlicette push[2] = { { 135, { 181, 362 }, { 124, 298 } }, { 45, { 84, 168 }, { 124, 298 } } };
+    static CARMA_CONST tFlicette push[2] = { { 135, { 181, 362 }, { 124, 298 } }, { 45, { 84, 168 }, { 124, 298 } } };
     // GLOBAL: CARM95 0x0050dc08
-    static tMouse_area mouse_areas[2] = {
+    static CARMA_CONST tMouse_area mouse_areas[2] = {
         { { 181, 362 }, { 124, 298 }, { 244, 488 }, { 144, 346 }, 0, 0, 0, NULL },
         { { 84, 168 }, { 124, 298 }, { 147, 294 }, { 144, 346 }, 1, 0, 0, NULL }
     };

@@ -5,8 +5,8 @@ printer's settings. This page lists what could go wrong, what this firmware does
 **where in the code that happens**, and how to check it yourself. Paths are relative to this
 folder.
 
-**State 0.0.5: the only firmware is the render demo** (`make bbf` ->
-`build/prusa_carma-<printer>-0.0.5-renderdemo.bbf` and `...-renderdemo-x87double.bbf`, the same
+**State 0.0.6: the only firmware is the render demo** (`make bbf` ->
+`build/prusa_carma-<printer>-0.0.6-renderdemo.bbf` and `...-renderdemo-x87double.bbf`, the same
 code but BRender's x87 emulation, `-DCARMA_X87_DOUBLE`): BRender draws synthetic scenes, no
 game, no game data, no files. The board code (`platform/xbuddy/`) is prusa_duke3d's (prusa_wolf3d's,
 prusa_doomed's), copied unchanged except the linker script (no data header; this demo's
@@ -72,7 +72,7 @@ warranty.
 
 Build it yourself: `make bbf`. Two builds from the same commit and toolchain
 (arm-none-eabi-gcc 13.2.1 from Ubuntu 24.04, Python 3) give byte-identical `.bbf` files
-(checked for 0.0.2 to 0.0.5, both variants). No game data goes in.
+(checked for 0.0.2 to 0.0.6, both variants). No game data goes in.
 
 ## Tests
 

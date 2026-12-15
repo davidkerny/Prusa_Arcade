@@ -1,7 +1,7 @@
 /*
  * Table of exported names
  */
-static char * namePointers_BRPMAP1[] = {
+static char * BR_CARMA_CONST namePointers_BRPMAP1[] = {
 	"_PixelmapCopyBitsClip",
 	"_PixelmapLineClip",
 	"_PixelmapPointClip",
@@ -88,7 +88,7 @@ static char * namePointers_BRPMAP1[] = {
 /*
  * Table of ordinals
  */
-static br_uint_16 nameOrdinals_BRPMAP1[] = {
+static BR_CARMA_CONST br_uint_16 nameOrdinals_BRPMAP1[] = {
 	0,
 	1,
 	2,
@@ -175,7 +175,7 @@ static br_uint_16 nameOrdinals_BRPMAP1[] = {
 /*
  * Table of ordinals
  */
-static void * functionPointers_BRPMAP1[] = {
+static void * BR_CARMA_CONST functionPointers_BRPMAP1[] = {
 	PixelmapCopyBitsClip                                            , /* 0 */
 	PixelmapLineClip                                                , /* 1 */
 	PixelmapPointClip                                               , /* 2 */
