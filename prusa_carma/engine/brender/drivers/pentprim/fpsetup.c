@@ -560,7 +560,7 @@ void SETUP_FLOAT_PARAM(int comp, char *param /*unused*/, fp64_t *s_p, fp64_t *d_
 		+ pdy * *(float *)&workspace.t_dy;
 	/* conv is a float 1.5 * 2^e; one unit of the double's low word is 2^(e-52) */
 	const int e = (int)((conv >> 23) & 0xFF) - 127;
-	const float scale = e <= 52 ? (float)((uint64_t)1 << (52 - e)) : 1.0f / (float)(1u << (e - 52));
+	const float scale = x87_pow2f(52 - e);
 
 	(void)param;
 	d_p_x->dword_high = carma_fixed(pdy_0, scale);

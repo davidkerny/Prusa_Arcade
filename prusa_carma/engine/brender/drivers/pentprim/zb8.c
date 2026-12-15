@@ -14,6 +14,7 @@
 // ;*****************
 
 void DRAW_Z_I8_D16(uint32_t *minorX, uint32_t *d_minorX, char direction, int32_t *halfCount) {
+	X86_LOCAL_REGS; /* prusa_carma: registers as locals (x86emu.h) */
     // local drawPixel,drawLine,done,lineDrawn,noPlot
 
     // mov ebx,workspace.&half&Count

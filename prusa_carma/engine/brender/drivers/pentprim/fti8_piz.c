@@ -39,6 +39,7 @@
 #define work_pi_d_carry			workspace.d_i_y_1
 
 void TRAPEZIUM_ZI_I8_D16(int32_t *half_count, uint32_t *half_i, uint32_t *half_d_i, int dirn) {
+	X86_LOCAL_REGS; /* prusa_carma: registers as locals (x86emu.h) */
 
     // mov	ebx,work_&half&_count	; check for empty trapezium
     ebx.int_val = *half_count;

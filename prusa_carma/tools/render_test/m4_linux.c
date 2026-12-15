@@ -231,17 +231,27 @@ void carma_scene_report(const char* name, int frames) {
     (void)ops;
 }
 
-/* ---- entry: the kernel sets the stack; argv for the test is fixed ------------------------ */
+/* ---- entry: the kernel's stack holds argc, argv[], 0, envp[], 0 ------------------------------ */
 extern int main(int argc, char** argv);
+extern char** environ;
 
-__attribute__((noreturn, used)) void m4_start_c(void) {
+/* Without arguments: the test as make m4-render-test runs it. */
+__attribute__((noreturn, used)) void m4_start_c(long* sp) {
     static char a0[] = "render_test", a1[] = "build/m4-render", a2[] = "8", a3[] = "nodev";
-    static char* argv[] = { a0, a1, a2, a3, 0 };
-    int r = main(4, argv);
+    static char* fixed[] = { a0, a1, a2, a3, 0 };
+    int argc = (int)sp[0];
+    char** argv = (char**)(sp + 1);
+    int r;
+    environ = argv + argc + 1; /* RENDER_SCENE (render_test.c) */
+    if (argc < 2) {
+        argc = 4;
+        argv = fixed;
+    }
+    r = main(argc, argv);
     carma_callers_report();
     _exit(r);
 }
 
 __attribute__((naked, noreturn)) void _start(void) {
-    __asm__ volatile("bl m4_start_c");
+    __asm__ volatile("mov r0, sp\n\tbl m4_start_c");
 }

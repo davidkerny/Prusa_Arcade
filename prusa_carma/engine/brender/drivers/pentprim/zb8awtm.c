@@ -323,6 +323,7 @@ uPerLineNoWrapPositive:
 // DRAW_ZT_I8 macro minorX,direction,half,wrap_flag,fogging,blend
 static inline void DRAW_ZT_I8(uint32_t *minorX, uint32_t *d_minorX, char direction, int32_t *halfCount, char wrap_flag, tFog_enabled fogging, tBlend_enabled blend)
 {
+	X86_LOCAL_REGS; /* prusa_carma: registers as locals (x86emu.h) */
     // 	mov ebx,workspace.&half&Count
     ebx.int_val = *halfCount;
     // 	lea	eax,returnAddress
@@ -540,6 +541,8 @@ lineDrawn:
     // ;perform per line updates
     // 	PER_SCAN_ZT half,wrap_flag,minorX
     PER_SCAN_ZT(halfCount, wrap_flag, minorX, d_minorX);
+    /* prusa_carma: PER_SCAN_ZT works on the global registers and leaves ebx, ecx, edx */
+    X86_FROM_GLOBAL(ebx); X86_FROM_GLOBAL(ecx); X86_FROM_GLOBAL(edx);
 
 returnAddress:
     // 	mov workspace.&half&Count,edx
@@ -553,6 +556,7 @@ returnAddress:
 // DRAW_ZT_I8 macro minorX,direction,half,wrap_flag,fogging,blend
 static inline void DRAW_ZTI_I8(uint32_t *minorX, uint32_t *d_minorX, char direction, int32_t *halfCount, char wrap_flag, tFog_enabled fogging, tBlend_enabled blend)
 {
+	X86_LOCAL_REGS; /* prusa_carma: registers as locals (x86emu.h) */
     // 	mov ebx,workspace.&half&Count
     ebx.int_val = *halfCount;
     // 	lea	eax,returnAddress
@@ -791,6 +795,8 @@ lineDrawn:
     // ;perform per line updates
     // 	PER_SCAN_ZT half,wrap_flag,minorX
     PER_SCAN_ZTI(halfCount, wrap_flag, minorX, d_minorX);
+    /* prusa_carma: PER_SCAN_ZTI works on the global registers and leaves ebx, ecx, edx */
+    X86_FROM_GLOBAL(ebx); X86_FROM_GLOBAL(ecx); X86_FROM_GLOBAL(edx);
 
 returnAddress:
     // 	mov workspace.&half&Count,edx

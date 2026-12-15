@@ -54,6 +54,22 @@ static const br_token_entry *tokenNext(int *i, const br_token_entry *te)
 	return &predefinedTokens[--*i];
 }
 #define BR_FOR_TOKENS(te) for(int tok_i_ = ((te) = NULL, -1); ((te) = tokenNext(&tok_i_, (te))) != NULL; )
+
+/*
+ * A predefined token's entry by its value without walking every token (BrTokenType runs for
+ * each token-value pair the renderer copies): 1 + its index in predefinedTokens, 0 for none.
+ * Tokens created at run time have values from NEXT_FREE_TOKEN on.
+ */
+static const br_uint_16 predefinedIndex[NEXT_FREE_TOKEN] = {
+#include "pretok_index.c"
+};
+
+static const br_token_entry *predefinedEntry(br_token t)
+{
+	if(t < NEXT_FREE_TOKEN && predefinedIndex[t] != 0)
+		return &predefinedTokens[predefinedIndex[t] - 1];
+	return NULL;
+}
 #else
 #define BR_FOR_TOKENS(te) BR_FOR_LIST(&fw.tokens, te)
 #endif
@@ -185,6 +201,10 @@ char * BR_RESIDENT_ENTRY BrTokenIdentifier(br_token t)
 {
 	TOKEN_CONST br_token_entry *te;
 
+#ifdef PRUSA_CARMA
+	if(t < NEXT_FREE_TOKEN)
+		return (te = predefinedEntry(t)) != NULL ? te->identifier : NULL;
+#endif
 	BR_FOR_TOKENS(te)
 		if(t == te->token)
 			return te->identifier;
@@ -199,6 +219,10 @@ br_token BR_RESIDENT_ENTRY BrTokenType(br_token t)
 {
 	TOKEN_CONST br_token_entry *te;
 
+#ifdef PRUSA_CARMA
+	if(t < NEXT_FREE_TOKEN)
+		return (te = predefinedEntry(t)) != NULL ? te->type : BR_NULL_TOKEN;
+#endif
 	BR_FOR_TOKENS(te)
 		if(t == te->token)
 			return te->type;

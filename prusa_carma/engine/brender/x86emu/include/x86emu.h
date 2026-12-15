@@ -135,6 +135,42 @@ typedef struct x86_reg {
 // hack
 // void fild_ptr(intptr_t val);
 
+/*
+ * prusa_carma: in a function that sets every register before it reads it (the rasterisers'
+ * span loops), X86_LOCAL_REGS declares the registers as locals, so the compiler keeps them in
+ * CPU registers instead of a memory access for each (the globals below). Checked per function
+ * with -Wmaybe-uninitialized and by make render-test (bit-identical pictures).
+ * -DCARMA_GLOBAL_REGS keeps upstream's globals everywhere.
+ */
+#if defined(PRUSA_CARMA) && !defined(CARMA_GLOBAL_REGS)
+/* The flags too (a local x86_state without the x87 stack: such a function uses no FPU macro;
+ * one that did would not compile). */
+typedef struct x86emu_flags_t {
+    int cf;
+    int zf;
+    int sf;
+    int of;
+    uint32_t x86_swap;
+} x86emu_flags_t;
+#define X86_LOCAL_REGS x86_reg eax __attribute__((unused)), ebx __attribute__((unused)), \
+    ecx __attribute__((unused)), edx __attribute__((unused)), ebp __attribute__((unused)), \
+    esi __attribute__((unused)), edi __attribute__((unused)); \
+    x86emu_flags_t x86_state __attribute__((unused))
+#else
+#define X86_LOCAL_REGS
+#endif
+
+#ifdef PRUSA_CARMA
+/* 2^n exactly as a float (n from -126 to 127): no int-to-float conversion, which for a
+ * 64-bit int is a library call on the M4 */
+static inline float x87_pow2f(int n)
+{
+    union { uint32_t u; float f; } c;
+    c.u = (uint32_t)(127 + n) << 23;
+    return c.f;
+}
+#endif
+
 #if defined(PRUSA_CARMA) && !defined(CARMA_X87_DOUBLE)
 /*
  * prusa_carma: the x87 stack in single-precision float. Upstream keeps it in long double,
@@ -435,6 +471,21 @@ extern x86_reg eax, ebx, ecx, edx, ebp, edi, esi;
     ST_(0) *= -1;
 
 #endif /* PRUSA_CARMA && !CARMA_X87_DOUBLE */
+
+#if defined(PRUSA_CARMA) && !defined(CARMA_GLOBAL_REGS)
+/* prusa_carma: a function with X86_LOCAL_REGS that calls a helper still working on the global
+ * registers copies each register the helper leaves for it with X86_FROM_GLOBAL(r). */
+static inline x86_reg *x86_global_eax(void) { return &eax; }
+static inline x86_reg *x86_global_ebx(void) { return &ebx; }
+static inline x86_reg *x86_global_ecx(void) { return &ecx; }
+static inline x86_reg *x86_global_edx(void) { return &edx; }
+static inline x86_reg *x86_global_ebp(void) { return &ebp; }
+static inline x86_reg *x86_global_esi(void) { return &esi; }
+static inline x86_reg *x86_global_edi(void) { return &edi; }
+#define X86_FROM_GLOBAL(r) ((r) = *x86_global_##r())
+#else
+#define X86_FROM_GLOBAL(r) ((void)0)
+#endif
 
 #define CMP(val1, val2) \
     x86_state.cf = val1 < val2; \

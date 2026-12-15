@@ -81,6 +81,7 @@ tSize_specific_params size_specific_params[] = {
 };
 
 static inline void ScanlineRender_ZPT_I8_D16(int dirn, tSize_specific_params *sized_params, int udirn, int vdirn, tFog_enabled fogging, tBlend_enabled blend) {
+	X86_LOCAL_REGS; /* prusa_carma: registers as locals (x86emu.h) */
     // ; Make temporary copies of parameters that change
 	// ;
 
@@ -550,6 +551,7 @@ donev:
 }
 
 static inline void ScanlineRender_ZPTI_I8_D16(int dirn, tSize_specific_params *sized_params, int udirn, int vdirn, tFog_enabled fogging, tBlend_enabled blend) {
+	X86_LOCAL_REGS; /* prusa_carma: registers as locals (x86emu.h) */
     // mov		edx,work.pu.current
     edx.v = work.pu.current;
     // mov		esi,work.pu.grad_x
@@ -1047,6 +1049,7 @@ donev:
 
 
 static inline void TrapeziumRender_ZPT_I8_D16(int dirn, tSize_specific_params *sized_params, tFog_enabled fogging, tBlend_enabled blend) {
+	X86_LOCAL_REGS; /* prusa_carma: registers as locals (x86emu.h) */
 
     // mov		ebx,work_top_count	; check for empty trapezium
     ebx.v = work_top_count;
@@ -1442,6 +1445,7 @@ carry:
 }
 
 static inline void TrapeziumRender_ZPTI_I8_D16(int dirn, tSize_specific_params *sized_params, tFog_enabled fog, tBlend_enabled blend) {
+	X86_LOCAL_REGS; /* prusa_carma: registers as locals (x86emu.h) */
 
     // mov		ebx,work_top_count	; check for empty trapezium
     ebx.v = work_top_count;

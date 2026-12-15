@@ -47,6 +47,12 @@ __attribute__((weak)) void carma_scene_report(const char* name, int frames) {
     (void)frames;
 }
 
+/* Called before (1) and after (0) each frame's render: tools/render_test/m4_count.py counts the
+ * M4 build's instructions between the calls (qemu-arm's execution log). */
+__attribute__((weak, noinline)) void carma_frame_mark(int on) {
+    __asm__ volatile("" : : "r"(on) : "memory");
+}
+
 #define W 320
 #define H 200
 #define SHADES 32
@@ -131,9 +137,29 @@ static br_pixelmap* make_texture(const char* name, int size, int kind) {
     return pm;
 }
 
-static br_material* make_material(const char* name, br_pixelmap* map, br_uint_32 flags, br_colour col) {
+/* Blend table: row = the colour under, column = the texel; the result keeps the texel's hue
+ * group at the mean brightness of both. */
+static br_pixelmap* blend;
+static void make_blend_table(void) {
+    int a, b;
+    blend = BrPixelmapAllocate(BR_PMT_INDEX_8, 256, 256, NULL, 0);
+    for (a = 0; a < 256; a++) {
+        br_uint_8* row = (br_uint_8*)blend->pixels + a * blend->row_bytes;
+        for (b = 0; b < 256; b++) {
+            row[b] = (br_uint_8)((b / 32) * 32 + ((a % 32) + (b % 32)) / 2);
+        }
+    }
+    blend->identifier = "blend";
+    BrTableAdd(blend);
+}
+
+static br_material* make_material(const char* name, br_pixelmap* map, br_uint_32 flags, br_colour col, int opacity) {
     br_material* m = BrMaterialAllocate((char*)name);
     m->colour_map = map;
+    if (opacity < 255) { /* blended (ZTB rasterisers) through the blend table */
+        m->opacity = (br_uint_8)opacity;
+        m->index_blend = blend;
+    }
     /* lit materials shade through the table; unlit textures draw the texels as they are */
     m->index_shade = (flags & BR_MATF_LIGHT) ? shade : NULL;
     m->flags = flags;
@@ -228,22 +254,30 @@ static void save_ppm(const char* dir, const char* name, int n) {
     fclose(f);
 }
 
+#if defined(__SANITIZE_ADDRESS__)
+#define TIME_NOTE " (ASan)"
+#else
+#define TIME_NOTE ""
+#endif
+
 typedef struct {
     const char* name;
     br_uint_32 flags;
     int texture;   /* 0 none, 1 checker 64, 2 road 256, 3 checker 48 (not a power of 2) */
+    int opacity;   /* 255 opaque; less: blended through the blend table */
 } scene_t;
 
 /* Only rasterisers the BRender fork ported from assembly work (the others are BrAbort()
  * stubs): the ones Carmageddon uses. These scenes pick some of them (see the "prim" lines). */
 static const scene_t scenes[] = {
-    { "flat_lit", BR_MATF_LIGHT, 0 },
-    { "smooth_lit", BR_MATF_LIGHT | BR_MATF_SMOOTH, 0 },
-    { "tex_unlit", BR_MATF_SMOOTH, 1 },
-    { "tex_lit", BR_MATF_LIGHT | BR_MATF_SMOOTH, 1 },
-    { "tex_npow2_lit", BR_MATF_LIGHT | BR_MATF_SMOOTH, 3 },
-    { "tex_persp", BR_MATF_PERSPECTIVE | BR_MATF_SMOOTH, 2 },
-    { "tex_persp_lit", BR_MATF_PERSPECTIVE | BR_MATF_LIGHT | BR_MATF_SMOOTH, 2 },
+    { "flat_lit", BR_MATF_LIGHT, 0, 255 },
+    { "smooth_lit", BR_MATF_LIGHT | BR_MATF_SMOOTH, 0, 255 },
+    { "tex_unlit", BR_MATF_SMOOTH, 1, 255 },
+    { "tex_lit", BR_MATF_LIGHT | BR_MATF_SMOOTH, 1, 255 },
+    { "tex_npow2_lit", BR_MATF_LIGHT | BR_MATF_SMOOTH, 3, 255 },
+    { "tex_persp", BR_MATF_PERSPECTIVE | BR_MATF_SMOOTH, 2, 255 },
+    { "tex_persp_lit", BR_MATF_PERSPECTIVE | BR_MATF_LIGHT | BR_MATF_SMOOTH, 2, 255 },
+    { "tex_blend", BR_MATF_SMOOTH, 1, 128 },
 };
 
 int main(int argc, char** argv) {
@@ -292,6 +326,7 @@ int main(int argc, char** argv) {
         }
     }
     make_shade_table();
+    make_blend_table();
     checker = make_texture("checker", 64, 0);
     road = make_texture("road", 256, 1);
     odd = make_texture("odd", 48, 0);
@@ -315,8 +350,12 @@ int main(int argc, char** argv) {
 
     for (s = 0; s < sizeof(scenes) / sizeof(scenes[0]); s++) {
         const scene_t* sc = &scenes[s];
+        const char* only = getenv("RENDER_SCENE"); /* one scene only (profiling) */
+        if (only != NULL && strcmp(only, sc->name) != 0) {
+            continue;
+        }
         br_pixelmap* map = sc->texture == 1 ? checker : sc->texture == 2 ? road : sc->texture == 3 ? odd : NULL;
-        br_material* mat = make_material(sc->name, map, sc->flags, BR_COLOUR_RGB(60, 200, 60));
+        br_material* mat = make_material(sc->name, map, sc->flags, BR_COLOUR_RGB(60, 200, 60), sc->opacity);
         br_actor* model_actor;
         double total_ms = 0;
         int f;
@@ -334,14 +373,16 @@ int main(int argc, char** argv) {
             BrPixelmapFill(colour, 0);
             BrPixelmapFill(depth, 0xFFFFFFFF);
             t0 = clock();
+            carma_frame_mark(1);
             BrZbSceneRender(world, camera, colour, depth);
+            carma_frame_mark(0);
             total_ms += (double)(clock() - t0) * 1000.0 / CLOCKS_PER_SEC;
             printf("frame %s %d %08x\n", sc->name, f, crc32((const uint8_t*)colour->pixels, (size_t)colour->row_bytes * colour->height));
             if (f == 0 || f == frames - 1) {
                 save_ppm(dir, sc->name, f);
             }
         }
-        printf("time %s %.2f ms/frame (host, ASan)\n", sc->name, total_ms / frames);
+        printf("time %s %.2f ms/frame%s\n", sc->name, total_ms / frames, TIME_NOTE);
         printf("heap %s in use %u B, peak %u B\n", sc->name, (unsigned)carma_mem_current(), (unsigned)carma_mem_peak());
         carma_scene_report(sc->name, frames);
         carma_prim_stats_print();

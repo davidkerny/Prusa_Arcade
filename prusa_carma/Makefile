@@ -13,6 +13,8 @@
 #   make render-test             -> synthetic BRender scenes, CRC per frame (no game data)
 #   make demo-test               -> the render demo's scene on the PC with the printer's heap
 #   make qemu-render-test        -> the scenes as 32-bit ARM code under qemu-arm
+#   make m4-render-test          -> the scenes built as the firmware, under qemu-arm (doubles)
+#   make m4-count                -> instructions per frame of that build (rasteriser work)
 #   make unit-test               -> script parser, BRender token table, board logic
 #
 # The version comes from the file VERSION.
@@ -81,12 +83,28 @@ INC     := $(DR_INC) $(BR_INC)
 # BRender core parts built without the v1db layer, as upstream
 NOV1DB  := -D__BR_V1DB__=0
 WARN    := -w
+# No fused multiply-add (GNU C contracts a*b+c by default where the FPU has it, the M4F's
+# does): then every build computes the same floats and draws the same pictures, PC, qemu and
+# firmware (render-test, qemu-render-test and m4-render-test all check golden.txt). On the M4F
+# a VFMA takes 3 cycles, a VMUL and a VADD 1 each, so nothing is lost.
+FP      := -ffp-contract=off
+
+# make does not rebuild an object when only the flags change: a stale object compiled with
+# other flags draws differently (until 0.0.4 golden.txt came partly from objects built before
+# -msse2 -mfpmath=sse). Each object set depends on a file holding its compile command, which
+# changes when the flags do.
+FORCE:
+define FLAGS_RULE
+$(1)/.flags: FORCE
+	@mkdir -p $(1)
+	@echo '$(2)' | cmp -s - $$@ || echo '$(2)' > $$@
+endef
 
 # --- PC build ------------------------------------------------------------------------------
 HOST       := $(BUILD)/host
 SAN        := -fsanitize=address,undefined -fno-sanitize=shift-base,alignment
 # -msse2 -mfpmath=sse: float maths in single precision as on the M4F (no x87 excess precision)
-HOST_FLAGS := $(M32) -msse2 -mfpmath=sse -O1 -g -std=gnu99 $(WARN) $(DEFS) -DPRUSA_CARMA_PRIM_STATS -DCARMA_MEM_CLASSES $(INC) -fno-strict-aliasing -fno-common $(SAN)
+HOST_FLAGS := $(M32) -msse2 -mfpmath=sse $(FP) -O1 -g -std=gnu99 $(WARN) $(DEFS) -DPRUSA_CARMA_PRIM_STATS -DCARMA_MEM_CLASSES $(INC) -fno-strict-aliasing -fno-common $(SAN)
 HOST_SRC   := $(BR_SRC) $(DR_SRC) $(PORT_SRC) $(HOST_PORT_SRC)
 HOST_OBJS  := $(patsubst %.c,$(HOST)/%.o,$(HOST_SRC))
 
@@ -99,6 +117,8 @@ $(HOST)/engine/dethrace/DETHRACE/%.o: EXTRA := -DINSIDE_DETHRACE
 $(HOST)/%.o: %.c
 	@mkdir -p $(dir $@)
 	@$(HOSTCC) $(HOST_FLAGS) $(EXTRA) -MMD -MP -c $< -o $@
+$(eval $(call FLAGS_RULE,$(HOST),$(HOSTCC) $(HOST_FLAGS)))
+$(HOST_OBJS): $(HOST)/.flags
 
 $(HOST)/carmahost: $(HOST_OBJS)
 	@echo "  LD    $@"
@@ -123,7 +143,7 @@ host-test: $(HOST)/carmahost
 
 # --- ARM probe: the engine for the printer's CPU, linked with stubs ---------------------------
 ARM        := $(BUILD)/arm
-ARM_CFLAGS := -mcpu=cortex-m4 -mthumb -mfpu=fpv4-sp-d16 -mfloat-abi=hard -Os -g -std=gnu99 $(WARN) \
+ARM_CFLAGS := -mcpu=cortex-m4 -mthumb -mfpu=fpv4-sp-d16 -mfloat-abi=hard $(FP) -Os -g -std=gnu99 $(WARN) \
               $(DEFS) $(INC) -fno-strict-aliasing -fno-common -ffunction-sections -fdata-sections
 ARM_SRC    := $(BR_SRC) $(DR_SRC) $(PORT_SRC) port/arm_probe.c port/br_host_null.c
 ARM_OBJS   := $(patsubst %.c,$(ARM)/%.o,$(ARM_SRC))
@@ -137,6 +157,8 @@ $(ARM)/engine/dethrace/DETHRACE/%.o: EXTRA := -DINSIDE_DETHRACE
 $(ARM)/%.o: %.c
 	@mkdir -p $(dir $@)
 	@$(CROSS)gcc $(ARM_CFLAGS) $(EXTRA) -MMD -MP -c $< -o $@
+$(eval $(call FLAGS_RULE,$(ARM),$(CROSS)gcc $(ARM_CFLAGS)))
+$(ARM_OBJS): $(ARM)/.flags
 
 $(ARM)/probe.elf: $(ARM_OBJS) tools/arm_probe.ld
 	@echo "  LD    $@"
@@ -155,7 +177,7 @@ FW         := $(BUILD)/fw
 FW_CPU     := -mcpu=cortex-m4 -mthumb -mfpu=fpv4-sp-d16 -mfloat-abi=hard
 FW_CFLAGS  := $(FW_CPU) -DXBUDDY -DSTM32F427xx -DXB_VERSION=\"$(VERSION)\" -DDEMO_W=256 -DDEMO_H=128 \
               $(DEFS) -Iport $(BR_INC) -Iplatform/xbuddy -Ithird_party/cmsis -Ithird_party/tinyusb/src $(WARN) \
-              -std=gnu11 -O2 -g -ffunction-sections -fdata-sections -fno-common -fno-strict-aliasing
+              -std=gnu11 $(FP) -O2 -g -ffunction-sections -fdata-sections -fno-common -fno-strict-aliasing
 FW_LDFLAGS := $(FW_CPU) -T platform/xbuddy/xbuddy.ld -nostartfiles --specs=nano.specs -Wl,--gc-sections
 PLAT_SRC   := $(wildcard platform/xbuddy/*.c)
 USB_SRC    := $(addprefix third_party/tinyusb/src/,tusb.c common/tusb_fifo.c host/usbh.c host/hub.c \
@@ -176,6 +198,8 @@ $(FW)/%.o: %.c
 $(FW)/platform-xl/%.o: platform/xbuddy/%.c
 	@mkdir -p $(dir $@)
 	@$(CROSS)gcc $(FW_CFLAGS) -DXB_XL=1 -MMD -MP -c $< -o $@
+$(eval $(call FLAGS_RULE,$(FW),$(CROSS)gcc $(FW_CFLAGS)))
+$(FW_DEMO) $(FW_XBUDDY) $(FW_XL): $(FW)/.flags
 
 $(FW)/demo-xbuddy.elf: $(FW_DEMO) $(FW_XBUDDY) platform/xbuddy/xbuddy.ld
 	@echo "  LD    $@"
@@ -275,14 +299,14 @@ demo-test: $(RENDER)/demo_host
 render-golden: $(RENDER)/render_test
 	ASAN_OPTIONS=detect_leaks=0 $(RUN32) $(RENDER)/render_test $(RENDER) | grep "^frame" > tools/render_test/golden.txt
 
-# The same scenes compiled for 32-bit ARM (Thumb-2, VFPv4 single precision with fused
-# multiply-add like the M4F's FPU, unsigned char) and run under qemu-arm: shows what the ARM
-# build draws differently from the PC (tools/render_test/compare.py: differing pixels per shot).
+# The same scenes compiled for 32-bit ARM (Thumb-2, VFPv4 single precision like the M4F's FPU,
+# unsigned char) and run under qemu-arm: same CRCs as golden.txt expected
+# (tools/render_test/compare.py shows the differing pixels per shot if not).
 # Needs gcc-arm-linux-gnueabihf and qemu-user (HANDOFF.md, Environment).
 QEMU_ARM ?= qemu-arm
 ARMLINUX ?= arm-linux-gnueabihf-
 QRENDER  := $(BUILD)/qemu-render
-Q_CFLAGS := -march=armv7-a -mthumb -mfpu=vfpv4-d16 -mfloat-abi=hard -O1 -g -std=gnu99 $(WARN) $(DEFS) \
+Q_CFLAGS := -march=armv7-a -mthumb -mfpu=vfpv4-d16 -mfloat-abi=hard $(FP) -O1 -g -std=gnu99 $(WARN) $(DEFS) \
             -DPRUSA_CARMA_PRIM_STATS -DCARMA_MEM_CLASSES $(INC) -fno-strict-aliasing -fno-common $(QEXTRA)
 Q_OBJS   := $(patsubst %.c,$(QRENDER)/%.o,$(BR_SRC) port/mem_track.c tools/render_test/render_test.c)
 $(QRENDER)/engine/brender/core/fw/%.o $(QRENDER)/engine/brender/core/math/%.o \
@@ -292,6 +316,8 @@ $(QRENDER)/engine/brender/drivers/pentprim/%.o: EXTRA := -DDEFINE_BR_ENTRY_POINT
 $(QRENDER)/%.o: %.c
 	@mkdir -p $(dir $@)
 	@$(ARMLINUX)gcc $(Q_CFLAGS) $(EXTRA) -MMD -MP -c $< -o $@
+$(eval $(call FLAGS_RULE,$(QRENDER),$(ARMLINUX)gcc $(Q_CFLAGS)))
+$(Q_OBJS): $(QRENDER)/.flags
 $(QRENDER)/render_test: $(Q_OBJS)
 	@echo "  LD    $@"
 	@$(ARMLINUX)gcc -static -o $@ $^ -lm
@@ -304,7 +330,7 @@ comma    := ,
 M4_WRAP  := $(addprefix -Wl$(comma)--wrap=,__aeabi_dadd __aeabi_dsub __aeabi_drsub __aeabi_dmul __aeabi_ddiv \
             __aeabi_f2d __aeabi_d2f __aeabi_i2d __aeabi_ui2d __aeabi_d2iz __aeabi_d2uiz __aeabi_dcmpeq \
             __aeabi_dcmplt __aeabi_dcmple __aeabi_dcmpge __aeabi_dcmpgt __aeabi_dcmpun)
-M4_CFLAGS := $(FW_CPU) -O2 -g -std=gnu99 $(WARN) $(DEFS) -DPRUSA_CARMA_PRIM_STATS -DCARMA_MEM_CLASSES -Iport \
+M4_CFLAGS := $(FW_CPU) $(FP) -O2 -g -std=gnu99 $(WARN) $(DEFS) -DPRUSA_CARMA_PRIM_STATS -DCARMA_MEM_CLASSES -Iport \
              $(BR_INC) -Itools/render_test -fno-strict-aliasing -fno-common -ffunction-sections -fdata-sections
 M4_OBJS  := $(patsubst %.c,$(M4RENDER)/%.o,$(BR_SRC) port/mem_track.c port/br_host_null.c \
             tools/render_test/render_test.c tools/render_test/m4_linux.c)
@@ -315,6 +341,8 @@ $(M4RENDER)/engine/brender/drivers/pentprim/%.o: EXTRA := -DDEFINE_BR_ENTRY_POIN
 $(M4RENDER)/%.o: %.c
 	@mkdir -p $(dir $@)
 	@$(CROSS)gcc $(M4_CFLAGS) $(EXTRA) -MMD -MP -c $< -o $@
+$(eval $(call FLAGS_RULE,$(M4RENDER),$(CROSS)gcc $(M4_CFLAGS)))
+$(M4_OBJS): $(M4RENDER)/.flags
 $(M4RENDER)/render_test: $(M4_OBJS)
 	@echo "  LD    $@"
 	@$(CROSS)gcc $(FW_CPU) -nostartfiles -specs=nano.specs -Wl,-e,_start -Wl,--gc-sections $(M4_WRAP) -o $@ $^ -lm
@@ -325,18 +353,26 @@ m4-render-test: $(M4RENDER)/render_test $(RENDER)/render_test
 	@$(PYTHON) tools/render_test/callers.py $(M4RENDER)/run.log $(M4RENDER)/render_test $(CROSS)addr2line
 	@$(PYTHON) tools/render_test/compare.py $(RENDER) $(M4RENDER) || true
 	@grep "^frame" $(M4RENDER)/run.log > $(M4RENDER)/crc.txt
-	@if cmp -s $(M4RENDER)/crc.txt tools/render_test/golden.txt; then echo "m4-render-test: CRCs = golden.txt"; \
-	 else echo "m4-render-test: $$(diff $(M4RENDER)/crc.txt tools/render_test/golden.txt | grep -c '^<') of $$(wc -l < $(M4RENDER)/crc.txt) frames differ from golden.txt (float rounding: compare shots with qemu-render-test)"; fi
+	@if cmp -s $(M4RENDER)/crc.txt tools/render_test/golden.txt; then echo "m4-render-test: OK, $$(wc -l < $(M4RENDER)/crc.txt) frames = golden.txt"; \
+	 else echo "m4-render-test: $$(diff $(M4RENDER)/crc.txt tools/render_test/golden.txt | grep -c '^<') of $$(wc -l < $(M4RENDER)/crc.txt) frames differ from golden.txt"; exit 1; fi
+# Instructions per frame of the M4 build (qemu-arm's execution log, streamed): what to compare
+# when changing the rasterisers. M4COUNT_BLOCKS=n also lists the n hottest code blocks.
+M4COUNT_FRAMES ?= 2
+m4-count: $(M4RENDER)/render_test
+	CROSS=$(CROSS) QEMU_ARM=$(QEMU_ARM) $(PYTHON) tools/render_test/m4_count.py $(M4RENDER)/render_test $(M4COUNT_FRAMES) | tee $(M4RENDER)/count.txt
 
 qemu-render-test: $(QRENDER)/render_test $(RENDER)/render_test
 	ASAN_OPTIONS=detect_leaks=0 $(RUN32) $(RENDER)/render_test $(RENDER) > $(RENDER)/run.log
 	$(QEMU_ARM) $(QRENDER)/render_test $(QRENDER) > $(QRENDER)/run.log
 	$(PYTHON) tools/render_test/compare.py $(RENDER) $(QRENDER)
+	@grep "^frame" $(QRENDER)/run.log > $(QRENDER)/crc.txt
+	@if cmp -s $(QRENDER)/crc.txt tools/render_test/golden.txt; then echo "qemu-render-test: OK, $$(wc -l < $(QRENDER)/crc.txt) frames = golden.txt"; \
+	 else echo "qemu-render-test: frames differ from golden.txt"; exit 1; fi
 
 clean:
 	rm -rf $(BUILD)
 
-.PHONY: host host-test arm-probe unit-test token-test platform-test render-test render-golden demo-test qemu-render-test m4-render-test bbf bbf-variant clean
+.PHONY: host host-test arm-probe unit-test token-test platform-test render-test render-golden demo-test qemu-render-test m4-render-test m4-count bbf bbf-variant clean FORCE
 
 # header dependencies of every object set (a stale object after a header change gives
 # wrong numbers: x86emu.h changes the FPU stack's layout)

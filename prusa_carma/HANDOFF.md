@@ -1,6 +1,6 @@
 # HANDOFF: prusa_carma
 
-Version 0.0.3 (`VERSION`), Dec 2026. **No game yet.** Goal: Carmageddon (Dethrace engine,
+Version 0.0.4 (`VERSION`), Dec 2026. **No game yet.** Goal: Carmageddon (Dethrace engine,
 BRender software renderer) as a standalone firmware for the xBuddy printers like the other
 games here. What exists: the engine on a PC test, size and RAM work on the engine, and a
 **render demo firmware** (BRender on the printer, synthetic scenes, frame times on screen).
@@ -20,16 +20,25 @@ Done:
 - BRender fitted for the MCU (all checked by the render test, CRC per frame unchanged):
   primitive tables and predefined tokens `const`; renderer object 199 -> 17 KB (state stack
   8, lights 8); no dense token maps (11.8 KB); datafile stack 64.
-- Render tests without game data: `make render-test` (7 synthetic scenes over the
+- Render tests without game data: `make render-test` (8 synthetic scenes over the
   rasterisers the game uses, CRCs in `tools/render_test/golden.txt`), `make qemu-render-test`
   (the same as 32-bit ARM code under qemu-arm), `make m4-render-test` (built exactly as the
   firmware, under qemu-arm: software double calls counted, callers named), `make demo-test`
-  (the demo scene with the printer's heap).
+  (the demo scene with the printer's heap). Since 0.0.4 all three builds draw bit-identical
+  pictures and all check `golden.txt` (`-ffp-contract=off`; objects rebuild when their flags
+  change, `build/*/.flags`).
+- `make m4-count`: instructions per frame of the M4 build under qemu-arm (DETAILS.md, Speed):
+  the yardstick for rasteriser work until a printer times the demo.
 - **0.0.3: BRender's rasteriser setup without software doubles**: the emulated x87 in float
   with the magic-constant conversions done exactly in integers (`engine/brender/x86emu`):
   36 000-75 000 double helper calls per frame -> ~860 (roughly 10-21 ms -> 0.2 ms per frame of
   the demo scene at 168 MHz); pictures within 15 pixels of upstream's (DETAILS.md, Double
   precision).
+- **0.0.4: rasterisers 23-34 % fewer instructions per frame** (M4 build): the transliterated
+  span loops keep the emulated x86 registers and flags in locals (`X86_LOCAL_REGS` in
+  `x86emu.h`, used in 11 functions of `pentprim`; `-DCARMA_GLOBAL_REGS` builds the old way and
+  gives the same CRCs); `BrTokenType` by a const table; no 64-bit int-to-float call in x87
+  stores.
 - **Render demo firmware** (`make bbf`, reproducible): `platform/xbuddy` (prusa_duke3d's board
   code, unchanged but `xbuddy.ld`), `port/xb_demo.c` + `port/demo_scene.c`, 256x128, colour
   buffer in CCM, depth buffer and heap in SRAM; SAFETY.md claims checked. Two variants:
@@ -97,14 +106,25 @@ into a flash cache like prusa_quake (Releases could then carry the firmware alon
 `DETHRACE/common/input.h` hides `platform/xbuddy/input.h` on the include path (the demo builds
 without Dethrace's paths): rename or include by path. SAFETY.md gets the game's claims first.
 
-**E. Speed.** Done: the x87 emulation in float (0.0.3). Next, from the demo's numbers on a
-printer: the rasterisers' inner loops (the transliteration keeps x86 registers as globals, so
-every register access is a memory access; the BRender fork ported only the 81 rasterisers the
-game uses, the other 138 are `BrAbort()` stubs; `PRUSA_CARMA_PRIM_STATS` shows which ones a run
-draws with): rewrite the hot few in plain C, keeping the pictures (`make render-test` +
-`compare.py`). The remaining doubles: `BrMatrix34Inverse`, `BR_SQRT`/`sin`/`cos` through
-newlib's double functions; the game's own (DETAILS.md, Double precision, once it runs).
-`-O2` (already) and hot data in CCM.
+**E. Speed.** Done: the x87 emulation in float (0.0.3); x86 registers and flags as locals in
+the span loops (0.0.4, DETAILS.md, Speed). Measure every step with `make m4-count` (and
+`M4COUNT_BLOCKS=20` for the hottest code blocks; `arm-none-eabi-objdump -d --start-address=`
+shows them), keep `make render-test` / `m4-render-test` CRCs. Next, in order of what the game's
+"prim" lines will show (the BRender fork ported only the 81 rasterisers the game uses, the
+other 138 are `BrAbort()` stubs; `PRUSA_CARMA_PRIM_STATS`):
+- the span loops still keep the original's memory variables (`work.tsl.*`, `workspace.c_*`)
+  and reload `work.colour.base` & co. after every byte store (a `uint8_t` store may alias
+  anything): copy them into locals at the loop's start (plain C span loops, bit-exact);
+- the perspective scanline (`fti8pizp.c`) is one function for all scan directions and texture
+  sizes: `udirn`/`vdirn` and `sized_params` are run-time values in the pixel loop. Specialise
+  (a copy per direction pair, constants for the size), or switch perspective correction off in
+  the game on the printer (Carmageddon has a detail option for it) and skip this;
+- the triangle setup (`SETUP_FLOAT`, `x87_store_m64`, `x87_add_m32`: ~16 %): straight float C
+  like `SETUP_FLOAT_PARAM` (0.0.3), with the same fixed-point results;
+- the remaining doubles: `BrMatrix34Inverse`, `BR_SQRT`/`sin`/`cos` through newlib's double
+  functions; the game's own (DETAILS.md, Double precision, once it runs);
+- hot data in CCM (the span loops' `work`/`workspace` structs are in SRAM: no wait states
+  either way, but CCM keeps the DMA of the display push off the CPU's bus).
 
 **F. Controls and polish.** Knob = steering, touch zones = throttle/brake (or the knob click),
 USB keyboard and gamepad (`platform/xbuddy/usb.c` boot-protocol keyboard and mouse now;
@@ -121,6 +141,8 @@ ZX_Spectrum_Emulator's gamepad parser later). Beeper for engine/crash sounds.
 | Cars, crush | `common/car.c`, `common/crush.c`, `common/loading.c` `LoadCar` |
 | Main loop | `common/mainloop.c`, `common/structur.c` `DoProgram` |
 | Rasteriser selection, statistics | `engine/brender/drivers/pentprim/match.c` |
+| Span loops (registers as locals) | `pentprim/zb8.c`, `zb8p2*.c`, `fti8_piz.c`, `fti8pizp.c`, `zb8awtm.c`; `x86emu/include/x86emu.h` `X86_LOCAL_REGS` |
+| Instruction counts (M4) | `tools/render_test/m4_count.py`, `make m4-count` |
 | Renderer state size | `engine/brender/drivers/softrend/state.h` (`MAX_STATE_STACK`, `MAX_STATE_LIGHTS`) |
 | Demo firmware | `port/xb_demo.c` (printer), `port/demo_scene.c` (scene), `platform/xbuddy/xbuddy.ld` |
 
@@ -132,7 +154,9 @@ apt-get install gcc-multilib gcc-arm-none-eabi libnewlib-arm-none-eabi \
 ```
 
 Ubuntu 24.04: arm-none-eabi-gcc 13.2.1 (the other games used 16.2.0; nothing here depends on
-it), qemu-arm 8.2 (no TCG plugins in Ubuntu's build, so no instruction counts). On Ubuntu
+it), qemu-arm 8.2 (no TCG plugins in Ubuntu's build: `make m4-count` counts instructions from
+its `-d in_asm,exec,nochain` log instead, streamed, never stored: it is gigabytes). valgrind
+(callgrind) works on the 32-bit PC builds for profiles; memcheck would need `libc6-dbg:i386`. On Ubuntu
 `gcc-multilib` and `gcc-arm-linux-gnueabihf` conflict: installing the second removes the first
 and its `/usr/include/asm` link; the Makefile then adds `-idirafter /usr/include/x86_64-linux-gnu`
 to the 32-bit flags (gcc-13-multilib and libc6-dev-i386 stay). Pillow for the

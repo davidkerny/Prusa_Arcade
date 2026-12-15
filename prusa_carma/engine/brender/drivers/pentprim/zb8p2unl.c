@@ -20,6 +20,7 @@
 // ;**************************
 
 void DRAW_ZT_I8_D16_POW2(uint32_t *minorX, uint32_t *d_minorX, char direction, int32_t *halfCount, int pow2) {
+	X86_LOCAL_REGS; /* prusa_carma: registers as locals (x86emu.h) */
 // 	local drawPixel,drawLine,done,lineDrawn,noPlot,mask
 	uint32_t mask=0;
 // ; height test

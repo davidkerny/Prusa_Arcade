@@ -124,7 +124,7 @@ void x87_store_m64(void *dest, const x87_reg *r)
 {
     if(r->e) {
         /* 2^(52-e): e is 20..60 (fp_conv_d8r: 60, a scale of 1/256) */
-        const float scale = r->e <= 52 ? (float)((uint64_t)1 << (52 - r->e)) : 1.0f / (float)(1u << (r->e - 52));
+        const float scale = x87_pow2f(52 - r->e);
         uint64_t b = magic_bits(r->e) + (uint64_t)(round_even(r->v * scale) + r->k);
         memcpy(dest, &b, 8);
     } else {

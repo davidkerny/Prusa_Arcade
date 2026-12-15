@@ -20,7 +20,8 @@ HANDOFF.md (state, plan), DETAILS.md (numbers), SAFETY.md (claims of the firmwar
 | `port/net_null.c`, `smack_null.c` | no network play, no Smacker videos (all game builds) |
 | `port/arm_probe.c`, `tools/arm_probe.ld`, `tools/static_ram.py` | ARM size probe of the whole game (not a firmware) |
 | `port/xb_demo.c`, `xb_controls.c`, `demo_scene.c`, `br_host_null.c` | the render demo firmware: printer main, USB keyboard state, the scene (also on the PC), BRender host-image stubs |
-| `tools/render_test/` | synthetic BRender scenes (`render_test.c`, `golden.txt`), the demo on the PC (`demo_host.c`), run comparison (`compare.py`) |
+| `tools/render_test/` | synthetic BRender scenes (`render_test.c`, `golden.txt`), the demo on the PC (`demo_host.c`), run comparison (`compare.py`), the M4 build's Linux shim (`m4_linux.c`), instruction counts (`m4_count.py`) |
+| `tools/gen/` | generators of committed engine tables (`pretok_index.py` -> `engine/brender/core/inc/pretok_index.c`) |
 | `tools/host_test/`, `tools/unit_test/`, `tools/pack_bbf.py` | game test scripts and contact sheet; unit tests; `.bbf` packer |
 
 ## Commands
@@ -31,6 +32,7 @@ make unit-test                    # script parser, token table, board logic
 make render-test demo-test        # BRender scenes against golden.txt; the demo with the printer's heap
 make qemu-render-test             # the scenes as ARM code under qemu-arm
 make m4-render-test               # ... built exactly as the firmware: software double calls counted, callers named
+make m4-count                     # instructions per frame of that build (M4COUNT_BLOCKS=20: hottest blocks)
 make host                         # build/host/carmahost
 make DATA=../../data/carma host-test   # DATA = the folder that holds DATA/ (demo or game)
 make arm-probe                    # build/arm/report.txt: flash, static RAM, biggest symbols
@@ -49,9 +51,14 @@ Needs gcc with 32-bit support (gcc-multilib), arm-none-eabi-gcc + newlib; for
   compiler with warnings on that file, and a test if the access pattern changes
   (`tools/unit_test/token_test.c`). A renderer change keeps `make render-test` (CRCs) or
   explains each changed frame and updates `golden.txt` with `make render-golden`; compare the
-  pictures with `tools/render_test/compare.py` (a run before the change against after it). Any
-  change in BRender's arithmetic: `make m4-render-test` (no new software double calls,
-  `x87_tag_misuse` 0).
+  pictures with `tools/render_test/compare.py` (a run before the change against after it).
+  `qemu-render-test` and `m4-render-test` must give the same CRCs (no fused multiply-add:
+  `FP` in the Makefile). Any change in BRender's arithmetic: `make m4-render-test` (no new
+  software double calls, `x87_tag_misuse` 0); a speed change: `make m4-count` before and after
+  (DETAILS.md, Speed). `X86_LOCAL_REGS` only in a function that sets each register before
+  reading it, nobody reads registers or flags it leaves, and no FPU macro in it (it would not
+  compile); check `-Wmaybe-uninitialized` on the file and the CRCs against
+  `-DCARMA_GLOBAL_REGS` over many frames (`render_test - 256`).
 - Every new static buffer or table in RAM costs: rerun `make arm-probe` (game) and check
   the firmware's `--print-memory-usage` (demo); update DETAILS.md's numbers.
 - Board rules (as prusa_duke3d's AGENTS.md and SAFETY.md): never touch I2C2 EEPROM, SPI5
