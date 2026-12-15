@@ -70,7 +70,7 @@ WARN    := -w
 # --- PC build ------------------------------------------------------------------------------
 HOST       := $(BUILD)/host
 SAN        := -fsanitize=address,undefined -fno-sanitize=shift-base,alignment
-HOST_FLAGS := $(M32) -O1 -g -std=gnu99 $(WARN) $(DEFS) $(INC) -fno-strict-aliasing -fno-common $(SAN)
+HOST_FLAGS := $(M32) -O1 -g -std=gnu99 $(WARN) $(DEFS) -DPRUSA_CARMA_PRIM_STATS $(INC) -fno-strict-aliasing -fno-common $(SAN)
 HOST_SRC   := $(BR_SRC) $(DR_SRC) $(PORT_SRC) $(HOST_PORT_SRC)
 HOST_OBJS  := $(patsubst %.c,$(HOST)/%.o,$(HOST_SRC))
 
@@ -155,9 +155,28 @@ token-test: $(BR_CORE_HOST_OBJS) $(HOST)/port/mem_track.o
 	cmp $(UNIT)/token_carma.txt $(UNIT)/token_upstream.txt
 	@echo "token_test: OK, $$(wc -l < $(UNIT)/token_carma.txt) lines identical"
 
+# Synthetic BRender scenes (no game data): CRC of every frame against tools/render_test/golden.txt,
+# rasterisers used, shots in build/render. make render-golden rewrites golden.txt (only after
+# checking the shots).
+BR_HOST_OBJS := $(filter $(HOST)/engine/brender/%,$(HOST_OBJS))
+RENDER := $(BUILD)/render
+$(RENDER)/render_test: tools/render_test/render_test.c $(BR_HOST_OBJS) $(HOST)/port/mem_track.o
+	@mkdir -p $(RENDER)
+	@echo "  LD    $@"
+	@$(HOSTCC) $(HOST_FLAGS) -o $@ $^ -lm
+render-test: $(RENDER)/render_test
+	ASAN_OPTIONS=detect_leaks=0 $(RUN32) $(RENDER)/render_test $(RENDER) > $(RENDER)/run.log
+	@grep -E "^(time|prim)" $(RENDER)/run.log
+	@grep "^frame" $(RENDER)/run.log > $(RENDER)/crc.txt
+	@$(PYTHON) tools/host_test/contact_sheet.py $(RENDER) $(RENDER)/sheet.png > /dev/null
+	@if cmp -s $(RENDER)/crc.txt tools/render_test/golden.txt; then echo "render_test: OK, $$(wc -l < $(RENDER)/crc.txt) frames identical"; \
+	 else diff $(RENDER)/crc.txt tools/render_test/golden.txt | head -20; echo "render_test: frames differ (shots: $(RENDER)/sheet.png)"; exit 1; fi
+render-golden: $(RENDER)/render_test
+	ASAN_OPTIONS=detect_leaks=0 $(RUN32) $(RENDER)/render_test $(RENDER) | grep "^frame" > tools/render_test/golden.txt
+
 clean:
 	rm -rf $(BUILD)
 
-.PHONY: host host-test arm-probe unit-test token-test clean
+.PHONY: host host-test arm-probe unit-test token-test render-test render-golden clean
 
 -include $(HOST_OBJS:.o=.d) $(ARM_OBJS:.o=.d)

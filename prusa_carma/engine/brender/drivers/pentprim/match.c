@@ -383,6 +383,62 @@ static br_boolean isPowerof2(br_int_32 x)
 	return !((x-1) & x);
 }
 
+#ifdef PRUSA_CARMA_PRIM_STATS
+/*
+ * PC tests only: which rasterisers are matched and how many primitives each draws
+ * (carma_prim_stats_print()). The handed-out block's render function goes through a
+ * counting thunk; the output is unchanged.
+ */
+#include <stdio.h>
+#define PRIM_STATS_MAX 64
+static struct {
+	const struct local_block *pb;
+	unsigned matches;
+	unsigned prims;
+} primStats[PRIM_STATS_MAX];
+static int primStatsCount;
+static int primStatsCurrent = -1;
+static brp_render_fn *primStatsRender;
+
+static int primStatsIndex(const struct local_block *pb)
+{
+	int i;
+	for(i = 0; i < primStatsCount; i++)
+		if(primStats[i].pb == pb)
+			return i;
+	if(primStatsCount == PRIM_STATS_MAX)
+		return PRIM_STATS_MAX - 1;
+	primStats[primStatsCount].pb = pb;
+	return primStatsCount++;
+}
+
+static void BR_ASM_CALL primStatsThunk(struct brp_block *block, brp_vertex *v0, brp_vertex *v1,
+		brp_vertex *v2, br_uint_16 *fp_vertices, br_uint_16 *fp_edges, br_vector4 *fp_eqn,
+		struct temp_face *tfp)
+{
+	if(primStatsCurrent >= 0)
+		primStats[primStatsCurrent].prims++;
+	primStatsRender(block, v0, v1, v2, fp_vertices, fp_edges, fp_eqn, tfp);
+}
+
+void carma_prim_stats_reset(void)
+{
+	int i;
+	for(i = 0; i < primStatsCount; i++)
+		primStats[i].matches = primStats[i].prims = 0;
+}
+
+void carma_prim_stats_print(void)
+{
+	int i;
+	for(i = 0; i < primStatsCount; i++)
+		if(primStats[i].matches || primStats[i].prims)
+			printf("prim %8u prims %6u matches  %s\n", primStats[i].prims, primStats[i].matches,
+				primStats[i].pb->p.identifier ? primStats[i].pb->p.identifier : "?");
+	fflush(stdout);
+}
+#endif
+
 #ifdef PRUSA_CARMA
 /*
  * The RAM copy of pb->p with the subdivide flag of this state, as upstream set it in the
@@ -407,7 +463,15 @@ static brp_block *carmaBlockFor(const struct local_block *pb, struct br_primitiv
 		carmaBlock.subdivide_tolerance = tolerance;
 		carmaBlockSrc = pb;
 		*changed = BR_TRUE;
+#ifdef PRUSA_CARMA_PRIM_STATS
+		primStatsRender = pb->p.render;
+		carmaBlock.render = primStatsThunk;
+#endif
 	}
+#ifdef PRUSA_CARMA_PRIM_STATS
+	primStatsCurrent = primStatsIndex(pb);
+	primStats[primStatsCurrent].matches++;
+#endif
 	return &carmaBlock;
 }
 #endif
