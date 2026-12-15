@@ -66,10 +66,14 @@ static void save_ppm(br_pixelmap* pm, const char* name) {
 }
 
 extern int carma_df_stack_peak; /* engine/brender/core/fw/datafile.c */
+extern int carma_state_stack_peak, carma_state_stack_overflows; /* softrend rndstate.c */
+extern int carma_lights_peak; /* v1db enables.c */
 
 static void end_run(int code, const char* why) {
     printf("quit frame %u time %u ms: %s\n", carma_frame_count, (unsigned)vtime, why);
     printf("datafile stack peak %d of 64\n", carma_df_stack_peak);
+    printf("renderer state stack peak %d of 8, overflows %d; lights peak %d of 8\n",
+        carma_state_stack_peak, carma_state_stack_overflows, carma_lights_peak);
     carma_mem_report("end");
     fflush(stdout);
     exit(code);

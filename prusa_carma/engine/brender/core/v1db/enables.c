@@ -497,11 +497,21 @@ void BrSetupLights(br_actor* world, br_matrix34* world_to_view, br_int_32 w2vt) 
     tv[0].v.t = BRT_NONE;
     tv[1].t = BR_NULL_TOKEN;
 
+#ifdef PRUSA_CARMA
+    {
+        extern int carma_lights_peak; /* most lights enabled at once (softrend keeps 8) */
+        if (light_part > carma_lights_peak)
+            carma_lights_peak = light_part;
+    }
+#endif
     for (; light_part < v1db.max_light; light_part++)
         RendererPartSetMany(v1db.renderer, BRT_LIGHT, light_part, tv, NULL);
 
     v1db.max_light = light_part;
 }
+#ifdef PRUSA_CARMA
+int carma_lights_peak;
+#endif
 
 /*
  * Configure renderer with current enabled clip planes

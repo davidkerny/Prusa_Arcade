@@ -171,6 +171,21 @@ render-test: $(RENDER)/render_test
 	@$(PYTHON) tools/host_test/contact_sheet.py $(RENDER) $(RENDER)/sheet.png > /dev/null
 	@if cmp -s $(RENDER)/crc.txt tools/render_test/golden.txt; then echo "render_test: OK, $$(wc -l < $(RENDER)/crc.txt) frames identical"; \
 	 else diff $(RENDER)/crc.txt tools/render_test/golden.txt | head -20; echo "render_test: frames differ (shots: $(RENDER)/sheet.png)"; exit 1; fi
+# The printer's render demo scene (port/demo_scene.c) on the PC at the printer's resolution,
+# with the printer's heap (DEMO_HEAP bytes, emulated): heap peak, shots in build/render/demo.
+DEMO_W    ?= 320
+DEMO_H    ?= 144
+DEMO_HEAP ?= 0
+DEMO_DEFS := -DDEMO_W=$(DEMO_W) -DDEMO_H=$(DEMO_H)
+$(RENDER)/demo_host: tools/render_test/demo_host.c port/demo_scene.c port/demo_scene.h $(BR_HOST_OBJS) $(HOST)/port/mem_track.o
+	@mkdir -p $(RENDER)/demo
+	@echo "  LD    $@"
+	@$(HOSTCC) $(HOST_FLAGS) $(DEMO_DEFS) -o $@ $(filter %.c %.o,$^) -lm
+demo-test: $(RENDER)/demo_host
+	ASAN_OPTIONS=detect_leaks=0 $(RUN32) $(RENDER)/demo_host $(RENDER)/demo 8 $(DEMO_HEAP) > $(RENDER)/demo.log
+	@grep -E "^heap" $(RENDER)/demo.log
+	@$(PYTHON) tools/host_test/contact_sheet.py $(RENDER)/demo $(RENDER)/demo-sheet.png
+
 render-golden: $(RENDER)/render_test
 	ASAN_OPTIONS=detect_leaks=0 $(RUN32) $(RENDER)/render_test $(RENDER) | grep "^frame" > tools/render_test/golden.txt
 

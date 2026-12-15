@@ -16,8 +16,21 @@ extern "C" {
 /*
  * Some pre-defined limits
  */
+#ifdef PRUSA_CARMA
+/*
+ * prusa_carma: the renderer object holds the current state and a stack of states, each a
+ * full state_all with every light: 33 x 6024 B = 199 KB on 32 bits, the printer's whole SRAM.
+ * The actor walk pushes one state per hierarchy level (only BR_STATE_MATRIX is copied),
+ * material preparation one more; Carmageddon enables the few lights of a track. 8 + 8 gives
+ * 9 x 1864 B = 17 KB. More lights than slots are not set (v1db ignores the failed part set);
+ * a deeper hierarchy is BRE_OVERFLOW. The PC test prints both peaks.
+ */
+#define MAX_STATE_STACK			8
+#define MAX_STATE_LIGHTS		8
+#else
 #define MAX_STATE_STACK			32
 #define MAX_STATE_LIGHTS		48
+#endif
 #define MAX_STATE_CLIP_PLANES	6
 
 /*

@@ -3,15 +3,19 @@
  * (virtual frame buffer, softrend, pentprim, 8-bit, 16-bit z-buffer) on a cube and a ground
  * grid with procedural textures, a procedural palette and shade table, one direct light.
  *
- *   render_test OUTDIR [frames]
+ *   render_test OUTDIR [frames] [mem]
  *
  * Prints one line per scene and frame: "frame SCENE N crc32" of the 8-bit colour buffer,
  * the host time per frame, and which pentprim rasterisers matched (PRUSA_CARMA_PRIM_STATS).
  * Saves OUTDIR/SCENE-N.ppm for the first and last frame. tools/render_test/golden.txt holds
  * the CRCs of the reference renderer: a rasteriser rewrite (HANDOFF.md, phase E) must keep
- * them or explain each change.
+ * them or explain each change. "mem": colour and depth buffers are plain memory pixelmaps
+ * (BrPixelmapAllocate on our own arrays, as the printer places them in CCM and SRAM) instead
+ * of pixelmaps matched from the virtual frame buffer device; the CRCs must not change.
  */
 #include "brender.h"
+
+#include "carma_port.h"
 
 #include <stdint.h>
 #include <stdio.h>
@@ -19,7 +23,7 @@
 #include <string.h>
 #include <time.h>
 
-char* gMem_names[256]; /* port/mem_track.c names memory classes from Dethrace's table */
+#include "br_mem_names.h"
 
 void BR_CALLBACK _BrBeginHook(void) {
     struct br_device* BR_EXPORT BrDrv1SoftPrimBegin(char* arguments);
@@ -246,20 +250,38 @@ int main(int argc, char** argv) {
     }
     cb.palette_changed = pal_changed;
     cb.swap_buffers = swap;
-    BrDevBeginVar(&screen, "virtualframebuffer", BRT_WIDTH_I32, W, BRT_HEIGHT_I32, H,
-        BRT_VIRTUALFB_CALLBACKS_P, &cb, BR_NULL_TOKEN);
-    if (screen == NULL) {
+    if (argc > 3 && strcmp(argv[3], "nodev") == 0) {
+        /* no output device at all (the printer converts the palette itself) */
+        static br_uint_8 colour_pixels[W * H];
+        static br_uint_16 depth_pixels[W * H];
+        colour = BrPixelmapAllocate(BR_PMT_INDEX_8, W, H, colour_pixels, BR_PMAF_NORMAL);
+        depth = BrPixelmapAllocate(BR_PMT_DEPTH_16, W, H, depth_pixels, BR_PMAF_NORMAL);
+    } else if ((BrDevBeginVar(&screen, "virtualframebuffer", BRT_WIDTH_I32, W, BRT_HEIGHT_I32, H,
+                    BRT_VIRTUALFB_CALLBACKS_P, &cb, BR_NULL_TOKEN), screen == NULL)) {
         printf("no screen\n");
         return 1;
+    } else if (argc > 3 && strcmp(argv[3], "mem") == 0) {
+        static br_uint_8 colour_pixels[W * H];
+        static br_uint_16 depth_pixels[W * H];
+        colour = BrPixelmapAllocate(BR_PMT_INDEX_8, W, H, colour_pixels, BR_PMAF_NORMAL);
+        depth = BrPixelmapAllocate(BR_PMT_DEPTH_16, W, H, depth_pixels, BR_PMAF_NORMAL);
+    } else {
+        colour = BrPixelmapMatch(screen, BR_PMMATCH_OFFSCREEN);
+        depth = BrPixelmapMatch(colour, BR_PMMATCH_DEPTH_16);
     }
-    colour = BrPixelmapMatch(screen, BR_PMMATCH_OFFSCREEN);
-    depth = BrPixelmapMatch(colour, BR_PMMATCH_DEPTH_16);
     colour->origin_x = depth->origin_x = W / 2;
     colour->origin_y = depth->origin_y = H / 2;
     BrZbBegin(colour->type, depth->type);
 
     make_palette();
-    BrDevPaletteSetOld(palette);
+    if (screen != NULL) {
+        BrDevPaletteSetOld(palette);
+    } else {
+        int i;
+        for (i = 0; i < 256; i++) {
+            pal_rgb[i] = *(br_uint_32*)((char*)palette->pixels + i * palette->row_bytes);
+        }
+    }
     make_shade_table();
     checker = make_texture("checker", 64, 0);
     road = make_texture("road", 256, 1);
@@ -311,12 +333,19 @@ int main(int argc, char** argv) {
             }
         }
         printf("time %s %.2f ms/frame (host, ASan)\n", sc->name, total_ms / frames);
+        printf("heap %s in use %u B, peak %u B\n", sc->name, (unsigned)carma_mem_current(), (unsigned)carma_mem_peak());
         carma_prim_stats_print();
         BrActorRemove(cube);
         BrActorRemove(ground);
         BrActorFree(cube);
         BrActorFree(ground);
     }
+    {
+        extern int carma_state_stack_peak, carma_state_stack_overflows, carma_lights_peak;
+        printf("renderer state stack peak %d, overflows %d; lights peak %d\n", carma_state_stack_peak,
+            carma_state_stack_overflows, carma_lights_peak);
+    }
+    carma_mem_report("render");
     BrEnd();
     return 0;
 }

@@ -84,6 +84,20 @@ static void templateMakeMap(br_tv_template *template)
 
 	 n = (max-min)+1;
 
+#ifdef PRUSA_CARMA
+	/*
+	 * prusa_carma: no dense token -> entry maps (8 B per token in each template's range:
+	 * 11.8 KB of heap in the render demo); mapEntry() searches the entries instead, with
+	 * the same result. n_map_entries = 1 only marks the names as resolved.
+	 */
+	(void)n; (void)map; (void)i; (void)e;
+	template->map_base = 0;
+	template->n_map_entries = 1;
+	template->map_query_entry = NULL;
+	template->map_set_entry = NULL;
+	return;
+#endif
+
 	/*
 	 * Allocate the map
 	 */
@@ -131,6 +145,27 @@ static void templateMakeMap(br_tv_template *template)
 			template->map_set_entry[e] = tp;
 	}
 }
+
+#ifdef PRUSA_CARMA
+/*
+ * Entry for token t with flag (BRTV_QUERY or BRTV_SET), NULL if none: the last such entry
+ * in the template, as upstream's map (filled in entry order, later entries overwrite).
+ */
+static br_tv_template_entry *mapEntry(br_tv_template *template, br_token t, br_uint_32 flag)
+{
+	br_tv_template_entry *tp;
+	int n;
+
+	if(t == BR_NULL_TOKEN)
+		return NULL;
+
+	for(n = template->n_entries - 1, tp = template->entries + n; n >= 0; n--, tp--)
+		if(tp->token == t && (tp->flags & flag))
+			return tp;
+
+	return NULL;
+}
+#endif
 
 /*
  * Copy values onto the end of a buffer, whilst converting from float to fixed.
@@ -777,6 +812,10 @@ br_error BR_RESIDENT_ENTRY BrTokenValueQuery(
 	if(template->n_map_entries == 0)
 		templateMakeMap(template);
 
+#ifdef PRUSA_CARMA
+	(void)o;
+	tep = mapEntry(template, t, BRTV_QUERY);
+#else
 	/*
 	 * Convert token into offset
 	 */
@@ -789,6 +828,7 @@ br_error BR_RESIDENT_ENTRY BrTokenValueQuery(
 		return BRE_UNKNOWN;
 
 	tep = template->map_query_entry[o];
+#endif
 
 	if(tep) {
 		r = ValueQuery(&tv, &extra, &extra_size, block, tep);
@@ -823,6 +863,10 @@ br_error BR_RESIDENT_ENTRY BrTokenValueQueryMany(
 	*pcount = 0;
 
 	for(; tv->t != BR_NULL_TOKEN; tv++) {
+#ifdef PRUSA_CARMA
+		(void)o;
+		tep = mapEntry(template, tv->t, BRTV_QUERY);
+#else
 		/*
 		 * Convert token into offset
 		 */
@@ -835,6 +879,7 @@ br_error BR_RESIDENT_ENTRY BrTokenValueQueryMany(
 			continue;
 
 		tep = template->map_query_entry[o];
+#endif
 
 		if(tep == NULL)
 			continue;
@@ -867,6 +912,12 @@ br_error BR_RESIDENT_ENTRY BrTokenValueQueryManySize(
 		templateMakeMap(template);
 
 	for(; tv->t != BR_NULL_TOKEN; tv++) {
+#ifdef PRUSA_CARMA
+		br_tv_template_entry *tep = mapEntry(template, tv->t, BRTV_QUERY);
+		(void)o;
+		if(tep)
+			extra_size += ValueExtraSize(block, tep);
+#else
 		/*
 		 * Convert token into offset
 		 */
@@ -880,6 +931,7 @@ br_error BR_RESIDENT_ENTRY BrTokenValueQueryManySize(
 
 		if(template->map_query_entry[o])
 			extra_size += ValueExtraSize(block, template->map_query_entry[o]);
+#endif
 	}
 
 	*psize = extra_size;
@@ -1027,6 +1079,19 @@ br_error BR_RESIDENT_ENTRY BrTokenValueSet(
 	if(template->n_map_entries == 0)
 		templateMakeMap(template);
 
+#ifdef PRUSA_CARMA
+	br_tv_template_entry *sep = mapEntry(template, t, BRTV_SET);
+	(void)o;
+	if(sep)  {
+		r = ValueSet(mem, &tv, sep);
+		if(r != BRE_OK)
+			return r;
+
+		/*
+		 * Accumlate a mask of visted entries
+		 */
+		*pcombined_mask |= sep->mask;
+#else
 	/*
 	 * Convert token into offset
 	 */
@@ -1047,6 +1112,7 @@ br_error BR_RESIDENT_ENTRY BrTokenValueSet(
 		 * Accumlate a mask of visted entries
 		 */
 		*pcombined_mask |= template->map_set_entry[o]->mask;
+#endif
 
 		return BRE_OK;
 	} else {
@@ -1074,6 +1140,21 @@ br_error BR_RESIDENT_ENTRY BrTokenValueSetMany(
 	n = 0;
 
 	for(; tv->t != BR_NULL_TOKEN != 0; tv++) {
+#ifdef PRUSA_CARMA
+		br_tv_template_entry *sep = mapEntry(template, tv->t, BRTV_SET);
+		(void)o;
+		if(sep)  {
+			r = ValueSet(mem, tv, sep);
+			if(r != BRE_OK)
+				continue;
+
+			/*
+			 * Accumlate a mask of visted entries
+			 */
+			cm |= sep->mask;
+			n++;
+		}
+#else
 		/*
 		 * Convert token into offset
 		 */
@@ -1096,6 +1177,7 @@ br_error BR_RESIDENT_ENTRY BrTokenValueSetMany(
 			cm |= template->map_set_entry[o]->mask;
 			n++;
 		}
+#endif
 	}
 
 

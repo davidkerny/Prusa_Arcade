@@ -494,15 +494,28 @@ br_error BR_CMETHOD_DECL(br_renderer_soft, modelInvert)(struct br_renderer* self
     return BRE_OK;
 }
 
+#ifdef PRUSA_CARMA
+int carma_state_stack_peak;      /* deepest renderer state stack (MAX_STATE_STACK, state.h) */
+int carma_state_stack_overflows; /* pushes refused */
+#endif
+
 br_error BR_CMETHOD_DECL(br_renderer_soft, statePush)(struct br_renderer* self, br_uint_32 mask) {
     struct state_all* sp;
 
-    if (self->stack_top >= MAX_STATE_STACK)
+    if (self->stack_top >= MAX_STATE_STACK) {
+#ifdef PRUSA_CARMA
+        carma_state_stack_overflows++;
+#endif
         return BRE_OVERFLOW;
+    }
 
     sp = self->state_stack + self->stack_top;
 
     self->stack_top++;
+#ifdef PRUSA_CARMA
+    if ((int)self->stack_top > carma_state_stack_peak)
+        carma_state_stack_peak = self->stack_top;
+#endif
 
     return StateCopy(sp, &self->state, mask, self);
 }
