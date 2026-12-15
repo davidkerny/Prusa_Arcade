@@ -1,0 +1,17 @@
+build/
+__pycache__/
+# No game data and no firmware files: the build takes the data from DATA=... (outside git)
+DATA/
+data/
+*.[pP][iI][xX]
+*.[mM][aA][tT]
+*.[aA][cC][tT]
+*.[dD][aA][tT]
+*.[fF][lL][iI]
+*.[fF][lL][cC]
+*.[sS][mM][kK]
+*.[pP][aA][lL]
+*.[tT][aA][bB]
+*.[zZ][iI][pP]
+*.pack
+*.bbf
