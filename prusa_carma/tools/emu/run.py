@@ -19,18 +19,32 @@ for those frames (Python per block: ~1 minute a frame), and prints "m4frame N in
 lines, then the average and the functions that took them ("m4func" lines). --callers F,G,...
 adds the callers of those functions in the same frames ("m4caller F CALLER calls" lines).
 
+--snapshot-at N FILE saves the machine when frame N begins (the entry of next_frame): the core
+and FPU registers, RAM and CCM (zlib), this runner's semihosting state; the program runs on.
+--restore FILE starts from such a snapshot instead of the ELF's entry (the same ELF: its flash
+is loaded again), so the race resumes where it was saved: the printer will start a race the
+same way from a snapshot built here (HANDOFF.md, phase C). --redirect OLD=NEW rewrites the
+start of the paths the program opens for writing (the screenshots of a restored run).
+
 Needs the unicorn package (pip install unicorn; capstone for --count-frames).
 """
+import json
 import os
 import struct
 import subprocess
 import sys
 import time
+import zlib
 
 from unicorn import Uc, UC_ARCH_ARM, UC_MODE_THUMB, UC_MODE_MCLASS, UC_HOOK_CODE, UC_HOOK_BLOCK
 from unicorn import UcError, UC_HOOK_MEM_UNMAPPED
 from unicorn.arm_const import UC_ARM_REG_R0, UC_ARM_REG_R1, UC_ARM_REG_PC, UC_ARM_REG_SP
 from unicorn.arm_const import UC_ARM_REG_LR, UC_CPU_ARM_CORTEX_M4
+from unicorn import arm_const
+
+CORE_REGS = ["R%d" % i for i in range(13)] + ["SP", "LR", "PC", "XPSR", "MSP", "PSP", "CONTROL",
+                                              "PRIMASK", "BASEPRI", "FAULTMASK", "FPSCR"]
+FPU_REGS = ["D%d" % i for i in range(16)]
 
 FLASH, FLASH_SIZE = 0x08000000, 16 << 20
 RAM, RAM_SIZE = 0x20000000, 64 << 20
@@ -86,6 +100,20 @@ class Semihost:
         self.errno = 0
         self.exit_code = None
         self.start = time.time()
+        self.redirect = None
+
+    def save(self):
+        return {"cwd": self.cwd, "next_handle": self.next_handle, "errno": self.errno,
+                "files": {str(h): [f.name, f.mode, f.tell()] for h, f in self.files.items()},
+                "dirs": {str(h): e for h, e in self.dirs.items()}}
+
+    def load(self, st):
+        self.cwd, self.next_handle, self.errno = st["cwd"], st["next_handle"], st["errno"]
+        for h, (name, mode, pos) in st["files"].items():
+            f = open(name, mode.replace("w", "r+") if "w" in mode else mode)
+            f.seek(pos)
+            self.files[int(h)] = f
+        self.dirs = {int(h): e for h, e in st["dirs"].items()}
 
     def word(self, addr, n=1):
         return struct.unpack("<%dI" % n, self.uc.mem_read(addr, 4 * n))
@@ -122,6 +150,8 @@ class Semihost:
             m = self.MODES[mode]
             path = self.resolve(name) if m[0] == "r" else (
                 name if os.path.isabs(name) else os.path.join(self.cwd, name))
+            if m[0] != "r" and self.redirect and path.startswith(self.redirect[0]):
+                path = self.redirect[1] + path[len(self.redirect[0]):]
             try:
                 f = open(path, m if "b" in m else m + "b")
             except OSError as e:
@@ -271,6 +301,15 @@ def main():
     elf = opts[0]
     count = None
     callers = []
+    snap_at = restore = None
+    if "--snapshot-at" in opts:
+        i = opts.index("--snapshot-at")
+        snap_at = (int(opts[i + 1]), opts[i + 2])
+    if "--restore" in opts:
+        restore = opts[opts.index("--restore") + 1]
+    redirect = None
+    if "--redirect" in opts:
+        redirect = opts[opts.index("--redirect") + 1].split("=", 1)
     if "--callers" in opts:
         callers = opts[opts.index("--callers") + 1].split(",")
     if "--count-frames" in opts:
@@ -290,6 +329,30 @@ def main():
 
     sh = Semihost(uc, [os.path.basename(elf)] + argv)
     sh.heap_base = (syms.get("end", RAM) + 7) & ~7
+    sh.redirect = redirect
+
+    def reg(name):
+        return getattr(arm_const, "UC_ARM_REG_" + name)
+
+    if snap_at:
+        counter_sym = syms["carma_frame_count"]
+
+        def on_snap_frame(uc, address, size, user):
+            frame = struct.unpack("<I", uc.mem_read(counter_sym, 4))[0]
+            if frame + 1 != snap_at[0]:
+                return
+            core = {n: uc.reg_read(reg(n)) for n in CORE_REGS}
+            fpu = {n: uc.reg_read(reg(n)) for n in FPU_REGS}
+            with open(snap_at[1], "wb") as f:
+                head = json.dumps({"core": core, "fpu": fpu, "semihost": sh.save(),
+                                   "frame": frame + 1}).encode()
+                f.write(struct.pack("<I", len(head)) + head)
+                for base_, size_ in ((RAM, RAM_SIZE), (CCM, CCM_SIZE)):
+                    blob = zlib.compress(bytes(uc.mem_read(base_, size_)), 1)
+                    f.write(struct.pack("<II", base_, len(blob)) + blob)
+            print("emu: snapshot of frame %d in %s" % (frame + 1, snap_at[1]), file=sys.stderr)
+
+        uc.hook_add(UC_HOOK_CODE, on_snap_frame, begin=syms["next_frame"], end=syms["next_frame"])
 
     def on_bkpt(uc, address, size, user):
         r0 = uc.reg_read(UC_ARM_REG_R0)
@@ -380,9 +443,28 @@ def main():
         state["report_callers"] = report_callers
 
     uc.reg_write(UC_ARM_REG_SP, RAM + RAM_SIZE)
+    start = entry | 1
+    if restore:
+        with open(restore, "rb") as f:
+            (n,) = struct.unpack("<I", f.read(4))
+            head = json.loads(f.read(n))
+            while True:
+                hdr = f.read(8)
+                if len(hdr) < 8:
+                    break
+                base_, length = struct.unpack("<II", hdr)
+                uc.mem_write(base_, zlib.decompress(f.read(length)))
+        for name, v in head["core"].items():
+            if name != "PC":
+                uc.reg_write(reg(name), v)
+        for name, v in head["fpu"].items():
+            uc.reg_write(reg(name), v)
+        sh.load(head["semihost"])
+        start = head["core"]["PC"] | 1
+        print("emu: restored frame %d from %s" % (head["frame"], restore), file=sys.stderr)
     t = time.time()
     try:
-        uc.emu_start(entry | 1, 0xFFFFFFFE)
+        uc.emu_start(start, 0xFFFFFFFE)
     except UcError as e:
         print("emu: stopped: %s (pc 0x%08x, lr 0x%08x)" % (
             e, uc.reg_read(UC_ARM_REG_PC), uc.reg_read(UC_ARM_REG_LR)), file=sys.stderr)

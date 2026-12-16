@@ -180,21 +180,30 @@ So two budgets:
    state), actors/materials/strings as they are. Less code helps too (the rasterisers the demo
    never uses: `prims` lines).
 
-How the data gets there (proposal): **a snapshot instead of loaders on the printer.** Run the
-game's own loading offline, in an emulator running the firmware image (Unicorn, Cortex-M4F)
-or the same code under qemu-arm with the firmware's layout, with an allocator that places each
-block by the write profile (an allocation sequence number from a first pass): never written ->
-the flash arena (its addresses are the flash addresses of the data in the `.bbf`), written ->
-the RAM arena, freed during loading -> scratch. Stop at the race start, dump the flash arena
-(into the `.bbf`) and the RAM image (heap + the game's `.data`/`.bss`; the board's own state
-excluded by section). The printer copies the RAM image and enters the race loop (a printer
-`DoRace` without the loading part). No file system, no loaders and no load-time RAM peak on the
-printer (loading needs 5 MB); the same binary, so code pointers in the data stay valid. Risks:
-a write to a "never written" block the profile missed is a bus fault on the printer (longer and
-more varied profile runs; the PC test can enforce the split: freeze without letting writes
-through); BRender caches (above). Alternatives: a converter writing BRender structures (much
-per-format code), or prusa_quake's way (data from the USB stick into an internal flash cache at
-race start: loaders and their RAM peak on the printer).
+How the data gets there: **a machine snapshot instead of loaders on the printer.** Shown in the
+emulator (Dec 2026, `tools/emu/run.py --snapshot-at 900 FILE`, then `--restore FILE`): the
+registers, RAM and CCM saved when a race frame begins and restored in a fresh emulator give the
+same 25 following screenshots byte for byte and the same race. On the printer, with the same
+binary:
+- the builder (the emulator) runs the game with the printer's memory map: SRAM and CCM at their
+  real addresses and sizes for what the race writes, the flash data region (after the image's
+  code) mapped as RAM for what it never writes, and an emulator-only region for what loading
+  frees again; the allocator places each block by a profile (an earlier builder run with write
+  tracking: Unicorn's `mem_protect` and `UC_HOOK_MEM_WRITE_PROT` do what `mprotect` does on the
+  PC) plus the kinds that move (pedestrians, skid marks, gibs, non-car objects, cars);
+- at the first race frame it saves the registers and the RAM image; the `.bbf` carries the code
+  (only the functions a race runs, with a margin; the rest in the emulator-only region), the
+  flash data and the RAM image;
+- the printer boots, sets up the board (its state in sections of its own, outside the image),
+  copies the RAM image, loads the registers and resumes inside the frame function: the game
+  goes on with the printer's platform functions (`gHarness_platform` pointers set again, the
+  C library's file and console calls routed to the board instead of semihosting, the game
+  clock continued from the saved time). A new race is the image copied again.
+Risks: a write into a "never written" block the profile missed is a fault on the printer
+(more and varied profile runs, the kinds above, the PC test's `--write-enforce`); a call into
+code left out (the same, a fault handler that names it). Alternatives: a converter writing
+BRender structures (much per-format code), or prusa_quake's way (data from the USB stick into
+an internal flash cache at race start: loaders and their RAM peak on the printer).
 
 Steps: (1) done: low memory mode measured, write tracking, BRender's per-frame cache
 invalidation removed; (2) done on the PC: a profile enforced against another race
@@ -204,8 +213,8 @@ stored states it misses 30 blocks (5 KB), all of moving kinds; next the split by
 game's own lists after loading) plus the profile; (3) the RAM cuts above, each measured with
 `lomem.txt` (`write` and `mem` lines); (4) data reduction: textures halved (done as a data step:
 `make demo-data-half`, the race heap 4.51 -> 3.96 MB, pictures fine), then the compact
-prepared model inside BRender (1.41 MB -> ~0.67 MB, DETAILS.md); (5) the snapshot builder and
-the printer's restore (phase D). The snapshot point: `DoGame` (`structur.c`) right before
+prepared model inside BRender (1.41 MB -> ~0.67 MB, DETAILS.md); (5) the snapshot builder (the machine snapshot itself works in the emulator; next the printer's
+memory map and the allocator by profile) and the printer's restore (phase D). The snapshot point: `DoGame` (`structur.c`) right before
 `DoRace()`, after `InitRace`, the grid and `InitialiseCarsEtc`: the printer then calls
 `DoRace()` itself, and a new race is the snapshot restored again.
 

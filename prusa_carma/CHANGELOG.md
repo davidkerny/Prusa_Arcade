@@ -35,6 +35,10 @@
   and `.bss` frozen too, the tracker's own state moved to the C heap), `make host-pages` (every
   variable on pages of its own, `tools/host_test/page_align.py`), `write_report.py --arm`:
   a low memory race writes 238 static variables (50 KB), 1 192 (88 KB) never.
+- Emulator: machine snapshots (`tools/emu/run.py --snapshot-at N FILE`, `--restore FILE`,
+  `--redirect`): registers, RAM, CCM and the runner's semihosting state saved when a race frame
+  begins; a restored run gives the same 25 following screenshots byte for byte and the same
+  race (HANDOFF.md, phase C: how a race will start on the printer).
 - PC test: `make host-cov` (`-finstrument-functions`, `port/func_trace.c`) records the functions
   a race enters after `freeze`; `tools/host_test/code_report.py` sizes them in the M4 build: a
   low memory race enters 332 KB of the 868 KB of functions.
