@@ -47,6 +47,10 @@
   emulator-only one unmapped), `--args FILE` (semihosting's 255-byte command line): a race
   restored that way runs with no write to flash, screenshots byte for byte; another driving
   writes 4 pages (shadow, a knocked-over object's list neighbours).
+- `CARMA_STATIC_NON_CARS` (`port/carma_tune.h`, Dethrace `car.c` `PullActorFromWorld`): the
+  track's non-car objects stay solid instead of being knocked loose (a hit rewrites the flash
+  actor and moves it): the cut configuration's RAM set drops to 197 KB of game heap, both test
+  drives still restore with no write to flash.
 - The snapshot point at the race start: `carma_race_starting()` (Dethrace `structur.c`, right
   before `DoRace()`), PC test `--freeze-at-start`, `run.py --snapshot-at-start`: the PC test
   and the M4 build allocate alike up to there; the rules also take the non-car objects still in

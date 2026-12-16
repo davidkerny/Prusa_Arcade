@@ -1,6 +1,9 @@
 // car.c + stuff.c
 
 #include "car.h"
+#ifdef PRUSA_CARMA
+#include "carma_tune.h"
+#endif
 #include "brender.h"
 #include "brucetrk.h"
 #include "car.h"
@@ -7518,6 +7521,10 @@ int TestOldMats(tCollision_info* c1, tCollision_info* c2, int newmats) {
 // FUNCTION: CARM95 0x0049393a
 int PullActorFromWorld(br_actor* pActor) {
 
+#if defined(PRUSA_CARMA) && CARMA_STATIC_NON_CARS
+    (void)pActor; /* port/carma_tune.h: non-car objects stay part of the track */
+    return 0;
+#endif
     if (gDoing_physics) {
         return DoPullActorFromWorld(pActor);
     }

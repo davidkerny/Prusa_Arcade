@@ -226,9 +226,17 @@ SOLID_SHADOW=1`, half textures) and the non-car objects still in the track as a 
 (identifiers "&NN": `DoPullActorFromWorld` rewrites the identifier and moves the actor), both
 drives restore with no write to flash; the RAM set is then 557 KB, 257 KB of it the PC's screen
 buffers: **~300 KB of game heap, 140 KB of it the track's ~500 non-car actors with their
-neighbours and names**, the flash set 2.9 MB. Next for RAM: non-car objects copied on a hit
-into a small RAM pool with the flash actor hidden through a RAM table (`DoPullActorFromWorld`,
-BRender's actor walk), instead of moving the flash actor; then the cuts above.
+neighbours and names**, the flash set 2.9 MB. With `CARMA_STATIC_NON_CARS=1` (the objects stay solid like the track:
+no knocking down lamp posts) the rule is not needed: **RAM set 197 KB of game heap** (pedestrians
+41 KB, actors of pedestrians, skid marks, gibs and cars 38 KB, their prepared models 32 KB,
+BRender's renderer with its state stack 22 KB, 2 opponents 14 KB, the unused non-car array
+12 KB, ...), flash set 3.0 MB, both drives clean. A printer sum: 197 KB heap + ~50 KB written
+statics + 3D buffers (192x120: 69 KB; 160x100: 48 KB) + 16 KB stack = ~310-330 KB against
+255.75 KB; next: the unused non-car array (12 KB), the state stack 8 -> 5 deep (6 KB), one
+pedestrian in 8 (-20 KB), 16 skid marks, a compact pedestrian state, the 3D window, the back
+screen (64 KB, open). Better than static non-cars, later: a hit copies the actor into a small
+RAM pool and hides the flash one through a RAM table (`DoPullActorFromWorld`, BRender's actor
+walk, the track's column lists).
 Risks: a write into a "never written" block the profile and the rules missed is a fault on the
 printer (more and varied profile runs, the PC test's `--write-enforce`); a call into code left
 out (the same, a fault handler that names it). Alternatives: a converter writing

@@ -40,4 +40,13 @@
 #define CARMA_SOLID_SHADOW 0
 #endif
 
+/* 1: the non-car objects in the track (lamp posts, signs, barrels: actors "&NN...") stay where
+ * they are, solid as the track, instead of being knocked loose: a hit (car.c
+ * DoPullActorFromWorld) rewrites the actor's name and moves it to another list, so each of
+ * them (~500 on the demo track) with its list neighbours would have to be RAM (~140 KB). The
+ * better way, later: copy the actor into a small RAM pool on a hit and hide the flash one. */
+#ifndef CARMA_STATIC_NON_CARS
+#define CARMA_STATIC_NON_CARS 0
+#endif
+
 #endif

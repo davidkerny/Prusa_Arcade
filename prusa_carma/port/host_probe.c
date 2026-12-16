@@ -204,7 +204,9 @@ static void mark_track_non_cars(br_actor* a, int depth) {
 
 void carma_snapshot_rules(void) {
     int i;
+#if !CARMA_STATIC_NON_CARS
     mark_track_non_cars(gProgram_state.track_spec.the_actor, 0);
+#endif
     for (i = 0; i < gPed_count; i++) {
         mark_actor(gPedestrian_array[i].actor, 0, 1);
     }
