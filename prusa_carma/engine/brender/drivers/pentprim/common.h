@@ -106,10 +106,15 @@ static void MAKE_N_LOW_BIT_MASK(uint32_t *name, int n) {
 
 #ifndef PRUSA_CARMA
 #define CARMA_NO_IVOPTS
+#define CARMA_SPAN_INLINE
 #else
 /* -DCARMA_X86_SPANS keeps the transliterated span loops (to compare pictures over many frames) */
 #ifndef CARMA_X86_SPANS
 #define CARMA_C_SPANS 1
+/* a span function inlined at each call, so its scan directions are constants there */
+#define CARMA_SPAN_INLINE __attribute__((always_inline))
+#else
+#define CARMA_SPAN_INLINE
 #endif
 /*
  * prusa_carma: helpers of the span loops rewritten in plain C (zb8p2*.c ...). z is 16.16

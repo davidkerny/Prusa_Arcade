@@ -25,8 +25,8 @@ An unofficial community project, not affiliated with Prusa Research.
 Ready-made `.bbf` files are on the [Releases](../../releases) page. 
 
 In development: [prusa_carma](prusa_carma/), **Carmageddon** (Dethrace engine, BRender
-software renderer). No game yet; a render demo firmware measures the renderer on the printer.
-State and plan in its HANDOFF.md.
+software renderer). No game yet; a render demo firmware (0.0.7) measures the renderer on the
+printer. State and plan in its HANDOFF.md.
 
 ## What they run on
 

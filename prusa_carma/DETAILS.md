@@ -1,6 +1,6 @@
 # Details: hardware, memory, measurements
 
-State 0.0.6: the engine builds for the PC (headless test) and for Cortex-M4F (`make arm-probe`,
+State 0.0.7: the engine builds for the PC (headless test) and for Cortex-M4F (`make arm-probe`,
 the whole game with board stubs, not runnable); the render demo firmware (BRender only) builds
 for the printer. No run with game data yet (HANDOFF.md, Next steps).
 
@@ -113,11 +113,11 @@ Render demo scene (`make demo-test`; 2 models: cube 24 vertices / 12 faces, grou
 | OBJECT, REGISTRY, STRING, lists, tokens, actors, materials, models | the rest |
 | TOKEN_MAP (0.0.1: 11 780; gone in 0.0.2) | 0 |
 
-## Render demo (0.0.2-0.0.6)
+## Render demo (0.0.2-0.0.7)
 
 | | xBuddy image | XLBuddy image |
 |---|---|---|
-| flash (0.0.3: float x87 +20 KB of inlined helpers; 0.0.4: +1.7 KB, token index; 0.0.5: +7 KB, span loop copies; `-x87double` 413 284 / 389 296) | 0.0.2: 397 972 B, 0.0.3: 418 160 B, 0.0.4: 419 836 B, 0.0.5/0.0.6: 426 876 B (22 %) | 402 888 B |
+| flash (0.0.3: float x87 +20 KB of inlined helpers; 0.0.4: +1.7 KB, token index; 0.0.5: +7 KB, span loop copies; 0.0.7: +10 KB, perspective copies) | 0.0.2: 397 972 B, 0.0.3: 418 160 B, 0.0.4: 419 836 B, 0.0.5/0.0.6: 426 876 B, 0.0.7: 436 860 B (22 %) | 0.0.7: 412 872 B |
 | SRAM static (`.data` + `.bss`: depth buffer 65 536, BRender, board, TinyUSB) | 0.0.6: 88 000 B of 196 352 (0.0.5: 91 432; `-x87double` 87 960) | 85 912 B |
 | heap (SRAM left after `.bss`) | 104 960 B, the scene needs 83 816 + block overhead | ~107 000 B |
 | CCM (colour buffer 32 768, log) | 34 392 B of 65 536; the stack gets the other 31 KB | same |
@@ -138,7 +138,7 @@ compare versions by instructions, take the ms as +-30 % until the demo is timed 
 Each version measured from its own commit with the same test (0.0.3: 6b75cba, 0.0.4:
 c2311d7, `git worktree` + the current `render_test.c`/`m4_linux.c`).
 
-| Scene | 0.0.3 instructions / est. ms | 0.0.4 | 0.0.5 | 0.0.5 against 0.0.3 |
+| Scene | 0.0.3 instructions / est. ms | 0.0.4 | 0.0.7 (0.0.5 but perspective) | 0.0.7 against 0.0.3 |
 |---|---|---|---|---|
 | flat lit | 2 261 208 / 19.1 | 1 485 434 / 11.8 | 891 677 / 6.6 | -65 % (ms) |
 | Gouraud lit | 2 475 210 / 20.8 | 1 574 800 / 12.7 | 973 040 / 7.1 | -66 % |
@@ -148,8 +148,8 @@ c2311d7, `git worktree` + the current `render_test.c`/`m4_linux.c`).
 | texture 48x48 (AWTM) | 4 411 956 / 37.3 | 3 158 726 / 26.7 | 2 174 201 / 18.3 | -51 % |
 | texture 48x48 lit (AWTM) | 4 738 226 / 40.2 | 3 399 218 / 28.9 | 2 378 608 / 19.8 | -51 % |
 | texture 48x48 blended (AWTM) | 4 514 404 / 38.4 | 3 286 831 / 28.1 | 2 212 172 / 18.9 | -51 % |
-| perspective 256x256 | 6 837 276 / 55.7 | 4 381 612 / 35.7 | 4 304 158 / 35.0 | -37 % |
-| perspective lit | 7 298 976 / 59.8 | 4 648 688 / 37.8 | 4 568 072 / 37.1 | -38 % |
+| perspective 256x256 | 6 837 276 / 55.7 | 4 381 612 / 35.7 | 3 658 782 / 28.6 (0.0.5: 4 304 158 / 35.0) | -49 % |
+| perspective lit | 7 298 976 / 59.8 | 4 648 688 / 37.8 | 3 900 956 / 30.8 (0.0.5: 4 568 072 / 37.1) | -49 % |
 
 (The 0.0.4 release notes quoted -23 to -34 % from a counter that read only the first 32 bytes
 of each code block; fixed in 0.0.5, the table above is the corrected one.)
@@ -163,12 +163,15 @@ What changed:
   (`fpsetup.c`) and the first-scanline address setup of the rasterisers in float C
   (`CARMA_C_SETUP`), the fixed-point stores through the emulation's own code
   (`x87_magic_store_*`, now inline).
+- 0.0.7: the perspective scanlines in plain C (`persp_span`, `fti8pizp.c`): the incremental
+  division state in locals, a copy per scan direction and u/v stepping mode (the texture size
+  stays a run-time value: a copy per size too would cost ~36 KB of flash).
 
-Where the time goes now (all scenes): perspective scanlines 25 % (`fti8pizp.c`, still the
-transliteration with locals: one out-of-line copy with run-time scan directions and texture
-size), AWTM span loops 18 %, 2^n span loops 13 %, triangle setup about 15 % (`SETUP_FLOAT`
-of the perspective path is still emulated, `SETUP_FLOAT_PARAM`, `x87_store_m64` from the
-perspective setup), Gouraud and flat 5 %.
+Where the time goes now (0.0.5 profile, all scenes): perspective scanlines 25 % (0.0.7: -18 %),
+AWTM span loops 18 %, 2^n span loops 13 %, triangle setup about 15 % (`SETUP_FLOAT` of the
+perspective path and `SETUP_FLOAT_UV_PERSPECTIVE` are still emulated, `SETUP_FLOAT_PARAM`,
+`x87_store_m64` from the perspective setup), Gouraud and flat 5 %. In the perspective scenes
+(0.0.7) the setup is now a quarter of the frame.
 
 ## Double precision## Double precision
 

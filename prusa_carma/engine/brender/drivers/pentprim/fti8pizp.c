@@ -80,8 +80,158 @@ tSize_specific_params size_specific_params[] = {
     { .pre = 0, .incu = 1, .decu = 1, .incv = 1, .decv = 1, .post1 = 0, .post2 = 0xffffffff },
 };
 
-static inline void ScanlineRender_ZPT_I8_D16(int dirn, tSize_specific_params *sized_params, int udirn, int vdirn, tFog_enabled fogging, tBlend_enabled blend) {
+#ifdef CARMA_C_SPANS
+/*
+ * prusa_carma: the perspective scanline (ScanlineRender_ZPT/ZPTI below, no fog) in plain C on
+ * locals, bit for bit the transliterated arithmetic: u and v follow the texel by incremental
+ * division (numerator += its delta, then step the texel and take the denominator off or put
+ * it back until the numerator is in range again; the delta changes by the denominator's
+ * delta with each step), the texel offset is the x86 code's ax with u in al and v in ah
+ * (each wraps inside its byte; pre/post1/post2 shift and mask it per texture size), z is
+ * rotated with add-with-carry. dirn, lit, blend, udirn and vdirn are constants at each call.
+ * work.tsl is left as the original leaves it.
+ */
+#define CARMA_AL_ADD(ax, k) ((ax) = ((ax) & 0xffffff00u) | (((ax) + (uint32_t)(k)) & 0xffu))
+#define CARMA_AH_ADD(ax, k) ((ax) = ((ax) & 0xffff00ffu) | (((ax) + ((uint32_t)(k) << 8)) & 0xff00u))
+
+static inline __attribute__((always_inline)) void persp_span(int dirn, int lit, int blend, int udirn, int vdirn,
+    tSize_specific_params *sp)
+{
+    const uint32_t pre = sp->pre, incu = sp->incu, decu = sp->decu, incv = sp->incv, decv = sp->decv;
+    const uint32_t post1 = sp->post1, post2 = sp->post2;
+    const uint8_t *const tex = (const uint8_t *)work.texture.base;
+    const uint8_t *const shade = (const uint8_t *)work.shade_table;
+    const uint8_t *const blend_table = (const uint8_t *)work.blend_table;
+    const uint32_t dz = (uint32_t)work.tsl.dz, di = (uint32_t)work.tsl.di, dden = (uint32_t)work.tsl.ddenominator;
+    const uint32_t end = (uint32_t)(uintptr_t)work.tsl.end;
+    uint32_t u = work.pu.current, du = work.pu.grad_x, v = work.pv.current, dv = work.pv.grad_x;
+    uint32_t ax = (uint32_t)work.tsl.source, den = work.pq.current, i = work_pi_current, z = work_pz_current;
+    uint8_t *dest = (uint8_t *)work.tsl.start;
+    uint16_t *zdest = (uint16_t *)work.tsl.zstart;
+
+    if(udirn == eScan_direction_i) {
+        u -= work.pq.current;
+        du -= work.pq.grad_x;
+    }
+    if(vdirn == eScan_direction_i) {
+        v -= work.pq.current;
+        dv -= work.pq.grad_x;
+    }
+    z = (z >> 16) | (z << 16);
+
+    for(;;) {
+        const uint32_t texel = tex[ax];
+        if((uint16_t)z <= *zdest && texel != 0) {
+            if(blend) {
+                *dest = blend_table[((uint32_t)*dest << 8) | texel];
+            } else {
+                *zdest = (uint16_t)z;
+                *dest = lit ? shade[(((i >> 16) & 0xff) << 8) | texel] : (uint8_t)texel;
+            }
+        }
+        ax <<= pre;
+        if(dirn == DIR_F ? (uint32_t)(uintptr_t)(dest + 1) > end : (uint32_t)(uintptr_t)(dest - 1) < end)
+            break;
+        dest += dirn == DIR_F ? 1 : -1;
+        zdest += dirn == DIR_F ? 1 : -1;
+        z = carma_zstep(z, dz, dirn);
+        if(lit)
+            i = dirn == DIR_F ? i + di : i - di;
+        den = dirn == DIR_F ? den + dden : den - dden;
+
+        u = dirn == DIR_F ? u + du : u - du;
+        if(udirn == eScan_direction_b) {
+            if((int32_t)u < 0) {
+                do {
+                    CARMA_AL_ADD(ax, -decu);
+                    du += dden;
+                    u += den;
+                } while((int32_t)u < 0);
+            } else if((int32_t)u >= (int32_t)den) {
+                do {
+                    CARMA_AL_ADD(ax, incu);
+                    du -= dden;
+                    u -= den;
+                } while((int32_t)u >= (int32_t)den);
+            }
+        } else if(udirn == eScan_direction_i) {
+            if((int32_t)u >= 0) {
+                do {
+                    CARMA_AL_ADD(ax, incu);
+                    du -= dden;
+                    u -= den;
+                } while((int32_t)u >= 0);
+            }
+        } else if((int32_t)u < 0) { /* eScan_direction_d: step until the add carries */
+            uint32_t carry;
+            do {
+                CARMA_AL_ADD(ax, -decu);
+                du += dden;
+                u += den;
+                carry = u < den;
+            } while(!carry);
+        }
+
+        v = dirn == DIR_F ? v + dv : v - dv;
+        if(vdirn == eScan_direction_b) {
+            if((int32_t)v < 0) {
+                do {
+                    CARMA_AH_ADD(ax, -decv);
+                    dv += dden;
+                    v += den;
+                } while((int32_t)v < 0);
+            } else if((int32_t)v >= (int32_t)den) {
+                do {
+                    CARMA_AH_ADD(ax, incv);
+                    dv -= dden;
+                    v -= den;
+                } while((int32_t)v >= (int32_t)den);
+            }
+        } else if(vdirn == eScan_direction_i) {
+            if((int32_t)v >= 0) {
+                do {
+                    CARMA_AH_ADD(ax, incv);
+                    dv -= dden;
+                    v -= den;
+                } while((int32_t)v >= 0);
+            }
+        } else if((int32_t)v < 0) {
+            uint32_t carry;
+            do {
+                CARMA_AH_ADD(ax, -decv);
+                dv += dden;
+                v += den;
+                carry = v < den;
+            } while(!carry);
+        }
+        ax >>= post1;
+        ax &= post2;
+    }
+    /* work.tsl as the transliterated loop leaves it: the last pixel's state */
+    work.tsl.u_numerator = (int)u;
+    work.tsl.du_numerator = (int)du;
+    work.tsl.v_numerator = (int)v;
+    work.tsl.dv_numerator = (int)dv;
+    work.tsl.denominator = (int)den;
+    work.tsl.z = (int)z;
+    if(lit)
+        work.tsl.i = (int)i;
+    work.tsl.dest = (char *)dest;
+    work.tsl.zdest = (char *)zdest;
+}
+#endif
+
+static inline CARMA_SPAN_INLINE void ScanlineRender_ZPT_I8_D16(int dirn, tSize_specific_params *sized_params, int udirn, int vdirn, tFog_enabled fogging, tBlend_enabled blend) {
 	X86_LOCAL_REGS; /* prusa_carma: registers as locals (x86emu.h) */
+#ifdef CARMA_C_SPANS
+    if (fogging == eFog_no) {
+        if (dirn == DIR_F)
+            persp_span(DIR_F, 0, blend == eBlend_yes, udirn, vdirn, sized_params);
+        else
+            persp_span(DIR_B, 0, blend == eBlend_yes, udirn, vdirn, sized_params);
+        return;
+    }
+#endif
     // ; Make temporary copies of parameters that change
 	// ;
 
@@ -550,8 +700,17 @@ donev:
     goto next_pixel;
 }
 
-static inline void ScanlineRender_ZPTI_I8_D16(int dirn, tSize_specific_params *sized_params, int udirn, int vdirn, tFog_enabled fogging, tBlend_enabled blend) {
+static inline CARMA_SPAN_INLINE void ScanlineRender_ZPTI_I8_D16(int dirn, tSize_specific_params *sized_params, int udirn, int vdirn, tFog_enabled fogging, tBlend_enabled blend) {
 	X86_LOCAL_REGS; /* prusa_carma: registers as locals (x86emu.h) */
+#ifdef CARMA_C_SPANS
+    if (fogging == eFog_no && blend == eBlend_no) {
+        if (dirn == DIR_F)
+            persp_span(DIR_F, 1, blend == eBlend_yes, udirn, vdirn, sized_params);
+        else
+            persp_span(DIR_B, 1, blend == eBlend_yes, udirn, vdirn, sized_params);
+        return;
+    }
+#endif
     // mov		edx,work.pu.current
     edx.v = work.pu.current;
     // mov		esi,work.pu.grad_x

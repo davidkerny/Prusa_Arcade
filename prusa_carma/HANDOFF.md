@@ -1,10 +1,21 @@
 # HANDOFF: prusa_carma
 
-Version 0.0.6 (`VERSION`), Dec 2026. **No game yet.** Goal: Carmageddon (Dethrace engine,
+Version 0.0.7 (`VERSION`), Dec 2026. **No game yet.** Goal: Carmageddon (Dethrace engine,
 BRender software renderer) as a standalone firmware for the xBuddy printers like the other
 games here. What exists: the engine on a PC test, size and RAM work on the engine, and a
 **render demo firmware** (BRender on the printer, synthetic scenes, frame times on screen).
 Read AGENTS.md (rules, layout), DETAILS.md (numbers), SAFETY.md (claims) too.
+
+## Status in short (0.0.7, 16 Dec 2026)
+
+| | |
+|---|---|
+| Game on the printer | no: never run with game data (none in the session), RAM not fitted yet |
+| Render demo firmware | builds (`make bbf`: 5 printers x 2 variants, reproducible); **not run on a printer yet** |
+| Renderer speed, M4 build (`make m4-count`, rough estimate at 168 MHz; 320x200, ~285 small triangles) | flat 6.6 ms, Gouraud 7.1, 2^n textures 9.2-11.4, odd-sized (AWTM) 18-20, perspective 29-31 ms per frame; 0.0.3: 19-60 ms |
+| Whole game on the ARM probe | static RAM 136 KB of 255.75 KB (296 KB at the import), flash 922 KB of 1919 KB |
+| Tests | `render-test`, `qemu-render-test`, `m4-render-test` (80 frames, the three builds bit-identical), `unit-test`, `demo-test`, `arm-probe`, `bbf`: all pass |
+| Waiting for Kerny | the demo's numbers from a printer (Next steps 1); game data (Next steps 2) |
 
 ## State
 
@@ -15,14 +26,14 @@ Done:
   `plat_host.c`: virtual time, scripted keys, PPM shots; `os_host.c` refuses file writes);
   heap accounting per memory class (`port/mem_track.c`); no network, no Smacker.
   **Never run with game data yet** (below).
-- `make arm-probe`: the whole game for Cortex-M4F with board stubs: flash 914 KB of 1919 KB,
+- `make arm-probe`: the whole game for Cortex-M4F with board stubs: flash 922 KB of 1919 KB,
   **static RAM 296 -> 136 KB** of 255.75 KB (DETAILS.md, Static RAM): tables nothing writes are
   `const` (0.0.6: Dethrace's menu screens, keyboard and layout tables, BRender's fonts, export
   tables, datafile descriptions, templates; `CARMA_CONST` / `BR_CARMA_CONST`).
 - BRender fitted for the MCU (all checked by the render test, CRC per frame unchanged):
   primitive tables and predefined tokens `const`; renderer object 199 -> 17 KB (state stack
   8, lights 8); no dense token maps (11.8 KB); datafile stack 64.
-- Render tests without game data: `make render-test` (8 synthetic scenes over the
+- Render tests without game data: `make render-test` (10 synthetic scenes over the
   rasterisers the game uses, CRCs in `tools/render_test/golden.txt`), `make qemu-render-test`
   (the same as 32-bit ARM code under qemu-arm), `make m4-render-test` (built exactly as the
   firmware, under qemu-arm: software double calls counted, callers named), `make demo-test`
@@ -36,14 +47,15 @@ Done:
   36 000-75 000 double helper calls per frame -> ~860 (roughly 10-21 ms -> 0.2 ms per frame of
   the demo scene at 168 MHz); pictures within 15 pixels of upstream's (DETAILS.md, Double
   precision).
-- **Renderer speed (M4 build, `make m4-count`): 0.0.3 -> 0.0.5 -64 to -68 % per frame for
-  flat, Gouraud and 2^n textured scenes, -51 % AWTM, -37 % perspective** (DETAILS.md, Speed).
+- **Renderer speed (M4 build, `make m4-count`): 0.0.3 -> 0.0.7 -64 to -68 % per frame for
+  flat, Gouraud and 2^n textured scenes, -51 % AWTM, -49 % perspective** (DETAILS.md, Speed).
   0.0.4: the transliterated span loops keep the emulated x86 registers and flags in locals
   (`X86_LOCAL_REGS`, `x86emu.h`); `BrTokenType` by a const table. 0.0.5: the span loops of the
   flat, Gouraud, 2^n and AWTM rasterisers in plain C (`CARMA_C_SPANS`, `common.h` helpers),
   the triangle setup `SETUP_FLOAT` and the first-scanline offsets in float C
-  (`CARMA_C_SETUP`). Each is bit-exact against the original (switches: `-DCARMA_GLOBAL_REGS`,
-  `-DCARMA_X86_SPANS`, `-DCARMA_X87_SETUP`; CRCs identical over 2560 frames).
+  (`CARMA_C_SETUP`). 0.0.7: the perspective scanlines in plain C too. Each is bit-exact
+  against the original (switches: `-DCARMA_GLOBAL_REGS`, `-DCARMA_X86_SPANS`,
+  `-DCARMA_X87_SETUP`; CRCs identical over 2560 frames).
 - **Render demo firmware** (`make bbf`, reproducible): `platform/xbuddy` (prusa_duke3d's board
   code, unchanged but `xbuddy.ld`), `port/xb_demo.c` + `port/demo_scene.c`, 256x128, colour
   buffer in CCM, depth buffer and heap in SRAM; SAFETY.md claims checked. Two variants:
@@ -52,11 +64,12 @@ Done:
 
 ## Next steps
 
-1. **Flash the render demo on a printer** (Kerny), both variants, and note per scene: "render"
-   ms, "display" ms, fps, stack free (README.md, The render demo). That gives the renderer's
-   real speed, the saving of the float x87 (estimated 10-21 ms per frame of the demo scene),
-   and what is left for phase E. If it crashes: the error screen shows the log tail; a photo
-   of it.
+1. **Flash the render demo on a printer** (Kerny): `prusa_carma-<printer>-0.0.7-renderdemo.bbf`
+   and `...-renderdemo-x87double.bbf`, and note per scene: "render" ms, "display" ms, fps,
+   stack free (README.md, The render demo). That gives the renderer's real speed, checks the
+   `m4-count` estimates (DETAILS.md, Speed: instructions are exact, the milliseconds a model),
+   shows the saving of the float x87 and what is left for phase E. If it crashes: the error
+   screen shows the log tail; a photo of it.
 2. **Game data** (needed for everything in phase B onwards): the freeware demo
    `carmdemo.zip` (`https://rr2000.cwaboard.co.uk/R4/PC/carmdemo.zip`, linked from Dethrace's
    README) or `DATA/` of an owned copy. The cloud session that wrote 0.0.1/0.0.2 could not
@@ -116,21 +129,18 @@ without Dethrace's paths): rename or include by path. SAFETY.md gets the game's 
 
 **E. Speed.** Done: the x87 emulation in float (0.0.3); x86 registers and flags as locals
 (0.0.4); plain C span loops (flat, Gouraud, 2^n, AWTM) and the triangle setup in float C
-(0.0.5). DETAILS.md, Speed has the numbers. Measure every step with `make m4-count` (and
-`M4COUNT_BLOCKS=20` for the hottest code blocks; `arm-none-eabi-objdump -d --start-address=`
-shows them), keep `make render-test` / `m4-render-test` CRCs, and compare a C rewrite against
+(0.0.5); the perspective scanlines in plain C (0.0.7). DETAILS.md, Speed has the numbers.
+Measure every step with `make m4-count` (and `M4COUNT_BLOCKS=20` for the hottest code blocks;
+`arm-none-eabi-objdump -d --start-address=` shows them), keep `make render-test` / `m4-render-test` CRCs, and compare a C rewrite against
 the original over many frames: build `render_test` twice (`make HOST=build/host-o2
 RENDER=build/render-o2 SAN= CARMA_DEFS=-O2 build/render-o2/render_test`, and the same into
 other folders with `-DCARMA_X86_SPANS -DCARMA_X87_SETUP` added), run each as `render_test - 256`
 and compare the `frame` lines. Next, in order of what the game's "prim" lines will show (the
 BRender fork ported only the 81 rasterisers the game uses, the other 138 are `BrAbort()`
 stubs; `PRUSA_CARMA_PRIM_STATS`):
-- perspective (`fti8pizp.c` `ScanlineRender_ZPT/ZPTI`, 25 % of the render test): still the
-  transliteration (with local registers), one out-of-line copy where scan directions
-  (`udirn`/`vdirn`) and texture size (`sized_params`) are run-time values; the incremental
-  division state lives in `work.tsl.*`. A plain C loop per (dirn, udirn, vdirn) with that
-  state in locals, al/ah texel steps as byte arithmetic. Or keep the game's perspective
-  materials affine on the printer: walls already go linear with `gWall_texturing_level =
+- perspective: plain C since 0.0.7 (`persp_span`); the texture size is still a run-time value
+  in it (constants per size would cost ~36 KB of flash). The game's perspective materials
+  could also stay affine on the printer: walls go linear with `gWall_texturing_level =
   eWTL_linear` (`world.c`), the road keeps the flag (`FaceIsRoad`), horizon/oil/splash set it;
 - the perspective path's own `SETUP_FLOAT` (`pfpsetup.c`, a variant of the one rewritten in
   0.0.5: it also fills `top_mid_bot_vertices` and `work.tsl.direction`), and
@@ -156,7 +166,7 @@ ZX_Spectrum_Emulator's gamepad parser later). Beeper for engine/crash sounds.
 | Cars, crush | `common/car.c`, `common/crush.c`, `common/loading.c` `LoadCar` |
 | Main loop | `common/mainloop.c`, `common/structur.c` `DoProgram` |
 | Rasteriser selection, statistics | `engine/brender/drivers/pentprim/match.c` |
-| Span loops (plain C: `CARMA_C_SPANS`; locals: `X86_LOCAL_REGS`) | `pentprim/zb8.c`, `zb8p2*.c`, `fti8_piz.c`, `zb8awtm.c`, `fti8pizp.c` (perspective, transliterated); helpers `pentprim/common.h`; `x86emu/include/x86emu.h` |
+| Span loops (plain C: `CARMA_C_SPANS`; locals: `X86_LOCAL_REGS`) | `pentprim/zb8.c`, `zb8p2*.c`, `fti8_piz.c`, `zb8awtm.c`, `fti8pizp.c`; helpers `pentprim/common.h`; `x86emu/include/x86emu.h` |
 | Triangle setup (float C: `CARMA_C_SETUP`) | `pentprim/fpsetup.c` `SETUP_FLOAT`, `SETUP_FLOAT_PARAM`; `pfpsetup.c` (perspective, emulated) |
 | Instruction counts (M4) | `tools/render_test/m4_count.py`, `make m4-count` |
 | Renderer state size | `engine/brender/drivers/softrend/state.h` (`MAX_STATE_STACK`, `MAX_STATE_LIGHTS`) |

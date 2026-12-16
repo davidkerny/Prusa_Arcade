@@ -1,5 +1,15 @@
 # Changelog
 
+## 0.0.7 (Dec 2026): perspective scanlines in plain C
+
+- BRender `fti8pizp.c` (`CARMA_C_SPANS`): the perspective-correct scanlines (`ScanlineRender_ZPT`
+  / `ZPTI`, no fog) in plain C on locals (`persp_span`): the incremental division (numerators,
+  their deltas, the denominator) in registers instead of `work.tsl`, the texel offset's al/ah
+  byte steps as byte arithmetic, rotated z with add-with-carry; inlined at each call with
+  constant scan direction and u/v stepping mode (`CARMA_SPAN_INLINE`). Bit-exact: CRCs = the
+  transliteration over 2560 frames. M4 build: perspective scenes -17/-18 % per frame (0.0.3 ->
+  0.0.7: -49 %). Flash +10 KB (the copies).
+
 ## 0.0.6 (Dec 2026): static RAM 179 -> 136 KB
 
 - Tables nothing writes are `const`, so the firmware keeps them in flash (`CARMA_CONST` in
