@@ -41,7 +41,7 @@ static unsigned alloc_seq;
  * once the race runs: read-only after a restore), 'T' a region only the emulator has (freed
  * again while loading). Without a profile, or past its end: malloc. HANDOFF.md, phase C. */
 #define EMU_RO_BASE 0x08400000u
-#define EMU_RO_END 0x08C00000u
+#define EMU_RO_END 0x08B00000u
 #define EMU_TEMP_BASE 0x30000000u
 #define EMU_TEMP_END 0x34000000u
 const char* carma_alloc_profile;

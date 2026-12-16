@@ -236,7 +236,14 @@ $(EMU)/flashdata.ld: $(EMU_STATICS_RO) tools/emu/flashdata.py
 	@mkdir -p $(EMU)
 	@$(if $(EMU_STATICS_RO),$(PYTHON) tools/emu/flashdata.py $(EMU_STATICS_RO) $@,echo "/* no flash data variables */" > $@)
 
-$(EMU)/carma.elf: $(EMU_OBJS) tools/emu/emu.ld $(EMU)/flashdata.ld
+# EMU_RACE_CODE: the functions a race enters (code_report.py --list) for the image's code, the
+# rest in the loader-only region; all code in the image by default
+EMU_RACE_CODE ?=
+$(EMU)/racecode.ld: $(EMU_RACE_CODE) tools/emu/racecode.py
+	@mkdir -p $(EMU)
+	@$(if $(EMU_RACE_CODE),$(PYTHON) tools/emu/racecode.py $(EMU_RACE_CODE) $@,echo "*(.text .text.*)" > $@)
+
+$(EMU)/carma.elf: $(EMU_OBJS) tools/emu/emu.ld $(EMU)/flashdata.ld $(EMU)/racecode.ld
 	@echo "  LD    $@"
 	@$(CROSS)gcc $(EMU_CFLAGS) -specs=rdimon.specs -T tools/emu/emu.ld -Wl,-L,$(EMU) -Wl,--gc-sections \
 	    -Wl,-Map=$(EMU)/carma.map -o $@ $(EMU_OBJS) -lm

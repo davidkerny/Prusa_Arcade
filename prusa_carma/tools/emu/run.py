@@ -58,7 +58,7 @@ RAM, RAM_SIZE = 0x20000000, 64 << 20
 CCM, CCM_SIZE = 0x10000000, 64 << 10
 STACK_SIZE = 256 << 10
 # the snapshot builder's arenas (port/mem_track.c, CARMA_EMU): flash data and emulator-only
-RO_BASE, RO_END = 0x08400000, 0x08C00000
+RO_BASE, RO_END = 0x08400000, 0x08B00000
 TEMP_BASE, TEMP_SIZE = 0x30000000, 64 << 20
 
 
@@ -486,6 +486,12 @@ def main():
         if "--protect" in opts:
             uc.mem_protect(RO_BASE, RO_END - RO_BASE, UC_PROT_READ | UC_PROT_EXEC)
             uc.mem_protect(TEMP_BASE, TEMP_SIZE, UC_PROT_NONE)
+            lt0, lt1 = syms.get("__loadertext_start__", 0), syms.get("__loadertext_end__", 0)
+            if lt1 > lt0:
+                # code only loading needs (tools/emu/racecode.py): not in the printer's image
+                lo, hi = lt0 & ~0xFFF, (lt1 + 0xFFF) & ~0xFFF
+                uc.mem_protect(lo, hi - lo, UC_PROT_NONE)
+                print("emu: loader-only code 0x%08x-0x%08x inaccessible" % (lt0, lt1), file=sys.stderr)
             fd0, fd1 = syms.get("__flashdata_start__", 0), syms.get("__flashdata_end__", 0)
             if fd1 > fd0:
                 # the static variables placed in flash (tools/emu/flashdata.py), whole pages
@@ -500,6 +506,7 @@ def main():
                     seen.add(page)
                     where = ("flash data" if RO_BASE <= address < RO_END else
                              "emulator-only" if TEMP_BASE <= address < TEMP_BASE + TEMP_SIZE else
+                             "loader code" if 0x08B00000 <= address < 0x08C00000 else
                              "flash variable")
                     print("protect %s 0x%08x pc 0x%08x lr 0x%08x" % (
                         where, address, uc.reg_read(UC_ARM_REG_PC), uc.reg_read(UC_ARM_REG_LR)),

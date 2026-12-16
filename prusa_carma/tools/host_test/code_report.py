@@ -9,7 +9,8 @@ PC binary's symbols, and sums their sizes in the M4 build (build/emu/carma.elf f
 GCC's clones such as foo.constprop.0 count as foo). Prints the totals, then the M4 code that
 the race never entered, by object file (its .map): what a printer image could leave to the
 snapshot builder (HANDOFF.md, phase C). Functions inlined on the PC but kept on the M4 (or the
-other way round) make it approximate.
+other way round) make it approximate. --list FILE writes the entered functions' names (for
+tools/emu/racecode.py).
 """
 import collections
 import re
@@ -60,8 +61,14 @@ def main():
     if len(sys.argv) < 4:
         print(__doc__)
         return 2
-    log, pc_bin, m4_elf = sys.argv[1:4]
-    want = sys.argv[4] if len(sys.argv) > 4 else None
+    args = sys.argv[1:]
+    listing = None
+    if "--list" in args:
+        i = args.index("--list")
+        listing = args[i + 1]
+        del args[i:i + 2]
+    log, pc_bin, m4_elf = args[0:3]
+    want = args[3] if len(args) > 3 else None
     offs, tags = {}, []
     with open(log, errors="replace") as f:
         for line in f:
@@ -76,6 +83,9 @@ def main():
     tag = want or tags[-1]
     by_addr = {a: n for a, s, n in nm(pc_bin)}
     entered = {base(by_addr[a]) for a in offs[tag] if a in by_addr}
+    if listing:
+        with open(listing, "w") as f:
+            f.write("".join(n + "\n" for n in sorted(entered)))
     m4 = nm(m4_elf, "arm-none-eabi-nm", sizes=True)
     owner = objects_of(m4_elf.rsplit(".", 1)[0] + ".map")
     total = sum(s for a, s, n in m4)

@@ -246,6 +246,18 @@ variables, 152.5 KB, leave RAM (the emulated build's `.data` + `.bss` 221 -> 68.
 test's own tables included); restored with that region read-only too, both drives run with no
 write to it. The snapshot's RAM image is then the written statics, the written heap and the
 stack.
+The code split the same way (Dec 2026): `make host-cov` with `--freeze-at-start` over two drives
+(`code_report.py --list`), `tools/emu/racecode.py` (those functions with GCC's clones, the
+functions on the stack at the snapshot point, every library and the platform layer `port/`)
+generates `racecode.ld` (`make emu EMU_RACE_CODE=list`): the image's `.text` keeps 432.5 KB,
+434 KB of code (loaders, menus, network play, ...) moves to `.loadertext`, which `run.py
+--protect` makes inaccessible after a restore: both drives run with no access to it.
+**So the printer image of the cut configuration would hold**: code 432.5 KB + constants 228 KB
+(the loaders' strings still in them) + never-written statics 152.5 KB + the flash data arena
+3.17 MB, against 1919 KB: the flash data must come down to ~1.1 MB (compact prepared models,
+smaller textures, BRender's per-material objects shared, no 16-byte header on flash blocks);
+RAM: ~68 KB of written statics (the PC test's own tables included) + 184 KB of written heap +
+3D buffers + stack.
 Risks: a write into a "never written" block the profile and the rules missed is a fault on the
 printer (more and varied profile runs, the PC test's `--write-enforce`); a call into code left
 out (the same, a fault handler that names it). Alternatives: a converter writing
@@ -261,10 +273,10 @@ game's own lists after loading) plus the profile; (3) the RAM cuts above, each m
 `lomem.txt` (`write` and `mem` lines); (4) data reduction: textures halved (done as a data step:
 `make demo-data-half`, the race heap 4.51 -> 3.96 MB, pictures fine), then the compact
 prepared model inside BRender (1.41 MB -> ~0.67 MB, DETAILS.md); (5) the snapshot builder: the machine snapshot and the RAM/flash/emulator-only split by profile
-work in the emulator; next the rules by kind, the printer's real memory map (SRAM 192 KB and
-CCM 64 KB for statics, written heap and stack; the statics split as the heap: never-written
-variables into a flash section), the code split (race code in the image) and the printer's
-restore (phase D). The snapshot point: `DoGame` (`structur.c`) right before
+work in the emulator, with the rules by kind, the statics split and the code split (all
+checked by restoring two drives with everything read-only or inaccessible that the printer
+will not have writable); next the flash data budget (above), the printer's real memory map
+(SRAM 192 KB and CCM 64 KB) and the printer's restore (phase D). The snapshot point: `DoGame` (`structur.c`) right before
 `DoRace()`, after `InitRace`, the grid and `InitialiseCarsEtc`: the printer then calls
 `DoRace()` itself, and a new race is the snapshot restored again.
 

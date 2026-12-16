@@ -47,6 +47,11 @@
   emulator-only one unmapped), `--args FILE` (semihosting's 255-byte command line): a race
   restored that way runs with no write to flash, screenshots byte for byte; another driving
   writes 4 pages (shadow, a knocked-over object's list neighbours).
+- Code in the snapshot split: `code_report.py --list`, `tools/emu/racecode.py` (the race's
+  functions with clones, the snapshot point's stack, every library, `port/`), `tools/emu/emu.ld`
+  `.loadertext` region (`make emu EMU_RACE_CODE=list`), `run.py --protect` makes it inaccessible
+  after a restore: the image keeps 432.5 KB of code, 434 KB stays with the snapshot builder,
+  two drives clean; the function trace also starts at `--freeze-at-start`.
 - Static variables in the snapshot split: `write_report.py --statics-list` (the variables a race
   never writes, with their M4 sizes), `tools/emu/flashdata.py` (a linker fragment for those of
   32 B and more), `tools/emu/emu.ld` `.flashdata` section (`make emu EMU_STATICS_RO=list`),

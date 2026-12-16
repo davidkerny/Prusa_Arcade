@@ -9,18 +9,24 @@ ENTRY(_start)
 
 MEMORY
 {
-    FLASH (rx)      : ORIGIN = 0x08020200, LENGTH = 8M
+    FLASH (rx)      : ORIGIN = 0x08020200, LENGTH = 3M
+    LOADER (rx)     : ORIGIN = 0x08B00000, LENGTH = 1M
     FLASHDATA (rw)  : ORIGIN = 0x08C00000, LENGTH = 4M
     RAM   (rwx)     : ORIGIN = 0x20000000, LENGTH = 64M
 }
 
 SECTIONS
 {
+    /* the image's code: racecode.ld (tools/emu/racecode.py: the functions a race enters and the
+     * C library; without a list all code); the rest goes to .loadertext below */
     .text : {
         KEEP(*(.init)) KEEP(*(.fini))
-        *(.text .text.*) *(.glue_7) *(.glue_7t) *(.eh_frame)
+        INCLUDE racecode.ld
+        *(.glue_7) *(.glue_7t) *(.eh_frame)
     } > FLASH
     .rodata : { *(.rodata .rodata.*) } > FLASH
+    /* code only loading needs: in the snapshot builder's emulator, not in the printer's image */
+    .loadertext : { __loadertext_start__ = .; *(.text .text.*) __loadertext_end__ = .; } > LOADER
     .ARM.extab : { *(.ARM.extab* .gnu.linkonce.armextab.*) } > FLASH
     .ARM.exidx : { __exidx_start = .; *(.ARM.exidx*) __exidx_end = .; } > FLASH
     .preinit_array : {

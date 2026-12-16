@@ -35,6 +35,12 @@ int carma_freeze_at_start; /* host_main.c --freeze-at-start */
 
 void carma_race_starting(void) {
     printf("race starting at frame %u\n", carma_frame_count);
+#ifdef CARMA_FUNC_TRACE
+    if (carma_freeze_at_start) {
+        extern void carma_func_trace_start(void); /* func_trace.c */
+        carma_func_trace_start();
+    }
+#endif
 #ifdef CARMA_WRITE_TRACK
     if (carma_freeze_at_start && carma_write_track) {
         extern void carma_snapshot_rules(void); /* host_probe.c */
@@ -173,7 +179,7 @@ static void next_frame(br_pixelmap* back_buffer) {
         }
 #endif
 #ifdef CARMA_FUNC_TRACE
-        if (s->freeze) {
+        if (s->freeze && !carma_freeze_at_start) {
             extern void carma_func_trace_start(void); /* func_trace.c */
             carma_func_trace_start();
         }
