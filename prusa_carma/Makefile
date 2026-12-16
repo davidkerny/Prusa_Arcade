@@ -201,6 +201,48 @@ $(ARM)/probe.elf: $(ARM_OBJS) tools/arm_probe.ld
 arm-probe: $(ARM)/probe.elf
 	$(PYTHON) tools/static_ram.py $(ARM)/probe.elf $(CROSS)nm | tee $(ARM)/report.txt
 
+# --- emu: the game on an emulated Cortex-M4F (Unicorn, tools/emu/run.py) ---------------------
+# The whole game and the PC test's platform layer built as the firmware will be (-O2, the M4F's
+# FPU), with newlib's ARM semihosting (librdimon) for files and the console and a RAM far bigger
+# than the printer's. make DATA=<folder> emu-test runs the scripts as host-test does.
+EMU        := $(BUILD)/emu
+EMU_CFLAGS := -mcpu=cortex-m4 -mthumb -mfpu=fpv4-sp-d16 -mfloat-abi=hard $(FP) -O2 -g -std=gnu99 $(WARN) $(DEFS) -DPRUSA_CARMA_PRIM_STATS -DCARMA_MEM_CLASSES \
+              -DCARMA_EMU $(INC) -fno-strict-aliasing -fno-common -ffunction-sections -fdata-sections
+EMU_SRC    := $(BR_SRC) $(DR_SRC) $(PORT_SRC) $(HOST_PORT_SRC) port/br_host_null.c port/emu_posix.c
+EMU_OBJS   := $(patsubst %.c,$(EMU)/%.o,$(EMU_SRC))
+
+$(EMU)/engine/brender/core/fw/%.o $(EMU)/engine/brender/core/math/%.o \
+$(EMU)/engine/brender/core/nulldev/%.o $(EMU)/engine/brender/core/pixelmap/%.o \
+$(EMU)/engine/brender/core/std/%.o: EXTRA := $(NOV1DB)
+$(EMU)/engine/brender/drivers/pentprim/%.o: EXTRA := -DDEFINE_BR_ENTRY_POINT -DPARTS=0xffff
+$(EMU)/engine/dethrace/DETHRACE/%.o: EXTRA := -DINSIDE_DETHRACE
+
+$(EMU)/%.o: %.c
+	@mkdir -p $(dir $@)
+	@$(CROSS)gcc $(EMU_CFLAGS) $(EXTRA) -MMD -MP -c $< -o $@
+$(eval $(call FLAGS_RULE,$(EMU),$(CROSS)gcc $(EMU_CFLAGS)))
+$(EMU_OBJS): $(EMU)/.flags
+
+$(EMU)/carma.elf: $(EMU_OBJS) tools/emu/emu.ld
+	@echo "  LD    $@"
+	@$(CROSS)gcc $(EMU_CFLAGS) -specs=rdimon.specs -T tools/emu/emu.ld -Wl,--gc-sections \
+	    -Wl,-Map=$(EMU)/carma.map -o $@ $(EMU_OBJS) -lm
+
+emu: $(EMU)/carma.elf
+
+# Needs unicorn (and capstone for EMU_COUNT) in EMU_PYTHON's packages: a venv with
+# pip install unicorn capstone. EMU_COUNT=A-B counts the M4 instructions of frames A to B.
+EMU_PYTHON ?= python3
+EMU_SCRIPT ?= boot
+EMU_COUNT  ?=
+emu-test: $(EMU)/carma.elf
+	@test -n "$(DATA)" || { echo "Set DATA=<folder that holds DATA/>"; exit 1; }
+	@rm -rf $(EMU)/$(EMU_SCRIPT) && mkdir -p $(EMU)/$(EMU_SCRIPT)
+	$(EMU_PYTHON) tools/emu/run.py $(EMU)/carma.elf $(if $(EMU_COUNT),--count-frames $(EMU_COUNT)) -- \
+	    --dir "$(abspath $(DATA))" --script $(abspath tools/host_test)/$(EMU_SCRIPT).txt \
+	    --shots $(abspath $(EMU))/$(EMU_SCRIPT) > $(EMU)/$(EMU_SCRIPT)/run.log
+	@grep -E "^(quit|mem [^ ]+: in use|game |m4frames|m4func)" $(EMU)/$(EMU_SCRIPT)/run.log | head -40
+
 # --- firmware: the render demo (no game yet) ------------------------------------------------
 # BRender + port/demo_scene.c + port/xb_demo.c on platform/xbuddy (prusa_duke3d's board code,
 # unchanged but the linker script) -> build/prusa_carma-<printer>-<version>-renderdemo.bbf.
@@ -407,7 +449,7 @@ qemu-render-test: $(QRENDER)/render_test $(RENDER)/render_test
 clean:
 	rm -rf $(BUILD)
 
-.PHONY: host host-pages host-test demo-data demo-data-half arm-probe unit-test token-test platform-test render-test render-golden demo-test qemu-render-test m4-render-test m4-count bbf bbf-variant bbf-xl clean FORCE
+.PHONY: host host-pages host-test emu emu-test demo-data demo-data-half arm-probe unit-test token-test platform-test render-test render-golden demo-test qemu-render-test m4-render-test m4-count bbf bbf-variant bbf-xl clean FORCE
 
 # header dependencies of every object set (a stale object after a header change gives
 # wrong numbers: x86emu.h changes the FPU stack's layout)

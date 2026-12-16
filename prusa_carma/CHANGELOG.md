@@ -35,6 +35,15 @@
   and `.bss` frozen too, the tracker's own state moved to the C heap), `make host-pages` (every
   variable on pages of its own, `tools/host_test/page_align.py`), `write_report.py --arm`:
   a low memory race writes 238 static variables (50 KB), 1 192 (88 KB) never.
+- **The game on an emulated M4** (`make emu`, `make emu-test`, `tools/emu/run.py`,
+  `tools/emu/emu.ld`, `port/emu_posix.c`; `port/os_host.c` lists directories through the
+  emulator under `CARMA_EMU`): the whole game built for the Cortex-M4F runs the menus and a
+  race in Unicorn; instruction counts per frame and per function (`--count-frames`,
+  `--callers`): ~9 M instructions a race frame, perspective texturing half of it (DETAILS.md,
+  Speed of the game).
+- BRender (`#ifdef PRUSA_CARMA`, `CARMA_DOUBLE_INVERSE` keeps upstream): `BrMatrix34Inverse` in
+  float, not double (it was ~11 000 software double operations a race frame on the M4F, -4.4 %
+  of the frame); same pictures in the render tests and the same race on the PC.
 - `port/carma_tune.h`: the printer's cuts as compile-time switches with upstream defaults
   (Dethrace `#ifdef PRUSA_CARMA`): `CARMA_SKIDS` (`skidmark.c` `gSkids`), `CARMA_PED_DIVISOR`
   (`pedestrn.c`, the low memory mode's pedestrian thinning), `CARMA_MAX_OPPONENTS`

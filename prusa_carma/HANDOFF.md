@@ -203,6 +203,14 @@ the printer's restore (phase D). The snapshot point: `DoGame` (`structur.c`) rig
 `DoRace()`, after `InitRace`, the grid and `InitialiseCarsEtc`: the printer then calls
 `DoRace()` itself, and a new race is the snapshot restored again.
 
+**D0. The game on an emulated M4: done (Dec 2026).** `make emu` builds the whole game with the
+PC test's platform layer for the Cortex-M4F (newlib, ARM semihosting); `tools/emu/run.py`
+runs it in Unicorn (`make DATA=build/data/carmdemo EMU_PYTHON=<venv>/bin/python emu-test`,
+`EMU_COUNT=1001-1010` counts instructions per frame and per function). A race frame costs ~9 M
+instructions (~70 ms at 168 MHz by the render test's model), 6.2 M with affine walls and no fog
+(DETAILS.md, Speed of the game). This is also the snapshot builder's base: the same build
+with the printer's memory map and an allocator placing blocks in RAM or flash (phase C).
+
 **D. Printer.** Board code: done for the demo (`platform/xbuddy/`, `port/xb_demo.c`).
 For the game: `port/xb_main.c` with the game; the game's 8-bit back buffer pushed like
 `push_frame()` (320x200 centred: 37 ms); data appended to the image like prusa_duke3d
@@ -211,7 +219,11 @@ into a flash cache like prusa_quake (Releases could then carry the firmware alon
 `DETHRACE/common/input.h` hides `platform/xbuddy/input.h` on the include path (the demo builds
 without Dethrace's paths): rename or include by path. SAFETY.md gets the game's claims first.
 
-**E. Speed.** Done: the x87 emulation in float (0.0.3); x86 registers and flags as locals
+**E. Speed.** The game's own frame (D0, DETAILS.md): the perspective rasteriser is half of it;
+the game's option `WallTexturingLevel 1` (affine walls) saves 25 %, `DepthCueingOn 0` 7 % more;
+the software doubles left (~8 %) sit in game code: `sqrt`/`sin`/`cos` on doubles, collision
+ray picks, `CalcForce` (Dethrace edits with float literals and `sqrtf`, measured with
+`--callers`). Done: the x87 emulation in float (0.0.3); x86 registers and flags as locals
 (0.0.4); plain C span loops (flat, Gouraud, 2^n, AWTM) and the triangle setup in float C
 (0.0.5); the perspective scanlines in plain C (0.0.7). DETAILS.md, Speed has the numbers.
 Measure every step with `make m4-count` (and `M4COUNT_BLOCKS=20` for the hottest code blocks;

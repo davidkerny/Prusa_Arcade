@@ -356,6 +356,35 @@ perspective path and `SETUP_FLOAT_UV_PERSPECTIVE` are still emulated, `SETUP_FLO
 `x87_store_m64` from the perspective setup), Gouraud and flat 5 %. In the perspective scenes
 (0.0.7) the setup is now a quarter of the frame.
 
+## Speed of the game on the M4 (emulated: `make emu`, `tools/emu/run.py`)
+
+Dec 2026. The whole game with the PC test's platform layer built for the Cortex-M4F as the
+firmware will be (`-O2`, the FPU, newlib) and run in Unicorn (`UC_CPU_ARM_CORTEX_M4`; files
+and console through ARM semihosting, directories and the working directory through operations
+of our own; a 64 MB RAM): `boot.txt` runs through the menus into the race and its 1 500 frames
+in ~50 s; frame 25 is the PC test's byte for byte, later frames differ (newlib's `rand()` is
+not glibc's, so the race goes otherwise: 7 kills instead of 1). Unicorn runs the firmware's FPU
+code correctly (a `BrMatrix34Mul` check: within float rounding) at ~190 M simple instructions/s.
+
+Instructions per race frame (`--count-frames 1001-1010`: a block hook with capstone counts
+every instruction; 320x200, the demo's default detail, the normal (not low memory) mode):
+
+| Build / options | instructions a frame | rough ms at 168 MHz |
+|---|---|---|
+| as it is (walls in perspective) | 9 069 544 | ~70 |
+| `-fno-math-errno -fsingle-precision-constant` | 8 944 617 | ~69 |
+| `WallTexturingLevel 1` (walls affine; the road stays perspective) | 6 782 634 | ~52 |
+| ... and `DepthCueingOn 0` (no fog) | 6 197 620 | ~48 |
+| `BrMatrix34Inverse` in float (since Dec 2026, CHANGELOG) | 8 674 977 | ~67 |
+
+Where it goes (as it is): the perspective rasteriser `TrapeziumRender_ZPT_I8_D16` 46 % (road
+and walls near the camera cover most pixels), fog `DoDepthByShadeTable` 6.5 %, lit 2^n spans
+5 %, buffer clears `_MemRectFill_A` 4 %, software doubles ~12 % (`BrMatrix34Inverse` ~11 000
+operations a frame before the float version; then `sqrt`, `sin`/`cos`, the collision ray picks
+`MultiRayCheckSingleFace` and `DRModelPick2D`, `CalcForce`, `ActiveLightsUpdate`), triangle
+setup ~6 %. The ms column is the render test's model (DETAILS.md, Speed), not a measurement:
+the display push (37 ms for 320x200) comes on top unless it overlaps the next frame.
+
 ## Double precision
 
 Hardware floating point on the M4F is single precision only; `double` arithmetic is

@@ -323,9 +323,17 @@ br_scalar BR_PUBLIC_ENTRY BrMatrix34Inverse(br_matrix34 *B, br_matrix34 *A)
  */
 br_scalar BR_PUBLIC_ENTRY BrMatrix34Inverse(br_matrix34 *B, br_matrix34 *A)
 {
+#if defined(PRUSA_CARMA) && !defined(CARMA_DOUBLE_INVERSE)
+	/* single precision: the M4F has no double FPU, and this ran ~11 000 software double
+	 * operations a race frame (~7 % of it; DETAILS.md, Speed of the game) */
+    float	idet,det;
+    float	pos, neg, temp;
+	float	AF[4][3], BF[4][3];
+#else
     double	idet,det;
     double	pos, neg, temp;
 	double	AF[4][3], BF[4][3];
+#endif
 	int i;
 
 #define ACCUMULATE if (temp >= 0.0) pos += temp; else neg += temp;

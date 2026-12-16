@@ -5,22 +5,108 @@
  * (the game asks for DOS names; data copied from a CD or zip may be lower case).
  * Writes are refused (logged): the test never changes the user's game folder, and the
  * printer will have nowhere to write either (SAFETY.md).
+ * CARMA_EMU (make emu): newlib has no directories, so listings go to the emulator through ARM
+ * semihosting operations of its own (tools/emu/run.py), and it opens names case-insensitively.
  */
 #define _GNU_SOURCE
 #include "harness/config.h"
 #include "harness/os.h"
 
-#include <dirent.h>
 #include <libgen.h>
 #include <stdio.h>
 #include <stdlib.h>
 #include <string.h>
 #include <strings.h>
-#include <sys/stat.h>
-#include <unistd.h>
 
 static char name_buf[1024];
-static DIR* directory_iterator;
+
+/* ---- directories: dir_open(), dir_next() (regular files only), dir_close() --------------- */
+#ifdef CARMA_EMU
+#define EMU_OPENDIR 0x100  /* {path, length} -> handle, -1 if none */
+#define EMU_READDIR 0x101  /* {handle, buffer, size} -> name length, 0 at the end */
+#define EMU_CLOSEDIR 0x102 /* {handle} */
+
+static int semihost(int op, void* arg) {
+    register int r0 __asm__("r0") = op;
+    register void* r1 __asm__("r1") = arg;
+    __asm__ volatile("bkpt 0xab" : "+r"(r0) : "r"(r1) : "memory");
+    return r0;
+}
+
+typedef struct {
+    int handle;
+    char name[256];
+} dir_t;
+
+static dir_t* dir_open(const char* path) {
+    static dir_t dirs[4];
+    unsigned i;
+    int args[2];
+    int h;
+
+    args[0] = (int)path;
+    args[1] = (int)strlen(path);
+    h = semihost(EMU_OPENDIR, args);
+    if (h < 0) {
+        return NULL;
+    }
+    for (i = 0; i < 4; i++) {
+        if (dirs[i].handle == 0) {
+            dirs[i].handle = h + 1;
+            return &dirs[i];
+        }
+    }
+    args[0] = h;
+    semihost(EMU_CLOSEDIR, args);
+    return NULL;
+}
+
+static const char* dir_next(dir_t* d) {
+    int args[3];
+    int n;
+
+    args[0] = d->handle - 1;
+    args[1] = (int)d->name;
+    args[2] = (int)sizeof(d->name) - 1;
+    n = semihost(EMU_READDIR, args);
+    if (n <= 0) {
+        return NULL;
+    }
+    d->name[n] = '\0';
+    return d->name;
+}
+
+static void dir_close(dir_t* d) {
+    int args[1];
+    args[0] = d->handle - 1;
+    semihost(EMU_CLOSEDIR, args);
+    d->handle = 0;
+}
+#else
+#include <dirent.h>
+
+typedef DIR dir_t;
+
+static dir_t* dir_open(const char* path) {
+    return opendir(path);
+}
+
+static const char* dir_next(dir_t* d) {
+    struct dirent* e;
+    while ((e = readdir(d)) != NULL) {
+        if (e->d_type == DT_REG) {
+            return e->d_name;
+        }
+    }
+    return NULL;
+}
+
+static void dir_close(dir_t* d) {
+    closedir(d);
+}
+#endif
+
+static dir_t* directory_iterator;
 
 /*
  * The files the game reads: each path once in the log ("file SIZE PATH", the path from DATA/
@@ -36,7 +122,7 @@ static void log_open(FILE* f, const char* path) {
     unsigned long h = 5381;
     const char* p;
     const char* shown;
-    struct stat st;
+    long size;
     unsigned i;
 
     for (p = path; *p != '\0'; p++) {
@@ -50,16 +136,16 @@ static void log_open(FILE* f, const char* path) {
     if (file_count < FILES_MAX) {
         file_hash[file_count++] = h;
     }
-    if (fstat(fileno(f), &st) != 0) {
+    if (fseek(f, 0, SEEK_END) != 0 || (size = ftell(f)) < 0 || fseek(f, 0, SEEK_SET) != 0) {
         return;
     }
     shown = path; /* from the game's DATA/ on: the last "DATA/" in the path */
     for (p = path; (p = strcasestr(p, "DATA/")) != NULL; p++) {
         shown = p;
     }
-    printf("file %ld %s\n", (long)st.st_size, shown);
+    printf("file %ld %s\n", size, shown);
     files_new++;
-    bytes_new += (unsigned long long)st.st_size;
+    bytes_new += (unsigned long long)size;
 }
 
 void carma_files_report(const char* tag) {
@@ -76,7 +162,7 @@ void OS_RemoveSignalHandler(void) {
 }
 
 char* OS_GetFirstFileInDirectory(char* path) {
-    directory_iterator = opendir(path);
+    directory_iterator = dir_open(path);
     if (directory_iterator == NULL) {
         return NULL;
     }
@@ -84,17 +170,16 @@ char* OS_GetFirstFileInDirectory(char* path) {
 }
 
 char* OS_GetNextFileInDirectory(void) {
-    struct dirent* entry;
+    const char* name;
 
     if (directory_iterator == NULL) {
         return NULL;
     }
-    while ((entry = readdir(directory_iterator)) != NULL) {
-        if (entry->d_type == DT_REG) {
-            return entry->d_name;
-        }
+    name = dir_next(directory_iterator);
+    if (name != NULL) {
+        return (char*)name;
     }
-    closedir(directory_iterator);
+    dir_close(directory_iterator);
     directory_iterator = NULL;
     return NULL;
 }
@@ -104,8 +189,8 @@ FILE* OS_fopen(const char* pathname, const char* mode) {
     char base_buf[1024];
     char* dir_name;
     char* base_name;
-    DIR* d;
-    struct dirent* e;
+    dir_t* d;
+    const char* e;
     FILE* f;
 
     if (strpbrk(mode, "wa+") != NULL) {
@@ -124,13 +209,13 @@ FILE* OS_fopen(const char* pathname, const char* mode) {
     strcpy(base_buf, pathname);
     dir_name = dirname(dir_buf);
     base_name = basename(base_buf);
-    d = opendir(dir_name);
+    d = dir_open(dir_name);
     if (d == NULL) {
         return NULL;
     }
-    while ((e = readdir(d)) != NULL) {
-        if (strcasecmp(base_name, e->d_name) == 0) {
-            snprintf(name_buf, sizeof(name_buf), "%s/%s", dir_name, e->d_name);
+    while ((e = dir_next(d)) != NULL) {
+        if (strcasecmp(base_name, e) == 0) {
+            snprintf(name_buf, sizeof(name_buf), "%s/%s", dir_name, e);
             f = fopen(name_buf, mode);
             if (f != NULL) {
                 log_open(f, name_buf);
@@ -138,7 +223,7 @@ FILE* OS_fopen(const char* pathname, const char* mode) {
             break;
         }
     }
-    closedir(d);
+    dir_close(d);
     return f;
 }
 
