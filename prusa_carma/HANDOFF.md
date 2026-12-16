@@ -262,6 +262,12 @@ generates `racecode.ld` (`make emu EMU_RACE_CODE=list`): the image's `.text` kee
 smaller textures, BRender's per-material objects shared, no 16-byte header on flash blocks);
 RAM: ~68 KB of written statics (the PC test's own tables included) + 184 KB of written heap +
 3D buffers + stack.
+First flash cut to make: BRender's stored renderer state (`struct br_renderer_state_stored`,
+softrend `state.h`) is 652 B, 520 B of it `cache`, which is never saved into a state in flash
+(`carma_mem_is_readonly()`): dead weight, ~171 KB for the cut configuration's 329 states. Moving
+the cache out into a small RAM table keyed by the state (e.g. 32 entries, ~17 KB of RAM; also
+saves redoing the cache at each draw) leaves 132 B per state (`sstate.c` `StateCopyToStored`,
+`StateCopyFromStored`, `v1model.c`'s save). The primitive state (`pstate.h`, 432 B) next.
 Risks: a write into a "never written" block the profile and the rules missed is a fault on the
 printer (more and varied profile runs, the PC test's `--write-enforce`); a call into code left
 out (the same, a fault handler that names it). Alternatives: a converter writing
