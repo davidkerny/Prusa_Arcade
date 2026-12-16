@@ -36,6 +36,7 @@ make qemu-render-test             # the scenes as ARM code under qemu-arm
 make m4-render-test               # ... built exactly as the firmware: software double calls counted, callers named
 make m4-count                     # instructions per frame of that build (M4COUNT_BLOCKS=20: hottest blocks)
 make host                         # build/host/carmahost
+make host-pages                   # ... every static variable on its own page (write tracking per variable)
 make demo-data                    # unpacks data/carmdemo.zip into build/data/carmdemo
 make demo-data-half               # ... and a copy with the textures at half size (carmdemo-half)
 make DATA=<folder> host-test      # <folder> holds DATA/ (the demo unpacked above, or the full game);

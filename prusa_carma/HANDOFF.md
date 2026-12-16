@@ -143,8 +143,15 @@ what a race writes):
   headers). The printer: the written part in RAM, the rest read in place from flash.
 
 So two budgets:
-1. **RAM** (255.75 KB: static 136 KB today + the written heap + 3D buffers + stack). The written
-   heap without the screens is ~0.42 MB; cuts, biggest first: the pedestrian array 81 KB (all
+1. **RAM** (255.75 KB: static 136 KB today + the written heap + 3D buffers + stack). Static
+   variables split the same way (`--write-statics`, `make host-pages`): a race writes 50 KB of
+   them, 88 KB only during loading (flash in a snapshot). The written heap without the screens
+   is ~0.42 MB (~0.33 MB without BRender's cache saves into read-only states). A sum for the
+   printer: ~60 KB of written statics + the written heap + 3D buffers (256x128: 96 KB; 160x100:
+   48 KB) + 16 KB stack must fit 255.75 KB, so the written heap has to come down to ~100 KB:
+   fewer pedestrians (60-100) in a compact state, ~20 skid marks, 2 opponents, no shadow, a
+   smaller 3D window (the game can shrink its view; the depth buffer then follows the window).
+   Cuts, biggest first: the pedestrian array 81 KB (all
    270 updated every frame: fewer pedestrians, or a compact per-pedestrian state); 100 skid
    marks with a model each (~125 KB of models, vertices, faces, actors: 30 marks); stored-state
    cache saves on first draw (72 KB + 20 KB: keep those caches in a small RAM table for states

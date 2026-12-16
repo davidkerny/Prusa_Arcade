@@ -249,6 +249,19 @@ of kinds that move (pedestrians, skid marks, non-car objects). So the split shou
 kind of object (everything a pedestrian, skid mark, gib, non-car object or car owns in RAM),
 with the profile on top, not one run's profile alone.
 
+**Static variables** (`--write-statics`: the freeze also makes the executable's `.data` and
+`.bss` read-only; `make host-pages` links the PC test with every variable on pages of its own
+(`tools/host_test/page_align.py`: `-fdata-sections`, `objcopy --set-section-alignment`), so
+each written page is one variable; `write_report.py --arm build/arm/probe.elf` sizes them as
+the printer build has them): `lomem.txt` writes **238 variables, 50 258 B**; **1 192 variables,
+87 592 B** are never written after loading (of the probe's 136 KB). Written: `gProgram_state`
+13 528 (the player's car spec is in it), `gFace_list__car` 10 800 (collision faces), `gHeadups`
+4 980, `gSkids` 2 800, `gSparks` 2 048, BRender's `v1db`, `fw`, `scache`, clip buffers, the
+pedestrian gibs, smoke, shrapnel, matrices. Never written here: fonts 5 292, the race and
+guarantee lists 4 800 each, `gCurrent_race` 4 468, `gAdditional_models` 4 000, groove/funk
+bindings 3 840, the wreck gallery 3 720, `gSmoke_column` 3 100 (written when a car burns: one
+run is not every case), the menu giblets, FLIC tables.
+
 **Data reduction: textures at half size** (`tools/data/halve_textures.py`, `make
 demo-data-half` -> `build/data/carmdemo-half`: every power-of-two material texture of at
 least 64x64 halved by keeping the top-left pixel of each 2x2 block; 327 textures, 2.0 MB ->

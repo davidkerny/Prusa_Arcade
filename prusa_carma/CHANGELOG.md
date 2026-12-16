@@ -31,6 +31,10 @@
   stored state that is read-only (`carma_mem_is_readonly()`, `port/carma_port.h`: flash on the
   printer, frozen blocks on the PC test; 0 elsewhere): the profile's misses drop from 82 blocks
   (35 KB) to 30 (5 KB). Same pictures.
+- PC test: static variables in the write tracking (`--write-statics`: the executable's `.data`
+  and `.bss` frozen too, the tracker's own state moved to the C heap), `make host-pages` (every
+  variable on pages of its own, `tools/host_test/page_align.py`), `write_report.py --arm`:
+  a low memory race writes 238 static variables (50 KB), 1 192 (88 KB) never.
 - `tools/data/`: `pixfile.py` (BRender pixelmap files: read, list, write) and
   `halve_textures.py` (`make demo-data-half`: the demo with its material textures at half
   size; the low memory race heap 4.51 -> 3.96 MB).

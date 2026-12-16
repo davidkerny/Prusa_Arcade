@@ -227,28 +227,54 @@ typedef struct {
     uint32_t pages, blocks;
 } wt_writer_t;
 
+/* Everything the tracker changes lives on the C heap, not in static memory: with
+ * --write-statics the executable's .data/.bss are frozen too, and the SIGSEGV handler must not
+ * fault itself. */
+typedef struct {
+    uint32_t seq;
+    unsigned ram_blocks;
+    size_t ram_bytes;
+    wt_block_t* blocks;
+    uint32_t nblocks, cap, free_list;
+    uint32_t* owner; /* page number -> block index + 1 */
+    int frozen;
+    unsigned freeze_frame;
+    wt_writer_t writers[WT_WRITERS];
+    unsigned nwriters, writer_overflow;
+    uint32_t pages_written;
+    size_t new_bytes, freed_bytes;
+    unsigned new_n, freed_n;
+#ifdef CARMA_MEM_CLASSES
+    size_t new_cls[NCLASS], freed_cls[NCLASS];
+#endif
+    /* static memory (--write-statics): the executable's writable range, pages written */
+    uintptr_t st_start, st_end;
+    uint8_t* st_written;
+    uintptr_t* st_writer;
+} wt_state_t;
+
+static wt_state_t* W;
+int carma_write_statics;
+
+static void wt_init(void) {
+    if (W == NULL) {
+        W = calloc(1, sizeof(*W));
+        W->owner = calloc((size_t)1 << 20, sizeof(uint32_t));
+        if (W == NULL || W->owner == NULL) {
+            abort();
+        }
+        W->free_list = 0xffffffffu;
+    }
+}
+
 int carma_write_track;
 const char* carma_write_enforce; /* a profile: the seq numbers of blocks a race writes */
-static uint32_t wt_seq;
-static unsigned wt_ram_blocks;
-static size_t wt_ram_bytes;
-extern char __executable_start[], etext[];
+extern char __executable_start[], etext[], __data_start[], _end[];
 /* the PC test counts frames (plat_host.c); the render tests link this file without it */
 unsigned carma_frame_count __attribute__((weak));
 
-static wt_block_t* wt_blocks;
-static uint32_t wt_nblocks, wt_cap, wt_free_list = 0xffffffffu;
-static uint32_t* wt_owner; /* page number -> block index + 1 */
-static int wt_frozen;
-static unsigned wt_freeze_frame;
-static wt_writer_t wt_writers[WT_WRITERS];
-static unsigned wt_nwriters, wt_writer_overflow;
-static uint32_t wt_pages_written;
 /* since the freeze: blocks allocated, frozen blocks freed (bytes, count) */
-static size_t wt_new_bytes, wt_freed_bytes;
-static unsigned wt_new_n, wt_freed_n;
 #ifdef CARMA_MEM_CLASSES
-static size_t wt_new_cls[NCLASS], wt_freed_cls[NCLASS];
 #endif
 
 static int wt_in_exe(uintptr_t a) {
@@ -267,37 +293,32 @@ static hdr_t* wt_alloc(size_t size, unsigned type) {
     void* bt[WT_BT + 2];
     int n;
 
-    if (wt_owner == NULL) {
-        wt_owner = calloc((size_t)1 << 20, sizeof(uint32_t));
-        if (wt_owner == NULL) {
-            return NULL;
-        }
-    }
+    wt_init();
     map = mmap(NULL, bytes, PROT_READ | PROT_WRITE, MAP_PRIVATE | MAP_ANONYMOUS, -1, 0);
     if (map == MAP_FAILED) {
         return NULL;
     }
-    if (wt_free_list != 0xffffffffu) {
-        idx = wt_free_list;
-        wt_free_list = wt_blocks[idx].first_write; /* the free list reuses this field */
+    if (W->free_list != 0xffffffffu) {
+        idx = W->free_list;
+        W->free_list = W->blocks[idx].first_write; /* the free list reuses this field */
     } else {
-        if (wt_nblocks == wt_cap) {
-            wt_cap = wt_cap ? wt_cap * 2 : 16384;
-            wt_blocks = realloc(wt_blocks, wt_cap * sizeof(wt_block_t));
-            if (wt_blocks == NULL) {
+        if (W->nblocks == W->cap) {
+            W->cap = W->cap ? W->cap * 2 : 16384;
+            W->blocks = realloc(W->blocks, W->cap * sizeof(wt_block_t));
+            if (W->blocks == NULL) {
                 abort();
             }
         }
-        idx = wt_nblocks++;
+        idx = W->nblocks++;
     }
-    b = &wt_blocks[idx];
+    b = &W->blocks[idx];
     memset(b, 0, sizeof(*b));
     b->map = map;
     b->npages = (uint32_t)(bytes / WT_PAGE);
     b->size = (uint32_t)size;
     b->type = (uint16_t)type;
     b->used = 1;
-    b->seq = ++wt_seq;
+    b->seq = ++W->seq;
     /* the caller chain: frame 0 is wt_alloc, 1 carma_alloc */
     n = backtrace(bt, WT_BT + 2);
     for (i = 2; i < (uint32_t)n && i - 2 < WT_BT; i++) {
@@ -305,13 +326,13 @@ static hdr_t* wt_alloc(size_t size, unsigned type) {
     }
     first = (uint32_t)((uintptr_t)map / WT_PAGE);
     for (i = 0; i < b->npages; i++) {
-        wt_owner[first + i] = idx + 1;
+        W->owner[first + i] = idx + 1;
     }
-    if (wt_frozen) {
-        wt_new_bytes += size;
-        wt_new_n++;
+    if (W->frozen) {
+        W->new_bytes += size;
+        W->new_n++;
 #ifdef CARMA_MEM_CLASSES
-        wt_new_cls[type & (NCLASS - 1)] += size;
+        W->new_cls[type & (NCLASS - 1)] += size;
 #endif
     }
     return (hdr_t*)map;
@@ -319,28 +340,28 @@ static hdr_t* wt_alloc(size_t size, unsigned type) {
 
 static void wt_free(hdr_t* h) {
     uint32_t first = (uint32_t)((uintptr_t)h / WT_PAGE);
-    uint32_t idx = wt_owner[first], i;
+    uint32_t idx = W->owner[first], i;
     wt_block_t* b;
 
-    if (idx == 0 || wt_blocks[idx - 1].map != (char*)h) {
+    if (idx == 0 || W->blocks[idx - 1].map != (char*)h) {
         printf("mem FREE of an unknown tracked block: %p\n", (void*)(h + 1));
         abort();
     }
-    b = &wt_blocks[idx - 1];
+    b = &W->blocks[idx - 1];
     if (b->frozen) {
-        wt_freed_bytes += b->size;
-        wt_freed_n++;
+        W->freed_bytes += b->size;
+        W->freed_n++;
 #ifdef CARMA_MEM_CLASSES
-        wt_freed_cls[b->type & (NCLASS - 1)] += b->size;
+        W->freed_cls[b->type & (NCLASS - 1)] += b->size;
 #endif
     }
     for (i = 0; i < b->npages; i++) {
-        wt_owner[first + i] = 0;
+        W->owner[first + i] = 0;
     }
     munmap(b->map, (size_t)b->npages * WT_PAGE);
     b->used = 0;
-    b->first_write = wt_free_list;
-    wt_free_list = idx - 1;
+    b->first_write = W->free_list;
+    W->free_list = idx - 1;
 }
 
 /* The writer (the faulting instruction if it is in the executable, else the first caller in
@@ -385,19 +406,30 @@ static uintptr_t wt_writer_of(void* ctx, uintptr_t* chain) {
 
 static void wt_segv(int sig, siginfo_t* si, void* ctx) {
     uintptr_t a = (uintptr_t)si->si_addr;
-    uint32_t idx = wt_owner != NULL ? wt_owner[a / WT_PAGE] : 0;
+    uint32_t idx;
+
+    if (W->st_written != NULL && a >= W->st_start && a < W->st_end) {
+        uint32_t i = (uint32_t)((a - W->st_start) / WT_PAGE);
+        mprotect((void*)(a & ~(uintptr_t)(WT_PAGE - 1)), WT_PAGE, PROT_READ | PROT_WRITE);
+        if (!W->st_written[i]) {
+            W->st_written[i] = 1;
+            W->st_writer[i] = wt_writer_of(ctx, NULL);
+        }
+        return;
+    }
+    idx = W->owner[a / WT_PAGE];
     wt_block_t* b;
     uintptr_t w;
     unsigned i;
 
-    if (idx == 0 || !wt_blocks[idx - 1].frozen) {
+    if (idx == 0 || !W->blocks[idx - 1].frozen) {
         static const char msg[] = "write tracking: a fault outside the frozen heap\n";
         ssize_t r = write(2, msg, sizeof(msg) - 1);
         (void)r;
         signal(sig, SIG_DFL); /* the instruction faults again: the usual crash */
         return;
     }
-    b = &wt_blocks[idx - 1];
+    b = &W->blocks[idx - 1];
     mprotect((void*)(a & ~(uintptr_t)(WT_PAGE - 1)), WT_PAGE, PROT_READ | PROT_WRITE);
     if (b->written_pages++ == 0) {
         w = wt_writer_of(ctx, b->chain);
@@ -406,19 +438,19 @@ static void wt_segv(int sig, siginfo_t* si, void* ctx) {
     } else {
         w = wt_writer_of(ctx, NULL);
     }
-    wt_pages_written++;
-    for (i = 0; i < wt_nwriters && wt_writers[i].addr != w; i++) {
+    W->pages_written++;
+    for (i = 0; i < W->nwriters && W->writers[i].addr != w; i++) {
     }
-    if (i == wt_nwriters) {
-        if (wt_nwriters == WT_WRITERS) {
-            wt_writer_overflow++;
+    if (i == W->nwriters) {
+        if (W->nwriters == WT_WRITERS) {
+            W->writer_overflow++;
             return;
         }
-        wt_writers[wt_nwriters++].addr = w;
+        W->writers[W->nwriters++].addr = w;
     }
-    wt_writers[i].pages++;
+    W->writers[i].pages++;
     if (b->written_pages == 1) {
-        wt_writers[i].blocks++;
+        W->writers[i].blocks++;
     }
 }
 
@@ -429,7 +461,7 @@ void carma_mem_freeze(void) {
 
     uint8_t* keep = NULL;
 
-    if (!carma_write_track || wt_frozen) {
+    if (!carma_write_track || W->frozen) {
         return;
     }
     if (carma_write_enforce != NULL) {
@@ -440,9 +472,9 @@ void carma_mem_freeze(void) {
             printf("write enforce: cannot open %s\n", carma_write_enforce);
             abort();
         }
-        keep = calloc(wt_seq + 1, 1);
+        keep = calloc(W->seq + 1, 1);
         while (fscanf(f, "%lu", &q) == 1) {
-            if (q <= wt_seq) {
+            if (q <= W->seq) {
                 keep[q] = 1;
             }
         }
@@ -453,15 +485,15 @@ void carma_mem_freeze(void) {
     sa.sa_flags = SA_SIGINFO;
     sigemptyset(&sa.sa_mask);
     sigaction(SIGSEGV, &sa, NULL);
-    for (i = 0; i < wt_nblocks; i++) {
-        wt_block_t* b = &wt_blocks[i];
+    for (i = 0; i < W->nblocks; i++) {
+        wt_block_t* b = &W->blocks[i];
         if (!b->used) {
             continue;
         }
         if (keep != NULL && keep[b->seq]) {
             b->ram = 1;
-            wt_ram_blocks++;
-            wt_ram_bytes += b->size;
+            W->ram_blocks++;
+            W->ram_bytes += b->size;
             continue;
         }
         mprotect(b->map, (size_t)b->npages * WT_PAGE, PROT_READ);
@@ -470,24 +502,39 @@ void carma_mem_freeze(void) {
         bytes += b->size;
     }
     free(keep);
-    wt_frozen = 1;
-    wt_freeze_frame = carma_frame_count;
+    W->frozen = 1;
+    W->freeze_frame = carma_frame_count;
     printf("write freeze at frame %u: %u blocks, %u B read-only from now", carma_frame_count, n,
         (unsigned)bytes);
     if (carma_write_enforce != NULL) {
-        printf(" (profile %s: %u blocks, %u B stay writable)", carma_write_enforce, wt_ram_blocks,
-            (unsigned)wt_ram_bytes);
+        printf(" (profile %s: %u blocks, %u B stay writable)", carma_write_enforce, W->ram_blocks,
+            (unsigned)W->ram_bytes);
     }
     printf("\n");
+    if (carma_write_statics) {
+        /* the executable's .data and .bss (the game's, BRender's, the PC test's own static
+         * variables; not the C library's), last: from here on every first write to a page of
+         * it faults and is counted */
+        uint32_t np;
+        W->st_start = (uintptr_t)__data_start & ~(uintptr_t)(WT_PAGE - 1);
+        W->st_end = ((uintptr_t)_end + WT_PAGE - 1) & ~(uintptr_t)(WT_PAGE - 1);
+        np = (uint32_t)((W->st_end - W->st_start) / WT_PAGE);
+        W->st_written = calloc(np, 1);
+        W->st_writer = calloc(np, sizeof(uintptr_t));
+        printf("write freeze: static memory 0x%x-0x%x (%u pages) read-only from now\n",
+            (unsigned)wt_off(W->st_start), (unsigned)wt_off(W->st_end), np);
+        fflush(stdout);
+        mprotect((void*)W->st_start, W->st_end - W->st_start, PROT_READ);
+    }
 }
 
 int carma_mem_is_readonly(const void* p) {
     uint32_t idx;
-    if (!wt_frozen || wt_owner == NULL) {
+    if (W == NULL || !W->frozen) {
         return 0;
     }
-    idx = wt_owner[(uintptr_t)p / WT_PAGE];
-    return idx != 0 && wt_blocks[idx - 1].frozen;
+    idx = W->owner[(uintptr_t)p / WT_PAGE];
+    return idx != 0 && W->blocks[idx - 1].frozen;
 }
 
 static uint32_t wt_written_bytes(const wt_block_t* b) {
@@ -499,20 +546,23 @@ void carma_mem_write_report(const char* tag, int blocks) {
     size_t fz = 0, wr = 0, wr_blocks = 0;
     unsigned nf = 0, nw = 0, i, j;
 #ifdef CARMA_MEM_CLASSES
-    static size_t cf[NCLASS], cw[NCLASS], cwb[NCLASS];
-    static unsigned nf_c[NCLASS], nw_c[NCLASS];
-    memset(cf, 0, sizeof(cf));
-    memset(cw, 0, sizeof(cw));
-    memset(cwb, 0, sizeof(cwb));
-    memset(nf_c, 0, sizeof(nf_c));
-    memset(nw_c, 0, sizeof(nw_c));
+    /* on the C heap: static memory may be frozen (--write-statics) */
+    size_t* cf = calloc(3 * NCLASS, sizeof(size_t));
+    size_t* cw = cf + NCLASS;
+    size_t* cwb = cw + NCLASS;
+    unsigned* nf_c = calloc(2 * NCLASS, sizeof(unsigned));
+    unsigned* nw_c = nf_c + NCLASS;
 #endif
 
-    if (!wt_frozen) {
+    if (W == NULL || !W->frozen) {
+#ifdef CARMA_MEM_CLASSES
+        free(cf);
+        free(nf_c);
+#endif
         return;
     }
-    for (i = 0; i < wt_nblocks; i++) {
-        const wt_block_t* b = &wt_blocks[i];
+    for (i = 0; i < W->nblocks; i++) {
+        const wt_block_t* b = &W->blocks[i];
         if (!b->used || !b->frozen) {
             continue;
         }
@@ -536,32 +586,53 @@ void carma_mem_write_report(const char* tag, int blocks) {
     printf("write %s: frozen at frame %u: %u blocks, %u B still live; written since: %u blocks "
            "(%u B in them, %u B in the written pages); allocated since: %u blocks, %u B (%u B "
            "now in use in all); frozen blocks freed since: %u, %u B\n",
-        tag, wt_freeze_frame, nf, (unsigned)fz, nw, (unsigned)wr_blocks, (unsigned)wr, wt_new_n,
-        (unsigned)wt_new_bytes, (unsigned)total_cur, wt_freed_n, (unsigned)wt_freed_bytes);
+        tag, W->freeze_frame, nf, (unsigned)fz, nw, (unsigned)wr_blocks, (unsigned)wr, W->new_n,
+        (unsigned)W->new_bytes, (unsigned)total_cur, W->freed_n, (unsigned)W->freed_bytes);
 #ifdef CARMA_MEM_CLASSES
     for (i = 0; i < NCLASS; i++) {
-        if (cf[i] == 0 && wt_new_cls[i] == 0 && wt_freed_cls[i] == 0) {
+        if (cf[i] == 0 && W->new_cls[i] == 0 && W->freed_cls[i] == 0) {
             continue;
         }
         printf("write %s:   %-28s frozen %8u (%5u) written %8u (%5u blocks of %8u B) new %8u freed %8u\n",
             tag, class_name(i), (unsigned)cf[i], nf_c[i], (unsigned)cw[i], nw_c[i], (unsigned)cwb[i],
-            (unsigned)wt_new_cls[i], (unsigned)wt_freed_cls[i]);
+            (unsigned)W->new_cls[i], (unsigned)W->freed_cls[i]);
     }
 #endif
+#ifdef CARMA_MEM_CLASSES
+    free(cf);
+    free(nf_c);
+#endif
+    if (W->st_written != NULL) {
+        /* wspage TAG OFFSET WRITER: the static pages written since the freeze */
+        uint32_t np = (uint32_t)((W->st_end - W->st_start) / WT_PAGE), k, nw = 0;
+        for (k = 0; k < np; k++) {
+            nw += W->st_written[k];
+        }
+        printf("write %s: static memory: %u of %u pages written since the freeze\n", tag, nw, np);
+        if (blocks) {
+            printf("wstatic %s 0x%x 0x%x\n", tag, (unsigned)wt_off(W->st_start), (unsigned)wt_off(W->st_end));
+            for (k = 0; k < np; k++) {
+                if (W->st_written[k]) {
+                    printf("wspage %s 0x%x 0x%x\n", tag, (unsigned)wt_off(W->st_start + k * WT_PAGE),
+                        (unsigned)W->st_writer[k]);
+                }
+            }
+        }
+    }
     if (!blocks) {
         fflush(stdout);
         return;
     }
-    for (i = 0; i < wt_nwriters; i++) {
-        printf("wwriter %s 0x%x pages %u blocks %u\n", tag, (unsigned)wt_writers[i].addr,
-            wt_writers[i].pages, wt_writers[i].blocks);
+    for (i = 0; i < W->nwriters; i++) {
+        printf("wwriter %s 0x%x pages %u blocks %u\n", tag, (unsigned)W->writers[i].addr,
+            W->writers[i].pages, W->writers[i].blocks);
     }
-    if (wt_writer_overflow != 0) {
-        printf("wwriter %s overflow %u pages\n", tag, wt_writer_overflow);
+    if (W->writer_overflow != 0) {
+        printf("wwriter %s overflow %u pages\n", tag, W->writer_overflow);
     }
     /* wblk TAG SEQ CLASS SIZE PAGES WRITTEN_PAGES FIRST_WRITE_FRAME WRITER SITE x8 [CHAIN x8] */
-    for (i = 0; i < wt_nblocks; i++) {
-        const wt_block_t* b = &wt_blocks[i];
+    for (i = 0; i < W->nblocks; i++) {
+        const wt_block_t* b = &W->blocks[i];
         if (!b->used || !b->frozen) {
             continue;
         }

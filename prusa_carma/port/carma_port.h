@@ -41,6 +41,9 @@ extern int carma_write_track;
  * blocks, tools/host_test/write_report.py --profile); those blocks stay writable at the freeze,
  * every other one is frozen, and its writes are the profile's misses. */
 extern const char* carma_write_enforce;
+/* With it, the freeze also makes the executable's static memory (.data, .bss) read-only and
+ * counts the pages written: "wspage" lines (write_report.py maps them to variables). */
+extern int carma_write_statics;
 void carma_mem_freeze(void);
 /* Whether p lies in data that stays read-only during a race (flash on the printer; on the PC
  * test a block frozen by the write tracking). BRender then skips its cache saves there

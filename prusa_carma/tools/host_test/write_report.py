@@ -14,6 +14,10 @@ resolves the addresses with addr2line and prints:
     RAM or in flash) and what could stay read-only.
 --profile FILE writes the allocation numbers of the written blocks, for carmahost
 --write-enforce FILE (a run that freezes the other blocks only: its writes are the misses).
+With --write-statics in the run ("wspage" lines): the static variables on written pages
+(written, an upper bound: a page holds several) and the others (never written); --arm ELF
+(build/arm/probe.elf) sizes them as the printer build has them (the variables both builds
+have, i.e. the game's and BRender's, not the PC test's).
 """
 import collections
 import subprocess
@@ -49,11 +53,15 @@ def main():
     log, binary = sys.argv[1], sys.argv[2]
     rest = sys.argv[3:]
     profile = None
+    arm = None
+    if "--arm" in rest:
+        arm = rest[rest.index("--arm") + 1]
+        rest = [r for r in rest if r not in ("--arm", arm)]
     if "--profile" in rest:
         profile = rest[rest.index("--profile") + 1]
         rest = [r for r in rest if r not in ("--profile", profile)]
     want = rest[0] if rest else None
-    blocks, writers, summary, seqs = [], [], [], []
+    blocks, writers, summary, seqs, wspages = [], [], [], [], []
     tags = []
     with open(log, errors="replace") as f:
         for line in f:
@@ -65,6 +73,8 @@ def main():
                 seqs.append((p[1], int(p[2]), int(p[6])))
                 if p[1] not in tags:
                     tags.append(p[1])
+            elif p[0] == "wspage":
+                wspages.append((p[1], int(p[2], 16), int(p[3], 16)))
             elif p[0] == "wwriter" and p[2] != "overflow":
                 writers.append(p[1:])
             elif p[0] == "write" and len(p) > 2 and p[2] == "frozen":
@@ -147,7 +157,53 @@ def main():
         a[2] = loc
     for fn, a in sorted(agg.items(), key=lambda kv: -kv[1][0]):
         print("  %-40s %-28s %6d %6d" % (fn, a[2], a[0], a[1]))
+    if wspages:
+        statics(binary, [(o, w) for t, o, w in wspages if t == tag], arm)
     return 0
+
+
+def nm_objects(elf):
+    """{name: (address, size)} of the data and bss objects of an ELF."""
+    out = subprocess.run(["nm", "-S", "--defined-only", elf], capture_output=True, text=True,
+                         check=True).stdout
+    objs = {}
+    for line in out.splitlines():
+        p = line.split()
+        if len(p) == 4 and p[2] in "dDbB":
+            objs[p[3]] = (int(p[0], 16), int(p[1], 16))
+    return objs
+
+
+def statics(binary, pages, arm):
+    written = {o for o, w in pages}
+    writer_of = {o: w for o, w in pages}
+    objs = nm_objects(binary)
+    arm_objs = nm_objects(arm) if arm else None
+    wnames, rnames = [], []
+    for name, (addr, size) in objs.items():
+        first, last = addr & ~4095, (addr + max(size, 1) - 1) & ~4095
+        hit = [pg for pg in range(first, last + 4096, 4096) if pg in written]
+        (wnames if hit else rnames).append((name, size, hit))
+    def size_of(name, size):
+        if arm_objs is None:
+            return size
+        return arm_objs[name][1] if name in arm_objs else 0
+    wsum = sum(size_of(n, s) for n, s, h in wnames)
+    rsum = sum(size_of(n, s) for n, s, h in rnames)
+    print()
+    print("Static variables (%s sizes): on written pages %d B (%d variables), never written %d B "
+          "(%d variables)" % ("printer build" if arm else "this build", wsum,
+                              sum(1 for n, s, h in wnames if size_of(n, s)), rsum,
+                              sum(1 for n, s, h in rnames if size_of(n, s))))
+    names = resolve(binary, set(writer_of.values()))
+    print("Biggest variables on written pages (B, first writer of the page):")
+    for n, s, h in sorted(wnames, key=lambda x: -size_of(x[0], x[1]))[:40]:
+        if size_of(n, s):
+            print("  %-32s %7d  %s" % (n, size_of(n, s), names.get(writer_of[h[0]], ("?",))[0]))
+    print("Biggest never-written variables (B):")
+    for n, s, h in sorted(rnames, key=lambda x: -size_of(x[0], x[1]))[:40]:
+        if size_of(n, s):
+            print("  %-32s %7d" % (n, size_of(n, s)))
 
 
 if __name__ == "__main__":

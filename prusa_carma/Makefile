@@ -128,6 +128,13 @@ $(HOST)/carmahost: $(HOST_OBJS)
 
 host: $(HOST)/carmahost
 
+# The PC test with every static variable on pages of its own, no sanitizers: the write tracking
+# then tells which variables a race writes (--write-statics; tools/host_test/page_align.py)
+HOST_PAGES := $(BUILD)/host-pages
+host-pages:
+	@$(MAKE) --no-print-directory HOST=$(HOST_PAGES) SAN= CARMA_DEFS="$(CARMA_DEFS) -fdata-sections" $(HOST_PAGES)/carmahost
+	@$(PYTHON) tools/host_test/page_align.py $(HOST_PAGES) $(HOST_PAGES)/carmahost-pages -- $(HOSTCC) $(M32)
+
 # --- game data: the freeware demo kept in the repository while the game is developed ---------
 # data/carmdemo.zip exactly as downloaded (data/README.md). make demo-data unpacks it into its
 # own folder under build/ with Python's zipfile (no unzip needed; it drops absolute paths and
@@ -400,7 +407,7 @@ qemu-render-test: $(QRENDER)/render_test $(RENDER)/render_test
 clean:
 	rm -rf $(BUILD)
 
-.PHONY: host host-test demo-data demo-data-half arm-probe unit-test token-test platform-test render-test render-golden demo-test qemu-render-test m4-render-test m4-count bbf bbf-variant bbf-xl clean FORCE
+.PHONY: host host-pages host-test demo-data demo-data-half arm-probe unit-test token-test platform-test render-test render-golden demo-test qemu-render-test m4-render-test m4-count bbf bbf-variant bbf-xl clean FORCE
 
 # header dependencies of every object set (a stale object after a header change gives
 # wrong numbers: x86emu.h changes the FPU stack's layout)
