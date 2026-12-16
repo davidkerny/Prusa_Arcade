@@ -19,7 +19,9 @@ for those frames (Python per block: ~1 minute a frame), and prints "m4frame N in
 lines, then the average and the functions that took them ("m4func" lines). --callers F,G,...
 adds the callers of those functions in the same frames ("m4caller F CALLER calls" lines).
 
---snapshot-at N FILE saves the machine when frame N begins (the entry of next_frame): the core
+--snapshot-at N FILE saves the machine when frame N begins (the entry of next_frame), and
+--snapshot-at-start FILE when the race is loaded and nothing drawn yet (the entry of
+carma_race_starting: the snapshot point of HANDOFF.md, phase C): the core
 and FPU registers, RAM and CCM (zlib), this runner's semihosting state; the program runs on.
 --restore FILE starts from such a snapshot instead of the ELF's entry (the same ELF: its flash
 is loaded again), so the race resumes where it was saved: the printer will start a race the
@@ -313,6 +315,8 @@ def main():
     if "--snapshot-at" in opts:
         i = opts.index("--snapshot-at")
         snap_at = (int(opts[i + 1]), opts[i + 2])
+    if "--snapshot-at-start" in opts:
+        snap_at = ("start", opts[opts.index("--snapshot-at-start") + 1])
     if "--restore" in opts:
         restore = opts[opts.index("--restore") + 1]
     redirect = None
@@ -354,7 +358,7 @@ def main():
 
         def on_snap_frame(uc, address, size, user):
             frame = struct.unpack("<I", uc.mem_read(counter_sym, 4))[0]
-            if frame + 1 != snap_at[0]:
+            if snap_at[0] != "start" and frame + 1 != snap_at[0]:
                 return
             core = {n: uc.reg_read(reg(n)) for n in CORE_REGS}
             fpu = {n: uc.reg_read(reg(n)) for n in FPU_REGS}
@@ -368,7 +372,8 @@ def main():
                     f.write(struct.pack("<II", base_, len(blob)) + blob)
             print("emu: snapshot of frame %d in %s" % (frame + 1, snap_at[1]), file=sys.stderr)
 
-        uc.hook_add(UC_HOOK_CODE, on_snap_frame, begin=syms["next_frame"], end=syms["next_frame"])
+        snap_sym = syms["carma_race_starting"] if snap_at[0] == "start" else syms["next_frame"]
+        uc.hook_add(UC_HOOK_CODE, on_snap_frame, begin=snap_sym & ~1, end=snap_sym & ~1)
 
     def on_bkpt(uc, address, size, user):
         r0 = uc.reg_read(UC_ARM_REG_R0)

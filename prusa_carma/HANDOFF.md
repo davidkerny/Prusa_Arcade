@@ -217,6 +217,18 @@ cars' actors) and the solid shadow (`CARMA_SOLID_SHADOW`: the translucent one sw
 material to lit and back while it draws, so every road material would be RAM) both drives run
 with no write to flash; the RAM set is then 588 KB (192 KB of it the PC's screen buffers), the
 flash set 3.9 MB, in the full-detail low memory mode (before the cuts and half textures).
+The snapshot point moved to the race start (`carma_race_starting()`, `structur.c` right before
+`DoRace()`; PC test `--freeze-at-start`, emulator `--snapshot-at-start`): there the PC test and
+the M4 build have made the same allocations (after the first drawn frames they part: the scratch
+buffer grows differently), and a profile taken later had put a block the M4 still used into the
+emulator-only arena. With the cuts (`CARMA_SKIDS=24 PED_DIVISOR=4 MAX_OPPONENTS=2 SCRATCH_FLUSH=1
+SOLID_SHADOW=1`, half textures) and the non-car objects still in the track as a rule too
+(identifiers "&NN": `DoPullActorFromWorld` rewrites the identifier and moves the actor), both
+drives restore with no write to flash; the RAM set is then 557 KB, 257 KB of it the PC's screen
+buffers: **~300 KB of game heap, 140 KB of it the track's ~500 non-car actors with their
+neighbours and names**, the flash set 2.9 MB. Next for RAM: non-car objects copied on a hit
+into a small RAM pool with the flash actor hidden through a RAM table (`DoPullActorFromWorld`,
+BRender's actor walk), instead of moving the flash actor; then the cuts above.
 Risks: a write into a "never written" block the profile and the rules missed is a fault on the
 printer (more and varied profile runs, the PC test's `--write-enforce`); a call into code left
 out (the same, a fault handler that names it). Alternatives: a converter writing

@@ -114,7 +114,8 @@ void carma_probe_models(const char* tag) {
  * At the script's freeze step: every block that belongs to something the race moves or swaps
  * goes to RAM, whether this run wrote it or not: pedestrians, skid marks, gibs, non-car objects
  * (and their neighbours in the actor lists: taking one out writes their links), the car shadow,
- * the cars. For an actor: its block, its neighbours, its model and material with their resource
+ * the cars, the non-car objects still in the track. For an actor: its block, its neighbours, its
+ * model and material with their resource
  * trees (prepared data, vertices, faces), the material's stored renderer state and its tree
  * (the primitive state), and its children; for the cars the actors only. */
 #include "carma_port.h"
@@ -185,8 +186,25 @@ static void mark_actor(br_actor* a, int depth, int models) {
     }
 }
 
+/* Non-car objects still in the track (an identifier "&NN..."): on a hit DoPullActorFromWorld
+ * (car.c) rewrites the identifier, takes the actor out of its list and hangs it elsewhere. */
+static void mark_track_non_cars(br_actor* a, int depth) {
+    br_actor* c;
+    if (a == NULL || depth > 16) {
+        return;
+    }
+    if (a->identifier != NULL && a->identifier[0] == '&') {
+        mark_actor(a, 0, 0);
+        carma_mark_ram(a->identifier);
+    }
+    for (c = a->children; c != NULL; c = c->next) {
+        mark_track_non_cars(c, depth + 1);
+    }
+}
+
 void carma_snapshot_rules(void) {
     int i;
+    mark_track_non_cars(gProgram_state.track_spec.the_actor, 0);
     for (i = 0; i < gPed_count; i++) {
         mark_actor(gPedestrian_array[i].actor, 0, 1);
     }

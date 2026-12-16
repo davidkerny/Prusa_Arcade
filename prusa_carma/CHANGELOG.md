@@ -47,6 +47,12 @@
   emulator-only one unmapped), `--args FILE` (semihosting's 255-byte command line): a race
   restored that way runs with no write to flash, screenshots byte for byte; another driving
   writes 4 pages (shadow, a knocked-over object's list neighbours).
+- The snapshot point at the race start: `carma_race_starting()` (Dethrace `structur.c`, right
+  before `DoRace()`), PC test `--freeze-at-start`, `run.py --snapshot-at-start`: the PC test
+  and the M4 build allocate alike up to there; the rules also take the non-car objects still in
+  the track ("&NN" actors with their names and neighbours). With the cuts and half textures two
+  drives restore with no write to flash: ~300 KB of game heap in RAM (140 KB of it non-car
+  actors), 2.9 MB in flash (HANDOFF.md, phase C).
 - The snapshot builder's rules by kind (`port/host_probe.c` `carma_snapshot_rules()` at the
   script's freeze, `carma_mark_ram()` in `port/mem_track.c`, "ram" lines read by
   `make_profile.py`): pedestrians, skid marks, gibs, non-car objects with their list neighbours,

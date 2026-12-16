@@ -637,6 +637,13 @@ void DoGame(void) {
 #if defined(PRUSA_CARMA) && CARMA_SCRATCH_FLUSH
                         BrScratchFlush(); /* port/carma_tune.h: loading's big scratch buffer */
 #endif
+#ifdef PRUSA_CARMA
+                        {
+                            /* port/carma_port.h: the race is loaded, nothing drawn yet: the snapshot point */
+                            extern void carma_race_starting(void);
+                            carma_race_starting();
+                        }
+#endif
                         race_result = DoRace();
                         SwitchToLoresMode();
                         DisposeRace();

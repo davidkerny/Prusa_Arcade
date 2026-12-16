@@ -4,7 +4,8 @@
  *   carmahost --dir GAME_DIR [--script FILE] [--shots DIR] [--frame-ms N]
  *             [--max-frames N] [--heap-limit BYTES] [--seed N] [--write-track]
  *             [--write-enforce PROFILE] [--write-statics] [--alloc-log]
- *             [--alloc-profile FILE (make emu only)] [--args FILE] [game options...]
+ *             [--alloc-profile FILE (make emu only)] [--freeze-at-start] [--args FILE]
+ *             [game options...]
  *
  * GAME_DIR holds DATA/ (the Carmageddon demo, data/carmdemo.zip unpacked, or the full game).
  * Game options pass to Dethrace (e.g. -lomem, -yon 0.5); -nosound -noreplay -nocutscenes are
@@ -102,6 +103,9 @@ int main(int argc, char* argv[]) {
             carma_heap_limit = (size_t)strtoul(argv[++i], NULL, 0);
         } else if (strcmp(argv[i], "--alloc-log") == 0) {
             carma_alloc_log = 1;
+        } else if (strcmp(argv[i], "--freeze-at-start") == 0) {
+            extern int carma_freeze_at_start; /* plat_host.c */
+            carma_freeze_at_start = 1;
 #ifdef CARMA_EMU
         } else if (strcmp(argv[i], "--alloc-profile") == 0 && i + 1 < argc) {
             carma_alloc_profile = argv[++i];

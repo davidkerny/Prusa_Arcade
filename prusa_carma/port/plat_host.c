@@ -31,6 +31,27 @@ unsigned carma_seed(void) {
     return carma_host_seed;
 }
 
+int carma_freeze_at_start; /* host_main.c --freeze-at-start */
+
+void carma_race_starting(void) {
+    printf("race starting at frame %u\n", carma_frame_count);
+#ifdef CARMA_WRITE_TRACK
+    if (carma_freeze_at_start && carma_write_track) {
+        extern void carma_snapshot_rules(void); /* host_probe.c */
+        carma_snapshot_rules();
+        carma_mem_freeze();
+    }
+#endif
+#ifdef CARMA_EMU
+    {
+        uint32_t ro, temp;
+        carma_alloc_arenas(&ro, &temp);
+        printf("arenas at the race start: flash data %u B, emulator-only %u B, heap in use %u B\n",
+            (unsigned)ro, (unsigned)temp, (unsigned)carma_mem_current());
+    }
+#endif
+}
+
 unsigned carma_frame_count;
 
 /* set by port/host_main.c */
@@ -134,7 +155,7 @@ static void next_frame(br_pixelmap* back_buffer) {
             carma_mem_reset_peak();
         }
 #ifdef CARMA_WRITE_TRACK
-        if (s->freeze) {
+        if (s->freeze && !carma_freeze_at_start) {
             extern void carma_snapshot_rules(void); /* host_probe.c */
             if (carma_write_track) {
                 carma_snapshot_rules();

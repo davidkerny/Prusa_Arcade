@@ -19,6 +19,8 @@ unsigned carma_frame_ms = 40;
 unsigned carma_seed(void) {
     return 1;
 }
+void carma_race_starting(void) {
+}
 unsigned carma_frame_count;
 
 extern int Harness_Init(int* argc, char* argv[]);

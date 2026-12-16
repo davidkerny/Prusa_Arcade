@@ -72,5 +72,10 @@ extern unsigned carma_frame_count;
 /* The game's random seed (init.c: upstream srand(time(NULL))): the PC test's runs repeat
  * exactly (plat_host.c: 1 or --seed N). */
 unsigned carma_seed(void);
+/* Called once a race is loaded, right before DoRace() (structur.c DoGame): nothing of the race
+ * drawn yet, the allocations so far the same in every build: the snapshot point (HANDOFF.md,
+ * phase C). The PC test freezes the heap there with --freeze-at-start; the emulator saves the
+ * machine there with run.py --snapshot-at-start. */
+void carma_race_starting(void);
 
 #endif
