@@ -28,8 +28,10 @@ Read AGENTS.md (rules, layout), DETAILS.md (numbers), SAFETY.md (claims) too.
   cursor giblets. Keep: pedestrians (`pedestrn.c`, sprites from the data), their gibs
   (`BurstPedestrian`, `MungePedGibs`, `gPed_gibs[30]`), blood trails from the wheels
   (`BloodyWheels`, `skidmark.c`), blood smudges on the car (`SmudgeCar`, `spark.c`). Fewer
-  pedestrians at a time is fine if RAM needs it, none is not. Whether the freeware demo has
-  red blood: phase B shows it.
+  pedestrians at a time is fine if RAM needs it, none is not. Checked on the PC (Dec 2026):
+  the demo runs in the gore mode (`PEDESTRN.TXT`, `BIGGIBS*.PIX`, `GIBSMEAR` read), and
+  `tools/host_test/peds.txt` (pedestrians attracted to the cars) shows red blood and gibs
+  when they are hit (`build/host/peds-sheet.png`, frames q1020-q1025, q1105, q1245).
 - **The rear-view mirror can go** (Dec 2026): no second render, no mirror buffers
   (`graphics.c`, `gMirror_on__graphics`).
 - **Game data may be kept in the repository while the game is developed** (Dec 2026):
@@ -92,8 +94,9 @@ Done:
    `m4-count` estimates (DETAILS.md, Speed: instructions are exact, the milliseconds a model),
    shows the saving of the float x87 and what is left for phase E. If it crashes: the error
    screen shows the log tail; a photo of it.
-2. **Phase B, the rest**: scripts that run over pedestrians (blood: Decisions), crash, end a
-   race; then phase C with these numbers. The demo is in git (`data/carmdemo.zip`, added by Kerny: a session cannot fetch it,
+2. **Phase C with these numbers** (The plan, C): what stays in RAM, what goes to an external
+   store, what shrinks. Phase B leftovers: a script for a race end (the demo's timer) and a
+   crash. The demo is in git (`data/carmdemo.zip`, added by Kerny: a session cannot fetch it,
    the site's bot protection answers 403).
 3. Phase B below.
 
@@ -106,8 +109,9 @@ Phases; each ends with numbers in DETAILS.md and a commit.
 **B. Run the demo data on the PC and measure.** Started Dec 2026 (DETAILS.md, The game with the
 demo data).
 1. Done: `make DATA=build/data/carmdemo host-test` reaches the race (RETURN every 4 s) and drives
-   (numeric keypad: the demo's keys). To add: scripts for a lap, a crash, running over
-   pedestrians, a race end (the demo's timer ends it after ~30 s of driving).
+   (numeric keypad: the demo's keys); `peds.txt` runs over pedestrians (script command
+   `attract`: the game's own power-up effect). To add: a lap, a crash, a race end (the demo's
+   timer ends it after ~30 s of driving unless kills add time).
 2. Done: heap per class in the menus and the race, rasterisers per phase (`prims` lines),
    peaks (datafile stack 15 of 64, renderer state stack 5 of 8, lights 1 of 8).
 3. Done: the files each phase reads, with sizes (`file`/`files` lines; DETAILS.md): a race

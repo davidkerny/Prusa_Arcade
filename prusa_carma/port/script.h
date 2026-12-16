@@ -1,13 +1,15 @@
 /*
  * Test scripts for the PC test (and later the printer's self test): one line per step,
  *
- *   FRAME KEYS [shot NAME] [mem TAG] [reset] [quit]
+ *   FRAME KEYS [shot NAME] [mem TAG] [reset] [quit] [attract]
  *
  * FRAME = presented frame number at which the step starts (ascending); KEYS = scan code names
  * from engine/dethrace/harness/dethrace_scancodes.h without SCANCODE_ (RETURN, UP, X, ...)
  * joined by '+', or '-' for none; they stay held until the next step. shot = save the
  * picture of that frame as NAME.ppm; mem = print the heap statistics tagged TAG; reset = start
- * the heap peak again from the current use; quit = end the test with exit code 0.
+ * the heap peak again from the current use; quit = end the test with exit code 0; attract =
+ * pedestrians run towards the cars from then on (the game's own power-up effect, for tests
+ * that must run some over: tools/host_test/peds.txt).
  * '#' starts a comment.
  */
 #ifndef CARMA_SCRIPT_H
@@ -24,6 +26,7 @@ typedef struct {
     char mem[32];
     uint8_t reset;
     uint8_t quit;
+    uint8_t attract;
 } script_step_t;
 
 /* Returns the number of steps, -1 on an error (printed). */

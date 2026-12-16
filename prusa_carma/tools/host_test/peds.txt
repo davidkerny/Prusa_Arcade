@@ -1,0 +1,155 @@
+# Pedestrians and blood (HANDOFF.md, Decisions): the boot path into the race, then the
+# pedestrians are attracted to the cars (attract: the game's own power-up effect) and the car
+# drives in bursts so some come into its way; a shot every 5 frames.
+# FRAME KEYS [shot NAME] [mem TAG] [reset] [quit] [attract]   (see port/script.h)
+1 - mem start
+25 -
+50 -
+75 -
+100 -
+125 -
+150 -
+175 -
+200 RETURN
+202 -
+225 -
+250 -
+275 -
+300 RETURN
+302 -
+325 -
+350 -
+375 -
+400 RETURN
+402 -
+425 -
+450 -
+475 -
+500 RETURN
+502 -
+525 -
+550 -
+575 -
+600 RETURN mem menus
+602 -
+625 -
+650 -
+675 -
+700 RETURN
+702 -
+725 NUMPAD8 shot q0725 attract
+730 NUMPAD8 shot q0730
+735 NUMPAD8 shot q0735
+740 NUMPAD8 shot q0740
+745 NUMPAD8 shot q0745
+750 NUMPAD8 shot q0750
+755 NUMPAD8 shot q0755
+760 NUMPAD8 shot q0760
+765 - shot q0765
+770 - shot q0770
+775 - shot q0775
+780 - shot q0780
+785 - shot q0785
+790 - shot q0790
+795 - shot q0795
+800 - shot q0800
+805 NUMPAD8 shot q0805
+810 NUMPAD8 shot q0810
+815 NUMPAD8 shot q0815
+820 NUMPAD8 shot q0820
+825 NUMPAD8 shot q0825
+830 NUMPAD8 shot q0830
+835 NUMPAD8 shot q0835
+840 NUMPAD8 shot q0840
+845 - shot q0845
+850 - shot q0850
+855 - shot q0855
+860 - shot q0860
+865 - shot q0865
+870 - shot q0870
+875 - shot q0875
+880 - shot q0880
+885 NUMPAD8 shot q0885
+890 NUMPAD8 shot q0890
+895 NUMPAD8 shot q0895
+900 NUMPAD8 shot q0900
+905 NUMPAD8 shot q0905
+910 NUMPAD8 shot q0910
+915 NUMPAD8 shot q0915
+920 NUMPAD8 shot q0920
+925 - shot q0925
+930 - shot q0930
+935 - shot q0935
+940 - shot q0940
+945 - shot q0945
+950 - shot q0950
+955 - shot q0955
+960 - shot q0960
+965 NUMPAD8 shot q0965
+970 NUMPAD8 shot q0970
+975 NUMPAD8 shot q0975
+980 NUMPAD8 shot q0980
+985 NUMPAD8 shot q0985
+990 NUMPAD8 shot q0990
+995 NUMPAD8 shot q0995
+1000 NUMPAD8 shot q1000
+1005 - shot q1005
+1010 - shot q1010
+1015 - shot q1015
+1020 - shot q1020
+1025 - shot q1025
+1030 - shot q1030
+1035 - shot q1035
+1040 - shot q1040
+1045 NUMPAD8 shot q1045
+1050 NUMPAD8 shot q1050
+1055 NUMPAD8 shot q1055
+1060 NUMPAD8 shot q1060
+1065 NUMPAD8 shot q1065
+1070 NUMPAD8 shot q1070
+1075 NUMPAD8 shot q1075
+1080 NUMPAD8 shot q1080
+1085 - shot q1085
+1090 - shot q1090
+1095 - shot q1095
+1100 - shot q1100
+1105 - shot q1105
+1110 - shot q1110
+1115 - shot q1115
+1120 - shot q1120
+1125 NUMPAD8 shot q1125
+1130 NUMPAD8 shot q1130
+1135 NUMPAD8 shot q1135
+1140 NUMPAD8 shot q1140
+1145 NUMPAD8 shot q1145
+1150 NUMPAD8 shot q1150
+1155 NUMPAD8 shot q1155
+1160 NUMPAD8 shot q1160
+1165 - shot q1165
+1170 - shot q1170
+1175 - shot q1175
+1180 - shot q1180
+1185 - shot q1185
+1190 - shot q1190
+1195 - shot q1195
+1200 - shot q1200
+1205 NUMPAD8 shot q1205
+1210 NUMPAD8 shot q1210
+1215 NUMPAD8 shot q1215
+1220 NUMPAD8 shot q1220
+1225 NUMPAD8 shot q1225
+1230 NUMPAD8 shot q1230
+1235 NUMPAD8 shot q1235
+1240 NUMPAD8 shot q1240
+1245 - shot q1245
+1250 - shot q1250
+1255 - shot q1255
+1260 - shot q1260
+1265 - shot q1265
+1270 - shot q1270
+1275 - shot q1275
+1280 - shot q1280
+1285 NUMPAD8 shot q1285
+1290 NUMPAD8 shot q1290
+1295 NUMPAD8 shot q1295
+1300 NUMPAD8 shot q1300 mem race quit

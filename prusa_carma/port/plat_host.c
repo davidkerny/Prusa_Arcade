@@ -118,6 +118,11 @@ static void next_frame(br_pixelmap* back_buffer) {
         if (s->reset) {
             carma_mem_reset_peak();
         }
+        if (s->attract) {
+            extern int gAttracted_pedestrians; /* pedestrn.c */
+            gAttracted_pedestrians = 1;
+            printf("pedestrians attracted at frame %u\n", carma_frame_count);
+        }
         if (s->quit) {
             end_run(0, "script");
         }

@@ -104,6 +104,8 @@ int script_load(const char* path) {
                 s->reset = 1;
             } else if (strcmp(tok, "quit") == 0) {
                 s->quit = 1;
+            } else if (strcmp(tok, "attract") == 0) {
+                s->attract = 1;
             } else {
                 printf("script %s:%d: unknown command %s\n", path, line_no, tok);
                 fclose(f);
