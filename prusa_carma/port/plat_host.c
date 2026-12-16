@@ -138,6 +138,16 @@ static void next_frame(br_pixelmap* back_buffer) {
             carma_mem_freeze();
         }
 #endif
+#ifdef CARMA_FUNC_TRACE
+        if (s->freeze) {
+            extern void carma_func_trace_start(void); /* func_trace.c */
+            carma_func_trace_start();
+        }
+        if (s->mem[0] != '\0' && s->quit) {
+            extern void carma_func_trace_report(const char* tag);
+            carma_func_trace_report(s->mem);
+        }
+#endif
         if (s->attract) {
             extern int gAttracted_pedestrians; /* pedestrn.c */
             gAttracted_pedestrians = 1;

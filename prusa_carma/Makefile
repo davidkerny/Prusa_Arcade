@@ -68,7 +68,7 @@ DR_SRC  := $(wildcard $(DR)/DETHRACE/common/*.c) $(DR)/DETHRACE/pc-all/allsys.c 
            $(DR)/harness/harness.c $(DR)/harness/harness_trace.c $(DR)/harness/audio/null.c \
            engine/inih/ini.c
 PORT_SRC := port/mem_track.c port/net_null.c port/smack_null.c port/script.c
-HOST_PORT_SRC := port/host_main.c port/plat_host.c port/os_host.c port/host_probe.c
+HOST_PORT_SRC := port/host_main.c port/plat_host.c port/os_host.c port/host_probe.c port/func_trace.c
 
 # --- flags (as upstream's CMake build: compile_commands.json of dethrace 776c14c) -------------
 BR_INC  := $(addprefix -I$(BR)/core/,include inc host/include fw/include fmt/include math/include \
@@ -134,6 +134,12 @@ HOST_PAGES := $(BUILD)/host-pages
 host-pages:
 	@$(MAKE) --no-print-directory HOST=$(HOST_PAGES) SAN= CARMA_DEFS="$(CARMA_DEFS) -fdata-sections" $(HOST_PAGES)/carmahost
 	@$(PYTHON) tools/host_test/page_align.py $(HOST_PAGES) $(HOST_PAGES)/carmahost-pages -- $(HOSTCC) $(M32)
+
+# The PC test recording the functions a race enters after the script's freeze step
+# (port/func_trace.c, -finstrument-functions; tools/host_test/code_report.py sizes them for the M4)
+HOST_COV := $(BUILD)/host-cov
+host-cov:
+	@$(MAKE) --no-print-directory HOST=$(HOST_COV) SAN= CARMA_DEFS="$(CARMA_DEFS) -finstrument-functions -DCARMA_FUNC_TRACE" $(HOST_COV)/carmahost
 
 # --- game data: the freeware demo kept in the repository while the game is developed ---------
 # data/carmdemo.zip exactly as downloaded (data/README.md). make demo-data unpacks it into its
@@ -449,7 +455,7 @@ qemu-render-test: $(QRENDER)/render_test $(RENDER)/render_test
 clean:
 	rm -rf $(BUILD)
 
-.PHONY: host host-pages host-test emu emu-test demo-data demo-data-half arm-probe unit-test token-test platform-test render-test render-golden demo-test qemu-render-test m4-render-test m4-count bbf bbf-variant bbf-xl clean FORCE
+.PHONY: host host-pages host-cov host-test emu emu-test demo-data demo-data-half arm-probe unit-test token-test platform-test render-test render-golden demo-test qemu-render-test m4-render-test m4-count bbf bbf-variant bbf-xl clean FORCE
 
 # header dependencies of every object set (a stale object after a header change gives
 # wrong numbers: x86emu.h changes the FPU stack's layout)

@@ -25,7 +25,7 @@ HANDOFF.md (state, plan), DETAILS.md (numbers), SAFETY.md (claims of the firmwar
 | `tools/emu/`, `port/emu_posix.c` | the game on an emulated M4 (`make emu`, Unicorn runner `run.py`, `emu.ld`): instruction counts, the snapshot builder's base |
 | `tools/data/` | data steps for the printer's budget: `pixfile.py` (pixelmap files), `halve_textures.py` (`make demo-data-half`) |
 | `tools/gen/` | generators of committed engine tables (`pretok_index.py` -> `engine/brender/core/inc/pretok_index.c`) |
-| `tools/host_test/`, `tools/unit_test/`, `tools/pack_bbf.py` | game test scripts (`boot`, `peds`, `lomem`, `lomem_crash`), contact sheet, write report (`write_report.py`); unit tests; `.bbf` packer |
+| `tools/host_test/`, `tools/unit_test/`, `tools/pack_bbf.py` | game test scripts (`boot`, `peds`, `lomem`, `lomem_crash`), contact sheet, write and code reports (`write_report.py`, `code_report.py`), `page_align.py`; unit tests; `.bbf` packer |
 
 ## Commands
 
@@ -39,6 +39,7 @@ make m4-render-test               # ... built exactly as the firmware: software 
 make m4-count                     # instructions per frame of that build (M4COUNT_BLOCKS=20: hottest blocks)
 make host                         # build/host/carmahost
 make host-pages                   # ... every static variable on its own page (write tracking per variable)
+make host-cov                     # ... recording the functions a race enters (code_report.py)
 make demo-data                    # unpacks data/carmdemo.zip into build/data/carmdemo
 make demo-data-half               # ... and a copy with the textures at half size (carmdemo-half)
 make DATA=<folder> host-test      # <folder> holds DATA/ (the demo unpacked above, or the full game);

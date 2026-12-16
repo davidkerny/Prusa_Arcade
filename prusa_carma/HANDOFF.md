@@ -166,8 +166,13 @@ So two budgets:
    state stack 16 KB (8 deep, the game needs 5); static `.bss` (DETHRACE's 123 KB: `gProgram_state`
    13.5 KB, `gFace_list__car` 10.8 KB, ...). The 3D buffers as in the render demo (256x128:
    colour 32 KB in CCM, depth 64 KB) or strips.
-2. **Flash** (1919 KB for code and data; the code is ~0.92 MB now): the 3.9 MB of never-written
-   data must shrink to ~1 MB: textures at half size (1.41 MB -> 0.35 MB; most are 64x64, the
+2. **Flash** (1919 KB for code and data; the code is ~0.92 MB now, but a race enters only
+   332 KB of it: `make host-cov`, DETAILS.md): with a snapshot the loaders, menus, network play
+   and the rest need not be in the printer's image (functions placed by the race's code profile:
+   race code in the image, the rest in a region only the snapshot builder's emulator maps; a
+   call into it on the printer is a fault with a clear message), leaving ~1.5 MB for data. The
+   never-written data (3.9 MB at first, ~3 MB with half textures and the cuts) must shrink to
+   that: textures at half size (1.41 MB -> 0.35 MB; most are 64x64, the
    rasterisers take 32x32), a compact prepared model (positions, UVs and normals in 16 bits,
    no edges or user words: ~1.36 MB -> ~0.5 MB; `softrend` reads `fmt_vertex` / `v11face`),
    BRender's per-material objects compact (0.33 MB: mostly identical copies of the renderer

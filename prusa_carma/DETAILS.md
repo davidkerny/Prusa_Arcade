@@ -262,6 +262,17 @@ guarantee lists 4 800 each, `gCurrent_race` 4 468, `gAdditional_models` 4 000, g
 bindings 3 840, the wreck gallery 3 720, `gSmoke_column` 3 100 (written when a car burns: one
 run is not every case), the menu giblets, FLIC tables.
 
+**The code a race runs** (`make host-cov`: the PC test built with `-finstrument-functions`,
+`port/func_trace.c` records every function entered after the script's `freeze`;
+`tools/host_test/code_report.py` names them and sizes them in the M4 build, `build/emu/carma.elf`):
+`lomem.txt` enters 839 functions, **332 144 B of the 867 842 B of functions (38 %)**. Never
+entered: the loaders (`loading.o` 26 KB, `datafile.o`, `v1dbfile.o`, the lexer), the menus and
+screens (`racestrt.o` 14 KB, `racesumm.o`, `newgame.o`, `options.o`, `intrface.o`, `flicplay.o`),
+network play, save/load, replay, BRender's 24-bit lighting (`light24.o` 26 KB), rasterisers the
+race does not use (`perspz.o`, `zb8p2ulb.o`, `l_piz.o`), sound (S3), most of the C library (101 KB
+without an object in the map). One run is not every path (race end, wasted, the pause menu),
+so a printer image needs a margin over the 332 KB.
+
 **Data reduction: textures at half size** (`tools/data/halve_textures.py`, `make
 demo-data-half` -> `build/data/carmdemo-half`: every power-of-two material texture of at
 least 64x64 halved by keeping the top-left pixel of each 2x2 block; 327 textures, 2.0 MB ->

@@ -35,6 +35,9 @@
   and `.bss` frozen too, the tracker's own state moved to the C heap), `make host-pages` (every
   variable on pages of its own, `tools/host_test/page_align.py`), `write_report.py --arm`:
   a low memory race writes 238 static variables (50 KB), 1 192 (88 KB) never.
+- PC test: `make host-cov` (`-finstrument-functions`, `port/func_trace.c`) records the functions
+  a race enters after `freeze`; `tools/host_test/code_report.py` sizes them in the M4 build: a
+  low memory race enters 332 KB of the 868 KB of functions.
 - **The game on an emulated M4** (`make emu`, `make emu-test`, `tools/emu/run.py`,
   `tools/emu/emu.ld`, `port/emu_posix.c`; `port/os_host.c` lists directories through the
   emulator under `CARMA_EMU`): the whole game built for the Cortex-M4F runs the menus and a
