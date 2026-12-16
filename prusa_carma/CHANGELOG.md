@@ -47,6 +47,9 @@
   emulator-only one unmapped), `--args FILE` (semihosting's 255-byte command line): a race
   restored that way runs with no write to flash, screenshots byte for byte; another driving
   writes 4 pages (shadow, a knocked-over object's list neighbours).
+- `make snapshot-check` (`tools/emu/snapshot_check.sh`): the snapshot builder's whole path in one
+  command (PC profiles, statics and code lists, the split emulated build, snapshots, protected
+  restores); passes with 0 misses for `lomem.txt` and `lomem_crash.txt` in the cut configuration.
 - Code in the snapshot split: `code_report.py --list`, `tools/emu/racecode.py` (the race's
   functions with clones, the snapshot point's stack, every library, `port/`), `tools/emu/emu.ld`
   `.loadertext` region (`make emu EMU_RACE_CODE=list`), `run.py --protect` makes it inaccessible

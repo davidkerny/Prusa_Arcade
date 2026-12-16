@@ -102,11 +102,15 @@ Done:
    `m4-count` estimates (DETAILS.md, Speed: instructions are exact, the milliseconds a model),
    shows the saving of the float x87 and what is left for phase E. If it crashes: the error
    screen shows the log tail; a photo of it.
-2. **Phase C, steps 2-4** (The plan, C): the PC test enforcing a RAM/flash split from a write
-   profile, the RAM cuts (pedestrians, skid marks, BRender's cache saves, opponents, shadow
-   scratch, static `.bss`), then the data reduction (textures halved, compact prepared models).
-   Each measured with `make DATA=build/data/carmdemo host-test` (`lomem.txt`: `mem`, `write`,
-   `game` lines; `build/host/lomem/write_report.txt`).
+2. **Phase C: the flash data budget, then the remaining RAM cuts** (The plan, C). The whole
+   snapshot path is one command: `make DATA=build/data/carmdemo-half EMU_PYTHON=<venv>/bin/python
+   snapshot-check` (`tools/emu/snapshot_check.sh`, ~6 minutes: PC profiles of `lomem.txt` and
+   `lomem_crash.txt` with the cuts, the split emulated build, snapshots and protected restores;
+   it passes with 0 misses and prints the image's sizes). Next: the flash data from 3.2 MB to
+   ~1.1 MB (compact prepared models in BRender `softrend` + Dethrace's collision code, smaller
+   textures, BRender's per-material renderer objects shared, no header on flash blocks), more
+   profile drives (a race end, a crash, wasted), then the printer's own memory map and firmware
+   (phase D). The venv: `python3 -m venv <dir>; <dir>/bin/pip install unicorn capstone`.
 3. Phase B leftovers: a script for a race end (the demo's timer) and a crash. The demo is in git
    (`data/carmdemo.zip`, added by Kerny: a session cannot fetch it, the site's bot protection
    answers 403).

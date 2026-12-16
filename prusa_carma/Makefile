@@ -255,6 +255,12 @@ emu: $(EMU)/carma.elf
 EMU_PYTHON ?= python3
 EMU_SCRIPT ?= boot
 EMU_COUNT  ?=
+# The snapshot builder's whole path for the cut configuration (tools/emu/snapshot_check.sh):
+# PC profiles, the split emulated build, snapshots and protected restores; 0 misses to pass
+snapshot-check:
+	@test -n "$(DATA)" || { echo "Set DATA=<folder that holds DATA/> (build/data/carmdemo-half)"; exit 1; }
+	tools/emu/snapshot_check.sh "$(DATA)" "$(EMU_PYTHON)"
+
 emu-test: $(EMU)/carma.elf
 	@test -n "$(DATA)" || { echo "Set DATA=<folder that holds DATA/>"; exit 1; }
 	@rm -rf $(EMU)/$(EMU_SCRIPT) && mkdir -p $(EMU)/$(EMU_SCRIPT)
@@ -469,7 +475,7 @@ qemu-render-test: $(QRENDER)/render_test $(RENDER)/render_test
 clean:
 	rm -rf $(BUILD)
 
-.PHONY: host host-pages host-cov host-test emu emu-test demo-data demo-data-half arm-probe unit-test token-test platform-test render-test render-golden demo-test qemu-render-test m4-render-test m4-count bbf bbf-variant bbf-xl clean FORCE
+.PHONY: host host-pages host-cov host-test emu emu-test snapshot-check demo-data demo-data-half arm-probe unit-test token-test platform-test render-test render-golden demo-test qemu-render-test m4-render-test m4-count bbf bbf-variant bbf-xl clean FORCE
 
 # header dependencies of every object set (a stale object after a header change gives
 # wrong numbers: x86emu.h changes the FPU stack's layout)

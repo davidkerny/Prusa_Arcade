@@ -1,0 +1,89 @@
+#!/usr/bin/env bash
+# The snapshot builder's whole path, as HANDOFF.md (phase C) describes it, in one go:
+#
+#   make DATA=build/data/carmdemo-half EMU_PYTHON=<venv>/bin/python snapshot-check
+#   (or: tools/emu/snapshot_check.sh DATA_DIR EMU_PYTHON [CUT_DEFS])
+#
+# 1. the PC test with the cuts (CUT_DEFS) profiles the race from its start (--freeze-at-start):
+#    written heap blocks and the rules by kind (make_profile.py), static variables never written
+#    (make host-pages, write_report.py --statics-list) and functions entered (make host-cov,
+#    code_report.py --list), over the drives in $SCRIPTS;
+# 2. make emu with those lists (statics and code split) and the cuts;
+# 3. for each drive: the emulated M4 loads the race with the placement profile and saves a
+#    snapshot at the race start, then a fresh emulator restores it with everything the printer
+#    will not have writable read-only or inaccessible (run.py --protect) and plays the drive on:
+#    every "protect" line is a miss.
+# Ends with the sizes of the printer image and the misses. Needs unicorn and capstone in
+# EMU_PYTHON's packages. Takes ~10 minutes.
+set -euo pipefail
+
+DATA=${1:?DATA dir holding DATA/}
+PY=${2:?python with unicorn}
+CUT=${3:-"-DCARMA_SKIDS=24 -DCARMA_PED_DIVISOR=4 -DCARMA_MAX_OPPONENTS=2 -DCARMA_SCRATCH_FLUSH=1 -DCARMA_SOLID_SHADOW=1 -DCARMA_STATIC_NON_CARS=1"}
+SCRIPTS=${SCRIPTS:-"lomem lomem_crash"}
+DATA=$(cd "$DATA" && pwd)
+OUT=build/snapcheck
+HOST=$OUT/host
+EMU=$OUT/emu
+mkdir -p "$OUT"
+T=$(pwd)/tools/host_test
+
+echo "== 1. PC profiles ($CUT)"
+make --no-print-directory HOST=$HOST CARMA_DEFS="$CUT" $HOST/carmahost >/dev/null
+make --no-print-directory host-pages CARMA_DEFS="$CUT" >/dev/null
+make --no-print-directory host-cov CARMA_DEFS="$CUT" >/dev/null
+first=""
+for s in $SCRIPTS; do
+    d=$OUT/pc-$s; rm -rf $d; mkdir -p $d
+    ASAN_OPTIONS=detect_leaks=0:allow_user_segv_handler=1 $HOST/carmahost --dir "$DATA" \
+        --script $T/$s.txt --shots $(pwd)/$d --write-track --alloc-log --freeze-at-start > $d/run.log 2>&1
+    build/host-pages/carmahost-pages --dir "$DATA" --script $T/$s.txt --shots $(pwd)/$d \
+        --write-track --write-statics --freeze-at-start > $d/statics.log 2>&1
+    build/host-cov/carmahost --dir "$DATA" --script $T/$s.txt --shots $(pwd)/$d --freeze-at-start \
+        > $d/cov.log 2>&1
+    first=${first:-$d}
+done
+python3 tools/emu/make_profile.py $first/run.log $OUT/alloc.profile
+# statics never written in any drive; functions entered in any drive (the emulated build's sizes
+# come from a plain make emu with the cuts)
+make --no-print-directory EMU=$EMU-plain CARMA_DEFS="$CUT" $EMU-plain/carma.elf >/dev/null
+: > $OUT/statics_all.txt; : > $OUT/race_all.txt
+n=0
+for s in $SCRIPTS; do
+    d=$OUT/pc-$s
+    python3 tools/host_test/write_report.py $d/statics.log build/host-pages/carmahost-pages \
+        --arm $EMU-plain/carma.elf --statics-list $d/statics_ro.txt > /dev/null
+    python3 tools/host_test/code_report.py $d/cov.log build/host-cov/carmahost $EMU-plain/carma.elf \
+        --list $d/race.txt > /dev/null
+    cat $d/statics_ro.txt >> $OUT/statics_all.txt
+    cat $d/race.txt >> $OUT/race_all.txt
+    n=$((n + 1))
+done
+sort $OUT/statics_all.txt | uniq -c | awk -v n=$n '$1 == n {print $2, $3}' > $OUT/statics_ro.txt
+sort -u $OUT/race_all.txt > $OUT/racecode.txt
+
+echo "== 2. the emulated build with the statics and code split"
+rm -f $EMU/flashdata.ld $EMU/racecode.ld
+make --no-print-directory EMU=$EMU CARMA_DEFS="$CUT" EMU_STATICS_RO=$OUT/statics_ro.txt \
+    EMU_RACE_CODE=$OUT/racecode.txt $EMU/carma.elf | grep -v "^  LD" || true
+
+echo "== 3. snapshot and protected restore per drive"
+misses=0
+for s in $SCRIPTS; do
+    d=$OUT/emu-$s; rm -rf $d $d-restored; mkdir -p $d $d-restored
+    $PY tools/emu/run.py $EMU/carma.elf --snapshot-at-start $OUT/$s.snap -- --dir "$DATA" \
+        --script $T/$s.txt --shots $(pwd)/$d --alloc-profile $(pwd)/$OUT/alloc.profile \
+        > $d/run.log 2> $d/err.log
+    $PY tools/emu/run.py $EMU/carma.elf --restore $OUT/$s.snap --protect \
+        --redirect "$(pwd)/$d=$(pwd)/$d-restored" -- > $d-restored/run.log 2> $d-restored/err.log || true
+    m=$(grep -c "^protect" $d-restored/run.log || true)
+    misses=$((misses + m))
+    echo "$s: $m misses; $(grep '^game race' $d-restored/run.log | cut -c1-80)"
+    grep "^protect" $d-restored/run.log | head -5 || true
+done
+
+echo "== sizes"
+grep -h "^arenas at the race start" $OUT/emu-*/run.log | head -1
+arm-none-eabi-size -A $EMU/carma.elf | grep -E "^\.text|^\.rodata|^\.flashdata|^\.loadertext|^\.data|^\.bss"
+echo "misses in all drives: $misses"
+[ "$misses" = 0 ]

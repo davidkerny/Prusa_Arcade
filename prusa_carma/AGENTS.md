@@ -47,6 +47,7 @@ make DATA=<folder> host-test      # <folder> holds DATA/ (the demo unpacked abov
 make arm-probe                    # build/arm/report.txt: flash, static RAM, biggest symbols
 make emu                          # build/emu/carma.elf: the game for the M4F with semihosting
 make DATA=<folder> EMU_PYTHON=<venv python with unicorn, capstone> [EMU_COUNT=1001-1010] emu-test
+make DATA=build/data/carmdemo-half EMU_PYTHON=... snapshot-check   # the snapshot builder's whole path, 0 misses
 ```
 
 Needs gcc with 32-bit support (gcc-multilib), arm-none-eabi-gcc + newlib; for
