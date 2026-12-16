@@ -2,13 +2,15 @@
  * The PC test: Dethrace on the headless platform (port/plat_host.c).
  *
  *   carmahost --dir GAME_DIR [--script FILE] [--shots DIR] [--frame-ms N]
- *             [--max-frames N] [--heap-limit BYTES] [--seed N] [--write-track] [game options...]
+ *             [--max-frames N] [--heap-limit BYTES] [--seed N] [--write-track]
+ *             [--write-enforce PROFILE] [game options...]
  *
  * GAME_DIR holds DATA/ (the Carmageddon demo, data/carmdemo.zip unpacked, or the full game).
  * Game options pass to Dethrace (e.g. -lomem, -yon 0.5); -nosound -noreplay -nocutscenes are
  * always set: the printer has no sound card, no RAM for the 15 MB action replay and no Smacker
  * player. --write-track: every block on pages of its own, for the script's "freeze" step
- * (port/mem_track.c).
+ * (port/mem_track.c); --write-enforce: the same with a profile of the blocks that may be
+ * written (carma_port.h).
  */
 #include "brender.h"
 #include "harness/config.h"
@@ -71,6 +73,9 @@ int main(int argc, char* argv[]) {
 #ifdef CARMA_WRITE_TRACK
         } else if (strcmp(argv[i], "--write-track") == 0) {
             carma_write_track = 1;
+        } else if (strcmp(argv[i], "--write-enforce") == 0 && i + 1 < argc) {
+            carma_write_track = 1;
+            carma_write_enforce = argv[++i];
 #endif
         } else {
             args[n++] = argv[i];

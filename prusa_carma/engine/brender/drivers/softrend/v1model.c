@@ -17,6 +17,10 @@
 
 #include "timing.h"
 
+#ifdef PRUSA_CARMA
+#include "carma_port.h" /* carma_mem_is_readonly() */
+#endif
+
 BR_RCS_ID("$Id: v1model.c 1.8 1998/07/21 11:35:57 jon Exp $");
 
 
@@ -972,7 +976,13 @@ static br_error V1Model_Render
 		/*
 		 * Save any cached state
 		 */
+#ifdef PRUSA_CARMA
+		/* not into a stored state in flash (port/carma_port.h): its cache is redone at each
+		 * draw instead (HANDOFF.md, phase C) */
+		if(state && !carma_mem_is_readonly(state))
+#else
 		if(state)
+#endif
 			RendererStateSave(renderer, state, BR_STATE_CACHE);
 
 		/*

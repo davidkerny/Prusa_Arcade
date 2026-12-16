@@ -179,6 +179,13 @@ void carma_mem_report(const char* tag) {
     fflush(stdout);
 }
 
+#ifndef CARMA_WRITE_TRACK
+int carma_mem_is_readonly(const void* p) {
+    (void)p;
+    return 0;
+}
+#endif
+
 #ifdef CARMA_WRITE_TRACK
 /* ---- write tracking (PC test, 32-bit; carma_port.h) ---------------------------------------
  * Each block is its own mapping (header + payload, whole pages); a table with one entry per
@@ -208,6 +215,8 @@ typedef struct {
     uint16_t type;
     uint8_t used, frozen;
     uint32_t written_pages, first_write;
+    uint32_t seq; /* allocation number (carma_alloc calls with tracking on, from 1) */
+    uint8_t ram;  /* enforcing: the profile says written, not frozen */
     uintptr_t writer;
     uintptr_t site[WT_BT];
     uintptr_t chain[WT_BT]; /* the first writer's callers */
@@ -219,6 +228,10 @@ typedef struct {
 } wt_writer_t;
 
 int carma_write_track;
+const char* carma_write_enforce; /* a profile: the seq numbers of blocks a race writes */
+static uint32_t wt_seq;
+static unsigned wt_ram_blocks;
+static size_t wt_ram_bytes;
 extern char __executable_start[], etext[];
 /* the PC test counts frames (plat_host.c); the render tests link this file without it */
 unsigned carma_frame_count __attribute__((weak));
@@ -284,6 +297,7 @@ static hdr_t* wt_alloc(size_t size, unsigned type) {
     b->size = (uint32_t)size;
     b->type = (uint16_t)type;
     b->used = 1;
+    b->seq = ++wt_seq;
     /* the caller chain: frame 0 is wt_alloc, 1 carma_alloc */
     n = backtrace(bt, WT_BT + 2);
     for (i = 2; i < (uint32_t)n && i - 2 < WT_BT; i++) {
@@ -413,8 +427,26 @@ void carma_mem_freeze(void) {
     uint32_t i, n = 0;
     size_t bytes = 0;
 
+    uint8_t* keep = NULL;
+
     if (!carma_write_track || wt_frozen) {
         return;
+    }
+    if (carma_write_enforce != NULL) {
+        /* one seq number per line; those blocks stay writable (RAM on the printer) */
+        FILE* f = fopen(carma_write_enforce, "r");
+        unsigned long q;
+        if (f == NULL) {
+            printf("write enforce: cannot open %s\n", carma_write_enforce);
+            abort();
+        }
+        keep = calloc(wt_seq + 1, 1);
+        while (fscanf(f, "%lu", &q) == 1) {
+            if (q <= wt_seq) {
+                keep[q] = 1;
+            }
+        }
+        fclose(f);
     }
     memset(&sa, 0, sizeof(sa));
     sa.sa_sigaction = wt_segv;
@@ -426,15 +458,36 @@ void carma_mem_freeze(void) {
         if (!b->used) {
             continue;
         }
+        if (keep != NULL && keep[b->seq]) {
+            b->ram = 1;
+            wt_ram_blocks++;
+            wt_ram_bytes += b->size;
+            continue;
+        }
         mprotect(b->map, (size_t)b->npages * WT_PAGE, PROT_READ);
         b->frozen = 1;
         n++;
         bytes += b->size;
     }
+    free(keep);
     wt_frozen = 1;
     wt_freeze_frame = carma_frame_count;
-    printf("write freeze at frame %u: %u blocks, %u B read-only from now\n", carma_frame_count, n,
+    printf("write freeze at frame %u: %u blocks, %u B read-only from now", carma_frame_count, n,
         (unsigned)bytes);
+    if (carma_write_enforce != NULL) {
+        printf(" (profile %s: %u blocks, %u B stay writable)", carma_write_enforce, wt_ram_blocks,
+            (unsigned)wt_ram_bytes);
+    }
+    printf("\n");
+}
+
+int carma_mem_is_readonly(const void* p) {
+    uint32_t idx;
+    if (!wt_frozen || wt_owner == NULL) {
+        return 0;
+    }
+    idx = wt_owner[(uintptr_t)p / WT_PAGE];
+    return idx != 0 && wt_blocks[idx - 1].frozen;
 }
 
 static uint32_t wt_written_bytes(const wt_block_t* b) {
@@ -506,13 +559,13 @@ void carma_mem_write_report(const char* tag, int blocks) {
     if (wt_writer_overflow != 0) {
         printf("wwriter %s overflow %u pages\n", tag, wt_writer_overflow);
     }
-    /* wblk TAG CLASS SIZE PAGES WRITTEN_PAGES FIRST_WRITE_FRAME WRITER SITE x8 [CHAIN x8] */
+    /* wblk TAG SEQ CLASS SIZE PAGES WRITTEN_PAGES FIRST_WRITE_FRAME WRITER SITE x8 [CHAIN x8] */
     for (i = 0; i < wt_nblocks; i++) {
         const wt_block_t* b = &wt_blocks[i];
         if (!b->used || !b->frozen) {
             continue;
         }
-        printf("wblk %s %s %u %u %u %u 0x%x", tag, class_name(b->type), b->size, b->npages,
+        printf("wblk %s %u %s %u %u %u %u 0x%x", tag, b->seq, class_name(b->type), b->size, b->npages,
             b->written_pages, b->first_write, (unsigned)b->writer);
         for (j = 0; j < WT_BT; j++) {
             printf(" 0x%x", (unsigned)b->site[j]);

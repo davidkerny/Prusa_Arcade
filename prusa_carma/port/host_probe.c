@@ -10,9 +10,14 @@
  * the road (skid marks with GIBSMEAR, laid by wheels that ran over a pedestrian:
  * BloodyWheels); bloody wheels = frames with blood left on the player's tyres; damage = the
  * player car's damage units now (0-99 each, 12 units). That is the blood Kerny wants to see
- * (HANDOFF.md, Decisions). Reads only.
+ * (HANDOFF.md, Decisions). Then, for the flash budget (HANDOFF.md, phase C):
+ *
+ *   models TAG: M prepared models, G groups, F faces, V vertices, E edges, B bytes
+ *
+ * over every model in BRender's registry with prepared (v11) data. Reads only.
  */
 #include "brender.h"
+#include "formats.h" /* BRender core/fw/ddi: struct v11model */
 #include "dr_types.h"
 #include "globvars.h"
 
@@ -70,4 +75,34 @@ void carma_probe_report(const char* tag) {
         tag, gProgram_state.peds_killed, gTotal_peds, gib_frames, gib_max, skid_frames, skid_max,
         wheel_frames, damage);
     gib_frames = gib_max = skid_frames = skid_max = wheel_frames = 0;
+}
+
+typedef struct {
+    unsigned models, groups, faces, vertices, edges, bytes;
+} model_sum_t;
+
+static br_uint_32 BR_CALLBACK sum_model(br_model* model, void* arg) {
+    model_sum_t* t = arg;
+    const struct v11model* m = model->prepared;
+    int g;
+
+    if (m == NULL) {
+        return 0;
+    }
+    t->models++;
+    t->groups += m->ngroups;
+    t->bytes += (unsigned)m->size;
+    for (g = 0; g < m->ngroups; g++) {
+        t->faces += m->groups[g].nfaces;
+        t->vertices += m->groups[g].nvertices;
+        t->edges += m->groups[g].nedges;
+    }
+    return 0;
+}
+
+void carma_probe_models(const char* tag) {
+    model_sum_t t = { 0 };
+    BrModelEnum(NULL, sum_model, &t);
+    printf("models %s: %u prepared models, %u groups, %u faces, %u vertices, %u edges, %u bytes\n", tag,
+        t.models, t.groups, t.faces, t.vertices, t.edges, t.bytes);
 }

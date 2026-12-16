@@ -237,6 +237,38 @@ changes) the stored states were written after every draw and their caches redone
 173 of 373 stored states written in a low memory run then, 95-105 since (a material's first
 draw only).
 
+**A profile against another race** (`--write-enforce`: the blocks written in one run stay
+writable, every other block is frozen, so the next run's writes are the profile's misses;
+`write_report.py --profile`): the profile of `lomem.txt` (989 blocks, 631 550 B) against
+`lomem_crash.txt` (the same start, other driving) misses 82 blocks, 34 720 B: first draws of
+materials the profile run never saw (renderer stored states 19 264 B, primitive states
+10 368 B), pedestrian, skid and knocked-over object actors, 3 skid mark models, a string. With
+BRender no longer saving caches into read-only stored states (`carma_mem_is_readonly()`,
+softrend `v1model.c`: the cache is redone at each draw there instead): 30 blocks, 5 088 B, all
+of kinds that move (pedestrians, skid marks, non-car objects). So the split should follow the
+kind of object (everything a pedestrian, skid mark, gib, non-car object or car owns in RAM),
+with the profile on top, not one run's profile alone.
+
+**Data reduction: textures at half size** (`tools/data/halve_textures.py`, `make
+demo-data-half` -> `build/data/carmdemo-half`: every power-of-two material texture of at
+least 64x64 halved by keeping the top-left pixel of each 2x2 block; 327 textures, 2.0 MB ->
+0.5 MB of pixels in the demo's files): `lomem.txt` runs the same (same kills, same writes:
+the textures do not touch the game's logic), the race heap 3 961 808 B instead of 4 508 624
+(pixels 1 251 456 instead of 1 798 272); the pictures barely change (buildings the same,
+the road a little blockier). A quarter (`--min 16` on the halved data) saves another 138 KB
+(3 823 568 B) and shows: blurred buildings, striped roads.
+
+**Prepared models** (`models` lines, `port/host_probe.c`): the low memory race has 262
+prepared models, 1 327 groups, 12 589 faces, 21 901 vertices, 1 413 812 B. BRender 1.3.2 keeps
+per face the vertex numbers (6 B), edges (6 B, only for edge drawing), the plane equation
+(16 B), a colour (4 B), user word (2 B) and flags (1 B): 35 B; per vertex position (12 B),
+UV (8 B), normal (12 B), colour (4 B) and user word (2 B): 38 B; vertices 832 KB, faces 440 KB,
+groups and alignment the rest. Dethrace reads the plane equations and positions for collisions
+(`finteray.c`, `raycast.c`), the group's material (`user`), and vertex colours and user words
+of cars (`spark.c`, `loading.c`). A compact format (16-bit positions and UVs with a scale per
+model, 8-bit normals, a compact plane equation, no edges, no user words or colours where unused:
+~14 B a vertex, ~20 B a face) would take ~0.67 MB.
+
 ## Render demo (0.0.2-0.0.7)
 
 | | xBuddy image | XLBuddy image (`make bbf-xl`, not released for now) |

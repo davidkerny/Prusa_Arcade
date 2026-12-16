@@ -142,6 +142,11 @@ $(DEMO_DATA)/.unpacked: $(DEMO_ZIP)
 	@touch $@
 $(DEMO_ZIP):
 	@echo "$(DEMO_ZIP) is not there yet: data/README.md says where it comes from"; exit 1
+# The demo with the material textures at half size (phase C, flash budget: tools/data/)
+demo-data-half: $(DEMO_DATA)-half/.done
+$(DEMO_DATA)-half/.done: $(DEMO_DATA)/.unpacked tools/data/halve_textures.py tools/data/pixfile.py
+	$(PYTHON) -I tools/data/halve_textures.py $(DEMO_DATA) $(DEMO_DATA)-half
+	@touch $@
 
 # --- PC test (needs DATA=<folder with DATA/>) -----------------------------------------------
 SCRIPTS ?= $(basename $(notdir $(wildcard tools/host_test/*.txt)))
@@ -395,7 +400,7 @@ qemu-render-test: $(QRENDER)/render_test $(RENDER)/render_test
 clean:
 	rm -rf $(BUILD)
 
-.PHONY: host host-test demo-data arm-probe unit-test token-test platform-test render-test render-golden demo-test qemu-render-test m4-render-test m4-count bbf bbf-variant bbf-xl clean FORCE
+.PHONY: host host-test demo-data demo-data-half arm-probe unit-test token-test platform-test render-test render-golden demo-test qemu-render-test m4-render-test m4-count bbf bbf-variant bbf-xl clean FORCE
 
 # header dependencies of every object set (a stale object after a header change gives
 # wrong numbers: x86emu.h changes the FPU stack's layout)

@@ -23,6 +23,17 @@
   m4-render-test), same instruction counts in the render test.
 - Docs: `SmudgeCar` is soot from smoke on a burning car, not blood (HANDOFF.md, Decisions
   corrected).
+- PC test: a write profile enforced against another race (`--write-enforce FILE`,
+  `write_report.py --profile`, allocation numbers in the `wblk` lines,
+  `tools/host_test/lomem_crash.txt`); `models` lines (prepared models, groups, faces,
+  vertices, bytes).
+- BRender (`#ifdef PRUSA_CARMA`): softrend `V1Model_Render` does not save its cache into a
+  stored state that is read-only (`carma_mem_is_readonly()`, `port/carma_port.h`: flash on the
+  printer, frozen blocks on the PC test; 0 elsewhere): the profile's misses drop from 82 blocks
+  (35 KB) to 30 (5 KB). Same pictures.
+- `tools/data/`: `pixfile.py` (BRender pixelmap files: read, list, write) and
+  `halve_textures.py` (`make demo-data-half`: the demo with its material textures at half
+  size; the low memory race heap 4.51 -> 3.96 MB).
 - `make bbf` no longer packs the XL (Kerny: not needed at the start): 8 `.bbf` files;
   `make bbf-xl` still builds and packs the XLBuddy image.
 - Kerny's decisions for the port (HANDOFF.md, Decisions): pedestrians stay and running them

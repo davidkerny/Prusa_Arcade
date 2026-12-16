@@ -2,6 +2,7 @@
 """What a race writes: the PC test's write tracking (port/mem_track.c, carma_port.h) resolved.
 
   python3 tools/host_test/write_report.py build/host/<run>/run.log build/host/carmahost [TAG]
+      [--profile FILE]
 
 Reads the "write", "wwriter" and "wblk" lines of the run (the heap frozen by the script's
 "freeze" step, the report at its next "mem" step, TAG = that step's tag, default the last one),
@@ -11,6 +12,8 @@ resolves the addresses with addr2line and prints:
   - per writer (the function whose store hit a frozen page first): pages, blocks;
   - totals: what has to be RAM (written pages, rounded up to whole blocks: a block is either in
     RAM or in flash) and what could stay read-only.
+--profile FILE writes the allocation numbers of the written blocks, for carmahost
+--write-enforce FILE (a run that freezes the other blocks only: its writes are the misses).
 """
 import collections
 import subprocess
@@ -44,8 +47,13 @@ def main():
         print(__doc__)
         return 2
     log, binary = sys.argv[1], sys.argv[2]
-    want = sys.argv[3] if len(sys.argv) > 3 else None
-    blocks, writers, summary = [], [], []
+    rest = sys.argv[3:]
+    profile = None
+    if "--profile" in rest:
+        profile = rest[rest.index("--profile") + 1]
+        rest = [r for r in rest if r not in ("--profile", profile)]
+    want = rest[0] if rest else None
+    blocks, writers, summary, seqs = [], [], [], []
     tags = []
     with open(log, errors="replace") as f:
         for line in f:
@@ -53,7 +61,8 @@ def main():
             if not p:
                 continue
             if p[0] == "wblk":
-                blocks.append(p[1:])
+                blocks.append([p[1]] + p[3:])   # without the seq number
+                seqs.append((p[1], int(p[2]), int(p[6])))
                 if p[1] not in tags:
                     tags.append(p[1])
             elif p[0] == "wwriter" and p[2] != "overflow":
@@ -66,6 +75,12 @@ def main():
     tag = want or tags[-1]
     blocks = [b for b in blocks if b[0] == tag]
     writers = [w for w in writers if w[0] == tag]
+    if profile:
+        with open(profile, "w") as f:
+            for t, seq, wpages in seqs:
+                if t == tag and wpages:
+                    f.write("%d\n" % seq)
+        print("profile: %s (the seq numbers of the blocks written after the freeze)" % profile)
 
     addrs = set()
     for b in blocks:

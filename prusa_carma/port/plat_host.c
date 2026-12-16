@@ -24,6 +24,7 @@
 unsigned carma_frame_ms = 40;
 void carma_probe_report(const char* tag); /* host_probe.c */
 void carma_probe_frame(void);
+void carma_probe_models(const char* tag);
 unsigned carma_host_seed = 1; /* host_main.c --seed */
 
 unsigned carma_seed(void) {
@@ -118,6 +119,7 @@ static void next_frame(br_pixelmap* back_buffer) {
             carma_mem_report(s->mem);
             carma_files_report(s->mem);
             carma_probe_report(s->mem);
+            carma_probe_models(s->mem);
 #ifdef CARMA_WRITE_TRACK
             carma_mem_write_report(s->mem, s->quit);
 #endif

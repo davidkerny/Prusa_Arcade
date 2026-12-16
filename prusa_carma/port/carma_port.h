@@ -37,7 +37,15 @@ extern unsigned carma_alloc_failures;
  * addresses; the PC test prints them at the script's last step). What a race writes
  * after loading is the state the printer must keep in RAM; the rest could stay in flash. */
 extern int carma_write_track;
+/* Enforcing a split: a file of allocation numbers (the "seq" of the wblk lines of written
+ * blocks, tools/host_test/write_report.py --profile); those blocks stay writable at the freeze,
+ * every other one is frozen, and its writes are the profile's misses. */
+extern const char* carma_write_enforce;
 void carma_mem_freeze(void);
+/* Whether p lies in data that stays read-only during a race (flash on the printer; on the PC
+ * test a block frozen by the write tracking). BRender then skips its cache saves there
+ * (softrend v1model.c). 0 everywhere else. */
+int carma_mem_is_readonly(const void* p);
 void carma_mem_write_report(const char* tag, int blocks);
 
 /* ---- platform (port/plat_host.c, later port/xb_*.c) --------------------------------------- */

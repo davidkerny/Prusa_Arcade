@@ -178,11 +178,17 @@ per-format code), or prusa_quake's way (data from the USB stick into an internal
 race start: loaders and their RAM peak on the printer).
 
 Steps: (1) done: low memory mode measured, write tracking, BRender's per-frame cache
-invalidation removed; (2) the PC test enforces a split from a profile (a file of allocation
-sites/sequence numbers; `--write-track` with a list, faults are errors) over every script;
-(3) the RAM cuts above, each measured with `lomem.txt` (`write` and `mem` lines); (4) data
-reduction (a `tools/` step on the data files: textures halved, then the compact model inside
-BRender); (5) the snapshot builder and the printer's restore (phase D).
+invalidation removed; (2) done on the PC: a profile enforced against another race
+(`--write-enforce`, `lomem_crash.txt`): with BRender's cache saves skipped for read-only
+stored states it misses 30 blocks (5 KB), all of moving kinds; next the split by kind
+(everything pedestrians, skid marks, gibs, non-car objects and cars own goes to RAM: walk the
+game's own lists after loading) plus the profile; (3) the RAM cuts above, each measured with
+`lomem.txt` (`write` and `mem` lines); (4) data reduction: textures halved (done as a data step:
+`make demo-data-half`, the race heap 4.51 -> 3.96 MB, pictures fine), then the compact
+prepared model inside BRender (1.41 MB -> ~0.67 MB, DETAILS.md); (5) the snapshot builder and
+the printer's restore (phase D). The snapshot point: `DoGame` (`structur.c`) right before
+`DoRace()`, after `InitRace`, the grid and `InitialiseCarsEtc`: the printer then calls
+`DoRace()` itself, and a new race is the snapshot restored again.
 
 **D. Printer.** Board code: done for the demo (`platform/xbuddy/`, `port/xb_demo.c`).
 For the game: `port/xb_main.c` with the game; the game's 8-bit back buffer pushed like
