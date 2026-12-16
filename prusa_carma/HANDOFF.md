@@ -151,7 +151,13 @@ So two budgets:
    48 KB) + 16 KB stack must fit 255.75 KB, so the written heap has to come down to ~100 KB:
    fewer pedestrians (60-100) in a compact state, ~20 skid marks, 2 opponents, no shadow, a
    smaller 3D window (the game can shrink its view; the depth buffer then follows the window).
-   Cuts, biggest first: the pedestrian array 81 KB (all
+   Measured with switches (`port/carma_tune.h`; DETAILS.md): half-size textures, 24 skid
+   marks, one pedestrian in 4, 2 opponents, the scratch freed at the start: ~170 KB of written
+   game heap. Sum: ~50 KB statics + ~170 KB heap + 3D buffers + 16 KB stack: still ~50-75 KB
+   over with a 192x120 window (colour 23 KB, depth 46 KB) and nothing for the 320x200 back
+   screen (64 KB) the HUD is drawn into. Open question for phase D: a screen the size of the
+   3D window (a third graf spec next to 320x200 and 640x480, the HUD laid over the 3D view,
+   the depth buffer the same size; 160x100: 16 + 32 KB), or strips. Further cuts: the pedestrian array 81 KB (all
    270 updated every frame: fewer pedestrians, or a compact per-pedestrian state); 100 skid
    marks with a model each (~125 KB of models, vertices, faces, actors: 30 marks); stored-state
    cache saves on first draw (72 KB + 20 KB: keep those caches in a small RAM table for states

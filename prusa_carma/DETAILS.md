@@ -271,6 +271,20 @@ the textures do not touch the game's logic), the race heap 3 961 808 B instead o
 the road a little blockier). A quarter (`--min 16` on the halved data) saves another 138 KB
 (3 823 568 B) and shows: blurred buildings, striped roads.
 
+**The printer's cuts as switches** (`port/carma_tune.h`, compile time, upstream defaults):
+`CARMA_SKIDS` (skid marks), `CARMA_PED_DIVISOR` (the low memory mode keeps one pedestrian in
+this many; upstream 2), `CARMA_MAX_OPPONENTS`, `CARMA_SCRATCH_FLUSH` (BRender's scratch buffer
+freed at the race start). `make HOST=build/host-cut CARMA_DEFS="-DCARMA_SKIDS=24
+-DCARMA_PED_DIVISOR=4 -DCARMA_MAX_OPPONENTS=2 -DCARMA_SCRATCH_FLUSH=1"` on the half-size
+textures, `lomem.txt`: race heap 3 508 172 B (135 pedestrians, 2 opponents); written after the
+start 335 730 B in pages, 166 KB of it the PC's depth buffer and back screen, so **~170 KB of
+game heap**: pedestrians 40 812, prepared models of skid marks and pedestrians 27 072, the
+renderer's scratch for the model drawn 17 268 (`V1Faces_ScratchAllocate`, sized by the biggest
+model), the renderer's state stack 16 384, actors 14 136, 2 opponents' specs 13 624, skid and
+pedestrian vertices/models/faces 19 104, opponent array 4 096, groovidelics 4 096, stored and
+primitive states 7 408. Blood still there (1 kill in this run's circling with fewer
+pedestrians, blood trails in 100 frames).
+
 **Prepared models** (`models` lines, `port/host_probe.c`): the low memory race has 262
 prepared models, 1 327 groups, 12 589 faces, 21 901 vertices, 1 413 812 B. BRender 1.3.2 keeps
 per face the vertex numbers (6 B), edges (6 B, only for edge drawing), the plane equation

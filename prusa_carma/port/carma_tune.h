@@ -1,0 +1,35 @@
+/*
+ * prusa_carma: the printer's cuts to the game (HANDOFF.md, phase C), as compile-time switches.
+ * Each defaults to upstream's behaviour, so the PC test plays the game as it is; the printer
+ * build and experiments set them (CARMA_DEFS="-DCARMA_SKIDS=24 ..."), measured with
+ * tools/host_test/lomem.txt (mem, write and game lines).
+ */
+#ifndef CARMA_TUNE_H
+#define CARMA_TUNE_H
+
+/* Skid marks (skidmark.c gSkids): each holds an actor and its own small model, re-prepared when
+ * a mark is laid; blood trails are skid marks too, so keep some (upstream 100). */
+#ifndef CARMA_SKIDS
+#define CARMA_SKIDS 100
+#endif
+
+/* The low memory mode keeps one pedestrian in this many (pedestrn.c LoadInPedestrians;
+ * upstream 2). Every pedestrian costs ~300 B of state written every frame plus its actor. */
+#ifndef CARMA_PED_DIVISOR
+#define CARMA_PED_DIVISOR 2
+#endif
+
+/* At most this many opponents in a race (structur.c SelectOpponents; 0: as upstream, 5). A
+ * car's spec alone is 6.8 KB of written state. */
+#ifndef CARMA_MAX_OPPONENTS
+#define CARMA_MAX_OPPONENTS 0
+#endif
+
+/* 1: free BRender's scratch buffer when a race starts (structur.c DoGame): it grew to the
+ * biggest model prepared while loading (~28 KB) and stays; in the race only small models
+ * (skid marks, pedestrians) are prepared again. */
+#ifndef CARMA_SCRATCH_FLUSH
+#define CARMA_SCRATCH_FLUSH 0
+#endif
+
+#endif

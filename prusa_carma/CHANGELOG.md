@@ -35,6 +35,12 @@
   and `.bss` frozen too, the tracker's own state moved to the C heap), `make host-pages` (every
   variable on pages of its own, `tools/host_test/page_align.py`), `write_report.py --arm`:
   a low memory race writes 238 static variables (50 KB), 1 192 (88 KB) never.
+- `port/carma_tune.h`: the printer's cuts as compile-time switches with upstream defaults
+  (Dethrace `#ifdef PRUSA_CARMA`): `CARMA_SKIDS` (`skidmark.c` `gSkids`), `CARMA_PED_DIVISOR`
+  (`pedestrn.c`, the low memory mode's pedestrian thinning), `CARMA_MAX_OPPONENTS`
+  (`structur.c` `SelectOpponents`), `CARMA_SCRATCH_FLUSH` (`structur.c` `DoGame`: BRender's
+  scratch freed before `DoRace`). With 24/4/2/1 and half textures a low memory race writes
+  ~170 KB of game heap.
 - `tools/data/`: `pixfile.py` (BRender pixelmap files: read, list, write) and
   `halve_textures.py` (`make demo-data-half`: the demo with its material textures at half
   size; the low memory race heap 4.51 -> 3.96 MB).

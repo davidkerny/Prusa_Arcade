@@ -3,7 +3,12 @@
 
 #include "dr_types.h"
 
+#ifdef PRUSA_CARMA
+#include "carma_tune.h"
+extern tSkid gSkids[CARMA_SKIDS];
+#else
 extern tSkid gSkids[100];
+#endif
 extern char* gBoring_material_names[2];
 extern char* gMaterial_names[2];
 

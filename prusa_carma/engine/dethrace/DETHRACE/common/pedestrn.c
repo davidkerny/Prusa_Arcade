@@ -1,4 +1,7 @@
 #include "pedestrn.h"
+#ifdef PRUSA_CARMA
+#include "carma_tune.h"
+#endif
 #include "brender.h"
 #include "car.h"
 #include "constants.h"
@@ -2971,7 +2974,12 @@ void LoadInPedestrians(FILE* pF, int pSubs_count, tPed_subs* pSubs_array) {
     gPed_count = 0;
     gLast_ped_splat_time = 0;
     ped_count = GetAnInt(pF);
+#ifdef PRUSA_CARMA
+    /* the low memory mode keeps one in CARMA_PED_DIVISOR (port/carma_tune.h; upstream 2) */
+    gPedestrian_array = BrMemAllocate(sizeof(tPedestrian_data) * ((gAusterity_mode ? ped_count / CARMA_PED_DIVISOR + 2 : ped_count) + (gAusterity_mode ? 0 : 200)), kMem_ped_array_stain);
+#else
     gPedestrian_array = BrMemAllocate(sizeof(tPedestrian_data) * ((gAusterity_mode ? ped_count / 2 + 2 : ped_count) + (gAusterity_mode ? 0 : 200)), kMem_ped_array_stain);
+#endif
     if (PDKeyDown(KEY_CTRL_ANY) && PDKeyDown(KEY_SHIFT_ANY) && PDKeyDown(KEY_A)) {
         check_for_duplicates = 1;
         DRS3StartSound(gEffects_outlet, 3202);
@@ -3051,7 +3059,11 @@ void LoadInPedestrians(FILE* pF, int pSubs_count, tPed_subs* pSubs_array) {
             }
         }
         if (gAusterity_mode) {
+#ifdef PRUSA_CARMA
+            if (knock_out % CARMA_PED_DIVISOR != 0 && ref_number != FLAG_WAVING_BASTARD_REF) {
+#else
             if (knock_out & 1 && ref_number != FLAG_WAVING_BASTARD_REF) {
+#endif
                 i--;
                 ped_count--;
                 instruc_count = 0;

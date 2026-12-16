@@ -1,4 +1,7 @@
 #include "skidmark.h"
+#ifdef PRUSA_CARMA
+#include "carma_tune.h"
+#endif
 #include "brender.h"
 #include "globvars.h"
 #include "globvrbm.h"
@@ -13,7 +16,11 @@
 #include <string.h>
 
 // GLOBAL: CARM95 0x00530190
+#ifdef PRUSA_CARMA
+tSkid gSkids[CARMA_SKIDS]; /* port/carma_tune.h */
+#else
 tSkid gSkids[100];
+#endif
 
 // GLOBAL: CARM95 0x00507030
 char* gBoring_material_names[2] = { "OILSMEAR.MAT", "ROBSMEAR.MAT" };

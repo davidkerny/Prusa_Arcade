@@ -1,4 +1,7 @@
 #include "structur.h"
+#ifdef PRUSA_CARMA
+#include "carma_tune.h"
+#endif
 #include "car.h"
 #include "controls.h"
 #include "crush.h"
@@ -397,6 +400,11 @@ void SelectOpponents(tRace_info* pRace_info) {
             pRace_info->opponent_list[i].index = gDemo_opponents[i];
             pRace_info->opponent_list[i].ranking = IRandomBetween(gProgram_state.rank - 10, gProgram_state.rank + 10);
         }
+#if defined(PRUSA_CARMA) && CARMA_MAX_OPPONENTS > 0
+        if (pRace_info->number_of_racers > CARMA_MAX_OPPONENTS) {
+            pRace_info->number_of_racers = CARMA_MAX_OPPONENTS; /* port/carma_tune.h */
+        }
+#endif
         return;
     }
 #endif
@@ -417,6 +425,11 @@ void SelectOpponents(tRace_info* pRace_info) {
             pRace_info->opponent_list[i].index = ChooseOpponent(nastiness, &had_scum);
             pRace_info->opponent_list[i].ranking = IRandomBetween(gProgram_state.rank - 10, gProgram_state.rank + 10);
         }
+#if defined(PRUSA_CARMA) && CARMA_MAX_OPPONENTS > 0
+        if (pRace_info->number_of_racers > CARMA_MAX_OPPONENTS) {
+            pRace_info->number_of_racers = CARMA_MAX_OPPONENTS; /* port/carma_tune.h */
+        }
+#endif
     }
 }
 
@@ -621,6 +634,9 @@ void DoGame(void) {
                         SetInitialCopPositions();
                         InitSoundSources();
                         InitLastDamageArrayEtc();
+#if defined(PRUSA_CARMA) && CARMA_SCRATCH_FLUSH
+                        BrScratchFlush(); /* port/carma_tune.h: loading's big scratch buffer */
+#endif
                         race_result = DoRace();
                         SwitchToLoresMode();
                         DisposeRace();

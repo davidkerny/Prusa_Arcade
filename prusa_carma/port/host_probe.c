@@ -21,12 +21,14 @@
 #include "dr_types.h"
 #include "globvars.h"
 
+#include "carma_tune.h"
+
 #include <stdio.h>
 #include <string.h>
 
 extern int gTotal_peds;       /* pedestrn.c */
 extern tPed_gib gPed_gibs[30]; /* pedestrn.c */
-extern tSkid gSkids[100];      /* skidmark.c */
+extern tSkid gSkids[CARMA_SKIDS]; /* skidmark.c */
 
 static unsigned gib_frames, gib_max, skid_frames, skid_max, wheel_frames;
 

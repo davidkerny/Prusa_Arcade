@@ -15,6 +15,7 @@ HANDOFF.md (state, plan), DETAILS.md (numbers), SAFETY.md (claims of the firmwar
 | `engine/inih/`, `engine/UPSTREAM.md` | ini parser (harness); sources, commits, what was left out |
 | `platform/xbuddy/` | board code from prusa_duke3d, unchanged but `xbuddy.ld` (this folder's memory split) |
 | `third_party/cmsis`, `third_party/tinyusb` | device headers; USB host (from prusa_duke3d) |
+| `port/carma_tune.h` | the printer's cuts as compile-time switches (skid marks, pedestrians, opponents, scratch), upstream defaults |
 | `port/carma_port.h`, `mem_track.c` | engine <-> platform hooks; `carma_alloc()` for every engine allocation (per-class statistics with `CARMA_MEM_CLASSES`, the PC builds) |
 | `port/host_main.c`, `plat_host.c`, `os_host.c`, `script.c`, `key_names.h`, `host_probe.c` | the PC test: main, headless tHarness_platform, OS layer (refuses writes), test scripts, `game` lines (kills, blood) |
 | `port/net_null.c`, `smack_null.c` | no network play, no Smacker videos (all game builds) |
