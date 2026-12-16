@@ -217,10 +217,12 @@ void carma_snapshot_rules(void) {
     for (i = 0; i < (int)(sizeof(gPed_gibs) / sizeof(gPed_gibs[0])); i++) {
         mark_actor(gPed_gibs[i].actor, 0, 1);
     }
+#if !CARMA_STATIC_NON_CARS /* else nothing knocks them loose: their specs stay as loaded */
     for (i = 0; i < gProgram_state.num_non_car_spaces; i++) {
         mark_actor(gProgram_state.non_cars[i].collision_info.car_master_actor, 0, 1);
     }
     carma_mark_ram(gProgram_state.non_cars);
+#endif
     mark_model(gShadow_model, 0); /* its faces and vertices point at ProcessShadow's stack */
     mark_material(gShadow_material);
     mark_actor(gProgram_state.current_car.car_master_actor, 0, 0);
