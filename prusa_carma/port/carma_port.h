@@ -28,6 +28,15 @@ size_t carma_mem_peak(void);
  * total above it fails (counted, printed) as it would on the printer. */
 extern size_t carma_heap_limit;
 extern unsigned carma_alloc_failures;
+/* With it, "alloc SEQ CLASS SIZE" for every allocation (comparing builds: the PC test and the
+ * emulated M4 make the same allocations in the same order). */
+extern int carma_alloc_log;
+#ifdef CARMA_EMU
+/* The snapshot builder's placement profile (mem_track.c; host_main.c --alloc-profile FILE) and
+ * how much of its flash and emulator-only arenas the blocks took. */
+extern const char* carma_alloc_profile;
+void carma_alloc_arenas(uint32_t* ro_used, uint32_t* temp_used);
+#endif
 
 /* Write tracking (PC test only, CARMA_WRITE_TRACK, 32-bit): with carma_write_track set before
  * the first allocation every block gets pages of its own; carma_mem_freeze() makes all live

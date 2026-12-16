@@ -977,9 +977,10 @@ static br_error V1Model_Render
 		 * Save any cached state
 		 */
 #ifdef PRUSA_CARMA
-		/* not into a stored state in flash (port/carma_port.h): its cache is redone at each
-		 * draw instead (HANDOFF.md, phase C) */
-		if(state && !carma_mem_is_readonly(state))
+		/* not into a stored state in flash, nor one whose primitive state is (port/carma_port.h):
+		 * its cache is redone at each draw instead (HANDOFF.md, phase C) */
+		if(state && !carma_mem_is_readonly(state) &&
+		   !(state->pstate && carma_mem_is_readonly(state->pstate)))
 #else
 		if(state)
 #endif

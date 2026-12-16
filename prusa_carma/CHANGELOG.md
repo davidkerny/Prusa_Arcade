@@ -39,6 +39,16 @@
   the PC test (glibc) and the M4 builds (newlib) draw the same numbers: the emulated M4 plays
   the PC test's race (same kills, gibs, blood and damage; screenshots equal or a few pixels
   apart). The PC test's races change with it (the boot script's race: 7 kills).
+- The snapshot builder's split (HANDOFF.md, phase C): `--alloc-log` ("alloc"/"free" lines, the
+  allocation number in each block's header), `tools/emu/make_profile.py` (a PC run's profile:
+  RAM, flash or freed while loading per allocation), `--alloc-profile` in the M4 build (blocks
+  into the printer's RAM, a flash data arena, an emulator-only arena; `carma_mem_is_readonly()`
+  is the flash arena there), `run.py --protect` (after a restore the flash arena read-only, the
+  emulator-only one unmapped), `--args FILE` (semihosting's 255-byte command line): a race
+  restored that way runs with no write to flash, screenshots byte for byte; another driving
+  writes 4 pages (shadow, a knocked-over object's list neighbours).
+- BRender (`#ifdef PRUSA_CARMA`): `V1Model_Render`'s cache save also skips a stored state whose
+  primitive state is read-only.
 - Emulator: machine snapshots (`tools/emu/run.py --snapshot-at N FILE`, `--restore FILE`,
   `--redirect`): registers, RAM, CCM and the runner's semihosting state saved when a race frame
   begins; a restored run gives the same 25 following screenshots byte for byte and the same

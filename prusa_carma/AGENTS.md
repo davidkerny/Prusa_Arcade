@@ -22,7 +22,7 @@ HANDOFF.md (state, plan), DETAILS.md (numbers), SAFETY.md (claims of the firmwar
 | `port/arm_probe.c`, `tools/arm_probe.ld`, `tools/static_ram.py` | ARM size probe of the whole game (not a firmware) |
 | `port/xb_demo.c`, `xb_controls.c`, `demo_scene.c`, `br_host_null.c` | the render demo firmware: printer main, USB keyboard state, the scene (also on the PC), BRender host-image stubs |
 | `tools/render_test/` | synthetic BRender scenes (`render_test.c`, `golden.txt`), the demo on the PC (`demo_host.c`), run comparison (`compare.py`), the M4 build's Linux shim (`m4_linux.c`), instruction counts (`m4_count.py`) |
-| `tools/emu/`, `port/emu_posix.c` | the game on an emulated M4 (`make emu`, Unicorn runner `run.py`, `emu.ld`): instruction counts, the snapshot builder's base |
+| `tools/emu/`, `port/emu_posix.c` | the game on an emulated M4 (`make emu`, Unicorn runner `run.py`, `emu.ld`): instruction counts, machine snapshots, the RAM/flash split by profile (`make_profile.py`) |
 | `tools/data/` | data steps for the printer's budget: `pixfile.py` (pixelmap files), `halve_textures.py` (`make demo-data-half`) |
 | `tools/gen/` | generators of committed engine tables (`pretok_index.py` -> `engine/brender/core/inc/pretok_index.c`) |
 | `tools/host_test/`, `tools/unit_test/`, `tools/pack_bbf.py` | game test scripts (`boot`, `peds`, `lomem`, `lomem_crash`), contact sheet, write and code reports (`write_report.py`, `code_report.py`), `page_align.py`; unit tests; `.bbf` packer |

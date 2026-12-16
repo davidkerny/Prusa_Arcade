@@ -200,9 +200,22 @@ binary:
   goes on with the printer's platform functions (`gHarness_platform` pointers set again, the
   C library's file and console calls routed to the board instead of semihosting, the game
   clock continued from the saved time). A new race is the image copied again.
-Risks: a write into a "never written" block the profile missed is a fault on the printer
-(more and varied profile runs, the kinds above, the PC test's `--write-enforce`); a call into
-code left out (the same, a fault handler that names it). Alternatives: a converter writing
+Shown in the emulator with the split too (Dec 2026): a PC profile (`--write-track
+--alloc-log`, `tools/emu/make_profile.py`: 565 blocks RAM, 8 766 flash, 3 206 freed while
+loading) places the M4 build's blocks (`--alloc-profile`; the PC test and the M4 build allocate
+in the same order: 12 537 allocations, the same classes) into the printer's RAM, a flash data
+arena (4.2 MB with the full-size textures) and an emulator-only arena; restored from a snapshot
+with the flash arena read-only and the emulator-only arena unmapped (`run.py --restore
+--protect`), the same race runs to its end with no write to flash and no access to the
+emulator-only arena, 135 screenshots byte for byte. With another driving
+(`lomem_crash.txt`, the same profile) 4 pages are written: the car shadow's material and its
+states (`ProcessShadow`: the shadow follows the ground) and a knocked-over object taken out of
+its parent's list (`BrActorRemove` writes the neighbouring static actors' links). The kinds
+that move (shadow, pedestrians, skid marks, gibs, non-car objects and their list neighbours,
+cars) go to RAM by rule.
+Risks: a write into a "never written" block the profile and the rules missed is a fault on the
+printer (more and varied profile runs, the PC test's `--write-enforce`); a call into code left
+out (the same, a fault handler that names it). Alternatives: a converter writing
 BRender structures (much per-format code), or prusa_quake's way (data from the USB stick into
 an internal flash cache at race start: loaders and their RAM peak on the printer).
 
@@ -214,8 +227,11 @@ stored states it misses 30 blocks (5 KB), all of moving kinds; next the split by
 game's own lists after loading) plus the profile; (3) the RAM cuts above, each measured with
 `lomem.txt` (`write` and `mem` lines); (4) data reduction: textures halved (done as a data step:
 `make demo-data-half`, the race heap 4.51 -> 3.96 MB, pictures fine), then the compact
-prepared model inside BRender (1.41 MB -> ~0.67 MB, DETAILS.md); (5) the snapshot builder (the machine snapshot itself works in the emulator; next the printer's
-memory map and the allocator by profile) and the printer's restore (phase D). The snapshot point: `DoGame` (`structur.c`) right before
+prepared model inside BRender (1.41 MB -> ~0.67 MB, DETAILS.md); (5) the snapshot builder: the machine snapshot and the RAM/flash/emulator-only split by profile
+work in the emulator; next the rules by kind, the printer's real memory map (SRAM 192 KB and
+CCM 64 KB for statics, written heap and stack; the statics split as the heap: never-written
+variables into a flash section), the code split (race code in the image) and the printer's
+restore (phase D). The snapshot point: `DoGame` (`structur.c`) right before
 `DoRace()`, after `InitRace`, the grid and `InitialiseCarsEtc`: the printer then calls
 `DoRace()` itself, and a new race is the snapshot restored again.
 

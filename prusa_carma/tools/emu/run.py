@@ -25,6 +25,9 @@ and FPU registers, RAM and CCM (zlib), this runner's semihosting state; the prog
 is loaded again), so the race resumes where it was saved: the printer will start a race the
 same way from a snapshot built here (HANDOFF.md, phase C). --redirect OLD=NEW rewrites the
 start of the paths the program opens for writing (the screenshots of a restored run).
+--protect (with --restore) makes the flash data arena read-only and the emulator-only arena
+inaccessible, as on the printer: each first write or access per page is reported ("protect"
+lines: a block the placement profile put in the wrong place) and let through.
 
 Needs the unicorn package (pip install unicorn; capstone for --count-frames).
 """
@@ -37,7 +40,9 @@ import time
 import zlib
 
 from unicorn import Uc, UC_ARCH_ARM, UC_MODE_THUMB, UC_MODE_MCLASS, UC_HOOK_CODE, UC_HOOK_BLOCK
-from unicorn import UcError, UC_HOOK_MEM_UNMAPPED
+from unicorn import UcError, UC_HOOK_MEM_UNMAPPED, UC_HOOK_MEM_WRITE_PROT, UC_HOOK_MEM_READ_PROT
+from unicorn import UC_HOOK_MEM_FETCH_PROT, UC_PROT_ALL, UC_PROT_READ, UC_PROT_EXEC, UC_PROT_NONE
+from unicorn import UC_MEM_WRITE_PROT
 from unicorn.arm_const import UC_ARM_REG_R0, UC_ARM_REG_R1, UC_ARM_REG_PC, UC_ARM_REG_SP
 from unicorn.arm_const import UC_ARM_REG_LR, UC_CPU_ARM_CORTEX_M4
 from unicorn import arm_const
@@ -50,6 +55,9 @@ FLASH, FLASH_SIZE = 0x08000000, 16 << 20
 RAM, RAM_SIZE = 0x20000000, 64 << 20
 CCM, CCM_SIZE = 0x10000000, 64 << 10
 STACK_SIZE = 256 << 10
+# the snapshot builder's arenas (port/mem_track.c, CARMA_EMU): flash data and emulator-only
+RO_BASE, RO_END = 0x08400000, 0x08C00000
+TEMP_BASE, TEMP_SIZE = 0x30000000, 64 << 20
 
 
 def elf_segments(path):
@@ -323,10 +331,17 @@ def main():
     uc.mem_map(FLASH, FLASH_SIZE)
     uc.mem_map(RAM, RAM_SIZE)
     uc.mem_map(CCM, CCM_SIZE)
+    uc.mem_map(TEMP_BASE, TEMP_SIZE)
     uc.mem_map(0xE0000000, 1 << 20)
     for vaddr, data, memsz in segs:
         uc.mem_write(vaddr, data + b"\0" * (memsz - len(data)))
 
+    if len(" ".join(argv)) > 200:
+        # semihosting's command line is 255 bytes at most: the rest through a file (host_main.c)
+        args_file = os.path.abspath(elf) + ".args"
+        with open(args_file, "w") as f:
+            f.write("\n".join(argv) + "\n")
+        argv = ["--args", args_file]
     sh = Semihost(uc, [os.path.basename(elf)] + argv)
     sh.heap_base = (syms.get("end", RAM) + 7) & ~7
     sh.redirect = redirect
@@ -347,7 +362,8 @@ def main():
                 head = json.dumps({"core": core, "fpu": fpu, "semihost": sh.save(),
                                    "frame": frame + 1}).encode()
                 f.write(struct.pack("<I", len(head)) + head)
-                for base_, size_ in ((RAM, RAM_SIZE), (CCM, CCM_SIZE)):
+                for base_, size_ in ((RAM, RAM_SIZE), (CCM, CCM_SIZE), (RO_BASE, RO_END - RO_BASE),
+                                     (TEMP_BASE, TEMP_SIZE)):
                     blob = zlib.compress(bytes(uc.mem_read(base_, size_)), 1)
                     f.write(struct.pack("<II", base_, len(blob)) + blob)
             print("emu: snapshot of frame %d in %s" % (frame + 1, snap_at[1]), file=sys.stderr)
@@ -462,6 +478,27 @@ def main():
         sh.load(head["semihost"])
         start = head["core"]["PC"] | 1
         print("emu: restored frame %d from %s" % (head["frame"], restore), file=sys.stderr)
+        if "--protect" in opts:
+            uc.mem_protect(RO_BASE, RO_END - RO_BASE, UC_PROT_READ | UC_PROT_EXEC)
+            uc.mem_protect(TEMP_BASE, TEMP_SIZE, UC_PROT_NONE)
+            seen = set()
+
+            def on_prot(uc, access, address, size, value, user):
+                page = address & ~0xFFF
+                if page not in seen:
+                    seen.add(page)
+                    where = "flash data" if RO_BASE <= address < RO_END else "emulator-only"
+                    print("protect %s 0x%08x pc 0x%08x lr 0x%08x" % (
+                        where, address, uc.reg_read(UC_ARM_REG_PC), uc.reg_read(UC_ARM_REG_LR)),
+                        flush=True)
+                for pg in range(page, ((address + size - 1) & ~0xFFF) + 0x1000, 0x1000):
+                    uc.mem_protect(pg, 0x1000, UC_PROT_ALL)
+                if access == UC_MEM_WRITE_PROT:
+                    # do the write here: whether the access is tried again is not certain
+                    uc.mem_write(address, (value & ((1 << (8 * size)) - 1)).to_bytes(size, "little"))
+                return True
+
+            uc.hook_add(UC_HOOK_MEM_WRITE_PROT | UC_HOOK_MEM_READ_PROT | UC_HOOK_MEM_FETCH_PROT, on_prot)
     t = time.time()
     try:
         uc.emu_start(start, 0xFFFFFFFE)

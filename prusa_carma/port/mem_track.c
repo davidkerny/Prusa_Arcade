@@ -25,10 +25,66 @@ typedef struct {
     uint32_t size;
     uint16_t type;
     uint16_t magic;
+    uint32_t seq; /* allocation number, from 1 */
+    uint32_t pad; /* keeps the payload 8-byte aligned */
 } hdr_t;
 
 size_t carma_heap_limit;
 unsigned carma_alloc_failures;
+int carma_alloc_log; /* "alloc SEQ CLASS SIZE" / "free SEQ" for every allocation (--alloc-log) */
+static unsigned alloc_seq;
+
+#ifdef CARMA_EMU
+/* The snapshot builder (make emu, tools/emu/run.py): with a profile (--alloc-profile FILE, one
+ * byte per allocation number, tools/emu/make_profile.py) each block goes where the race will
+ * need it: 'R' the printer's RAM (newlib's malloc), 'O' the flash data region (never written
+ * once the race runs: read-only after a restore), 'T' a region only the emulator has (freed
+ * again while loading). Without a profile, or past its end: malloc. HANDOFF.md, phase C. */
+#define EMU_RO_BASE 0x08400000u
+#define EMU_RO_END 0x08C00000u
+#define EMU_TEMP_BASE 0x30000000u
+#define EMU_TEMP_END 0x34000000u
+const char* carma_alloc_profile;
+static uint8_t* profile;
+static uint32_t profile_n;
+static uintptr_t ro_next = EMU_RO_BASE, temp_next = EMU_TEMP_BASE;
+
+static void profile_load(void) {
+    FILE* f = fopen(carma_alloc_profile, "rb");
+    long n;
+    carma_alloc_profile = NULL; /* once */
+    if (f == NULL || fseek(f, 0, SEEK_END) != 0 || (n = ftell(f)) <= 0 || fseek(f, 0, SEEK_SET) != 0) {
+        printf("alloc profile: cannot read it (%s)\n", f == NULL ? "open" : "size");
+        abort();
+    }
+    profile = malloc((size_t)n);
+    if (profile == NULL || fread(profile, 1, (size_t)n, f) != (size_t)n) {
+        abort();
+    }
+    fclose(f);
+    profile_n = (uint32_t)n;
+    printf("alloc profile: %u allocations placed\n", profile_n);
+}
+
+static hdr_t* arena_alloc(size_t bytes, uintptr_t* next, uintptr_t end) {
+    uintptr_t p = (*next + 7) & ~(uintptr_t)7;
+    if (p + bytes > end) {
+        return NULL;
+    }
+    *next = p + bytes;
+    return (hdr_t*)p;
+}
+
+static int in_arena(const void* p) {
+    uintptr_t a = (uintptr_t)p;
+    return (a >= EMU_RO_BASE && a < EMU_RO_END) || (a >= EMU_TEMP_BASE && a < EMU_TEMP_END);
+}
+
+void carma_alloc_arenas(uint32_t* ro_used, uint32_t* temp_used) {
+    *ro_used = (uint32_t)(ro_next - EMU_RO_BASE);
+    *temp_used = (uint32_t)(temp_next - EMU_TEMP_BASE);
+}
+#endif
 
 #ifdef CARMA_MEM_CLASSES
 static size_t cur[NCLASS], peak[NCLASS], at_peak[NCLASS];
@@ -65,6 +121,15 @@ void* carma_alloc(size_t size, unsigned type) {
     hdr_t* h;
 
     type &= NCLASS - 1;
+    alloc_seq++;
+    if (carma_alloc_log) {
+        printf("alloc %u %s %u\n", alloc_seq, class_name(type), (unsigned)size);
+    }
+#ifdef CARMA_EMU
+    if (carma_alloc_profile != NULL) {
+        profile_load();
+    }
+#endif
     if (carma_heap_limit != 0 && total_cur + size > carma_heap_limit) {
         carma_alloc_failures++;
         printf("mem FAIL %s %u B (in use %u, limit %u)\n", class_name(type), (unsigned)size,
@@ -73,6 +138,14 @@ void* carma_alloc(size_t size, unsigned type) {
     }
 #ifdef CARMA_WRITE_TRACK
     h = carma_write_track ? wt_alloc(size, type) : malloc(sizeof(hdr_t) + size);
+#elif defined(CARMA_EMU)
+    if (profile != NULL && alloc_seq <= profile_n && profile[alloc_seq - 1] == 'O') {
+        h = arena_alloc(sizeof(hdr_t) + size, &ro_next, EMU_RO_END);
+    } else if (profile != NULL && alloc_seq <= profile_n && profile[alloc_seq - 1] == 'T') {
+        h = arena_alloc(sizeof(hdr_t) + size, &temp_next, EMU_TEMP_END);
+    } else {
+        h = malloc(sizeof(hdr_t) + size);
+    }
 #else
     h = malloc(sizeof(hdr_t) + size);
 #endif
@@ -82,6 +155,7 @@ void* carma_alloc(size_t size, unsigned type) {
     }
     h->size = (uint32_t)size;
     h->type = (uint16_t)type;
+    h->seq = alloc_seq;
 #ifdef CARMA_WRITE_TRACK
     h->magic = carma_write_track ? MAGIC_WT : MAGIC;
 #else
@@ -117,6 +191,9 @@ void carma_free(void* p) {
         return;
     }
     h = (hdr_t*)p - 1;
+    if (carma_alloc_log) {
+        printf("free %u\n", h->seq);
+    }
 #ifdef CARMA_WRITE_TRACK
     if (h->magic == MAGIC_WT) {
 #ifdef CARMA_MEM_CLASSES
@@ -140,6 +217,11 @@ void carma_free(void* p) {
 #endif
     total_cur -= h->size;
     total_live--;
+#ifdef CARMA_EMU
+    if (in_arena(h)) {
+        return; /* the flash and emulator-only arenas never give memory back */
+    }
+#endif
     free(h);
 }
 
@@ -181,8 +263,13 @@ void carma_mem_report(const char* tag) {
 
 #ifndef CARMA_WRITE_TRACK
 int carma_mem_is_readonly(const void* p) {
+#ifdef CARMA_EMU
+    /* the snapshot builder's flash data arena: read-only once the race runs on the printer */
+    return (uintptr_t)p >= EMU_RO_BASE && (uintptr_t)p < EMU_RO_END;
+#else
     (void)p;
     return 0;
+#endif
 }
 #endif
 
@@ -318,7 +405,7 @@ static hdr_t* wt_alloc(size_t size, unsigned type) {
     b->size = (uint32_t)size;
     b->type = (uint16_t)type;
     b->used = 1;
-    b->seq = ++W->seq;
+    b->seq = alloc_seq;
     /* the caller chain: frame 0 is wt_alloc, 1 carma_alloc */
     n = backtrace(bt, WT_BT + 2);
     for (i = 2; i < (uint32_t)n && i - 2 < WT_BT; i++) {
@@ -472,9 +559,9 @@ void carma_mem_freeze(void) {
             printf("write enforce: cannot open %s\n", carma_write_enforce);
             abort();
         }
-        keep = calloc(W->seq + 1, 1);
+        keep = calloc(alloc_seq + 1, 1);
         while (fscanf(f, "%lu", &q) == 1) {
-            if (q <= W->seq) {
+            if (q <= alloc_seq) {
                 keep[q] = 1;
             }
         }

@@ -3,7 +3,8 @@
  *
  *   carmahost --dir GAME_DIR [--script FILE] [--shots DIR] [--frame-ms N]
  *             [--max-frames N] [--heap-limit BYTES] [--seed N] [--write-track]
- *             [--write-enforce PROFILE] [--write-statics] [game options...]
+ *             [--write-enforce PROFILE] [--write-statics] [--alloc-log]
+ *             [--alloc-profile FILE (make emu only)] [--args FILE] [game options...]
  *
  * GAME_DIR holds DATA/ (the Carmageddon demo, data/carmdemo.zip unpacked, or the full game).
  * Game options pass to Dethrace (e.g. -lomem, -yon 0.5); -nosound -noreplay -nocutscenes are
@@ -44,6 +45,37 @@ void BR_CALLBACK _BrBeginHook(void) {
 void BR_CALLBACK _BrEndHook(void) {
 }
 
+/* --args FILE: the arguments read from FILE (whitespace-separated) in its place. The emulator
+ * (tools/emu/run.py) uses it: ARM semihosting hands over a command line of 255 bytes at most. */
+static int expand_args(int argc, char* argv[], char*** out) {
+    static char* list[64];
+    static char buf[2048];
+    int i, n = 0;
+
+    for (i = 0; i < argc && n < 63; i++) {
+        if (strcmp(argv[i], "--args") == 0 && i + 1 < argc) {
+            FILE* f = fopen(argv[++i], "r");
+            size_t len;
+            char* p;
+            if (f == NULL) {
+                printf("--args: cannot open %s\n", argv[i]);
+                exit(2);
+            }
+            len = fread(buf, 1, sizeof(buf) - 1, f);
+            fclose(f);
+            buf[len] = '\0';
+            for (p = strtok(buf, " \t\r\n"); p != NULL && n < 63; p = strtok(NULL, " \t\r\n")) {
+                list[n++] = p;
+            }
+        } else {
+            list[n++] = argv[i];
+        }
+    }
+    list[n] = NULL;
+    *out = list;
+    return n;
+}
+
 int main(int argc, char* argv[]) {
     static char* args[64];
     int n = 0;
@@ -52,6 +84,7 @@ int main(int argc, char* argv[]) {
     const char* script = NULL;
 
     setvbuf(stdout, NULL, _IOLBF, 0);
+    argc = expand_args(argc, argv, &argv);
     args[n++] = argv[0];
     args[n++] = "--platform";
     args[n++] = "carma";
@@ -67,6 +100,12 @@ int main(int argc, char* argv[]) {
             host_max_frames = (unsigned)atoi(argv[++i]);
         } else if (strcmp(argv[i], "--heap-limit") == 0 && i + 1 < argc) {
             carma_heap_limit = (size_t)strtoul(argv[++i], NULL, 0);
+        } else if (strcmp(argv[i], "--alloc-log") == 0) {
+            carma_alloc_log = 1;
+#ifdef CARMA_EMU
+        } else if (strcmp(argv[i], "--alloc-profile") == 0 && i + 1 < argc) {
+            carma_alloc_profile = argv[++i];
+#endif
         } else if (strcmp(argv[i], "--seed") == 0 && i + 1 < argc) {
             extern unsigned carma_host_seed; /* plat_host.c */
             carma_host_seed = (unsigned)strtoul(argv[++i], NULL, 0);

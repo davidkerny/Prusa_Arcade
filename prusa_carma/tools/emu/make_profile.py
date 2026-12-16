@@ -1,0 +1,66 @@
+#!/usr/bin/env python3
+"""The snapshot builder's placement profile from a PC test run (HANDOFF.md, phase C).
+
+  python3 tools/emu/make_profile.py RUN.LOG PROFILE [--ram CLASS,...]
+
+RUN.LOG: build/host/carmahost with --write-track --alloc-log and a script with a freeze step
+and a final mem ... quit (the "alloc", "free", "write freeze" and "wblk" lines). PROFILE gets one
+byte per allocation number up to the freeze: 'T' if the block was freed again before the freeze
+(an emulator-only arena), 'R' if the race wrote it afterwards, freed it afterwards (a block that
+comes and goes moves: on the M4 the same model may be prepared again in place, floats round
+differently) or its class is listed with --ram (the printer's RAM), else 'O' (the flash data
+region: read-only once the race runs). The PC
+test and the M4 build allocate in the same order (port/carma_rand.c), so the numbers fit both.
+"""
+import collections
+import sys
+
+
+def main():
+    args = [a for a in sys.argv[1:]]
+    ram_classes = set()
+    if "--ram" in args:
+        i = args.index("--ram")
+        ram_classes = set(args[i + 1].split(","))
+        del args[i:i + 2]
+    if len(args) != 2:
+        print(__doc__)
+        return 2
+    log, out = args
+    cls, freed, freed_later, written, frozen_at = {}, set(), set(), set(), None
+    with open(log, errors="replace") as f:
+        for line in f:
+            p = line.split()
+            if not p:
+                continue
+            if p[0] == "alloc" and len(p) == 4 and frozen_at is None:
+                cls[int(p[1])] = p[2]
+            elif p[0] == "free" and len(p) == 2:
+                (freed if frozen_at is None else freed_later).add(int(p[1]))
+            elif p[0] == "write" and len(p) > 1 and p[1] == "freeze":
+                frozen_at = max(cls) if cls else 0
+            elif p[0] == "wblk" and int(p[6]) > 0:
+                written.add(int(p[2]))
+    if frozen_at is None:
+        print("no freeze in %s (--write-track, a script with freeze)" % log)
+        return 1
+    prof = bytearray()
+    counts = collections.Counter()
+    for seq in range(1, frozen_at + 1):
+        if seq in freed:
+            c = "T"
+        elif seq in written or seq in freed_later or cls.get(seq) in ram_classes:
+            c = "R"
+        else:
+            c = "O"
+        prof.append(ord(c))
+        counts[c] += 1
+    with open(out, "wb") as f:
+        f.write(bytes(prof))
+    print("%s: %d allocations: %d RAM, %d flash, %d freed while loading" % (
+        out, frozen_at, counts["R"], counts["O"], counts["T"]))
+    return 0
+
+
+if __name__ == "__main__":
+    sys.exit(main())

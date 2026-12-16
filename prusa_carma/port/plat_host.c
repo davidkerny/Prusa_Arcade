@@ -138,6 +138,15 @@ static void next_frame(br_pixelmap* back_buffer) {
             carma_mem_freeze();
         }
 #endif
+#ifdef CARMA_EMU
+        if (s->freeze) {
+            /* the snapshot builder: where the blocks went (mem_track.c) */
+            uint32_t ro, temp;
+            carma_alloc_arenas(&ro, &temp);
+            printf("arenas at frame %u: flash data %u B, emulator-only %u B, heap in use %u B\n",
+                carma_frame_count, (unsigned)ro, (unsigned)temp, (unsigned)carma_mem_current());
+        }
+#endif
 #ifdef CARMA_FUNC_TRACE
         if (s->freeze) {
             extern void carma_func_trace_start(void); /* func_trace.c */
