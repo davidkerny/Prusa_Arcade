@@ -17,7 +17,8 @@ resolves the addresses with addr2line and prints:
 With --write-statics in the run ("wspage" lines): the static variables on written pages
 (written, an upper bound: a page holds several) and the others (never written); --arm ELF
 (build/arm/probe.elf) sizes them as the printer build has them (the variables both builds
-have, i.e. the game's and BRender's, not the PC test's).
+have, i.e. the game's and BRender's, not the PC test's); --statics-list FILE writes the names
+of the never-written ones (not GCC's numbered static locals) for tools/emu/flashdata.py.
 """
 import collections
 import subprocess
@@ -54,6 +55,10 @@ def main():
     rest = sys.argv[3:]
     profile = None
     arm = None
+    statics_list = None
+    if "--statics-list" in rest:
+        statics_list = rest[rest.index("--statics-list") + 1]
+        rest = [r for r in rest if r not in ("--statics-list", statics_list)]
     if "--arm" in rest:
         arm = rest[rest.index("--arm") + 1]
         rest = [r for r in rest if r not in ("--arm", arm)]
@@ -158,7 +163,7 @@ def main():
     for fn, a in sorted(agg.items(), key=lambda kv: -kv[1][0]):
         print("  %-40s %-28s %6d %6d" % (fn, a[2], a[0], a[1]))
     if wspages:
-        statics(binary, [(o, w) for t, o, w in wspages if t == tag], arm)
+        statics(binary, [(o, w) for t, o, w in wspages if t == tag], arm, statics_list)
     return 0
 
 
@@ -174,7 +179,7 @@ def nm_objects(elf):
     return objs
 
 
-def statics(binary, pages, arm):
+def statics(binary, pages, arm, statics_list=None):
     written = {o for o, w in pages}
     writer_of = {o: w for o, w in pages}
     objs = nm_objects(binary)
@@ -188,6 +193,12 @@ def statics(binary, pages, arm):
         if arm_objs is None:
             return size
         return arm_objs[name][1] if name in arm_objs else 0
+    if statics_list:
+        with open(statics_list, "w") as f:
+            for n, s, h in sorted(rnames):
+                if size_of(n, s) and "." not in n:
+                    f.write("%s %d\n" % (n, size_of(n, s)))
+        print("never-written variables listed in %s" % statics_list)
     wsum = sum(size_of(n, s) for n, s, h in wnames)
     rsum = sum(size_of(n, s) for n, s, h in rnames)
     print()

@@ -229,9 +229,16 @@ $(EMU)/%.o: %.c
 $(eval $(call FLAGS_RULE,$(EMU),$(CROSS)gcc $(EMU_CFLAGS)))
 $(EMU_OBJS): $(EMU)/.flags
 
-$(EMU)/carma.elf: $(EMU_OBJS) tools/emu/emu.ld
+# EMU_STATICS_RO: a list of static variables a race never writes (write_report.py --statics-list)
+# for the flash data section; none by default
+EMU_STATICS_RO ?=
+$(EMU)/flashdata.ld: $(EMU_STATICS_RO) tools/emu/flashdata.py
+	@mkdir -p $(EMU)
+	@$(if $(EMU_STATICS_RO),$(PYTHON) tools/emu/flashdata.py $(EMU_STATICS_RO) $@,echo "/* no flash data variables */" > $@)
+
+$(EMU)/carma.elf: $(EMU_OBJS) tools/emu/emu.ld $(EMU)/flashdata.ld
 	@echo "  LD    $@"
-	@$(CROSS)gcc $(EMU_CFLAGS) -specs=rdimon.specs -T tools/emu/emu.ld -Wl,--gc-sections \
+	@$(CROSS)gcc $(EMU_CFLAGS) -specs=rdimon.specs -T tools/emu/emu.ld -Wl,-L,$(EMU) -Wl,--gc-sections \
 	    -Wl,-Map=$(EMU)/carma.map -o $@ $(EMU_OBJS) -lm
 
 emu: $(EMU)/carma.elf

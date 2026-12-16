@@ -237,6 +237,15 @@ pedestrian in 8 (-20 KB), 16 skid marks, a compact pedestrian state, the 3D wind
 screen (64 KB, open). Better than static non-cars, later: a hit copies the actor into a small
 RAM pool and hides the flash one through a RAM table (`DoPullActorFromWorld`, BRender's actor
 walk, the track's column lists).
+Static variables split the same way (Dec 2026): `make host-pages` with `--write-statics
+--freeze-at-start` over two drives (`write_report.py --statics-list`, the variables neither
+wrote), `tools/emu/flashdata.py` (those of 32 B and more: small scalars are set by events a run
+may not have, a kill sets three of them) generates `flashdata.ld` for the emulator's linker
+script (`make emu EMU_STATICS_RO=list`: a `.flashdata` section in the flash data region): 178
+variables, 152.5 KB, leave RAM (the emulated build's `.data` + `.bss` 221 -> 68.5 KB, the PC
+test's own tables included); restored with that region read-only too, both drives run with no
+write to it. The snapshot's RAM image is then the written statics, the written heap and the
+stack.
 Risks: a write into a "never written" block the profile and the rules missed is a fault on the
 printer (more and varied profile runs, the PC test's `--write-enforce`); a call into code left
 out (the same, a fault handler that names it). Alternatives: a converter writing

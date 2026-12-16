@@ -9,8 +9,9 @@ ENTRY(_start)
 
 MEMORY
 {
-    FLASH (rx)  : ORIGIN = 0x08020200, LENGTH = 8M
-    RAM   (rwx) : ORIGIN = 0x20000000, LENGTH = 64M
+    FLASH (rx)      : ORIGIN = 0x08020200, LENGTH = 8M
+    FLASHDATA (rw)  : ORIGIN = 0x08C00000, LENGTH = 4M
+    RAM   (rwx)     : ORIGIN = 0x20000000, LENGTH = 64M
 }
 
 SECTIONS
@@ -33,6 +34,9 @@ SECTIONS
         PROVIDE_HIDDEN(__fini_array_start = .); KEEP(*(SORT(.fini_array.*))) KEEP(*(.fini_array*))
         PROVIDE_HIDDEN(__fini_array_end = .);
     } > FLASH
+    /* static variables a race never writes (flashdata.ld: tools/emu/flashdata.py; empty: none):
+     * written while loading in the snapshot builder, flash on the printer (HANDOFF.md, phase C) */
+    .flashdata : { __flashdata_start__ = .; INCLUDE flashdata.ld __flashdata_end__ = .; } > FLASHDATA
     .data : { __data_start__ = .; *(.data .data.*) __data_end__ = .; } > RAM AT > FLASH
     .bss (NOLOAD) : { __bss_start__ = .; *(.bss .bss.*) *(COMMON) __bss_end__ = .; } > RAM
     end = .;

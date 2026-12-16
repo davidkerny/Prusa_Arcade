@@ -47,6 +47,12 @@
   emulator-only one unmapped), `--args FILE` (semihosting's 255-byte command line): a race
   restored that way runs with no write to flash, screenshots byte for byte; another driving
   writes 4 pages (shadow, a knocked-over object's list neighbours).
+- Static variables in the snapshot split: `write_report.py --statics-list` (the variables a race
+  never writes, with their M4 sizes), `tools/emu/flashdata.py` (a linker fragment for those of
+  32 B and more), `tools/emu/emu.ld` `.flashdata` section (`make emu EMU_STATICS_RO=list`),
+  `run.py --protect` makes it read-only after a restore: 152.5 KB of statics in flash, two
+  drives clean; `--freeze-at-start` and `--statics-list` from two drives (a kill writes gib
+  counters a calm drive does not).
 - `CARMA_STATIC_NON_CARS` (`port/carma_tune.h`, Dethrace `car.c` `PullActorFromWorld`): the
   track's non-car objects stay solid instead of being knocked loose (a hit rewrites the flash
   actor and moves it): the cut configuration's RAM set drops to 197 KB of game heap, both test

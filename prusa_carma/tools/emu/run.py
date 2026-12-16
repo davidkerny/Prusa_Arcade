@@ -367,7 +367,7 @@ def main():
                                    "frame": frame + 1}).encode()
                 f.write(struct.pack("<I", len(head)) + head)
                 for base_, size_ in ((RAM, RAM_SIZE), (CCM, CCM_SIZE), (RO_BASE, RO_END - RO_BASE),
-                                     (TEMP_BASE, TEMP_SIZE)):
+                                     (TEMP_BASE, TEMP_SIZE), (0x08C00000, 0x400000)):
                     blob = zlib.compress(bytes(uc.mem_read(base_, size_)), 1)
                     f.write(struct.pack("<II", base_, len(blob)) + blob)
             print("emu: snapshot of frame %d in %s" % (frame + 1, snap_at[1]), file=sys.stderr)
@@ -486,13 +486,21 @@ def main():
         if "--protect" in opts:
             uc.mem_protect(RO_BASE, RO_END - RO_BASE, UC_PROT_READ | UC_PROT_EXEC)
             uc.mem_protect(TEMP_BASE, TEMP_SIZE, UC_PROT_NONE)
+            fd0, fd1 = syms.get("__flashdata_start__", 0), syms.get("__flashdata_end__", 0)
+            if fd1 > fd0:
+                # the static variables placed in flash (tools/emu/flashdata.py), whole pages
+                lo, hi = fd0 & ~0xFFF, (fd1 + 0xFFF) & ~0xFFF
+                uc.mem_protect(lo, hi - lo, UC_PROT_READ | UC_PROT_EXEC)
+                print("emu: flash data variables 0x%08x-0x%08x read-only" % (fd0, fd1), file=sys.stderr)
             seen = set()
 
             def on_prot(uc, access, address, size, value, user):
                 page = address & ~0xFFF
                 if page not in seen:
                     seen.add(page)
-                    where = "flash data" if RO_BASE <= address < RO_END else "emulator-only"
+                    where = ("flash data" if RO_BASE <= address < RO_END else
+                             "emulator-only" if TEMP_BASE <= address < TEMP_BASE + TEMP_SIZE else
+                             "flash variable")
                     print("protect %s 0x%08x pc 0x%08x lr 0x%08x" % (
                         where, address, uc.reg_read(UC_ARM_REG_PC), uc.reg_read(UC_ARM_REG_LR)),
                         flush=True)
