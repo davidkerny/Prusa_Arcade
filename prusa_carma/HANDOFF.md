@@ -7,17 +7,18 @@ race), size, RAM and speed work on the engine, and a **render demo firmware** (B
 printer, synthetic scenes, frame times on screen).
 Read AGENTS.md (rules, layout), DETAILS.md (numbers), SAFETY.md (claims) too.
 
-## Status in short (0.0.7, 16 Dec 2026)
+## Status in short (0.0.7 + unreleased, 16 Dec 2026)
 
 | | |
 |---|---|
-| Game on the PC | **runs the freeware demo** (`data/carmdemo.zip`): menus, a race, driving, pedestrians and blood, no sanitizer error; heap 2.5 MB in the menus, **8.5 MB in a race, 4.5 MB in the game's low memory mode** (DETAILS.md) |
-| Game on the printer | no: RAM not fitted. Of the low memory race's 4.5 MB a race writes ~0.59 MB after loading (write tracking), 3.9 MB is read-only data: the plan is RAM for the written part, flash for the rest, both cut down (The plan, C) |
+| Game on the PC | **runs the freeware demo** (`data/carmdemo.zip`): menus, a race, driving, pedestrians and blood (`game` lines), no sanitizer error; heap 2.5 MB in the menus, **8.5 MB in a race, 4.5 MB in the game's low memory mode** (DETAILS.md) |
+| Game on an emulated M4 | **runs** (`make emu`, `tools/emu/run.py`, Unicorn): menus and a race; **~9 M instructions a race frame** (~70 ms at 168 MHz by the model), 6.2 M with affine walls and no fog (DETAILS.md, Speed of the game) |
+| Game on the printer | no: memory. Of the low memory race a race writes ~0.5 MB after loading (screens included), the rest is read-only data; with half textures and the cuts (`port/carma_tune.h`) ~170 KB of written heap + 50 KB of written statics; a race runs 332 KB of the code. Plan: a snapshot built in the emulator, RAM for the written part, flash for the rest (The plan, C) |
 | Render demo firmware | builds (`make bbf`: 4 printers x 2 variants, reproducible; no XL for now, `make bbf-xl`); **not run on a printer yet** |
 | Renderer speed, M4 build (`make m4-count`, rough estimate at 168 MHz; 320x200, ~285 small triangles) | flat 6.6 ms, Gouraud 7.1, 2^n textures 9.2-11.4, odd-sized (AWTM) 18-20, perspective 29-31 ms per frame; 0.0.3: 19-60 ms |
-| Whole game on the ARM probe | static RAM 136 KB of 255.75 KB (296 KB at the import), flash 922 KB of 1919 KB |
-| Tests | `render-test`, `qemu-render-test`, `m4-render-test` (80 frames, the three builds bit-identical), `unit-test`, `demo-test`, `arm-probe`, `bbf`: all pass |
-| Waiting for Kerny | the demo's numbers from a printer (Next steps 1) |
+| Whole game on the ARM probe | static RAM 136 KB of 255.75 KB (296 KB at the import), flash 921 KB of 1919 KB |
+| Tests | `render-test`, `qemu-render-test`, `m4-render-test` (80 frames, the three builds bit-identical), `unit-test`, `demo-test`, `arm-probe`, `bbf`, `host-test` (4 scripts), `emu-test`: all pass |
+| Waiting for Kerny | the demo's numbers from a printer (Next steps 1); a decision on the screen size and the HUD (The plan, C: the back screen) |
 
 ## Decisions (Kerny)
 
