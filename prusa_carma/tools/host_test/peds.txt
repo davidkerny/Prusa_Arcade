@@ -1,7 +1,9 @@
 # Pedestrians and blood (HANDOFF.md, Decisions): the boot path into the race, then the
 # pedestrians are attracted to the cars (attract: the game's own power-up effect) and the car
-# drives in bursts so some come into its way; a shot every 5 frames.
-# FRAME KEYS [shot NAME] [mem TAG] [reset] [quit] [attract]   (see port/script.h)
+# drives in bursts so some come into its way; a shot every 5 frames. With --write-track the
+# heap is frozen at the race start (freeze): the "write" lines at the end tell what the race
+# wrote (tools/host_test/write_report.py).
+# FRAME KEYS [shot NAME] [mem TAG] [reset] [quit] [attract] [freeze]   (see port/script.h)
 1 - mem start
 25 -
 50 -
@@ -37,7 +39,7 @@
 675 -
 700 RETURN
 702 -
-725 NUMPAD8 shot q0725 attract
+725 NUMPAD8 shot q0725 attract freeze
 730 NUMPAD8 shot q0730
 735 NUMPAD8 shot q0735
 740 NUMPAD8 shot q0740

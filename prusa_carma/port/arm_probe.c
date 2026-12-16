@@ -16,6 +16,9 @@
 #include <sys/stat.h>
 
 unsigned carma_frame_ms = 40;
+unsigned carma_seed(void) {
+    return 1;
+}
 unsigned carma_frame_count;
 
 extern int Harness_Init(int* argc, char* argv[]);

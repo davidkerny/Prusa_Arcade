@@ -68,7 +68,7 @@ DR_SRC  := $(wildcard $(DR)/DETHRACE/common/*.c) $(DR)/DETHRACE/pc-all/allsys.c 
            $(DR)/harness/harness.c $(DR)/harness/harness_trace.c $(DR)/harness/audio/null.c \
            engine/inih/ini.c
 PORT_SRC := port/mem_track.c port/net_null.c port/smack_null.c port/script.c
-HOST_PORT_SRC := port/host_main.c port/plat_host.c port/os_host.c
+HOST_PORT_SRC := port/host_main.c port/plat_host.c port/os_host.c port/host_probe.c
 
 # --- flags (as upstream's CMake build: compile_commands.json of dethrace 776c14c) -------------
 BR_INC  := $(addprefix -I$(BR)/core/,include inc host/include fw/include fmt/include math/include \
@@ -106,7 +106,7 @@ endef
 HOST       := $(BUILD)/host
 SAN        := -fsanitize=address,undefined -fno-sanitize=shift-base,alignment
 # -msse2 -mfpmath=sse: float maths in single precision as on the M4F (no x87 excess precision)
-HOST_FLAGS := $(M32) -msse2 -mfpmath=sse $(FP) -O1 -g -std=gnu99 $(WARN) $(DEFS) -DPRUSA_CARMA_PRIM_STATS -DCARMA_MEM_CLASSES $(INC) -fno-strict-aliasing -fno-common $(SAN)
+HOST_FLAGS := $(M32) -msse2 -mfpmath=sse $(FP) -O1 -g -std=gnu99 $(WARN) $(DEFS) -DPRUSA_CARMA_PRIM_STATS -DCARMA_MEM_CLASSES -DCARMA_WRITE_TRACK $(INC) -fno-strict-aliasing -fno-common $(SAN)
 HOST_SRC   := $(BR_SRC) $(DR_SRC) $(PORT_SRC) $(HOST_PORT_SRC)
 HOST_OBJS  := $(patsubst %.c,$(HOST)/%.o,$(HOST_SRC))
 
@@ -151,10 +151,14 @@ host-test: $(HOST)/carmahost
 	@set -e; for s in $(SCRIPTS); do \
 	    rm -rf $(HOST)/$$s && mkdir -p $(HOST)/$$s; \
 	    echo "== $$s"; \
-	    ASAN_OPTIONS=detect_leaks=0 UBSAN_OPTIONS=print_stacktrace=1 $(RUN32) $(HOST)/carmahost \
-	        --dir "$(abspath $(DATA))" --script $(abspath tools/host_test)/$$s.txt --shots $(abspath $(HOST))/$$s \
+	    ASAN_OPTIONS=detect_leaks=0:allow_user_segv_handler=1 UBSAN_OPTIONS=print_stacktrace=1 $(RUN32) \
+	        $(HOST)/carmahost --dir "$(abspath $(DATA))" --script $(abspath tools/host_test)/$$s.txt \
+	        --shots $(abspath $(HOST))/$$s --write-track \
 	        > $(HOST)/$$s/run.log 2>&1 || { tail -30 $(HOST)/$$s/run.log; exit 1; }; \
-	    grep -E "^(snap|quit|mem [^ ]+: in use|mem FAIL|\*\*\*)|runtime error|ERROR: AddressSanitizer" $(HOST)/$$s/run.log || true; \
+	    grep -E "^(quit|mem [^ ]+: in use|mem FAIL|game |write [^ ]+: frozen|\*\*\*)|runtime error|ERROR: AddressSanitizer" $(HOST)/$$s/run.log || true; \
+	    if grep -q "^wblk" $(HOST)/$$s/run.log; then \
+	        $(PYTHON) tools/host_test/write_report.py $(HOST)/$$s/run.log $(HOST)/carmahost > $(HOST)/$$s/write_report.txt; \
+	        echo "write report: $(HOST)/$$s/write_report.txt"; fi; \
 	    $(PYTHON) tools/host_test/contact_sheet.py $(HOST)/$$s $(HOST)/$$s-sheet.png || true; \
 	done
 

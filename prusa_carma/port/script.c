@@ -32,12 +32,24 @@ static int key_code(const char* name) {
     return -1;
 }
 
+static char args[SCRIPT_MAX_ARGS][32];
+static int n_args;
+
+int script_args(char** out, int max) {
+    int i;
+    for (i = 0; i < n_args && i < max; i++) {
+        out[i] = args[i];
+    }
+    return i;
+}
+
 int script_load(const char* path) {
     FILE* f;
     char line[256];
     int line_no = 0;
 
     n_steps = 0;
+    n_args = 0;
     f = fopen(path, "r");
     if (f == NULL) {
         printf("script: cannot open %s\n", path);
@@ -56,6 +68,18 @@ int script_load(const char* path) {
         }
         tok = strtok_r(line, " \t\r\n", &save);
         if (tok == NULL) {
+            continue;
+        }
+        if (strcmp(tok, "args") == 0) {
+            /* game options for this script: "args -lomem" */
+            while ((tok = strtok_r(NULL, " \t\r\n", &save)) != NULL) {
+                if (n_args == SCRIPT_MAX_ARGS) {
+                    printf("script %s:%d: too many args\n", path, line_no);
+                    fclose(f);
+                    return -1;
+                }
+                snprintf(args[n_args++], sizeof(args[0]), "%s", tok);
+            }
             continue;
         }
         if (n_steps == SCRIPT_MAX_STEPS) {
@@ -106,6 +130,8 @@ int script_load(const char* path) {
                 s->quit = 1;
             } else if (strcmp(tok, "attract") == 0) {
                 s->attract = 1;
+            } else if (strcmp(tok, "freeze") == 0) {
+                s->freeze = 1;
             } else {
                 printf("script %s:%d: unknown command %s\n", path, line_no, tok);
                 fclose(f);

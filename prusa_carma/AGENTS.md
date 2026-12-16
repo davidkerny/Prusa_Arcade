@@ -16,13 +16,13 @@ HANDOFF.md (state, plan), DETAILS.md (numbers), SAFETY.md (claims of the firmwar
 | `platform/xbuddy/` | board code from prusa_duke3d, unchanged but `xbuddy.ld` (this folder's memory split) |
 | `third_party/cmsis`, `third_party/tinyusb` | device headers; USB host (from prusa_duke3d) |
 | `port/carma_port.h`, `mem_track.c` | engine <-> platform hooks; `carma_alloc()` for every engine allocation (per-class statistics with `CARMA_MEM_CLASSES`, the PC builds) |
-| `port/host_main.c`, `plat_host.c`, `os_host.c`, `script.c`, `key_names.h` | the PC test: main, headless tHarness_platform, OS layer (refuses writes), test scripts |
+| `port/host_main.c`, `plat_host.c`, `os_host.c`, `script.c`, `key_names.h`, `host_probe.c` | the PC test: main, headless tHarness_platform, OS layer (refuses writes), test scripts, `game` lines (kills, blood) |
 | `port/net_null.c`, `smack_null.c` | no network play, no Smacker videos (all game builds) |
 | `port/arm_probe.c`, `tools/arm_probe.ld`, `tools/static_ram.py` | ARM size probe of the whole game (not a firmware) |
 | `port/xb_demo.c`, `xb_controls.c`, `demo_scene.c`, `br_host_null.c` | the render demo firmware: printer main, USB keyboard state, the scene (also on the PC), BRender host-image stubs |
 | `tools/render_test/` | synthetic BRender scenes (`render_test.c`, `golden.txt`), the demo on the PC (`demo_host.c`), run comparison (`compare.py`), the M4 build's Linux shim (`m4_linux.c`), instruction counts (`m4_count.py`) |
 | `tools/gen/` | generators of committed engine tables (`pretok_index.py` -> `engine/brender/core/inc/pretok_index.c`) |
-| `tools/host_test/`, `tools/unit_test/`, `tools/pack_bbf.py` | game test scripts and contact sheet; unit tests; `.bbf` packer |
+| `tools/host_test/`, `tools/unit_test/`, `tools/pack_bbf.py` | game test scripts (`boot`, `peds`, `lomem`), contact sheet, write report (`write_report.py`); unit tests; `.bbf` packer |
 
 ## Commands
 
@@ -36,7 +36,8 @@ make m4-render-test               # ... built exactly as the firmware: software 
 make m4-count                     # instructions per frame of that build (M4COUNT_BLOCKS=20: hottest blocks)
 make host                         # build/host/carmahost
 make demo-data                    # unpacks data/carmdemo.zip into build/data/carmdemo
-make DATA=<folder> host-test      # <folder> holds DATA/ (the demo unpacked above, or the full game)
+make DATA=<folder> host-test      # <folder> holds DATA/ (the demo unpacked above, or the full game);
+                                  # game/mem/write lines, build/host/<script>/write_report.txt
 make arm-probe                    # build/arm/report.txt: flash, static RAM, biggest symbols
 ```
 

@@ -59,6 +59,11 @@ br_error StateCopyToStored(struct br_renderer_state_stored *dest, struct state_a
 	/*
 	 * Merge valid mask into destination
 	 */
+#ifdef PRUSA_CARMA
+	/* only when it changes: a stored state saved again unchanged (V1Model_Render saves the
+	 * cache after every draw) is not written, so it can stay in flash (HANDOFF.md, phase C) */
+	if ((dest->valid & copy_mask) != copy_mask)
+#endif
 	dest->valid |= copy_mask;
 
 	/*

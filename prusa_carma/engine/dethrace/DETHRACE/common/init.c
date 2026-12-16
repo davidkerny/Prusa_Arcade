@@ -583,7 +583,14 @@ void InitialiseApplication(int pArgc, char** pArgv) {
         gAusterity_mode = 1;
     }
 
+#ifdef PRUSA_CARMA
+    {
+        extern unsigned carma_seed(void); /* port/carma_port.h: fixed on the PC test */
+        srand(carma_seed());
+    }
+#else
     srand(time(NULL));
+#endif
     BrV1dbBeginWrapper_Float();
     CreateStainlessClasses();
     InitWobbleStuff();

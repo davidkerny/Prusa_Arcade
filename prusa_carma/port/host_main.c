@@ -2,11 +2,13 @@
  * The PC test: Dethrace on the headless platform (port/plat_host.c).
  *
  *   carmahost --dir GAME_DIR [--script FILE] [--shots DIR] [--frame-ms N]
- *             [--max-frames N] [--heap-limit BYTES] [game options...]
+ *             [--max-frames N] [--heap-limit BYTES] [--seed N] [--write-track] [game options...]
  *
- * GAME_DIR holds DATA/ (the Carmageddon demo or the full game, never in git). Game options
- * pass to Dethrace (e.g. -lomem, -yon 0.5); -nosound -noreplay -nocutscenes are always set:
- * the printer has no sound card, no RAM for the 15 MB action replay and no Smacker player.
+ * GAME_DIR holds DATA/ (the Carmageddon demo, data/carmdemo.zip unpacked, or the full game).
+ * Game options pass to Dethrace (e.g. -lomem, -yon 0.5); -nosound -noreplay -nocutscenes are
+ * always set: the printer has no sound card, no RAM for the 15 MB action replay and no Smacker
+ * player. --write-track: every block on pages of its own, for the script's "freeze" step
+ * (port/mem_track.c).
  */
 #include "brender.h"
 #include "harness/config.h"
@@ -63,18 +65,28 @@ int main(int argc, char* argv[]) {
             host_max_frames = (unsigned)atoi(argv[++i]);
         } else if (strcmp(argv[i], "--heap-limit") == 0 && i + 1 < argc) {
             carma_heap_limit = (size_t)strtoul(argv[++i], NULL, 0);
+        } else if (strcmp(argv[i], "--seed") == 0 && i + 1 < argc) {
+            extern unsigned carma_host_seed; /* plat_host.c */
+            carma_host_seed = (unsigned)strtoul(argv[++i], NULL, 0);
+#ifdef CARMA_WRITE_TRACK
+        } else if (strcmp(argv[i], "--write-track") == 0) {
+            carma_write_track = 1;
+#endif
         } else {
             args[n++] = argv[i];
         }
+    }
+    if (script != NULL && script_load(script) < 0) {
+        return 2;
+    }
+    if (script != NULL) {
+        n += script_args(args + n, 60 - n);
     }
     args[n++] = "-nosound";
     args[n++] = "-noreplay";
     args[n++] = "-nocutscenes";
     args[n] = NULL;
 
-    if (script != NULL && script_load(script) < 0) {
-        return 2;
-    }
     if (script != NULL && host_max_frames < script_last_frame() + 1) {
         host_max_frames = script_last_frame() + 1;
     }

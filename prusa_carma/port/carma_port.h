@@ -29,10 +29,24 @@ size_t carma_mem_peak(void);
 extern size_t carma_heap_limit;
 extern unsigned carma_alloc_failures;
 
+/* Write tracking (PC test only, CARMA_WRITE_TRACK, 32-bit): with carma_write_track set before
+ * the first allocation every block gets pages of its own; carma_mem_freeze() makes all live
+ * blocks read-only, and the first write to each page afterwards is counted (block, writer)
+ * and let through. carma_mem_write_report() prints "write" lines, with blocks != 0 also the
+ * writers and one "wblk" line per frozen block (tools/host_test/write_report.py resolves the
+ * addresses; the PC test prints them at the script's last step). What a race writes
+ * after loading is the state the printer must keep in RAM; the rest could stay in flash. */
+extern int carma_write_track;
+void carma_mem_freeze(void);
+void carma_mem_write_report(const char* tag, int blocks);
+
 /* ---- platform (port/plat_host.c, later port/xb_*.c) --------------------------------------- */
 /* Virtual time on the PC test: ms per presented frame. */
 extern unsigned carma_frame_ms;
 /* Frames presented so far. */
 extern unsigned carma_frame_count;
+/* The game's random seed (init.c: upstream srand(time(NULL))): the PC test's runs repeat
+ * exactly (plat_host.c: 1 or --seed N). */
+unsigned carma_seed(void);
 
 #endif

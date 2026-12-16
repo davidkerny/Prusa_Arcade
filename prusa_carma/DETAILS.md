@@ -176,6 +176,67 @@ flash has ~1 MB left after the code, so an external store (an xFLASH cache as pr
 quarter; no pratcam saves 0.63 MB). The ~2.2 MB of state must shrink about twentyfold: fewer
 pedestrians at a time, actors, renderer objects, strings (HANDOFF.md, phase C).
 
+## The low memory mode and what a race writes (PC, `lomem.txt`, write tracking)
+
+Dec 2026. The game's own low memory mode (`-lomem`, `gAusterity_mode`, made for 8 MB PCs; the
+test scripts take game options with an `args` line) halves the race:
+
+| | default (`boot.txt`, frame 1500) | `-lomem` (`lomem.txt`, frame 1400) |
+|---|---|---|
+| race heap in use | 8 471 541 B | 4 508 624 B |
+| BR_MEMORY_PIXELS | 3 639 056 | 1 798 272 (track `CITYB8.PIX` 307 KB instead of `CITYB.PIX` 654 KB, cars `*8.PIX`) |
+| BR_MEMORY_PREPARED_MODEL | 1 850 612 | 1 430 136 (track `CITYB83.DAT` 458 KB instead of `CITYBNW3.DAT` 600 KB) |
+| pratcam, strip images, FLIC data 2 | 552 622 + 79 380, 127 975, 88 342 | none |
+| pedestrians (array) | 543 (207 024) | 270 (81 168) |
+| actors, renderer objects + data | 289 168, 223 728 + 286 892 | 173 476, 189 808 + 277 260 |
+| files a race reads | 232, 5.4 MB | 135, 2.5 MB |
+
+What the mode changes (`gAusterity_mode` in `engine/dethrace`): the first of the three
+pixelmap and material lists in car and track files (low detail; the others are 320x200 and
+640x480), no pratcam, one size of speedo, tacho and gear images, no cockpit and hand images, no
+grid icons, half the pedestrians (every other one dropped, no 200 spare slots) and one power-up
+pedestrian type, no cops, rigid cars (no crush data, no kept or updatable car models, no
+undamaged copies), no soot on burning cars (`SmudgeCar`), no second track pass in
+`RenderAFrame`. Pedestrians and blood stay (`game` lines: 5 kills, gibs, blood trails; HANDOFF.md,
+Decisions).
+
+**Write tracking** (`--write-track`, port/mem_track.c; script step `freeze`; report
+`tools/host_test/write_report.py`, written by `make host-test` as
+`build/host/<script>/write_report.txt`): every block on pages of its own, all made read-only at
+the race start (frame 725), each page's first write counted with its writer and the block's
+allocation site. `lomem.txt` (675 frames of driving, 5 kills):
+
+- frozen at the race start: 4 507 012 B in 9 330 blocks;
+- written afterwards: **587 574 B** in the written pages (631 550 B in the written blocks),
+  growing with new parts of the track (381 KB after 75 frames, 431 KB after 275, 541 KB after
+  475); new blocks: 680, 29 776 B (gibs, skids);
+- never written: **3.88 MB**: textures 1.41 MB (`DfBlockReadBinary`), prepared models 1.36 MB,
+  stored renderer states 184 KB and primitive states 142 KB (BRender's per-material objects),
+  actors 141 KB, materials 65 KB, strings 59 KB, pixelmap headers 33 KB, the rest small.
+
+The written part (lomem.txt, bytes of the written pages):
+
+| What | Bytes | Who writes |
+|---|---|---|
+| depth buffer, back screen | 102 400 + 64 052 | the renderer (the printer has its own buffers) |
+| pedestrian array | 81 168 | `MungePedestrians` (all 270 every frame) |
+| prepared models of skid marks and gibs | 73 152 | `StretchMark` (100 skid mark models), `PedModelUpdate` |
+| stored renderer states | 72 240 | the renderer's cache save on a material's first draw |
+| opponent car specs | 34 060 | `ProcessThisOpponent` (5 cars, 6.8 KB each) |
+| actors | 32 116 | skids, pedestrians, gibs, moving track objects (groovidelics) |
+| vertices, models, faces of skid marks and gibs | 51 424 | `StretchMark`, `PedModelUpdate` |
+| BRender scratch | 20 480 | the car shadow's model, prepared every frame (`ProcessShadow`) |
+| primitive states, renderer | 20 304, 16 384 | first-draw cache saves; the renderer's state stack |
+| non-car objects, groovidelics, opponents | 4 096, 6 144, 4 096 | |
+
+Default mode, `peds.txt` (10 kills): frozen 8 470 829 B, written 737 330 B (pages), new 25 148 B.
+
+Before the BRender change of Dec 2026 (pentprim `partSet`: no new major timestamp when the game
+sets the same output buffers again; `StateCopyToStored`: the valid mask only written when it
+changes) the stored states were written after every draw and their caches redone every frame:
+173 of 373 stored states written in a low memory run then, 95-105 since (a material's first
+draw only).
+
 ## Render demo (0.0.2-0.0.7)
 
 | | xBuddy image | XLBuddy image (`make bbf-xl`, not released for now) |

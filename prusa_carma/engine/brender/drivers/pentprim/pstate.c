@@ -341,6 +341,30 @@ static br_tv_template *findTemplate(struct br_primitive_state *self, br_token pa
 	return NULL;
 }
 
+#ifdef PRUSA_CARMA
+/*
+ * The game sets the same output buffers before every frame. Upstream counts every set of a
+ * major token as a major change: every material's cached primitive match goes stale, is
+ * redone at its first draw of the frame and written back into its stored state (the
+ * V1Model_Render cache save). A set that leaves the part as it was keeps the major timestamp
+ * (the minor one still moves: the per-buffer work data is refreshed as before), so the
+ * matches stay valid and the stored states are no longer written every frame (they can stay
+ * in flash: HANDOFF.md, phase C).
+ */
+#define CARMA_PART_SAVE(self, part)                                                             \
+	union { char prim[sizeof((self)->prim)]; char out[sizeof((self)->out)]; } carma_prev;     \
+	if ((part) == BRT_PRIMITIVE)                                                               \
+		memcpy(carma_prev.prim, &(self)->prim, sizeof((self)->prim));                          \
+	else if ((part) == BRT_OUTPUT)                                                             \
+		memcpy(carma_prev.out, &(self)->out, sizeof((self)->out))
+#define CARMA_PART_SAME(self, part)                                                             \
+	((part) == BRT_PRIMITIVE ? memcmp(carma_prev.prim, &(self)->prim, sizeof((self)->prim)) == 0 \
+	: (part) == BRT_OUTPUT ? memcmp(carma_prev.out, &(self)->out, sizeof((self)->out)) == 0 : 0)
+#else
+#define CARMA_PART_SAVE(self, part)
+#define CARMA_PART_SAME(self, part) 0
+#endif
+
 static br_error BR_CMETHOD_DECL(br_primitive_state_soft, partSet)(
 		struct br_primitive_state *self,
 		br_token part,
@@ -361,6 +385,7 @@ static br_error BR_CMETHOD_DECL(br_primitive_state_soft, partSet)(
 	/*
 	 * Do the set...
 	 */
+	CARMA_PART_SAVE(self, part);
 	m = 0;
 	r = BrTokenValueSet(self, &m, t, value, tp);
 
@@ -369,6 +394,9 @@ static br_error BR_CMETHOD_DECL(br_primitive_state_soft, partSet)(
 	 */
 	if(r != BRE_OK)
 		return r;
+
+	if (m && CARMA_PART_SAME(self, part))
+		m = 0;
 
 	/*
 	 * Update timestamps
@@ -414,6 +442,7 @@ static br_error BR_CMETHOD_DECL(br_primitive_state_soft, partSetMany)(
 	/*
 	 * Do the set...
 	 */
+	CARMA_PART_SAVE(self, part);
 	m = 0;
 	r = BrTokenValueSetMany(self, &c, &m, tv, tp);
 
@@ -422,6 +451,9 @@ static br_error BR_CMETHOD_DECL(br_primitive_state_soft, partSetMany)(
 	 */
 	if(r != BRE_OK || c == 0)
 		return r;
+
+	if (m && CARMA_PART_SAME(self, part))
+		m = 0;
 
 	/*
 	 * Pass count back on to caller

@@ -11,8 +11,8 @@ Read AGENTS.md (rules, layout), DETAILS.md (numbers), SAFETY.md (claims) too.
 
 | | |
 |---|---|
-| Game on the PC | **runs the freeware demo** (`data/carmdemo.zip`): menus, a race, driving, no sanitizer error; heap 2.5 MB in the menus, **8.5 MB in a race** (DETAILS.md, The game with the demo data) |
-| Game on the printer | no: RAM not fitted (the race's 8.5 MB against ~0.1 MB) |
+| Game on the PC | **runs the freeware demo** (`data/carmdemo.zip`): menus, a race, driving, pedestrians and blood, no sanitizer error; heap 2.5 MB in the menus, **8.5 MB in a race, 4.5 MB in the game's low memory mode** (DETAILS.md) |
+| Game on the printer | no: RAM not fitted. Of the low memory race's 4.5 MB a race writes ~0.59 MB after loading (write tracking), 3.9 MB is read-only data: the plan is RAM for the written part, flash for the rest, both cut down (The plan, C) |
 | Render demo firmware | builds (`make bbf`: 4 printers x 2 variants, reproducible; no XL for now, `make bbf-xl`); **not run on a printer yet** |
 | Renderer speed, M4 build (`make m4-count`, rough estimate at 168 MHz; 320x200, ~285 small triangles) | flat 6.6 ms, Gouraud 7.1, 2^n textures 9.2-11.4, odd-sized (AWTM) 18-20, perspective 29-31 ms per frame; 0.0.3: 19-60 ms |
 | Whole game on the ARM probe | static RAM 136 KB of 255.75 KB (296 KB at the import), flash 922 KB of 1919 KB |
@@ -27,11 +27,14 @@ Read AGENTS.md (rules, layout), DETAILS.md (numbers), SAFETY.md (claims) too.
   the "geb" instead of the "gib" pixelmaps, plain skid materials instead of blood and no
   cursor giblets. Keep: pedestrians (`pedestrn.c`, sprites from the data), their gibs
   (`BurstPedestrian`, `MungePedGibs`, `gPed_gibs[30]`), blood trails from the wheels
-  (`BloodyWheels`, `skidmark.c`), blood smudges on the car (`SmudgeCar`, `spark.c`). Fewer
-  pedestrians at a time is fine if RAM needs it, none is not. Checked on the PC (Dec 2026):
-  the demo runs in the gore mode (`PEDESTRN.TXT`, `BIGGIBS*.PIX`, `GIBSMEAR` read), and
-  `tools/host_test/peds.txt` (pedestrians attracted to the cars) shows red blood and gibs
-  when they are hit (`build/host/peds-sheet.png`, frames q1020-q1025, q1105, q1245).
+  (`BloodyWheels`, `GIBSMEAR` skid marks in `skidmark.c`). (`SmudgeCar` in `spark.c` is not
+  blood: soot from the smoke of a burning car.) Fewer pedestrians at a time is fine if RAM
+  needs it, none is not. Checked on the PC (Dec 2026): the demo runs in the gore mode
+  (`PEDESTRN.TXT`, `BIGGIBS*.PIX`, `GIBSMEAR` read); the PC test's `game` lines count kills,
+  frames with gibs in the air, frames with blood trails and with bloody tyres
+  (`port/host_probe.c`): `peds.txt` 10 kills, gibs in 314 frames, blood trails in 398;
+  `lomem.txt` (the low memory mode, phase C) 5 kills, gibs in 100 frames, blood trails in 100
+  of its last 100 (`build/host/<script>-sheet.png` for the pictures).
 - **No XL builds at the start** (Dec 2026): `make bbf` packs MK4, MK3.5, CORE One and CORE One
   L only; `make bbf-xl` still builds the XLBuddy image, the board code keeps it
   (`platform/xbuddy`, unchanged) and `make unit-test` its safe state.
@@ -97,11 +100,14 @@ Done:
    `m4-count` estimates (DETAILS.md, Speed: instructions are exact, the milliseconds a model),
    shows the saving of the float x87 and what is left for phase E. If it crashes: the error
    screen shows the log tail; a photo of it.
-2. **Phase C with these numbers** (The plan, C): what stays in RAM, what goes to an external
-   store, what shrinks. Phase B leftovers: a script for a race end (the demo's timer) and a
-   crash. The demo is in git (`data/carmdemo.zip`, added by Kerny: a session cannot fetch it,
-   the site's bot protection answers 403).
-3. Phase B below.
+2. **Phase C, steps 2-4** (The plan, C): the PC test enforcing a RAM/flash split from a write
+   profile, the RAM cuts (pedestrians, skid marks, BRender's cache saves, opponents, shadow
+   scratch, static `.bss`), then the data reduction (textures halved, compact prepared models).
+   Each measured with `make DATA=build/data/carmdemo host-test` (`lomem.txt`: `mem`, `write`,
+   `game` lines; `build/host/lomem/write_report.txt`).
+3. Phase B leftovers: a script for a race end (the demo's timer) and a crash. The demo is in git
+   (`data/carmdemo.zip`, added by Kerny: a session cannot fetch it, the site's bot protection
+   answers 403).
 
 ## The plan
 
@@ -119,31 +125,64 @@ demo data).
    peaks (datafile stack 15 of 64, renderer state stack 5 of 8, lights 1 of 8).
 3. Done: the files each phase reads, with sizes (`file`/`files` lines; DETAILS.md): a race
    reads 5.3 MB, the menus 3.6 MB.
+4. Done: the runs repeat exactly (the game's seed comes from `carma_seed()`: 1, or `--seed N`);
+   `game` lines (`port/host_probe.c`: kills, gibs, blood trails, bloody tyres, damage) at each
+   `mem` step; `lomem.txt` (the low memory mode: `args -lomem`); write tracking
+   (`--write-track`, `freeze`; `make host-test` runs every script with it and writes
+   `build/host/<script>/write_report.txt`).
 
-**C. Fit the heap (the hard part).** The numbers (DETAILS.md, The game with the demo data): a
-race holds 8.5 MB on the PC, ~6.3 MB of it read-only data (textures 3.3 MB, prepared models
-1.85 MB, pratcam 0.63 MB, ...) and ~2.2 MB state (actors, renderer objects, the 543
-pedestrians' array 207 KB, strings, crush data, ...); the printer has ~0.1 MB of heap. Static
-RAM: 136 KB, 122.8 KB of it `.bss` game state (DETAILS.md, Static RAM). Where it goes:
-- Read-only data in flash, read in place: models (vertices, faces), **prepared models**
-  (BR_MEMORY_PREPARED_MODEL: ~10 KB for the demo's 105 vertices / 140 faces), pixelmaps
-  (textures, shade tables, fonts), materials. A PC converter (`tools/`, like prusa_duke3d's
-  pack or next-hack's MCU layout) writes them pre-parsed with flash addresses; the loaders
-  (`BrModelLoad`, `BrPixelmapLoad`, `DRPixelmapLoad`, `LoadTrack`) take them from there.
-  BRender reads textures in place already (pentprim's stored buffers do not copy pixels).
-- Screens: the game allocates the virtual frame buffer device, a back screen and
-  `gTemp_screen` (3 x 64 KB at 320x200) plus a 128 KB depth buffer. BRender draws the same
-  into plain memory pixelmaps without any output device (render test "nodev"): one 8-bit
-  buffer, a smaller 3D window, or horizontal strips with a strip-sized depth buffer. No
-  rear-view mirror (Decisions: a second render with its own buffers saved).
-- Car crush (`crush.c`, kMem_crush_data, undamaged vertex copies): the player's car only, or
-  deltas. Fewer opponents, smoke, sparks (static arrays); pedestrians and blood stay
-  (Decisions): at most fewer pedestrians at a time.
-- FLIC menus (`flicplay.c`, kMem_flic_data): from flash, no RAM copy; or simpler menus.
-- `gProgram_state` 13.5 KB, `gFace_list__car` 10.8 KB (collision faces): check what is big
-  and what the race really needs (B's numbers).
-- BRender's scratch buffer grows to the biggest model's need and stays (32 KB peak in the
-  render test while preparing models): prepared models from flash avoid most of it.
+**C. Fit the heap (the hard part).** Measured Dec 2026 (DETAILS.md, The low memory mode and
+what a race writes):
+- **Base: the game's own low memory mode** (`-lomem`, `gAusterity_mode`): a race holds 4.5 MB
+  instead of 8.5 MB (low-detail textures and track model, no pratcam, half the pedestrians, no
+  cops, rigid cars), pedestrians and blood stay (`tools/host_test/lomem.txt`: kills, gibs,
+  blood trails in its `game` lines). The printer build sets it (`gAustere_override`).
+- **Write tracking splits that heap:** after loading, a race writes ~0.59 MB of it (0.17 MB of
+  that the PC's screen and depth buffers) and never touches **3.9 MB** (textures 1.41 MB,
+  prepared models 1.36 MB, BRender's per-material objects 0.33 MB, actors, materials, strings,
+  headers). The printer: the written part in RAM, the rest read in place from flash.
+
+So two budgets:
+1. **RAM** (255.75 KB: static 136 KB today + the written heap + 3D buffers + stack). The written
+   heap without the screens is ~0.42 MB; cuts, biggest first: the pedestrian array 81 KB (all
+   270 updated every frame: fewer pedestrians, or a compact per-pedestrian state); 100 skid
+   marks with a model each (~125 KB of models, vertices, faces, actors: 30 marks); stored-state
+   cache saves on first draw (72 KB + 20 KB: keep those caches in a small RAM table for states
+   in flash, or warm every material before the snapshot); 5 opponents' car specs 34 KB (2-3
+   opponents); the shadow's scratch 28 KB (shadows off or a fixed small model); the renderer's
+   state stack 16 KB (8 deep, the game needs 5); static `.bss` (DETHRACE's 123 KB: `gProgram_state`
+   13.5 KB, `gFace_list__car` 10.8 KB, ...). The 3D buffers as in the render demo (256x128:
+   colour 32 KB in CCM, depth 64 KB) or strips.
+2. **Flash** (1919 KB for code and data; the code is ~0.92 MB now): the 3.9 MB of never-written
+   data must shrink to ~1 MB: textures at half size (1.41 MB -> 0.35 MB; most are 64x64, the
+   rasterisers take 32x32), a compact prepared model (positions, UVs and normals in 16 bits,
+   no edges or user words: ~1.36 MB -> ~0.5 MB; `softrend` reads `fmt_vertex` / `v11face`),
+   BRender's per-material objects compact (0.33 MB: mostly identical copies of the renderer
+   state), actors/materials/strings as they are. Less code helps too (the rasterisers the demo
+   never uses: `prims` lines).
+
+How the data gets there (proposal): **a snapshot instead of loaders on the printer.** Run the
+game's own loading offline, in an emulator running the firmware image (Unicorn, Cortex-M4F)
+or the same code under qemu-arm with the firmware's layout, with an allocator that places each
+block by the write profile (an allocation sequence number from a first pass): never written ->
+the flash arena (its addresses are the flash addresses of the data in the `.bbf`), written ->
+the RAM arena, freed during loading -> scratch. Stop at the race start, dump the flash arena
+(into the `.bbf`) and the RAM image (heap + the game's `.data`/`.bss`; the board's own state
+excluded by section). The printer copies the RAM image and enters the race loop (a printer
+`DoRace` without the loading part). No file system, no loaders and no load-time RAM peak on the
+printer (loading needs 5 MB); the same binary, so code pointers in the data stay valid. Risks:
+a write to a "never written" block the profile missed is a bus fault on the printer (longer and
+more varied profile runs; the PC test can enforce the split: freeze without letting writes
+through); BRender caches (above). Alternatives: a converter writing BRender structures (much
+per-format code), or prusa_quake's way (data from the USB stick into an internal flash cache at
+race start: loaders and their RAM peak on the printer).
+
+Steps: (1) done: low memory mode measured, write tracking, BRender's per-frame cache
+invalidation removed; (2) the PC test enforces a split from a profile (a file of allocation
+sites/sequence numbers; `--write-track` with a list, faults are errors) over every script;
+(3) the RAM cuts above, each measured with `lomem.txt` (`write` and `mem` lines); (4) data
+reduction (a `tools/` step on the data files: textures halved, then the compact model inside
+BRender); (5) the snapshot builder and the printer's restore (phase D).
 
 **D. Printer.** Board code: done for the demo (`platform/xbuddy/`, `port/xb_demo.c`).
 For the game: `port/xb_main.c` with the game; the game's 8-bit back buffer pushed like
@@ -197,6 +236,9 @@ ZX_Spectrum_Emulator's gamepad parser later). Beeper for engine/crash sounds.
 | Instruction counts (M4) | `tools/render_test/m4_count.py`, `make m4-count` |
 | Renderer state size | `engine/brender/drivers/softrend/state.h` (`MAX_STATE_STACK`, `MAX_STATE_LIGHTS`) |
 | Demo firmware | `port/xb_demo.c` (printer), `port/demo_scene.c` (scene), `platform/xbuddy/xbuddy.ld` |
+| Low memory mode | `grep -n gAusterity_mode engine/dethrace/DETHRACE/common/*.c`; `-lomem` sets `gAustere_override` (`pc-all/allsys.c`) |
+| Write tracking, game probe | `port/mem_track.c` (`CARMA_WRITE_TRACK`), `tools/host_test/write_report.py`; `port/host_probe.c` |
+| BRender caches written per draw | `drivers/softrend/v1model.c` (`RendererStateSave` after each group), `sstate.c` `StateCopyToStored`, `pentprim/pstate.c` `partSet` |
 
 ## Environment (cloud session)
 

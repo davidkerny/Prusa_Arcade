@@ -2,6 +2,27 @@
 
 ## Unreleased
 
+- **Phase C measured** (HANDOFF.md, The plan C; DETAILS.md, The low memory mode and what a race
+  writes): the game's own low memory mode (`-lomem`) holds a race in 4.5 MB instead of 8.5 MB
+  with pedestrians and blood; write tracking shows a race writes ~0.59 MB of it after loading
+  and never touches 3.9 MB (read-only data for flash).
+- PC test: write tracking (`--write-track`, script step `freeze`, `port/mem_track.c`
+  `CARMA_WRITE_TRACK`: every block on pages of its own, made read-only, each page's first
+  write counted with writer and allocation site; `tools/host_test/write_report.py`);
+  `make host-test` runs every script with it and writes `build/host/<script>/write_report.txt`.
+- PC test: `game` lines (`port/host_probe.c`): kills, frames with gibs, blood trails and bloody
+  tyres, damage; the game's seed from `carma_seed()` (Dethrace `init.c`, `#ifdef PRUSA_CARMA`:
+  upstream `srand(time(NULL))`), so runs repeat exactly (`--seed N`); scripts take game
+  options (`args -lomem`); `tools/host_test/lomem.txt` (low memory race, pedestrians
+  attracted, circling).
+- BRender (`#ifdef PRUSA_CARMA`): pentprim `partSet`/`partSetMany` keep the major timestamp
+  when a set leaves the primitive or output part as it was (the game sets the same output
+  buffers every frame: every material's cached rasteriser match went stale each frame, was
+  redone and written back into its stored state); softrend `StateCopyToStored` writes the
+  valid mask only when it changes. Same pictures (render-test, qemu-render-test,
+  m4-render-test), same instruction counts in the render test.
+- Docs: `SmudgeCar` is soot from smoke on a burning car, not blood (HANDOFF.md, Decisions
+  corrected).
 - `make bbf` no longer packs the XL (Kerny: not needed at the start): 8 `.bbf` files;
   `make bbf-xl` still builds and packs the XLBuddy image.
 - Kerny's decisions for the port (HANDOFF.md, Decisions): pedestrians stay and running them
