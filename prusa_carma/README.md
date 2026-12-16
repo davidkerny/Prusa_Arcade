@@ -26,7 +26,6 @@ Part of [prusa_arcade](../README.md).
 | MK3.5, MK3.5S | `prusa_carma-mk3.5-0.0.7-renderdemo.bbf` |
 | CORE One | `prusa_carma-coreone-0.0.7-renderdemo.bbf` |
 | CORE One L | `prusa_carma-coreonel-0.0.7-renderdemo.bbf` |
-| XL | `prusa_carma-xl-0.0.7-renderdemo.bbf` |
 
 Each also comes as `...-renderdemo-x87double.bbf`: the same demo with BRender's original
 triangle setup arithmetic (emulated x87 in double precision, which the printer's CPU can only
@@ -35,7 +34,8 @@ precision); the two together show how much that saves on a real printer. 0.0.5's
 needs about a third of 0.0.3's instructions per frame for flat, shaded and textured scenes,
 half for odd-sized textures and perspective (DETAILS.md, Speed).
 
-`make bbf` builds all of them (no game data needed). Flashing and the way back as the other games:
+`make bbf` builds all of them (no game data needed). No XL for now (Kerny's decision, Dec 2026);
+`make bbf-xl` still builds its image. Flashing and the way back as the other games:
 appendix broken off, the official `.bbf` on a USB stick to go back. Safety: [SAFETY.md](SAFETY.md).
 
 On the screen: a 256x128 picture, the scene's name, the time BRender took for the frame

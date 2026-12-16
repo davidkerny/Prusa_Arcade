@@ -231,8 +231,10 @@ $(FW)/demo-xl.elf: $(FW_DEMO) $(FW_XL) platform/xbuddy/xbuddy.ld
 # default) and -renderdemo-x87double (upstream's long double emulation: software doubles on the
 # M4F), to measure the difference on a printer.
 DEMO_SUFFIX ?= -renderdemo
-bbf-variant: $(FW)/demo-xbuddy.bin $(FW)/demo-xl.bin tools/pack_bbf.py
+# No XL for now (Kerny, Dec 2026): `make bbf-xl` still builds and packs it.
+bbf-variant: $(FW)/demo-xbuddy.bin tools/pack_bbf.py
 	$(PYTHON) tools/pack_bbf.py $(FW)/demo-xbuddy.bin $(BUILD) $(VERSION) $(DEMO_SUFFIX) mk4 mk3.5 coreone coreonel
+bbf-xl: $(FW)/demo-xl.bin tools/pack_bbf.py
 	$(PYTHON) tools/pack_bbf.py $(FW)/demo-xl.bin $(BUILD) $(VERSION) $(DEMO_SUFFIX) xl
 bbf:
 	@$(MAKE) --no-print-directory bbf-variant
@@ -389,7 +391,7 @@ qemu-render-test: $(QRENDER)/render_test $(RENDER)/render_test
 clean:
 	rm -rf $(BUILD)
 
-.PHONY: host host-test demo-data arm-probe unit-test token-test platform-test render-test render-golden demo-test qemu-render-test m4-render-test m4-count bbf bbf-variant clean FORCE
+.PHONY: host host-test demo-data arm-probe unit-test token-test platform-test render-test render-golden demo-test qemu-render-test m4-render-test m4-count bbf bbf-variant bbf-xl clean FORCE
 
 # header dependencies of every object set (a stale object after a header change gives
 # wrong numbers: x86emu.h changes the FPU stack's layout)

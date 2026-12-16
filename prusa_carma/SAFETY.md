@@ -8,7 +8,9 @@ folder.
 **State 0.0.7: the only firmware is the render demo** (`make bbf` ->
 `build/prusa_carma-<printer>-0.0.7-renderdemo.bbf` and `...-renderdemo-x87double.bbf`, the same
 code but BRender's x87 emulation, `-DCARMA_X87_DOUBLE`): BRender draws synthetic scenes, no
-game, no game data, no files. The board code (`platform/xbuddy/`) is prusa_duke3d's (prusa_wolf3d's,
+game, no game data, no files. `make bbf` packs the xBuddy image only (MK4, MK3.5, CORE One,
+CORE One L); the XLBuddy image is not released for now (`make bbf-xl` builds it, the claims
+below cover it too). The board code (`platform/xbuddy/`) is prusa_duke3d's (prusa_wolf3d's,
 prusa_doomed's), copied unchanged except the linker script (no data header; this demo's
 memory split), so the claims are theirs, checked again here.
 

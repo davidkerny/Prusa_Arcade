@@ -28,6 +28,7 @@ HANDOFF.md (state, plan), DETAILS.md (numbers), SAFETY.md (claims of the firmwar
 
 ```bash
 make bbf                          # render demo firmware: build/prusa_carma-<printer>-<version>-renderdemo[-x87double].bbf
+make bbf-xl                       # ... the XL's (not released for now)
 make unit-test                    # script parser, token table, board logic
 make render-test demo-test        # BRender scenes against golden.txt; the demo with the printer's heap
 make qemu-render-test             # the scenes as ARM code under qemu-arm

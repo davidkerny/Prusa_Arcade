@@ -178,7 +178,7 @@ pedestrians at a time, actors, renderer objects, strings (HANDOFF.md, phase C).
 
 ## Render demo (0.0.2-0.0.7)
 
-| | xBuddy image | XLBuddy image |
+| | xBuddy image | XLBuddy image (`make bbf-xl`, not released for now) |
 |---|---|---|
 | flash (0.0.3: float x87 +20 KB of inlined helpers; 0.0.4: +1.7 KB, token index; 0.0.5: +7 KB, span loop copies; 0.0.7: +10 KB, perspective copies) | 0.0.2: 397 972 B, 0.0.3: 418 160 B, 0.0.4: 419 836 B, 0.0.5/0.0.6: 426 876 B, 0.0.7: 436 860 B (22 %) | 0.0.7: 412 872 B |
 | SRAM static (`.data` + `.bss`: depth buffer 65 536, BRender, board, TinyUSB) | 0.0.6: 88 000 B of 196 352 (0.0.5: 91 432; `-x87double` 87 960) | 85 912 B |

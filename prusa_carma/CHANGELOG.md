@@ -2,6 +2,8 @@
 
 ## Unreleased
 
+- `make bbf` no longer packs the XL (Kerny: not needed at the start): 8 `.bbf` files;
+  `make bbf-xl` still builds and packs the XLBuddy image.
 - Kerny's decisions for the port (HANDOFF.md, Decisions): pedestrians stay and running them
   over shows blood (gore mode on: `sausage_eater_mode` 0; gibs, blood trails, blood on the
   car), the rear-view mirror can go, game data may be kept in the repository while the game

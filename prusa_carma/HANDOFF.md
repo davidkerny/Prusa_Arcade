@@ -13,7 +13,7 @@ Read AGENTS.md (rules, layout), DETAILS.md (numbers), SAFETY.md (claims) too.
 |---|---|
 | Game on the PC | **runs the freeware demo** (`data/carmdemo.zip`): menus, a race, driving, no sanitizer error; heap 2.5 MB in the menus, **8.5 MB in a race** (DETAILS.md, The game with the demo data) |
 | Game on the printer | no: RAM not fitted (the race's 8.5 MB against ~0.1 MB) |
-| Render demo firmware | builds (`make bbf`: 5 printers x 2 variants, reproducible); **not run on a printer yet** |
+| Render demo firmware | builds (`make bbf`: 4 printers x 2 variants, reproducible; no XL for now, `make bbf-xl`); **not run on a printer yet** |
 | Renderer speed, M4 build (`make m4-count`, rough estimate at 168 MHz; 320x200, ~285 small triangles) | flat 6.6 ms, Gouraud 7.1, 2^n textures 9.2-11.4, odd-sized (AWTM) 18-20, perspective 29-31 ms per frame; 0.0.3: 19-60 ms |
 | Whole game on the ARM probe | static RAM 136 KB of 255.75 KB (296 KB at the import), flash 922 KB of 1919 KB |
 | Tests | `render-test`, `qemu-render-test`, `m4-render-test` (80 frames, the three builds bit-identical), `unit-test`, `demo-test`, `arm-probe`, `bbf`: all pass |
@@ -32,6 +32,9 @@ Read AGENTS.md (rules, layout), DETAILS.md (numbers), SAFETY.md (claims) too.
   the demo runs in the gore mode (`PEDESTRN.TXT`, `BIGGIBS*.PIX`, `GIBSMEAR` read), and
   `tools/host_test/peds.txt` (pedestrians attracted to the cars) shows red blood and gibs
   when they are hit (`build/host/peds-sheet.png`, frames q1020-q1025, q1105, q1245).
+- **No XL builds at the start** (Dec 2026): `make bbf` packs MK4, MK3.5, CORE One and CORE One
+  L only; `make bbf-xl` still builds the XLBuddy image, the board code keeps it
+  (`platform/xbuddy`, unchanged) and `make unit-test` its safe state.
 - **The rear-view mirror can go** (Dec 2026): no second render, no mirror buffers
   (`graphics.c`, `gMirror_on__graphics`).
 - **Game data may be kept in the repository while the game is developed** (Dec 2026):
