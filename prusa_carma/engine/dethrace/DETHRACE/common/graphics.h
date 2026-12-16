@@ -41,7 +41,11 @@ extern tWobble_spec gWobble_array[5];
 extern tSaved_table gSaved_shade_tables[100];
 extern tCursor_giblet gCursor_giblets[45];
 extern tTransient_bm gTransient_bitmaps[50];
+#ifdef PRUSA_CARMA
+extern float gCosine_array[65];
+#else
 extern float gCosine_array[64];
+#endif
 extern br_pixelmap* gCursors[8];
 extern br_pixelmap* gCursor_giblet_images[18];
 extern br_pixelmap* gEval_1;

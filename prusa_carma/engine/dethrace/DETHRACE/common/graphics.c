@@ -283,7 +283,14 @@ tCursor_giblet gCursor_giblets[45];
 tTransient_bm gTransient_bitmaps[50];
 
 // GLOBAL: CARM95 0x0054ff30
+#ifdef PRUSA_CARMA
+/* prusa_carma: one entry more, cos(pi/2): the instruments index it with angle / pi * 128, and
+ * an angle of exactly pi/2 in double passes the "< DR_PI_OVER_2" tests (the literal rounds up)
+ * and gives index 64 (displays.c DoInstruments, out of bounds upstream) */
+float gCosine_array[65];
+#else
 float gCosine_array[64];
+#endif
 
 // GLOBAL: CARM95 0x0054b300
 br_pixelmap* gCursors[8];

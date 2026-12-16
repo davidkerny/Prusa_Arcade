@@ -2,7 +2,8 @@
 
 State 0.0.7: the engine builds for the PC (headless test) and for Cortex-M4F (`make arm-probe`,
 the whole game with board stubs, not runnable); the render demo firmware (BRender only) builds
-for the printer. No run with game data yet (HANDOFF.md, Next steps).
+for the printer. The game runs on the PC with the freeware demo (menus, a race, driving; The game
+with the demo data below).
 
 ## Hardware against the game
 
@@ -113,6 +114,60 @@ Render demo scene (`make demo-test`; 2 models: cube 24 vertices / 12 faces, grou
 | OBJECT, REGISTRY, STRING, lists, tokens, actors, materials, models | the rest |
 | TOKEN_MAP (0.0.1: 11 780; gone in 0.0.2) | 0 |
 
+## The game with the demo data (PC, `make DATA=build/data/carmdemo host-test`)
+
+First run Dec 2026, after 0.0.7 (`data/carmdemo.zip`, `make demo-data`): `tools/host_test/boot.txt`
+goes from the main menu through driver, skill, race (Top Gear Thrash) and grid into the race
+(frame ~720) and drives with the numeric keypad to frame 1500, 320x200, the game's default
+detail; no sanitizer error once `gCosine_array` had its 65th entry (CHANGELOG). Shots:
+`build/host/boot/`, `build/host/boot-sheet.png`; numbers: `build/host/boot/run.log`.
+
+Heap (`port/mem_track.c`, 32-bit PC):
+
+| Phase | in use | peak |
+|---|---|---|
+| start (frame 1) | 587 400 B | 587 564 B |
+| menus (frame 600) | 2 107 654 B | 2 527 816 B (FLIC menus: `kMem_flic_data` 1 MB at that peak) |
+| race (frame 1500) | 8 471 541 B | 8 471 577 B |
+
+The race's biggest memory classes:
+
+| Class | Bytes | What |
+|---|---|---|
+| BR_MEMORY_PIXELS | 3 639 056 | textures and other pixelmaps, the 3 screens and the depth buffer (~0.3 MB) included |
+| BR_MEMORY_PREPARED_MODEL | 1 850 472 | BRender's prepared models (track, cars, ...) |
+| kMem_pratcam_flic_data | 552 622 | the driver's face in the corner (pratcam), plus 79 380 of sequences |
+| BR_MEMORY_ACTOR | 289 168 | actor tree |
+| BR_MEMORY_OBJECT_DATA | 286 892 | renderer objects |
+| BR_MEMORY_OBJECT | 223 728 | |
+| kMem_ped_array_stain | 207 024 | the pedestrian array (543 pedestrians on the demo track) |
+| BR_MEMORY_VERTICES | 159 576 | |
+| kMem_strip_image_perm | 127 975 | |
+| BR_MEMORY_STRING | 95 908 | |
+| kMem_flic_data_2 | 88 342 | |
+| BR_MEMORY_FACES | 84 352 | |
+| BR_MEMORY_MATERIAL | 69 660 | |
+| kMem_ped_instructions | 60 540 | plus 35 280 sequences, 14 112 action lists |
+| about 70 more classes | ~0.8 MB | |
+
+Read-only data (textures, prepared models, vertices, faces, materials, pratcam, strip images,
+pedestrian sequences) is about 6.3 MB of it, state about 2.2 MB.
+
+Rasterisers in the race (~780 frames, 363 417 triangles, ~470 a frame; `prims race:` in the
+log): lit 64x64 textures 276 831 (76 %), perspective 64x64 44 422 (12 %), perspective 256x256
+11 110 (3 %), AWTM 10 801 (3 %), unlit 64x64 7 268 (2 %), Gouraud 5 620 (1.5 %); flat, lit
+perspective and lit AWTM under 1 % each. The lit 64x64 span loop is the one 0.0.5 sped up most.
+
+Peaks: datafile stack 15 of 64, renderer state stack 5 of 8 (no overflow), lights 1 of 8: the
+0.0.2 cuts hold.
+
+For the printer: the race wants ~8.5 MB of heap on the PC, the printer has about 0.1 MB after
+the static RAM and a 3D window. The ~6.3 MB of read-only data must stay out of RAM: the internal
+flash has ~1 MB left after the code, so an external store (an xFLASH cache as prusa_quake's
+`-xflash`, or reads from the USB stick) and/or smaller data (64x64 textures at 32x32 are a
+quarter; no pratcam saves 0.63 MB). The ~2.2 MB of state must shrink about twentyfold: fewer
+pedestrians at a time, actors, renderer objects, strings (HANDOFF.md, phase C).
+
 ## Render demo (0.0.2-0.0.7)
 
 | | xBuddy image | XLBuddy image |
@@ -173,7 +228,7 @@ perspective path and `SETUP_FLOAT_UV_PERSPECTIVE` are still emulated, `SETUP_FLO
 `x87_store_m64` from the perspective setup), Gouraud and flat 5 %. In the perspective scenes
 (0.0.7) the setup is now a quarter of the frame.
 
-## Double precision## Double precision
+## Double precision
 
 Hardware floating point on the M4F is single precision only; `double` arithmetic is
 software (`__aeabi_dmul` & co., tens of cycles each, division hundreds).
@@ -220,7 +275,7 @@ functions, `f` literals where the game's physics allows.
 | Test | What |
 |---|---|
 | `make unit-test` | `port/script.c` parser (good and bad scripts); BRender token table with prusa_carma's const predefined tokens and index: the dump (1162 lines: count, every token in walk order, every value 0-599 looked up, new tokens) must equal upstream's `token.c`'s |
-| `make DATA=... host-test` | the game on the PC (ASan, UBSan), `tools/host_test/*.txt`: shots, "mem" and "prim" lines, peaks (datafile stack, renderer state stack, lights); not run yet (no data) |
+| `make DATA=build/data/carmdemo host-test` | the game on the PC (ASan, UBSan) with the demo (`make demo-data`), `tools/host_test/*.txt`: shots, "mem" and "prims" lines per `mem` step, peaks (datafile stack, renderer state stack, lights) |
 | `make arm-probe` | size report above, `build/arm/report.txt` |
 | `make render-test` | 10 synthetic BRender scenes (flat, Gouraud, textured 64x64 lit, unlit and blended, 48x48 lit, unlit and blended (AWTM), perspective 256x256 lit and unlit), 8 frames each: CRC per frame = `tools/render_test/golden.txt` (80 frames); "nodev"/"mem" modes (memory pixelmaps without a device) give the same CRCs; `RENDER_SCENE=<name>` runs one scene. The C span loops and the C setup are checked against the transliterated originals over 2560 frames: `render_test - 256` built with and without `-DCARMA_X86_SPANS -DCARMA_X87_SETUP`, CRCs identical |
 | `make qemu-render-test` | the same compiled for 32-bit ARM (Thumb-2, VFPv4 single precision, unsigned char) under qemu-arm: CRCs = `golden.txt` (0.0.4; before, a stale PC object made the PC the odd one out) |

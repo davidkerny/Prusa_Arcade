@@ -6,6 +6,17 @@
   over shows blood (gore mode on: `sausage_eater_mode` 0; gibs, blood trails, blood on the
   car), the rear-view mirror can go, game data may be kept in the repository while the game
   is developed (the top README's repository-wide rule is settled before the final release).
+- **The game runs on the PC with the freeware demo** (`data/carmdemo.zip`, added by Kerny):
+  `make demo-data`, `make DATA=build/data/carmdemo host-test` goes from the menus into a race
+  and drives; heap 2.5 MB peak in the menus, 8.5 MB in the race; the race draws 76 % of its
+  triangles with lit 64x64 textures (DETAILS.md, The game with the demo data).
+- Dethrace (`#ifdef PRUSA_CARMA`): `gCosine_array` has a 65th entry, cos(pi/2): the
+  instruments (`displays.c` `DoInstruments`) index it with angle / pi * 128, and an angle of
+  exactly pi/2 passes the `< DR_PI_OVER_2` tests (the literal rounds up): index 64, read out
+  of bounds upstream (ASan stopped the first drive).
+- PC test: `prims <tag>:` lines (the rasterisers drawn with since the last `mem` step) at each
+  `mem` step; `host-test` passes absolute paths (the game changes into the data folder, the
+  shots went nowhere); `boot.txt` drives with the numeric keypad from the race start.
 - `data/` (`data/README.md`) for the freeware demo as downloaded (`data/carmdemo.zip`);
   `make demo-data` unpacks it into `build/data/carmdemo` and prints the folder for
   `make DATA=... host-test`. `.gitignore` no longer excludes game data (still `.bbf`).

@@ -152,7 +152,7 @@ host-test: $(HOST)/carmahost
 	    rm -rf $(HOST)/$$s && mkdir -p $(HOST)/$$s; \
 	    echo "== $$s"; \
 	    ASAN_OPTIONS=detect_leaks=0 UBSAN_OPTIONS=print_stacktrace=1 $(RUN32) $(HOST)/carmahost \
-	        --dir "$(abspath $(DATA))" --script tools/host_test/$$s.txt --shots $(HOST)/$$s \
+	        --dir "$(abspath $(DATA))" --script $(abspath tools/host_test)/$$s.txt --shots $(abspath $(HOST))/$$s \
 	        > $(HOST)/$$s/run.log 2>&1 || { tail -30 $(HOST)/$$s/run.log; exit 1; }; \
 	    grep -E "^(snap|quit|mem [^ ]+: in use|mem FAIL|\*\*\*)|runtime error|ERROR: AddressSanitizer" $(HOST)/$$s/run.log || true; \
 	    $(PYTHON) tools/host_test/contact_sheet.py $(HOST)/$$s $(HOST)/$$s-sheet.png || true; \

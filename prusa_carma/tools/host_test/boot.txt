@@ -1,6 +1,6 @@
-# Boot: logos, the main menu, RETURN every 100 frames (4 s) to reach a race, then hold UP.
-# NOT TUNED YET: written before the game data was at hand; check the shots and fix the
-# frames and keys (the key map comes from the data: DATA/KEYMAP_*.TXT).
+# Boot with the freeware demo: the main menu, RETURN every 100 frames (4 s) through driver,
+# skill, race and grid to the race (frame ~720), then drive: the demo's keys are the numeric
+# keypad (8 accelerate, 4/6 steer, 2 brake; its readme), not the cursor keys.
 # FRAME KEYS [shot NAME] [mem TAG] [reset] [quit]   (see port/script.h)
 1 - mem start
 25 - shot f0025
@@ -37,37 +37,35 @@
 675 - shot f0675
 700 RETURN shot f0700
 702 -
-725 - shot f0725
-750 - shot f0750
-775 - shot f0775
-800 RETURN shot f0800
-802 -
-825 - shot f0825
-850 - shot f0850
-875 - shot f0875
-900 RETURN shot f0900
-902 -
-925 - shot f0925
-950 - shot f0950
-975 - shot f0975
-1000 UP shot f1000 reset
-1025 UP shot f1025
-1050 UP shot f1050
-1075 UP shot f1075
-1100 UP shot f1100
-1125 UP shot f1125
-1150 UP shot f1150
-1175 UP shot f1175
-1200 UP shot f1200
-1225 UP shot f1225
-1250 UP shot f1250
-1275 UP shot f1275
-1300 UP shot f1300
-1325 UP shot f1325
-1350 UP shot f1350
-1375 UP shot f1375
-1400 UP shot f1400
-1425 UP shot f1425
-1450 UP shot f1450
-1475 UP shot f1475
-1500 UP shot f1500 mem race quit
+725 NUMPAD8 shot f0725
+750 NUMPAD8 shot f0750
+775 NUMPAD8 shot f0775
+800 NUMPAD8 shot f0800
+825 NUMPAD8+NUMPAD4 shot f0825
+850 NUMPAD8+NUMPAD4 shot f0850
+875 NUMPAD8+NUMPAD4 shot f0875
+900 NUMPAD8+NUMPAD4 shot f0900
+925 NUMPAD8 shot f0925
+950 NUMPAD8 shot f0950
+975 NUMPAD8 shot f0975
+1000 NUMPAD8 shot f1000 reset
+1025 NUMPAD8+NUMPAD6 shot f1025
+1050 NUMPAD8+NUMPAD6 shot f1050
+1075 NUMPAD8+NUMPAD6 shot f1075
+1100 NUMPAD8+NUMPAD6 shot f1100
+1125 NUMPAD8 shot f1125
+1150 NUMPAD8 shot f1150
+1175 NUMPAD8 shot f1175
+1200 NUMPAD8 shot f1200
+1225 NUMPAD8+NUMPAD4 shot f1225
+1250 NUMPAD8+NUMPAD4 shot f1250
+1275 NUMPAD8+NUMPAD4 shot f1275
+1300 NUMPAD8+NUMPAD4 shot f1300
+1325 NUMPAD8 shot f1325
+1350 NUMPAD8 shot f1350
+1375 NUMPAD8 shot f1375
+1400 NUMPAD8 shot f1400
+1425 NUMPAD8+NUMPAD6 shot f1425
+1450 NUMPAD8+NUMPAD6 shot f1450
+1475 NUMPAD8+NUMPAD6 shot f1475
+1500 NUMPAD8+NUMPAD6 shot f1500 mem race quit

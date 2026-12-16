@@ -68,6 +68,10 @@ static void save_ppm(br_pixelmap* pm, const char* name) {
 extern int carma_df_stack_peak; /* engine/brender/core/fw/datafile.c */
 extern int carma_state_stack_peak, carma_state_stack_overflows; /* softrend rndstate.c */
 extern int carma_lights_peak; /* v1db enables.c */
+#ifdef PRUSA_CARMA_PRIM_STATS
+extern void carma_prim_stats_print(void); /* pentprim match.c */
+extern void carma_prim_stats_reset(void);
+#endif
 
 static void end_run(int code, const char* why) {
     printf("quit frame %u time %u ms: %s\n", carma_frame_count, (unsigned)vtime, why);
@@ -102,6 +106,12 @@ static void next_frame(br_pixelmap* back_buffer) {
         }
         if (s->mem[0] != '\0') {
             carma_mem_report(s->mem);
+#ifdef PRUSA_CARMA_PRIM_STATS
+            /* the rasterisers drawn with since the last mem step */
+            printf("prims %s:\n", s->mem);
+            carma_prim_stats_print();
+            carma_prim_stats_reset();
+#endif
         }
         if (s->reset) {
             carma_mem_reset_peak();

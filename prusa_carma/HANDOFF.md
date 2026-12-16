@@ -1,21 +1,23 @@
 # HANDOFF: prusa_carma
 
-Version 0.0.7 (`VERSION`), Dec 2026. **No game yet.** Goal: Carmageddon (Dethrace engine,
-BRender software renderer) as a standalone firmware for the xBuddy printers like the other
-games here. What exists: the engine on a PC test, size and RAM work on the engine, and a
-**render demo firmware** (BRender on the printer, synthetic scenes, frame times on screen).
+Version 0.0.7 (`VERSION`), Dec 2026. **No game on the printer yet.** Goal: Carmageddon (Dethrace
+engine, BRender software renderer) as a standalone firmware for the xBuddy printers like the
+other games here. What exists: the game on a PC test (it runs the freeware demo: menus, a
+race), size, RAM and speed work on the engine, and a **render demo firmware** (BRender on the
+printer, synthetic scenes, frame times on screen).
 Read AGENTS.md (rules, layout), DETAILS.md (numbers), SAFETY.md (claims) too.
 
 ## Status in short (0.0.7, 16 Dec 2026)
 
 | | |
 |---|---|
-| Game on the printer | no: never run with game data (none in the session), RAM not fitted yet |
+| Game on the PC | **runs the freeware demo** (`data/carmdemo.zip`): menus, a race, driving, no sanitizer error; heap 2.5 MB in the menus, **8.5 MB in a race** (DETAILS.md, The game with the demo data) |
+| Game on the printer | no: RAM not fitted (the race's 8.5 MB against ~0.1 MB) |
 | Render demo firmware | builds (`make bbf`: 5 printers x 2 variants, reproducible); **not run on a printer yet** |
 | Renderer speed, M4 build (`make m4-count`, rough estimate at 168 MHz; 320x200, ~285 small triangles) | flat 6.6 ms, Gouraud 7.1, 2^n textures 9.2-11.4, odd-sized (AWTM) 18-20, perspective 29-31 ms per frame; 0.0.3: 19-60 ms |
 | Whole game on the ARM probe | static RAM 136 KB of 255.75 KB (296 KB at the import), flash 922 KB of 1919 KB |
 | Tests | `render-test`, `qemu-render-test`, `m4-render-test` (80 frames, the three builds bit-identical), `unit-test`, `demo-test`, `arm-probe`, `bbf`: all pass |
-| Waiting for Kerny | the demo's numbers from a printer (Next steps 1); `carmdemo.zip` in the repository (Next steps 2) |
+| Waiting for Kerny | the demo's numbers from a printer (Next steps 1) |
 
 ## Decisions (Kerny)
 
@@ -43,7 +45,9 @@ Done:
 - `make host`: the game on a PC without a window, 32-bit, ASan/UBSan (`port/host_main.c`,
   `plat_host.c`: virtual time, scripted keys, PPM shots; `os_host.c` refuses file writes);
   heap accounting per memory class (`port/mem_track.c`); no network, no Smacker.
-  **Never run with game data yet** (below).
+  **Runs the freeware demo** (Dec 2026): `make demo-data`, `make DATA=build/data/carmdemo
+  host-test` (`tools/host_test/boot.txt`: menus, race, driving; heap, rasterisers and peaks
+  per `mem` step in `build/host/boot/run.log`).
 - `make arm-probe`: the whole game for Cortex-M4F with board stubs: flash 922 KB of 1919 KB,
   **static RAM 296 -> 136 KB** of 255.75 KB (DETAILS.md, Static RAM): tables nothing writes are
   `const` (0.0.6: Dethrace's menu screens, keyboard and layout tables, BRender's fonts, export
@@ -88,14 +92,10 @@ Done:
    `m4-count` estimates (DETAILS.md, Speed: instructions are exact, the milliseconds a model),
    shows the saving of the float x87 and what is left for phase E. If it crashes: the error
    screen shows the log tail; a photo of it.
-2. **Game data** (needed for everything in phase B onwards): Kerny downloads the freeware demo
-   `carmdemo.zip` in a browser (`https://rr2000.cwaboard.co.uk/R4/PC/carmdemo.zip`, linked from
-   Dethrace's README) and adds it to the repository as `prusa_carma/data/carmdemo.zip`
-   (GitHub's "Add file", "Upload files" is enough). A cloud session cannot fetch it itself: the
-   host is allowed in the "Prusa_Arcade" cloud environment, but the site's bot protection
-   (o2switch "badbots") answers 403 to curl, and a browser User-Agent was refused by the
-   session's rules. Then `make demo-data` and `make DATA=<the folder under
-   build/data/carmdemo that holds DATA/> host-test` (`make demo-data` prints where it is).
+2. **Phase B, the rest**: scripts that run over pedestrians (blood: Decisions), crash, end a
+   race; a `DRfopen` log of the files each race loads and their sizes; then phase C with these
+   numbers. The demo is in git (`data/carmdemo.zip`, added by Kerny: a session cannot fetch it,
+   the site's bot protection answers 403).
 3. Phase B below.
 
 ## The plan
@@ -104,21 +104,20 @@ Phases; each ends with numbers in DETAILS.md and a commit.
 
 **A. PC test and measurements: done** (but the data run).
 
-**B. Run the demo data on the PC and measure.**
-1. `make DATA=... host-test`. `tools/host_test/boot.txt` is a guess (RETURN every 4 s, then
-   UP): fix it from the shots (`build/host/boot/*.png`, `build/host/boot-sheet.png`) until it
-   reaches a race and drives; the key map comes from the data. Add scripts: a lap, a crash,
-   pedestrians, the mirror, a race end.
-2. Read the "mem" lines (heap per class in the menus and in the race), the "prim" lines
-   (which rasterisers the game draws with), the peaks printed at the end: datafile stack
-   (of 64), renderer state stack (of 8, overflows must be 0), lights (of 8).
-3. Note per track the files and sizes it loads (a `DRfopen` log is an easy add).
+**B. Run the demo data on the PC and measure.** Started Dec 2026 (DETAILS.md, The game with the
+demo data).
+1. Done: `make DATA=build/data/carmdemo host-test` reaches the race (RETURN every 4 s) and drives
+   (numeric keypad: the demo's keys). To add: scripts for a lap, a crash, running over
+   pedestrians, a race end (the demo's timer ends it after ~30 s of driving).
+2. Done: heap per class in the menus and the race, rasterisers per phase (`prims` lines),
+   peaks (datafile stack 15 of 64, renderer state stack 5 of 8, lights 1 of 8).
+3. To do: per race the files and sizes it loads (a `DRfopen` log).
 
-**C. Fit the heap (the hard part).** Static RAM first (no data needed): 136 KB left, 122.8 KB
-of it `.bss` game state (DETAILS.md, Static RAM: the biggest; sizes such as smoke columns,
-skid marks, sparks, pedestrian instructions, net players are fixed arrays to shrink once a
-run shows what a race uses). What B will show, plus what the render demo already shows for
-BRender alone (DETAILS.md, BRender heap):
+**C. Fit the heap (the hard part).** The numbers (DETAILS.md, The game with the demo data): a
+race holds 8.5 MB on the PC, ~6.3 MB of it read-only data (textures 3.3 MB, prepared models
+1.85 MB, pratcam 0.63 MB, ...) and ~2.2 MB state (actors, renderer objects, the 543
+pedestrians' array 207 KB, strings, crush data, ...); the printer has ~0.1 MB of heap. Static
+RAM: 136 KB, 122.8 KB of it `.bss` game state (DETAILS.md, Static RAM). Where it goes:
 - Read-only data in flash, read in place: models (vertices, faces), **prepared models**
   (BR_MEMORY_PREPARED_MODEL: ~10 KB for the demo's 105 vertices / 140 faces), pixelmaps
   (textures, shade tables, fonts), materials. A PC converter (`tools/`, like prusa_duke3d's
