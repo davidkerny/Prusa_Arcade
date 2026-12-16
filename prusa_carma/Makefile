@@ -5,9 +5,11 @@
 #                                   build/prusa_carma-<printer>-<version>-renderdemo.bbf
 #   make host                    -> build/host/carmahost: the game on a PC without a window,
 #                                   32-bit like the MCU, ASan/UBSan, heap accounting
+#   make demo-data               -> unpack data/carmdemo.zip (the freeware demo, in git while
+#                                   the game is developed) into build/data/carmdemo
 #   make DATA=dir host-test      -> run the test scripts (tools/host_test/*.txt) on the game in
 #                                   dir (the folder that holds DATA/: the Carmageddon demo or
-#                                   the full game, never in git): logs, shots, "mem" lines
+#                                   the full game): logs, shots, "mem" lines
 #   make arm-probe               -> the whole game for Cortex-M4F with board stubs: code size,
 #                                   static RAM, the biggest symbols (build/arm/report.txt)
 #   make render-test             -> synthetic BRender scenes, CRC per frame (no game data)
@@ -125,6 +127,21 @@ $(HOST)/carmahost: $(HOST_OBJS)
 	@$(HOSTCC) $(M32) $(SAN) -o $@ $^ -lm
 
 host: $(HOST)/carmahost
+
+# --- game data: the freeware demo kept in the repository while the game is developed ---------
+# data/carmdemo.zip exactly as downloaded (data/README.md). make demo-data unpacks it into its
+# own folder under build/ with Python's zipfile (no unzip needed; it drops absolute paths and
+# ".." from the names) and prints where DATA/ is: pass its parent folder as DATA=.
+DEMO_ZIP  ?= data/carmdemo.zip
+DEMO_DATA := $(BUILD)/data/carmdemo
+demo-data: $(DEMO_DATA)/.unpacked
+$(DEMO_DATA)/.unpacked: $(DEMO_ZIP)
+	@mkdir -p $(DEMO_DATA)
+	$(PYTHON) -I -m zipfile -e $(DEMO_ZIP) $(DEMO_DATA)
+	@echo "DATA/ found in:"; find $(DEMO_DATA) -maxdepth 4 -type d -iname data -exec dirname {} \;
+	@touch $@
+$(DEMO_ZIP):
+	@echo "$(DEMO_ZIP) is not there yet: data/README.md says where it comes from"; exit 1
 
 # --- PC test (needs DATA=<folder with DATA/>) -----------------------------------------------
 SCRIPTS ?= $(basename $(notdir $(wildcard tools/host_test/*.txt)))
@@ -372,7 +389,7 @@ qemu-render-test: $(QRENDER)/render_test $(RENDER)/render_test
 clean:
 	rm -rf $(BUILD)
 
-.PHONY: host host-test arm-probe unit-test token-test platform-test render-test render-golden demo-test qemu-render-test m4-render-test m4-count bbf bbf-variant clean FORCE
+.PHONY: host host-test demo-data arm-probe unit-test token-test platform-test render-test render-golden demo-test qemu-render-test m4-render-test m4-count bbf bbf-variant clean FORCE
 
 # header dependencies of every object set (a stale object after a header change gives
 # wrong numbers: x86emu.h changes the FPU stack's layout)

@@ -34,7 +34,8 @@ make qemu-render-test             # the scenes as ARM code under qemu-arm
 make m4-render-test               # ... built exactly as the firmware: software double calls counted, callers named
 make m4-count                     # instructions per frame of that build (M4COUNT_BLOCKS=20: hottest blocks)
 make host                         # build/host/carmahost
-make DATA=../../data/carma host-test   # DATA = the folder that holds DATA/ (demo or game)
+make demo-data                    # unpacks data/carmdemo.zip into build/data/carmdemo
+make DATA=<folder> host-test      # <folder> holds DATA/ (the demo unpacked above, or the full game)
 make arm-probe                    # build/arm/report.txt: flash, static RAM, biggest symbols
 ```
 
@@ -43,9 +44,10 @@ Needs gcc with 32-bit support (gcc-multilib), arm-none-eabi-gcc + newlib; for
 
 ## Hard rules
 
-- No game data (anything from Carmageddon's `DATA/`: `.PIX .MAT .DAT .ACT .TXT .FLI .PAL`,
-  demo zips) and no `.bbf` in git. Data lives outside the repo; `.gitignore` covers the usual
-  extensions.
+- Game data may be in the repository while the game is developed (Kerny's decision, Dec 2026;
+  HANDOFF.md, Decisions): `data/` (`data/carmdemo.zip` as downloaded, unpacked by
+  `make demo-data` into `build/`). No `.bbf` or other build output in git (firmware goes to
+  Releases).
 - Engine edits only under `#ifdef PRUSA_CARMA` (or the `CARMA_CONST` / `BR_CARMA_CONST` /
   `X86_LOCAL_REGS` macros, empty without it), so upstream behaviour stays readable; list
   bigger ones in CHANGELOG.md. A table made `const` needs proof that nothing writes it: the

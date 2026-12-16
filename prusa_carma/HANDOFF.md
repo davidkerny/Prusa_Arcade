@@ -15,7 +15,25 @@ Read AGENTS.md (rules, layout), DETAILS.md (numbers), SAFETY.md (claims) too.
 | Renderer speed, M4 build (`make m4-count`, rough estimate at 168 MHz; 320x200, ~285 small triangles) | flat 6.6 ms, Gouraud 7.1, 2^n textures 9.2-11.4, odd-sized (AWTM) 18-20, perspective 29-31 ms per frame; 0.0.3: 19-60 ms |
 | Whole game on the ARM probe | static RAM 136 KB of 255.75 KB (296 KB at the import), flash 922 KB of 1919 KB |
 | Tests | `render-test`, `qemu-render-test`, `m4-render-test` (80 frames, the three builds bit-identical), `unit-test`, `demo-test`, `arm-probe`, `bbf`: all pass |
-| Waiting for Kerny | the demo's numbers from a printer (Next steps 1); game data (Next steps 2) |
+| Waiting for Kerny | the demo's numbers from a printer (Next steps 1); `carmdemo.zip` in the repository (Next steps 2) |
+
+## Decisions (Kerny)
+
+- **Pedestrians stay, and running them over must show blood** (Dec 2026). The game's gore mode
+  stays on: `gProgram_state.sausage_eater_mode` 0 (the harness's `gore_check` stays 0, no
+  `-sausage`). Dethrace's "zombie version" would load `BORING.TXT` instead of `PEDESTRN.TXT`,
+  the "geb" instead of the "gib" pixelmaps, plain skid materials instead of blood and no
+  cursor giblets. Keep: pedestrians (`pedestrn.c`, sprites from the data), their gibs
+  (`BurstPedestrian`, `MungePedGibs`, `gPed_gibs[30]`), blood trails from the wheels
+  (`BloodyWheels`, `skidmark.c`), blood smudges on the car (`SmudgeCar`, `spark.c`). Fewer
+  pedestrians at a time is fine if RAM needs it, none is not. Whether the freeware demo has
+  red blood: phase B shows it.
+- **The rear-view mirror can go** (Dec 2026): no second render, no mirror buffers
+  (`graphics.c`, `gMirror_on__graphics`).
+- **Game data may be kept in the repository while the game is developed** (Dec 2026):
+  `data/carmdemo.zip` as downloaded (`data/README.md`). The repository-wide rule in the top
+  README (no licensed game data) stays as it is for now; Kerny settles it before the final
+  release.
 
 ## State
 
@@ -70,13 +88,14 @@ Done:
    `m4-count` estimates (DETAILS.md, Speed: instructions are exact, the milliseconds a model),
    shows the saving of the float x87 and what is left for phase E. If it crashes: the error
    screen shows the log tail; a photo of it.
-2. **Game data** (needed for everything in phase B onwards): the freeware demo
-   `carmdemo.zip` (`https://rr2000.cwaboard.co.uk/R4/PC/carmdemo.zip`, linked from Dethrace's
-   README) or `DATA/` of an owned copy. The cloud session that wrote 0.0.1/0.0.2 could not
-   fetch it: the host is allowed in the "Prusa_Arcade" cloud environment, but the site's bot
-   protection (o2switch "badbots") answers 403 to curl, and a browser User-Agent was refused
-   by the session's rules. Kerny can download it in a browser and put it where a session can
-   read it (outside git), or approve that request. Then `make DATA=<folder with DATA/> host-test`.
+2. **Game data** (needed for everything in phase B onwards): Kerny downloads the freeware demo
+   `carmdemo.zip` in a browser (`https://rr2000.cwaboard.co.uk/R4/PC/carmdemo.zip`, linked from
+   Dethrace's README) and adds it to the repository as `prusa_carma/data/carmdemo.zip`
+   (GitHub's "Add file", "Upload files" is enough). A cloud session cannot fetch it itself: the
+   host is allowed in the "Prusa_Arcade" cloud environment, but the site's bot protection
+   (o2switch "badbots") answers 403 to curl, and a browser User-Agent was refused by the
+   session's rules. Then `make demo-data` and `make DATA=<the folder under
+   build/data/carmdemo that holds DATA/> host-test` (`make demo-data` prints where it is).
 3. Phase B below.
 
 ## The plan
@@ -110,9 +129,10 @@ BRender alone (DETAILS.md, BRender heap):
   `gTemp_screen` (3 x 64 KB at 320x200) plus a 128 KB depth buffer. BRender draws the same
   into plain memory pixelmaps without any output device (render test "nodev"): one 8-bit
   buffer, a smaller 3D window, or horizontal strips with a strip-sized depth buffer. No
-  rear-view mirror (a second render with its own buffers).
+  rear-view mirror (Decisions: a second render with its own buffers saved).
 - Car crush (`crush.c`, kMem_crush_data, undamaged vertex copies): the player's car only, or
-  deltas. Fewer pedestrians, opponents, skid marks, smoke, sparks (static arrays).
+  deltas. Fewer opponents, smoke, sparks (static arrays); pedestrians and blood stay
+  (Decisions): at most fewer pedestrians at a time.
 - FLIC menus (`flicplay.c`, kMem_flic_data): from flash, no RAM copy; or simpler menus.
 - `gProgram_state` 13.5 KB, `gFace_list__car` 10.8 KB (collision faces): check what is big
   and what the race really needs (B's numbers).
@@ -193,8 +213,6 @@ files with the editor tool instead.
 ## Open questions
 
 - Licence: Dethrace's LICENSE is GPL v3, its README adds "non-commercial use only" and "only
-  with assets from an owned copy of Carmageddon". Fine for this repo (nothing sold, no
-  data); confirm with Kerny before the first game release.
-- Can converted demo data go into Releases (like prusa_quake's shareware PAKs)? Unknown:
-  the demo's licence terms were not checked. Until then the user builds or copies it.
+  with assets from an owned copy of Carmageddon". Nothing is sold. Game data in the repository
+  and in Releases: Kerny decides before the final release (Decisions).
 - The 3D window size: decide in phase E with the demo's numbers.

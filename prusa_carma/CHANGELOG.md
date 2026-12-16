@@ -1,5 +1,15 @@
 # Changelog
 
+## Unreleased
+
+- Kerny's decisions for the port (HANDOFF.md, Decisions): pedestrians stay and running them
+  over shows blood (gore mode on: `sausage_eater_mode` 0; gibs, blood trails, blood on the
+  car), the rear-view mirror can go, game data may be kept in the repository while the game
+  is developed (the top README's repository-wide rule is settled before the final release).
+- `data/` (`data/README.md`) for the freeware demo as downloaded (`data/carmdemo.zip`);
+  `make demo-data` unpacks it into `build/data/carmdemo` and prints the folder for
+  `make DATA=... host-test`. `.gitignore` no longer excludes game data (still `.bbf`).
+
 ## 0.0.7 (Dec 2026): perspective scanlines in plain C
 
 - BRender `fti8pizp.c` (`CARMA_C_SPANS`): the perspective-correct scanlines (`ScanlineRender_ZPT`

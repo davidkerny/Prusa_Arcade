@@ -54,15 +54,17 @@ variants, and which printer.
 
 ## Game data
 
-Not in this repository and never will be. The game will need the freeware Carmageddon demo
-(`carmdemo.zip`, linked from Dethrace's README) or the `DATA/` folder of your own copy of the
-game (for example GOG's Carmageddon Max Pack).
+The game needs the freeware Carmageddon demo (`carmdemo.zip`, linked from Dethrace's README) or
+the `DATA/` folder of the full game (for example GOG's Carmageddon Max Pack). While the game is
+developed the demo may be kept in this repository as `data/carmdemo.zip`; `make demo-data`
+unpacks it.
 
 ## Build and test on a PC
 
 ```bash
 make bbf                           # the render demo firmware, both variants (build/*.bbf)
 make host                          # the game without a window, 32-bit, sanitizers
+make demo-data                     # unpacks data/carmdemo.zip into build/data/carmdemo
 make DATA=path/to/carma host-test  # path/to/carma holds DATA/
 make render-test demo-test         # BRender scenes, CRC checked; the demo with the printer's heap
 make m4-render-test                # the scenes as the printer's code under qemu-arm, doubles counted
@@ -75,7 +77,7 @@ make unit-test
 
 GNU GPL v3 ([LICENSE](LICENSE)), as Dethrace (`engine/dethrace/LICENSE`); Dethrace's README
 also asks for non-commercial use and use only with assets from an owned copy of Carmageddon,
-which this folder follows (nothing sold, no game data). BRender: MIT
+which this folder follows (nothing sold). BRender: MIT
 (`engine/brender/LICENSE`). inih: BSD (`engine/inih/LICENSE.TXT`). Board code: prusa_duke3d's
 (prusa_doomed's), GPL v3 or later; TinyUSB: MIT (`third_party/tinyusb/LICENSE`); CMSIS: Apache 2.0
 (`third_party/cmsis/LICENSE`).
