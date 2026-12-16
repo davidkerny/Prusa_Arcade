@@ -93,8 +93,7 @@ Done:
    shows the saving of the float x87 and what is left for phase E. If it crashes: the error
    screen shows the log tail; a photo of it.
 2. **Phase B, the rest**: scripts that run over pedestrians (blood: Decisions), crash, end a
-   race; a `DRfopen` log of the files each race loads and their sizes; then phase C with these
-   numbers. The demo is in git (`data/carmdemo.zip`, added by Kerny: a session cannot fetch it,
+   race; then phase C with these numbers. The demo is in git (`data/carmdemo.zip`, added by Kerny: a session cannot fetch it,
    the site's bot protection answers 403).
 3. Phase B below.
 
@@ -111,7 +110,8 @@ demo data).
    pedestrians, a race end (the demo's timer ends it after ~30 s of driving).
 2. Done: heap per class in the menus and the race, rasterisers per phase (`prims` lines),
    peaks (datafile stack 15 of 64, renderer state stack 5 of 8, lights 1 of 8).
-3. To do: per race the files and sizes it loads (a `DRfopen` log).
+3. Done: the files each phase reads, with sizes (`file`/`files` lines; DETAILS.md): a race
+   reads 5.3 MB, the menus 3.6 MB.
 
 **C. Fit the heap (the hard part).** The numbers (DETAILS.md, The game with the demo data): a
 race holds 8.5 MB on the PC, ~6.3 MB of it read-only data (textures 3.3 MB, prepared models

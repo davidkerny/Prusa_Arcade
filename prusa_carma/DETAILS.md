@@ -161,6 +161,14 @@ perspective and lit AWTM under 1 % each. The lit 64x64 span loop is the one 0.0.
 Peaks: datafile stack 15 of 64, renderer state stack 5 of 8 (no overflow), lights 1 of 8: the
 0.0.2 cuts hold.
 
+Files read (`file SIZE PATH` lines, each path once; `files TAG:` per `mem` step): boot 72 files,
+122 KB; the menus 205 files, 3.6 MB (FLIC animations 2.8 MB, pixelmaps 0.6 MB); the race 232
+files, 5.3 MB (pixelmaps 2.7 MB, text 0.98 MB, FLIC (pratcam) 0.70 MB, models 0.68 MB, actors
+0.15 MB). The race's biggest: `PIXELMAP/CITYB.PIX` 654 KB (track textures),
+`MODELS/CITYBNW3.DAT` 600 KB (track model), `PEDESTRN.TXT` 406 KB, `RACES/CITYB3.TXT` 207 KB,
+`ACTORS/CITYBNW3.ACT` 139 KB, car and pedestrian pixelmaps of 80-160 KB each. Models grow when
+BRender prepares them: 0.68 MB of model files are 1.85 MB of prepared models.
+
 For the printer: the race wants ~8.5 MB of heap on the PC, the printer has about 0.1 MB after
 the static RAM and a 3D window. The ~6.3 MB of read-only data must stay out of RAM: the internal
 flash has ~1 MB left after the code, so an external store (an xFLASH cache as prusa_quake's

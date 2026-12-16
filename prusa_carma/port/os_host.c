@@ -22,6 +22,52 @@
 static char name_buf[1024];
 static DIR* directory_iterator;
 
+/*
+ * The files the game reads: each path once in the log ("file SIZE PATH", the path from DATA/
+ * on), and at each script mem step the number and bytes of the files first read since the
+ * previous one (carma_files_report(), plat_host.c): what a race loads and how much.
+ */
+#define FILES_MAX 4096
+static unsigned long file_hash[FILES_MAX];
+static unsigned file_count, files_new;
+static unsigned long long bytes_new;
+
+static void log_open(FILE* f, const char* path) {
+    unsigned long h = 5381;
+    const char* p;
+    const char* shown;
+    struct stat st;
+    unsigned i;
+
+    for (p = path; *p != '\0'; p++) {
+        h = h * 33 + (unsigned char)(*p >= 'a' && *p <= 'z' ? *p - 32 : *p);
+    }
+    for (i = 0; i < file_count; i++) {
+        if (file_hash[i] == h) {
+            return;
+        }
+    }
+    if (file_count < FILES_MAX) {
+        file_hash[file_count++] = h;
+    }
+    if (fstat(fileno(f), &st) != 0) {
+        return;
+    }
+    shown = path; /* from the game's DATA/ on: the last "DATA/" in the path */
+    for (p = path; (p = strcasestr(p, "DATA/")) != NULL; p++) {
+        shown = p;
+    }
+    printf("file %ld %s\n", (long)st.st_size, shown);
+    files_new++;
+    bytes_new += (unsigned long long)st.st_size;
+}
+
+void carma_files_report(const char* tag) {
+    printf("files %s: %u read for the first time, %llu bytes\n", tag, files_new, bytes_new);
+    files_new = 0;
+    bytes_new = 0;
+}
+
 void OS_InstallSignalHandler(char* program_name) {
     (void)program_name;
 }
@@ -67,8 +113,12 @@ FILE* OS_fopen(const char* pathname, const char* mode) {
         return NULL;
     }
     f = fopen(pathname, mode);
-    if (f != NULL || strlen(pathname) >= sizeof(dir_buf) - 2) {
+    if (f != NULL) {
+        log_open(f, pathname);
         return f;
+    }
+    if (strlen(pathname) >= sizeof(dir_buf) - 2) {
+        return NULL;
     }
     strcpy(dir_buf, pathname);
     strcpy(base_buf, pathname);
@@ -82,6 +132,9 @@ FILE* OS_fopen(const char* pathname, const char* mode) {
         if (strcasecmp(base_name, e->d_name) == 0) {
             snprintf(name_buf, sizeof(name_buf), "%s/%s", dir_name, e->d_name);
             f = fopen(name_buf, mode);
+            if (f != NULL) {
+                log_open(f, name_buf);
+            }
             break;
         }
     }

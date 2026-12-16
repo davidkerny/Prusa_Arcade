@@ -14,6 +14,8 @@
   instruments (`displays.c` `DoInstruments`) index it with angle / pi * 128, and an angle of
   exactly pi/2 passes the `< DR_PI_OVER_2` tests (the literal rounds up): index 64, read out
   of bounds upstream (ASan stopped the first drive).
+- PC test: `file SIZE PATH` for each file the game reads (once) and `files <tag>:` totals per
+  `mem` step (`port/os_host.c`): a race reads 232 files, 5.3 MB.
 - PC test: `prims <tag>:` lines (the rasterisers drawn with since the last `mem` step) at each
   `mem` step; `host-test` passes absolute paths (the game changes into the data folder, the
   shots went nowhere); `boot.txt` drives with the numeric keypad from the race start.
