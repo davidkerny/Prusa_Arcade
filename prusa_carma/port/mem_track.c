@@ -624,6 +624,23 @@ int carma_mem_is_readonly(const void* p) {
     return idx != 0 && W->blocks[idx - 1].frozen;
 }
 
+void carma_mark_ram(const void* p) {
+    uint32_t idx;
+    wt_block_t* b;
+    if (W == NULL || p == NULL) {
+        return;
+    }
+    idx = W->owner[(uintptr_t)p / WT_PAGE];
+    if (idx == 0) {
+        return; /* not a block of the heap (static memory, the stack) */
+    }
+    b = &W->blocks[idx - 1];
+    if (!b->ram) {
+        b->ram = 1;
+        printf("ram %u\n", b->seq);
+    }
+}
+
 static uint32_t wt_written_bytes(const wt_block_t* b) {
     uint32_t w = b->written_pages * WT_PAGE;
     return w < b->size ? w : b->size;

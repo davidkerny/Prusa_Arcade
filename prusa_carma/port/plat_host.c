@@ -135,6 +135,10 @@ static void next_frame(br_pixelmap* back_buffer) {
         }
 #ifdef CARMA_WRITE_TRACK
         if (s->freeze) {
+            extern void carma_snapshot_rules(void); /* host_probe.c */
+            if (carma_write_track) {
+                carma_snapshot_rules();
+            }
             carma_mem_freeze();
         }
 #endif

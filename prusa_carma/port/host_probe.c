@@ -108,3 +108,107 @@ void carma_probe_models(const char* tag) {
     printf("models %s: %u prepared models, %u groups, %u faces, %u vertices, %u edges, %u bytes\n", tag,
         t.models, t.groups, t.faces, t.vertices, t.edges, t.bytes);
 }
+
+#ifdef CARMA_WRITE_TRACK
+/* ---- the snapshot builder's rules by kind (HANDOFF.md, phase C) -----------------------------
+ * At the script's freeze step: every block that belongs to something the race moves or swaps
+ * goes to RAM, whether this run wrote it or not: pedestrians, skid marks, gibs, non-car objects
+ * (and their neighbours in the actor lists: taking one out writes their links), the car shadow,
+ * the cars. For an actor: its block, its neighbours, its model and material with their resource
+ * trees (prepared data, vertices, faces), the material's stored renderer state and its tree
+ * (the primitive state), and its children; for the cars the actors only. */
+#include "carma_port.h"
+
+extern int gPed_count;                        /* pedestrn.c */
+extern tPedestrian_data* gPedestrian_array;   /* pedestrn.c */
+extern br_model* gShadow_model;               /* graphics.c */
+extern br_material* gShadow_material;         /* graphics.c */
+
+static br_uint_32 BR_CALLBACK mark_tree(void* res, void* arg) {
+    (void)arg;
+    carma_mark_ram(res);
+    BrResChildEnum(res, mark_tree, NULL);
+    return 0;
+}
+
+static void mark_res(void* res) {
+    if (res != NULL) {
+        mark_tree(res, NULL);
+    }
+}
+
+static void mark_material(br_material* m) {
+    if (m == NULL) {
+        return;
+    }
+    mark_res(m);
+    mark_res(m->stored);
+}
+
+static void mark_model(br_model* m, int faces) {
+    int f;
+    if (m == NULL) {
+        return;
+    }
+    mark_res(m);
+    mark_res(m->prepared);
+    mark_res(m->stored);
+    if (faces && m->faces != NULL) {
+        for (f = 0; f < m->nfaces; f++) {
+            if (m->faces[f].material != NULL && m->faces[f].material != m->faces[f > 0 ? f - 1 : 0].material) {
+                mark_material(m->faces[f].material);
+            }
+        }
+        if (m->nfaces > 0) {
+            mark_material(m->faces[0].material);
+        }
+    }
+}
+
+/* models: 0 for actors that only move (their transforms and links): the cars, rigid in the low
+ * memory mode (a deformable car's models are written, and the write profile catches them) */
+static void mark_actor(br_actor* a, int depth, int models) {
+    br_actor* c;
+    if (a == NULL || depth > 8) {
+        return;
+    }
+    mark_res(a);
+    carma_mark_ram(a->prev); /* the previous sibling's next field, or the parent's children */
+    carma_mark_ram(a->next);
+    carma_mark_ram(a->parent);
+    if (models) {
+        mark_model(a->model, 1);
+        mark_material(a->material);
+    }
+    for (c = a->children; c != NULL; c = c->next) {
+        mark_actor(c, depth + 1, models);
+    }
+}
+
+void carma_snapshot_rules(void) {
+    int i;
+    for (i = 0; i < gPed_count; i++) {
+        mark_actor(gPedestrian_array[i].actor, 0, 1);
+    }
+    carma_mark_ram(gPedestrian_array);
+    for (i = 0; i < (int)(sizeof(gSkids) / sizeof(gSkids[0])); i++) {
+        mark_actor(gSkids[i].actor, 0, 1);
+    }
+    for (i = 0; i < (int)(sizeof(gPed_gibs) / sizeof(gPed_gibs[0])); i++) {
+        mark_actor(gPed_gibs[i].actor, 0, 1);
+    }
+    for (i = 0; i < gProgram_state.num_non_car_spaces; i++) {
+        mark_actor(gProgram_state.non_cars[i].collision_info.car_master_actor, 0, 1);
+    }
+    carma_mark_ram(gProgram_state.non_cars);
+    mark_model(gShadow_model, 0); /* its faces and vertices point at ProcessShadow's stack */
+    mark_material(gShadow_material);
+    mark_actor(gProgram_state.current_car.car_master_actor, 0, 0);
+    for (i = 0; i < gCurrent_race.number_of_racers; i++) {
+        if (gCurrent_race.opponent_list[i].car_spec != NULL) {
+            mark_actor(gCurrent_race.opponent_list[i].car_spec->car_master_actor, 0, 0);
+            carma_mark_ram(gCurrent_race.opponent_list[i].car_spec);
+        }
+    }
+}
+#endif

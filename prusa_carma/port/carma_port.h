@@ -58,6 +58,10 @@ void carma_mem_freeze(void);
  * test a block frozen by the write tracking). BRender then skips its cache saves there
  * (softrend v1model.c). 0 everywhere else. */
 int carma_mem_is_readonly(const void* p);
+/* Write tracking only: the block holding p (any pointer into it) goes to RAM in a snapshot
+ * whatever the profile says: a "ram SEQ" line (port/host_probe.c's rules by kind,
+ * tools/emu/make_profile.py). */
+void carma_mark_ram(const void* p);
 void carma_mem_write_report(const char* tag, int blocks);
 
 /* ---- platform (port/plat_host.c, later port/xb_*.c) --------------------------------------- */

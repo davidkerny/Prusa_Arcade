@@ -32,4 +32,12 @@
 #define CARMA_SCRATCH_FLUSH 0
 #endif
 
+/* 1: the solid car shadow (the game's own option, ShadowMode: one shadow material) instead of the
+ * translucent one, which draws the track faces under the car again with their own materials
+ * switched to lit and back (graphics.c ProcessShadow): it writes any road material, so with it
+ * every such material and its renderer states would have to stay in RAM (HANDOFF.md, phase C). */
+#ifndef CARMA_SOLID_SHADOW
+#define CARMA_SOLID_SHADOW 0
+#endif
+
 #endif

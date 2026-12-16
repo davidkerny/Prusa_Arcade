@@ -1,4 +1,7 @@
 #include "graphics.h"
+#ifdef PRUSA_CARMA
+#include "carma_tune.h"
+#endif
 
 #include "brender.h"
 #include "car.h"
@@ -3535,7 +3538,11 @@ void InitShadow(void) {
         BrClipPlaneDisable(gShadow_clip_planes[i].clip);
         BrMatrix34Identity(&gShadow_clip_planes[i].clip->t.t.mat);
     }
+#ifdef PRUSA_CARMA
+    gFancy_shadow = !CARMA_SOLID_SHADOW; /* port/carma_tune.h */
+#else
     gFancy_shadow = 1;
+#endif
     gShadow_material = BrMaterialFind("SHADOW.MAT");
     BrVector3Set(&gShadow_light_ray, 0.f, -1.f, 0.f);
     BrVector3Set(&temp_v, -1.f, 0.f, 0.f);

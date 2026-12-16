@@ -47,6 +47,12 @@
   emulator-only one unmapped), `--args FILE` (semihosting's 255-byte command line): a race
   restored that way runs with no write to flash, screenshots byte for byte; another driving
   writes 4 pages (shadow, a knocked-over object's list neighbours).
+- The snapshot builder's rules by kind (`port/host_probe.c` `carma_snapshot_rules()` at the
+  script's freeze, `carma_mark_ram()` in `port/mem_track.c`, "ram" lines read by
+  `make_profile.py`): pedestrians, skid marks, gibs, non-car objects with their list neighbours,
+  the shadow and the cars' actors go to RAM; `CARMA_SOLID_SHADOW` (`port/carma_tune.h`,
+  Dethrace `graphics.c`): the game's solid shadow, which writes no track material. With both,
+  two different drives run from a snapshot with no write to flash.
 - BRender (`#ifdef PRUSA_CARMA`): `V1Model_Render`'s cache save also skips a stored state whose
   primitive state is read-only.
 - Emulator: machine snapshots (`tools/emu/run.py --snapshot-at N FILE`, `--restore FILE`,

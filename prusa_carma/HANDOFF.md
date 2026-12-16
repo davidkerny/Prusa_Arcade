@@ -210,9 +210,13 @@ with the flash arena read-only and the emulator-only arena unmapped (`run.py --r
 emulator-only arena, 135 screenshots byte for byte. With another driving
 (`lomem_crash.txt`, the same profile) 4 pages are written: the car shadow's material and its
 states (`ProcessShadow`: the shadow follows the ground) and a knocked-over object taken out of
-its parent's list (`BrActorRemove` writes the neighbouring static actors' links). The kinds
-that move (shadow, pedestrians, skid marks, gibs, non-car objects and their list neighbours,
-cars) go to RAM by rule.
+its parent's list (`BrActorRemove` writes the neighbouring static actors' links). With the rules
+by kind (`port/host_probe.c` `carma_snapshot_rules()` at the freeze: "ram" lines for the blocks
+of pedestrians, skid marks, gibs, non-car objects and their list neighbours, the shadow, the
+cars' actors) and the solid shadow (`CARMA_SOLID_SHADOW`: the translucent one switches any road
+material to lit and back while it draws, so every road material would be RAM) both drives run
+with no write to flash; the RAM set is then 588 KB (192 KB of it the PC's screen buffers), the
+flash set 3.9 MB, in the full-detail low memory mode (before the cuts and half textures).
 Risks: a write into a "never written" block the profile and the rules missed is a fault on the
 printer (more and varied profile runs, the PC test's `--write-enforce`); a call into code left
 out (the same, a fault handler that names it). Alternatives: a converter writing

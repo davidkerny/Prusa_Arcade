@@ -6,7 +6,9 @@
 RUN.LOG: build/host/carmahost with --write-track --alloc-log and a script with a freeze step
 and a final mem ... quit (the "alloc", "free", "write freeze" and "wblk" lines). PROFILE gets one
 byte per allocation number up to the freeze: 'T' if the block was freed again before the freeze
-(an emulator-only arena), 'R' if the race wrote it afterwards, freed it afterwards (a block that
+(an emulator-only arena), 'R' if the race wrote it afterwards, the rules by kind marked it
+("ram" lines, port/host_probe.c: pedestrians, skid marks, gibs, non-car objects and their list
+neighbours, the shadow, the cars), freed it afterwards (a block that
 comes and goes moves: on the M4 the same model may be prepared again in place, floats round
 differently) or its class is listed with --ram (the printer's RAM), else 'O' (the flash data
 region: read-only once the race runs). The PC
@@ -41,6 +43,8 @@ def main():
                 frozen_at = max(cls) if cls else 0
             elif p[0] == "wblk" and int(p[6]) > 0:
                 written.add(int(p[2]))
+            elif p[0] == "ram" and len(p) == 2:
+                written.add(int(p[1]))  # port/host_probe.c's rules by kind
     if frozen_at is None:
         print("no freeze in %s (--write-track, a script with freeze)" % log)
         return 1
