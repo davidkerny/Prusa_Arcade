@@ -178,7 +178,9 @@ pedestrians at a time, actors, renderer objects, strings (HANDOFF.md, phase C).
 
 ## The low memory mode and what a race writes (PC, `lomem.txt`, write tracking)
 
-Dec 2026. The game's own low memory mode (`-lomem`, `gAusterity_mode`, made for 8 MB PCs; the
+Dec 2026, measured before the shared `rand()` (`port/carma_rand.c`), which changed the races
+after it (the same loading, other driving and kills; the sizes hold, the run-dependent counts
+move a little). The game's own low memory mode (`-lomem`, `gAusterity_mode`, made for 8 MB PCs; the
 test scripts take game options with an `args` line) halves the race:
 
 | | default (`boot.txt`, frame 1500) | `-lomem` (`lomem.txt`, frame 1400) |
@@ -373,8 +375,10 @@ Dec 2026. The whole game with the PC test's platform layer built for the Cortex-
 firmware will be (`-O2`, the FPU, newlib) and run in Unicorn (`UC_CPU_ARM_CORTEX_M4`; files
 and console through ARM semihosting, directories and the working directory through operations
 of our own; a 64 MB RAM): `boot.txt` runs through the menus into the race and its 1 500 frames
-in ~50 s; frame 25 is the PC test's byte for byte, later frames differ (newlib's `rand()` is
-not glibc's, so the race goes otherwise: 7 kills instead of 1). Unicorn runs the firmware's FPU
+in ~50 s. With one `rand()` for every build (`port/carma_rand.c`, newlib's algorithm) the M4
+build plays the PC test's game: the same race (7 kills, the same gibs, blood trails and damage
+counts), 45 of the 60 screenshots byte for byte, the other 15 a few pixels apart (at most 36
+bytes of 192 015: the C libraries' `sin`/`cos`/`sqrt` round differently). Unicorn runs the firmware's FPU
 code correctly (a `BrMatrix34Mul` check: within float rounding) at ~190 M simple instructions/s.
 
 Instructions per race frame (`--count-frames 1001-1010`: a block hook with capstone counts

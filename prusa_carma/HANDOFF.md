@@ -33,9 +33,10 @@ Read AGENTS.md (rules, layout), DETAILS.md (numbers), SAFETY.md (claims) too.
   needs it, none is not. Checked on the PC (Dec 2026): the demo runs in the gore mode
   (`PEDESTRN.TXT`, `BIGGIBS*.PIX`, `GIBSMEAR` read); the PC test's `game` lines count kills,
   frames with gibs in the air, frames with blood trails and with bloody tyres
-  (`port/host_probe.c`): `peds.txt` 10 kills, gibs in 314 frames, blood trails in 398;
-  `lomem.txt` (the low memory mode, phase C) 5 kills, gibs in 100 frames, blood trails in 100
-  of its last 100 (`build/host/<script>-sheet.png` for the pictures).
+  (`port/host_probe.c`): `peds.txt` 4 kills, gibs in 317 frames, blood trails in 399, bloody
+  tyres in 194; `lomem.txt` (the low memory mode, phase C) 1 kill, gibs in 78 frames, blood
+  trails in its last 100 (`build/host/<script>-sheet.png` for the pictures; numbers since the
+  shared `rand()`, `port/carma_rand.c`: before it, 10 and 5 kills).
 - **No XL builds at the start** (Dec 2026): `make bbf` packs MK4, MK3.5, CORE One and CORE One
   L only; `make bbf-xl` still builds the XLBuddy image, the board code keeps it
   (`platform/xbuddy`, unchanged) and `make unit-test` its safe state.

@@ -35,6 +35,10 @@
   and `.bss` frozen too, the tracker's own state moved to the C heap), `make host-pages` (every
   variable on pages of its own, `tools/host_test/page_align.py`), `write_report.py --arm`:
   a low memory race writes 238 static variables (50 KB), 1 192 (88 KB) never.
+- `port/carma_rand.c`: `rand()`/`srand()` with newlib's algorithm in every build of the game, so
+  the PC test (glibc) and the M4 builds (newlib) draw the same numbers: the emulated M4 plays
+  the PC test's race (same kills, gibs, blood and damage; screenshots equal or a few pixels
+  apart). The PC test's races change with it (the boot script's race: 7 kills).
 - Emulator: machine snapshots (`tools/emu/run.py --snapshot-at N FILE`, `--restore FILE`,
   `--redirect`): registers, RAM, CCM and the runner's semihosting state saved when a race frame
   begins; a restored run gives the same 25 following screenshots byte for byte and the same
