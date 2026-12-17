@@ -47,6 +47,9 @@
   emulator-only one unmapped), `--args FILE` (semihosting's 255-byte command line): a race
   restored that way runs with no write to flash, screenshots byte for byte; another driving
   writes 4 pages (shadow, a knocked-over object's list neighbours).
+- The emulated build's flash data arena gives its blocks no allocator header (`mem_track.c`
+  `CARMA_EMU`: 16 bytes a block; freeing one is a no-op, told by its address): flash data
+  2.94 -> 2.83 MB, `make snapshot-check` 0 misses.
 - BRender (`#ifdef PRUSA_CARMA`): models of more than 4 faces are prepared without edge indices
   (`prepmesh.c`: 6 bytes a face; only line drawing reads them, which the game does with its
   one-face line model): flash data 3.01 -> 2.94 MB, the PC race heap 8.47 -> 8.17 MB together

@@ -66,13 +66,17 @@ static void profile_load(void) {
     printf("alloc profile: %u allocations placed\n", profile_n);
 }
 
-static hdr_t* arena_alloc(size_t bytes, uintptr_t* next, uintptr_t end) {
+static void* arena_alloc(size_t bytes, uintptr_t* next, uintptr_t end) {
     uintptr_t p = (*next + 7) & ~(uintptr_t)7;
     if (p + bytes > end) {
         return NULL;
     }
     *next = p + bytes;
-    return (hdr_t*)p;
+    return (void*)p;
+}
+
+static int in_ro_arena(const void* p) {
+    return (uintptr_t)p >= EMU_RO_BASE && (uintptr_t)p < EMU_RO_END;
 }
 
 static int in_arena(const void* p) {
@@ -117,6 +121,30 @@ static hdr_t* wt_alloc(size_t size, unsigned type);
 static void wt_free(hdr_t* h);
 #endif
 
+static void count_alloc(size_t size, unsigned type) {
+#ifdef CARMA_MEM_CLASSES
+    cur[type] += size;
+    live[type]++;
+    total_n[type]++;
+    if (cur[type] > peak[type]) {
+        peak[type] = cur[type];
+    }
+#else
+    (void)type;
+#endif
+    total_cur += size;
+    total_live++;
+    if (total_live > total_live_peak) {
+        total_live_peak = total_live;
+    }
+    if (total_cur > total_peak) {
+        total_peak = total_cur;
+#ifdef CARMA_MEM_CLASSES
+        memcpy(at_peak, cur, sizeof(cur));
+#endif
+    }
+}
+
 void* carma_alloc(size_t size, unsigned type) {
     hdr_t* h;
 
@@ -140,7 +168,15 @@ void* carma_alloc(size_t size, unsigned type) {
     h = carma_write_track ? wt_alloc(size, type) : malloc(sizeof(hdr_t) + size);
 #elif defined(CARMA_EMU)
     if (profile != NULL && alloc_seq <= profile_n && profile[alloc_seq - 1] == 'O') {
-        h = arena_alloc(sizeof(hdr_t) + size, &ro_next, EMU_RO_END);
+        /* no header in the flash data arena (16 bytes a block, ~7 000 blocks): freeing such a
+         * block is a no-op anyway, carma_free() tells it by its address */
+        void* p = arena_alloc(size, &ro_next, EMU_RO_END);
+        if (p == NULL) {
+            carma_alloc_failures++;
+            return NULL;
+        }
+        count_alloc(size, type);
+        return p;
     } else if (profile != NULL && alloc_seq <= profile_n && profile[alloc_seq - 1] == 'T') {
         h = arena_alloc(sizeof(hdr_t) + size, &temp_next, EMU_TEMP_END);
     } else {
@@ -161,26 +197,7 @@ void* carma_alloc(size_t size, unsigned type) {
 #else
     h->magic = MAGIC;
 #endif
-
-#ifdef CARMA_MEM_CLASSES
-    cur[type] += size;
-    live[type]++;
-    total_n[type]++;
-    if (cur[type] > peak[type]) {
-        peak[type] = cur[type];
-    }
-#endif
-    total_cur += size;
-    total_live++;
-    if (total_live > total_live_peak) {
-        total_live_peak = total_live;
-    }
-    if (total_cur > total_peak) {
-        total_peak = total_cur;
-#ifdef CARMA_MEM_CLASSES
-        memcpy(at_peak, cur, sizeof(cur));
-#endif
-    }
+    count_alloc(size, type);
     return h + 1;
 }
 
@@ -190,6 +207,11 @@ void carma_free(void* p) {
     if (p == NULL) {
         return;
     }
+#ifdef CARMA_EMU
+    if (in_ro_arena(p)) {
+        return; /* a block of the flash data arena: no header, never given back */
+    }
+#endif
     h = (hdr_t*)p - 1;
     if (carma_alloc_log) {
         printf("free %u\n", h->seq);

@@ -258,8 +258,8 @@ generates `racecode.ld` (`make emu EMU_RACE_CODE=list`): the image's `.text` kee
 --protect` makes inaccessible after a restore: both drives run with no access to it.
 **So the printer image of the cut configuration would hold**: code 432.5 KB + constants 228 KB
 (the loaders' strings still in them) + never-written statics 152.5 KB + the flash data arena
-3.17 MB (2.94 MB since the stored states' cache moved to RAM and big models lost their edge
-indices), against 1919 KB: the flash data
+3.17 MB (2.83 MB since the stored states' cache moved to RAM, big models lost their edge
+indices and flash blocks their header), against 1919 KB: the flash data
 must come down to ~1.1 MB (compact prepared models,
 smaller textures, BRender's per-material objects shared, no 16-byte header on flash blocks);
 RAM: ~68 KB of written statics (the PC test's own tables included) + 184 KB of written heap +
@@ -272,7 +272,8 @@ each; `sstate.c`): the flash data arena 3.18 -> 3.01 MB (`make snapshot-check`, 
 again). Second, done: models of more than 4 faces are prepared without edge indices (6 B a
 face, `prepmesh.c` `PrepareGroups`; edges only serve drawing faces as lines, which the game does
 with its one-face line model): flash data 3.01 -> 2.94 MB, the PC race heap 8.47 -> 8.17 MB
-(both cuts). Next: the primitive state (`pstate.h`, 396 B a material: `out` 56 B unused in
+(both cuts). Third, done: blocks of the flash data arena have no allocator header
+(`mem_track.c`: freeing one is a no-op, told by its address): 2.94 -> 2.83 MB. Next: the primitive state (`pstate.h`, 396 B a material: `out` 56 B unused in
 stored states, `cache` 144 B never saved into flash ones; but the live primitive state is the
 same type and `match.c` reads its cache every draw, so a table costs more there: ~48-66 KB to
 win); then the prepared models' vertex format (positions, UVs, normals in 16/8 bits: ~0.3-0.4 MB
