@@ -2,6 +2,10 @@
 
 ## 0.0.8 (Dec 2026, work in progress): phase C, the snapshot builder and the flash budget
 
+- PC test scripts: `screen N` (the game's screen size step: `SetScreenSize`, 3D view 320x200
+  less 32x20 a step); `tools/host_test/view192.txt` (the low memory drive with the printer's
+  3D window, 192x120; not in `host-test`'s default list). Kerny chose 192x120.
+
 - The render demo measured on a printer (Kerny, both variants; DETAILS.md, The render demo on a
   printer): render 5.1-16 ms (float) and 10.5-21.6 ms (x87double) per 256x128 frame, display
   push 18.8 ms; the `m4-count` model within about +-20 % (`tools/render_test/render_test.c`:

@@ -1,7 +1,7 @@
 /*
  * Test scripts for the PC test (and later the printer's self test): one line per step,
  *
- *   FRAME KEYS [shot NAME] [mem TAG] [reset] [quit] [attract] [freeze]
+ *   FRAME KEYS [shot NAME] [mem TAG] [reset] [quit] [attract] [freeze] [screen N]
  *
  * FRAME = presented frame number at which the step starts (ascending); KEYS = scan code names
  * from engine/dethrace/harness/dethrace_scancodes.h without SCANCODE_ (RETURN, UP, X, ...)
@@ -10,7 +10,10 @@
  * the heap peak again from the current use; quit = end the test with exit code 0; attract =
  * pedestrians run towards the cars from then on (the game's own power-up effect, for tests
  * that must run some over: tools/host_test/peds.txt); freeze = with --write-track, make the
- * heap read-only and count what is written from then on (carma_mem_freeze(), carma_port.h).
+ * heap read-only and count what is written from then on (carma_mem_freeze(), carma_port.h);
+ * screen N = the game's screen size step N (SetScreenSize: each step takes 32x20 pixels off the
+ * 3D view of 320x200; 0 is full, 2 the low memory mode's start (256x160), 4 gives 192x120,
+ * tools/host_test/view192.txt).
  * A line "args OPTION..." adds game options for the run (e.g. "args -lomem", the game's low
  * memory mode). '#' starts a comment.
  */
@@ -31,6 +34,7 @@ typedef struct {
     uint8_t quit;
     uint8_t attract;
     uint8_t freeze;
+    uint8_t screen; /* step + 1, 0: none */
 } script_step_t;
 
 /* Returns the number of steps, -1 on an error (printed). */

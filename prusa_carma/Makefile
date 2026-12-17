@@ -162,7 +162,7 @@ $(DEMO_DATA)-half/.done: $(DEMO_DATA)/.unpacked tools/data/halve_textures.py too
 	@touch $@
 
 # --- PC test (needs DATA=<folder with DATA/>) -----------------------------------------------
-SCRIPTS ?= $(basename $(notdir $(wildcard tools/host_test/*.txt)))
+SCRIPTS ?= $(filter-out view192,$(basename $(notdir $(wildcard tools/host_test/*.txt))))
 host-test: $(HOST)/carmahost
 	@test -n "$(DATA)" || { echo "Set DATA=<folder that holds DATA/ of the Carmageddon demo or game>"; exit 1; }
 	@test -d "$(DATA)/DATA" || { echo "$(DATA)/DATA not found"; exit 1; }

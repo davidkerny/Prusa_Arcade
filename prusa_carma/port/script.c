@@ -132,6 +132,14 @@ int script_load(const char* path) {
                 s->attract = 1;
             } else if (strcmp(tok, "freeze") == 0) {
                 s->freeze = 1;
+            } else if (strcmp(tok, "screen") == 0) {
+                char* arg = strtok_r(NULL, " \t\r\n", &save);
+                if (arg == NULL || atoi(arg) < 0 || atoi(arg) > 8) {
+                    printf("script %s:%d: screen needs a step 0-8\n", path, line_no);
+                    fclose(f);
+                    return -1;
+                }
+                s->screen = (uint8_t)(atoi(arg) + 1);
             } else {
                 printf("script %s:%d: unknown command %s\n", path, line_no, tok);
                 fclose(f);

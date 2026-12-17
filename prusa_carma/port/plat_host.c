@@ -195,6 +195,15 @@ static void next_frame(br_pixelmap* back_buffer) {
             gAttracted_pedestrians = 1;
             printf("pedestrians attracted at frame %u\n", carma_frame_count);
         }
+        if (s->screen) {
+            extern void SetScreenSize(int pNew_size); /* init.c */
+            extern void AdjustRenderScreenSize(void); /* graphics.c */
+            extern int gWidth, gHeight;               /* graphics.c: the 3D view */
+            SetScreenSize(s->screen - 1);
+            AdjustRenderScreenSize();
+            printf("screen size step %d at frame %u: 3D view %dx%d\n", s->screen - 1, carma_frame_count, gWidth,
+                gHeight);
+        }
         if (s->quit) {
             end_run(0, "script");
         }

@@ -31,9 +31,15 @@ good to about +-20 %. The race frame (~55-70 ms of CPU at 320x200) plus a 320x20
 would be ~10 fps: the 3D window size, a push overlapped with the next frame (DMA, a second 8-bit
 frame in RAM) and pushing only what changed decide the frame rate.
 
+**3D window: 192x120** (Kerny, Dec 2026: 160x100 too small, 192x120 a bit small but well
+playable at ~20 fps). The game's own screen size step 4 gives it (`SetScreenSize(4)`; the low
+memory mode starts at step 2, 256x160); preview: `SCRIPTS=view192 make DATA=build/data/carmdemo-half
+host-test` or the script `tools/host_test/view192.txt` (`screen N` step). Shown 1:1 inside the
+game's 320x200 screen the push is ~13 ms a frame (~20 fps); doubled to 384x240 it fills more of
+the 480x320 display but the push grows to ~53 ms (~11 fps, ~19 at best with a DMA overlap).
+
 **Next, in order:**
-0. Kerny: the 3D window size (192x120 or 160x100: frame rate, RAM for the 3D buffers and the
-   display push all follow from it).
+0. Kerny: 1:1 or doubled for the 192x120 view (above).
 1. RAM: the pedestrian array is allocated for `ped_count / CARMA_PED_DIVISOR + 2` = 179 slots
    (`pedestrn.c` `LoadInPedestrians`), 135 used in the cut configuration: copy it to a
    `gPed_count` array after loading (10 KB; rebase `gFlag_waving_bastard`, the only pointer into
