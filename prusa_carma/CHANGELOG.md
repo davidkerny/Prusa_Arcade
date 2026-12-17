@@ -90,6 +90,11 @@
   actors, `port/host_probe.c`); the PC test's models probe skips its registry walk in the
   emulated build. Flash data 2.36 -> 2.27 MB, `make snapshot-check` 0 misses (a try with every
   string out missed only the material names: car.c, raycast.c and finteray.c read them).
+- The snapshot rules leave out the loading screen (the splash still held at the race start)
+  and the map view's track map (`gCurrent_race.map_image`; the map view is a key the printer
+  will not have): flash data 2.27 -> 2.15 MB, `make snapshot-check` 0 misses.
+  `-DCARMA_PIX_STATS`: a "pix SEQ KIND W H NAME" line per registered pixelmap and table at the
+  freeze (`port/host_probe.c`; `carma_mem_seq()` in `mem_track.c` names a pointer's block).
 - Makefile: the emulated build's header dependencies (`EMU_OBJS` `.d` files) were not read, so a
   changed header left stale objects in `build/emu*` (found when `world.o` saw a smaller
   `v11group` than `prepmesh.o`); now they are.

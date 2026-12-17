@@ -328,6 +328,16 @@ low memory race's 116 models, 1 130 groups, 19 720 vertices before the race star
   per model <= 128 units (the track's columns 64-128), so a scale per model gives steps of at
   most 0.002 units.
 
+**Pixels in flash** (Dec 2026, cut configuration, `-DCARMA_PIX_STATS` "pix" lines joined with
+`build/snapcheck/alloc.profile` and the run's "file" lines): 342 blocks, 870 KB before the
+loading screen and the map view's picture left (128 KB). Registered (597 KB): shade, fog and
+blend tables 92 KB, the cops' pedestrian sprites (`COP*.PIX`, 14) 88 KB, flames (`flm*`, 40)
+54 KB, the Eagle's textures 33 KB (`EAGLBNT.PIX` loaded twice, 16 KB each), gibs, explosions,
+crane and other track textures, the 64x64 surface textures (road, sand, snow, mud, oil, the
+skid and blood smears). Not registered (273 KB): the headup messages (`RACEOVER`, `DESTROY`,
+`2XCOMBO`..., 4-7 KB each), fonts (`MEDIUMHD` 18 KB, the coloured heads, `NEWHITE`, `NEWRED`),
+`BLUEGIT.TAB` 16 KB, `DEPTHCUE`/`FOG`/`ACIDFOG.TAB`, two cockpit hands (`HANDS05R`/`06R`).
+
 ## Render demo (0.0.2-0.0.7)
 
 | | xBuddy image | XLBuddy image (`make bbf-xl`, not released for now) |

@@ -213,6 +213,7 @@ static void mark_track_non_cars(br_actor* a, int depth) {
 }
 
 extern br_pixelmap* gTemp_screen; /* pc-all/allsys.c: the low resolution menus' screen */
+extern br_pixelmap* gCurrent_splash; /* graphics.c */
 
 /* Identifiers a race reads, kept in flash while the other strings leave the image: materials'
  * (car.c the surface under a wheel by the name's first character, raycast.c and finteray.c skip
@@ -228,6 +229,17 @@ static br_uint_32 BR_CALLBACK keep_material_cb(br_material* m, void* arg) {
     keep_material_name(m);
     return 0;
 }
+
+#ifdef CARMA_PIX_STATS
+/* a measuring aid: "pix SEQ CLASS W H NAME" for the pixels of each registered pixelmap */
+static br_uint_32 BR_CALLBACK pix_cb(br_pixelmap* pm, void* arg) {
+    if (pm != NULL && pm->pixels != NULL) {
+        printf("pix %u %s %u %u %s\n", carma_mem_seq(pm->pixels), (const char*)arg, pm->width, pm->height,
+            pm->identifier != NULL ? pm->identifier : "?");
+    }
+    return 0;
+}
+#endif
 
 static void keep_actor_names(br_actor* a, int depth) {
     br_actor* c;
@@ -257,8 +269,21 @@ void carma_snapshot_rules(void) {
     if (gTemp_screen != NULL) {
         carma_mark_temp(gTemp_screen->pixels);
     }
+    /* full-screen pictures a race does not show on the printer: the loading screen, still held
+     * as the splash (KillSplashScreen frees it after the race), and the track map of the map
+     * view (gMap_mode, a key the printer has not) */
+    if (gCurrent_splash != NULL) {
+        carma_mark_temp(gCurrent_splash->pixels);
+    }
+    if (gCurrent_race.map_image != NULL) {
+        carma_mark_temp(gCurrent_race.map_image->pixels);
+    }
     BrMaterialEnum(NULL, keep_material_cb, NULL);
     keep_actor_names(gUniverse_actor, 0);
+#ifdef CARMA_PIX_STATS
+    BrMapEnum(NULL, pix_cb, "map");
+    BrTableEnum(NULL, pix_cb, "table");
+#endif
 #if !CARMA_STATIC_NON_CARS
     mark_track_non_cars(gProgram_state.track_spec.the_actor, 0);
 #endif

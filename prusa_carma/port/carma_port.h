@@ -70,6 +70,8 @@ void carma_mark_temp(const void* p);
  * the image (make_profile.py --temp): a "keep SEQ" line keeps it in flash (the identifiers of
  * materials and actors, which the race reads, among the strings). */
 void carma_mark_keep(const void* p);
+/* Write tracking only: the allocation number of the block holding p, 0 if none. */
+unsigned carma_mem_seq(const void* p);
 void carma_mem_write_report(const char* tag, int blocks);
 
 /* ---- platform (port/plat_host.c, later port/xb_*.c) --------------------------------------- */

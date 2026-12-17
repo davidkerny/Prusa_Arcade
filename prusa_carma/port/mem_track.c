@@ -682,6 +682,15 @@ void carma_mark_temp(const void* p) {
     }
 }
 
+unsigned carma_mem_seq(const void* p) {
+    uint32_t idx;
+    if (W == NULL || p == NULL) {
+        return 0;
+    }
+    idx = W->owner[(uintptr_t)p / WT_PAGE];
+    return idx == 0 ? 0 : W->blocks[idx - 1].seq;
+}
+
 void carma_mark_keep(const void* p) {
     uint32_t idx;
     wt_block_t* b;
