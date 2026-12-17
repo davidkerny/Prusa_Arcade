@@ -1130,6 +1130,51 @@ static br_size_t carma_map_bytes(const struct v11group *g, int packed)
 		PREP_ALIGN(g->nvertices * sizeof(br_vector2));
 }
 
+static br_int_32 carma_round(br_scalar x)
+{
+	return (br_int_32)(x >= BR_SCALAR(0.0) ? x + BR_SCALAR(0.5) : x - BR_SCALAR(0.5));
+}
+
+/*
+ * Whether a group's positions fit the 16-bit form (formats.h carma_pos16): on the grid of
+ * 1/512 of a unit, under 128 units across on each axis; 99.6 % of the track's vertices do
+ * (DETAILS.md, Prepared models), the others keep their floats
+ */
+static int carma_pos16_fits(const struct v11group *g, br_int_32 off[3])
+{
+	br_scalar lo[3], hi[3];
+	int v, k;
+
+	if (g->nvertices == 0 || (g->carma_flags & CARMA_GROUPF_POS16))
+		return 0;
+	for (k = 0; k < 3; k++) {
+		lo[k] = BR_SCALAR(1e30);
+		hi[k] = BR_SCALAR(-1e30);
+	}
+	for (v = 0; v < g->nvertices; v++) {
+		for (k = 0; k < 3; k++) {
+			if (g->position[v].v[k] < lo[k])
+				lo[k] = g->position[v].v[k];
+			if (g->position[v].v[k] > hi[k])
+				hi[k] = g->position[v].v[k];
+		}
+	}
+	for (k = 0; k < 3; k++) {
+		if (lo[k] < BR_SCALAR(-1e6) || hi[k] > BR_SCALAR(1e6))
+			return 0;
+		off[k] = carma_round(lo[k] * CARMA_POS16_ONE);
+		if (carma_round(hi[k] * CARMA_POS16_ONE) - off[k] > 65535)
+			return 0;
+	}
+	return 1;
+}
+
+static br_size_t carma_pos_bytes(const struct v11group *g, int packed)
+{
+	return packed ? PREP_ALIGN(sizeof(carma_pos16) + g->nvertices * sizeof(((carma_pos16 *)0)->p[0])) :
+		PREP_ALIGN(g->nvertices * sizeof(br_vector3));
+}
+
 /*
  * A prepared model whose original faces and vertices are gone (Dethrace's DodgyModelUpdate does
  * that to the track's models once it has looked up each group's material) is only ever read
@@ -1157,9 +1202,11 @@ void BR_PUBLIC_ENTRY BrModelCompactPrepared(br_model *model)
 #endif
 	br_colour *fcolours, *vcolours;
 	br_uint_8 *fflags;
-	br_size_t map_size;
+	br_size_t map_size, pos_size;
 	br_int_16 (*map_off)[2];
-	char *packed;
+	br_int_32 (*pos_off)[3];
+	char *packed, *pos_packed;
+	br_vector3 *pos_run;
 
 	om = model->prepared;
 	if (om == NULL || om->ngroups == 0 || model->faces != NULL || model->vertices != NULL)
@@ -1188,12 +1235,23 @@ void BR_PUBLIC_ENTRY BrModelCompactPrepared(br_model *model)
 	/*
 	 * UVs: in 16 bits group by group where they fit (each group its own run of the map area)
 	 */
-	map_off = BrScratchAllocate(ngroups * (sizeof(*map_off) + 1));
+	pos_off = BrScratchAllocate(ngroups * (sizeof(*pos_off) + sizeof(*map_off) + 2));
+	map_off = (void *)(pos_off + ngroups);
 	packed = (char *)(map_off + ngroups);
+	pos_packed = packed + ngroups;
 	map_size = 0;
 	for (g = 0; g < ngroups; g++) {
 		packed[g] = (char)carma_map16_fits(&og[g], map_off[g]);
 		map_size += carma_map_bytes(&og[g], packed[g]);
+	}
+
+	/*
+	 * Positions likewise, on the one grid
+	 */
+	pos_size = 0;
+	for (g = 0; g < ngroups; g++) {
+		pos_packed[g] = (char)carma_pos16_fits(&og[g], pos_off[g]);
+		pos_size += carma_pos_bytes(&og[g], pos_packed[g]);
 	}
 
 	size = PREP_ALIGN(sizeof(struct v11model)) +
@@ -1201,7 +1259,7 @@ void BR_PUBLIC_ENTRY BrModelCompactPrepared(br_model *model)
 		PREP_ALIGN(nf * sizeof(*vertex_numbers)) +
 		(has_edges ? PREP_ALIGN(nf * sizeof(*edges)) : 0) +
 		PREP_ALIGN(nf * sizeof(*eqn)) +
-		PREP_ALIGN(nv * sizeof(*position)) +
+		pos_size +
 		map_size +
 #ifdef CARMA_PACKED_NORMALS
 		PREP_ALIGN(nv * sizeof(*normal8)) +
@@ -1229,8 +1287,8 @@ void BR_PUBLIC_ENTRY BrModelCompactPrepared(br_model *model)
 	}
 	eqn = (void *)cp; cp += PREP_ALIGN(nf * sizeof(*eqn));
 	BrMemCpy(eqn, og[0].eqn, nf * sizeof(*eqn));
-	position = (void *)cp; cp += PREP_ALIGN(nv * sizeof(*position));
-	BrMemCpy(position, og[0].position, nv * sizeof(*position));
+	position = (void *)cp; cp += pos_size; /* filled group by group below */
+	pos_run = position;
 	map = (void *)cp; cp += map_size; /* filled group by group below */
 #ifdef CARMA_PACKED_NORMALS
 	normal8 = (void *)cp; cp += PREP_ALIGN(nv * sizeof(*normal8));
@@ -1266,7 +1324,21 @@ void BR_PUBLIC_ENTRY BrModelCompactPrepared(br_model *model)
 		ngp[g].face_colours = zf ? fcolours : fcolours + fo;
 		ngp[g].face_user = NULL;
 		ngp[g].face_flags = fflags + fo;
-		ngp[g].position = position + vo;
+		ngp[g].position = pos_run;
+		if (pos_packed[g]) {
+			carma_pos16 *m = (carma_pos16 *)pos_run;
+			int v, k;
+
+			for (k = 0; k < 3; k++)
+				m->off[k] = pos_off[g][k];
+			for (v = 0; v < og[g].nvertices; v++)
+				for (k = 0; k < 3; k++)
+					m->p[v][k] = (br_uint_16)(carma_round(og[g].position[v].v[k] * CARMA_POS16_ONE) - m->off[k]);
+			ngp[g].carma_flags |= CARMA_GROUPF_POS16;
+		} else {
+			BrMemCpy(pos_run, og[g].position, og[g].nvertices * sizeof(br_vector3));
+		}
+		pos_run = (br_vector3 *)((char *)pos_run + carma_pos_bytes(&og[g], pos_packed[g]));
 		ngp[g].map = map;
 		if (packed[g]) {
 			carma_map16 *m = (carma_map16 *)map;
@@ -1295,7 +1367,29 @@ void BR_PUBLIC_ENTRY BrModelCompactPrepared(br_model *model)
 		ngp[g].vertex_user = NULL;
 	}
 
-	BrScratchFree(map_off);
+	/*
+	 * Positions on the grid move by up to half a step: the bounds (on-screen tests: a model fully
+	 * inside is drawn without clipping) grow by two steps
+	 */
+	for (g = 0; g < ngroups; g++)
+		if (pos_packed[g])
+			break;
+	if (g < ngroups) {
+		const br_scalar grow = BR_SCALAR(2.0) / CARMA_POS16_ONE;
+		int k;
+
+		for (k = 0; k < 3; k++) {
+			model->bounds.min.v[k] -= grow;
+			model->bounds.max.v[k] += grow;
+			nm->bounds.min.v[k] -= grow;
+			nm->bounds.max.v[k] += grow;
+		}
+		model->radius += BR_SCALAR(2.0) * grow;
+		nm->radius += BR_SCALAR(2.0) * grow;
+		nm->centred_radius += BR_SCALAR(2.0) * grow;
+	}
+
+	BrScratchFree(pos_off);
 	model->prepared = nm;
 	BrResFree(om);
 }

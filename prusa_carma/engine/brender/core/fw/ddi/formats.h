@@ -133,6 +133,33 @@ typedef struct carma_map16 {
 	br_uint_16 uv[][2];
 } carma_map16;
 
+/*
+ * Its positions likewise (CARMA_GROUPF_POS16, position points at a carma_pos16): x = (off[0] +
+ * p[v][0]) / CARMA_POS16_ONE, one grid of 1/512 of a unit for every group, so groups and models
+ * that share a vertex put it on the same point (no cracks); exact in float. Readers go through
+ * carma_group_pos() or softrend's CARMA_VP. The model's bounds grow by two steps (prepmesh.c).
+ */
+#define CARMA_GROUPF_POS16 0x0002
+#define CARMA_POS16_ONE 512
+typedef struct carma_pos16 {
+	br_int_32 off[3];
+	br_uint_16 p[][3];
+} carma_pos16;
+
+/* vertex v's position as floats: the group's own, or unpacked into tmp */
+static inline br_vector3 *carma_group_pos(const struct v11group *g, int v, br_vector3 *tmp)
+{
+	const carma_pos16 *m;
+
+	if (!(g->carma_flags & CARMA_GROUPF_POS16))
+		return &g->position[v];
+	m = (const carma_pos16 *)g->position;
+	tmp->v[0] = (br_scalar)(m->off[0] + m->p[v][0]) * (1.0f / CARMA_POS16_ONE);
+	tmp->v[1] = (br_scalar)(m->off[1] + m->p[v][1]) * (1.0f / CARMA_POS16_ONE);
+	tmp->v[2] = (br_scalar)(m->off[2] + m->p[v][2]) * (1.0f / CARMA_POS16_ONE);
+	return tmp;
+}
+
 /* vertex v's UV as floats: the group's own, or unpacked into tmp */
 static inline br_vector2 *carma_group_map(const struct v11group *g, int v, br_vector2 *tmp)
 {

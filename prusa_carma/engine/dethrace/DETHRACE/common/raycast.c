@@ -7,8 +7,14 @@
 /* a vertex's UV: a compacted group's may be 16-bit, unpacked here (formats.h carma_group_map) */
 static br_vector2 carma_uv_tmp;
 #define GRP_MAP(grp, idx) carma_group_map((grp), (idx), &carma_uv_tmp)
+/* a vertex's position likewise (formats.h carma_group_pos): one at a time through the temporary */
+static br_vector3 carma_pos_tmp;
+#define FACE_POS(grp, idx, tmp) carma_group_pos((grp), (idx), (tmp))
+#define GRP_POS(grp, idx) (*carma_group_pos((grp), (idx), &carma_pos_tmp))
 #else
 #define GRP_MAP(grp, idx) (&(grp)->map[idx])
+#define FACE_POS(grp, idx, tmp) (&(grp)->position[idx])
+#define GRP_POS(grp, idx) ((grp)->position[idx])
 #endif
 #include "globvars.h"
 #include "harness/trace.h"
@@ -366,13 +372,13 @@ int DRModelPick2D__raycast(br_model* model, br_material* material, br_vector3* r
                             axis_1 = 1;
                         }
 
-                        v0 = grp_ptr->position[grp_ptr->vertex_numbers[f].v[0]].v[axis_0];
-                        u0 = grp_ptr->position[grp_ptr->vertex_numbers[f].v[0]].v[axis_1];
+                        v0 = GRP_POS(grp_ptr, grp_ptr->vertex_numbers[f].v[0]).v[axis_0];
+                        u0 = GRP_POS(grp_ptr, grp_ptr->vertex_numbers[f].v[0]).v[axis_1];
 
-                        v1 = grp_ptr->position[grp_ptr->vertex_numbers[f].v[1]].v[axis_0] - v0;
-                        u1 = grp_ptr->position[grp_ptr->vertex_numbers[f].v[1]].v[axis_1] - u0;
-                        v2 = grp_ptr->position[grp_ptr->vertex_numbers[f].v[2]].v[axis_0] - v0;
-                        u2 = grp_ptr->position[grp_ptr->vertex_numbers[f].v[2]].v[axis_1] - u0;
+                        v1 = GRP_POS(grp_ptr, grp_ptr->vertex_numbers[f].v[1]).v[axis_0] - v0;
+                        u1 = GRP_POS(grp_ptr, grp_ptr->vertex_numbers[f].v[1]).v[axis_1] - u0;
+                        v2 = GRP_POS(grp_ptr, grp_ptr->vertex_numbers[f].v[2]).v[axis_0] - v0;
+                        u2 = GRP_POS(grp_ptr, grp_ptr->vertex_numbers[f].v[2]).v[axis_1] - u0;
 
                         v0i1 = p.v[axis_0] - v0;
                         v0i2 = p.v[axis_1] - u0;

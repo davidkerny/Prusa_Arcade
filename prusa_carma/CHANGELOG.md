@@ -103,6 +103,18 @@
   the face's group and vertex numbers instead of three UV pointers, read by the shadow in
   `graphics.c`). Flash data 2.15 -> 2.08 MB, the PC race heap 7.61 -> 7.53 MB (`boot`); the
   races the same, screenshots 0.2-2 % of the pixels apart (texel edges), render tests the same.
+- BRender and Dethrace (`#ifdef PRUSA_CARMA`): a compacted model's groups keep their positions in
+  16 bits (`formats.h` `carma_pos16`, `CARMA_GROUPF_POS16`: one grid of 1/512 of a unit for all
+  groups, integer offsets per group, so shared vertices stay shared; the model's bounds grow by
+  two steps); softrend unpacks once per vertex (`rend.h` `CARMA_VP`, every vertex loop of
+  `genrend.c`, `faceops.c`), Dethrace's collision through `carma_group_pos()` (`finteray.c`,
+  `raycast.c`). Flash data 2.08 -> 1.98 MB. The scripted races go elsewhere now (collision on the
+  gridded track: `boot` 2 kills instead of 7, `lomem` 0, `lomem_crash` 1, `peds` 3); the
+  grown bounds alone change nothing.
+- Snapshot rules: shrapnel (`gShrapnel`), oil spills (`gOily_spills`, with their models and
+  materials) and `gNon_track_actor` with its children go to RAM (`port/host_probe.c`); found by
+  `make snapshot-check` when the M4's `lomem_crash` drive threw debris and the PC's had not.
+  RAM set +15 KB, `make snapshot-check` 0 misses.
 - Makefile: the emulated build's header dependencies (`EMU_OBJS` `.d` files) were not read, so a
   changed header left stale objects in `build/emu*` (found when `world.o` saw a smaller
   `v11group` than `prepmesh.o`); now they are.

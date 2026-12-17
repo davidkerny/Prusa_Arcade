@@ -133,6 +133,8 @@ void carma_probe_models(const char* tag) {
 extern int gPed_count;                        /* pedestrn.c */
 extern tPedestrian_data* gPedestrian_array;   /* pedestrn.c */
 extern br_model* gShadow_model;               /* graphics.c */
+extern tShrapnel gShrapnel[15];               /* spark.c */
+extern tOil_spill_info gOily_spills[15];      /* oil.c */
 extern br_material* gShadow_material;         /* graphics.c */
 
 static br_uint_32 BR_CALLBACK mark_tree(void* res, void* arg) {
@@ -303,6 +305,23 @@ void carma_snapshot_rules(void) {
     }
     carma_mark_ram(gProgram_state.non_cars);
 #endif
+    /* shrapnel (spark.c: 15 actors hung under gNon_track_actor when a crash throws debris, moved
+     * every frame, taken off again) and oil spills (oil.c: 15 actors there from the start, each
+     * with a model that grows): with the list they sit in, whose links change as they come and
+     * go. Found by make snapshot-check when a drive on the M4 threw debris the PC's had not. */
+    for (i = 0; i < (int)(sizeof(gShrapnel) / sizeof(gShrapnel[0])); i++) {
+        mark_actor(gShrapnel[i].actor, 0, 0);
+    }
+    for (i = 0; i < (int)(sizeof(gOily_spills) / sizeof(gOily_spills[0])); i++) {
+        mark_actor(gOily_spills[i].actor, 0, 1);
+    }
+    if (gNon_track_actor != NULL) {
+        br_actor* c;
+        carma_mark_ram(gNon_track_actor);
+        for (c = gNon_track_actor->children; c != NULL; c = c->next) {
+            carma_mark_ram(c);
+        }
+    }
     mark_model(gShadow_model, 0); /* its faces and vertices point at ProcessShadow's stack */
     mark_material(gShadow_material);
     mark_actor(gProgram_state.current_car.car_master_actor, 0, 0);

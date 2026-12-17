@@ -66,7 +66,7 @@ void BR_ASM_CALL OpTriangleClipConstantSurf(struct brp_block *block,
 
 	if((clipped = FaceClip(rend.renderer, clip_in, rend.renderer->state.cache.clip_slots, tfp->codes, 3, &nclipped))) {
 
-		vp_p = rend.vertex_p + *fp_vertices;
+		vp_p = CARMA_VP(*fp_vertices);
 		vp_map = rend.vertex_map + *fp_vertices;
 
 		if(rend.renderer->state.surface.colour_source == BRT_GEOMETRY)
@@ -106,7 +106,7 @@ void BR_ASM_CALL OpTriangleConstantSurf(struct brp_block *block,
 	br_colour colour = scache.colour;
 	int i;
 
-	vp_p = rend.vertex_p + fp_vertices[0];
+	vp_p = CARMA_VP(fp_vertices[0]);
 	vp_map = rend.vertex_map + fp_vertices[0];
 
 	if(rend.renderer->state.surface.colour_source == BRT_GEOMETRY)
@@ -133,7 +133,7 @@ void BR_ASM_CALL OpTriangleTwoSidedConstantSurf(struct brp_block *block,
 	br_vector3 rev_normal;
 	int i;
 
-	vp_p = rend.vertex_p + fp_vertices[0];
+	vp_p = CARMA_VP(fp_vertices[0]);
 	vp_map = rend.vertex_map + fp_vertices[0];
 
 	if(rend.renderer->state.surface.colour_source == BRT_GEOMETRY)
@@ -240,7 +240,7 @@ void BR_ASM_CALL OpTriangleRelightTwoSided(struct brp_block *block,
 
 			if((tv[v].flags & (TVDIR_FRONT | TVDIR_BACK)) == (TVDIR_FRONT | TVDIR_BACK)) {
 
-				vp_p = rend.vertex_p + fp_vertices[v];
+				vp_p = CARMA_VP(fp_vertices[v]);
 				vp_map = rend.vertex_map + fp_vertices[v];
 				vp_n = rend.vertex_n + fp_vertices[v];
 

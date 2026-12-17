@@ -86,6 +86,7 @@ typedef struct rend_block {
 	carma_normal8 *vertex_n8; /* the group's normals packed (formats.h): vertex_n is NULL then */
 #ifdef PRUSA_CARMA
 	carma_map16 *vertex_map16; /* the group's UVs in 16 bits (formats.h): vertex_map is NULL then */
+	carma_pos16 *vertex_pos16; /* the group's positions in 16 bits: vertex_p is NULL then */
 #endif
 #endif
 #else
@@ -265,8 +266,24 @@ static inline br_vector2 *carma_vertex_map(br_vector2 *vp_map, int v)
 	return &m;
 }
 #define CARMA_VM(vp_map, v) carma_vertex_map((vp_map), (v))
+
+/* vertex v's position as floats: unpacked into a scratch vector when the group's positions are
+ * in 16 bits (formats.h carma_pos16), else the float one */
+static inline br_vector3 *carma_vertex_pos(int v)
+{
+	static br_vector3 p;
+	const carma_pos16 *m = rend.vertex_pos16;
+	if (m == NULL)
+		return &rend.vertex_p[v];
+	p.v[0] = (br_scalar)(m->off[0] + m->p[v][0]) * (1.0f / CARMA_POS16_ONE);
+	p.v[1] = (br_scalar)(m->off[1] + m->p[v][1]) * (1.0f / CARMA_POS16_ONE);
+	p.v[2] = (br_scalar)(m->off[2] + m->p[v][2]) * (1.0f / CARMA_POS16_ONE);
+	return &p;
+}
+#define CARMA_VP(v) carma_vertex_pos(v)
 #else
 #define CARMA_VM(vp_map, v) (vp_map)
+#define CARMA_VP(v) (&rend.vertex_p[v])
 #endif
 extern _static_cache BR_ASM_DATA scache;
 

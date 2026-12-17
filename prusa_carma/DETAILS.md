@@ -431,6 +431,7 @@ every instruction; 320x200, the demo's default detail, the normal (not low memor
 | ... and stored primitive states without a cache, no match table | 8 965 499 | ~69 |
 | ... with the 64-entry RAM table of their matches (`CARMA_PSTATE_MATCHES`) | 8 803 818 | ~68 |
 | ... and the track's UVs in 16 bits (unpacked per vertex) | 8 819 506 | ~68 |
+| ... and its positions in 16 bits (the race goes elsewhere: another scene) | 8 809 756 | ~68 |
 
 Where it goes (as it is): the perspective rasteriser `TrapeziumRender_ZPT_I8_D16` 46 % (road
 and walls near the camera cover most pixels), fog `DoDepthByShadeTable` 6.5 %, lit 2^n spans

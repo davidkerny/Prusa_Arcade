@@ -9,8 +9,14 @@
 /* a vertex's UV: a compacted group's may be 16-bit, unpacked here (formats.h carma_group_map) */
 static br_vector2 carma_uv_tmp;
 #define GRP_MAP(grp, idx) carma_group_map((grp), (idx), &carma_uv_tmp)
+/* a vertex's position likewise (formats.h carma_group_pos): one at a time through the temporary */
+static br_vector3 carma_pos_tmp;
+#define FACE_POS(grp, idx, tmp) carma_group_pos((grp), (idx), (tmp))
+#define GRP_POS(grp, idx) (*carma_group_pos((grp), (idx), &carma_pos_tmp))
 #else
 #define GRP_MAP(grp, idx) (&(grp)->map[idx])
+#define FACE_POS(grp, idx, tmp) (&(grp)->position[idx])
+#define GRP_POS(grp, idx) ((grp)->position[idx])
 #endif
 #include "globvars.h"
 #include "harness/trace.h"
@@ -288,12 +294,12 @@ int DRModelPick2D__finteray(br_model* model, br_material* material, br_vector3* 
                             axis_1 = 2;
                         }
 
-                        v0 = grp_ptr->position[grp_ptr->vertex_numbers[f].v[0]].v[axis_0];
-                        u0 = grp_ptr->position[grp_ptr->vertex_numbers[f].v[0]].v[axis_1];
-                        v1 = grp_ptr->position[grp_ptr->vertex_numbers[f].v[1]].v[axis_0] - v0;
-                        u1 = grp_ptr->position[grp_ptr->vertex_numbers[f].v[1]].v[axis_1] - u0;
-                        v2 = grp_ptr->position[grp_ptr->vertex_numbers[f].v[2]].v[axis_0] - v0;
-                        u2 = grp_ptr->position[grp_ptr->vertex_numbers[f].v[2]].v[axis_1] - u0;
+                        v0 = GRP_POS(grp_ptr, grp_ptr->vertex_numbers[f].v[0]).v[axis_0];
+                        u0 = GRP_POS(grp_ptr, grp_ptr->vertex_numbers[f].v[0]).v[axis_1];
+                        v1 = GRP_POS(grp_ptr, grp_ptr->vertex_numbers[f].v[1]).v[axis_0] - v0;
+                        u1 = GRP_POS(grp_ptr, grp_ptr->vertex_numbers[f].v[1]).v[axis_1] - u0;
+                        v2 = GRP_POS(grp_ptr, grp_ptr->vertex_numbers[f].v[2]).v[axis_0] - v0;
+                        u2 = GRP_POS(grp_ptr, grp_ptr->vertex_numbers[f].v[2]).v[axis_1] - u0;
 
                         v0i1 = p.v[axis_0] - v0;
                         v0i2 = p.v[axis_1] - u0;
@@ -917,6 +923,10 @@ int ModelPickBox(br_actor* actor, tBounds* bnds, br_model* model, br_material* m
     struct v11model* prepared;
 
     struct v11group* grp_ptr;
+    br_vector3 face_p[3]; /* the face's vertices, unpacked once (FACE_POS) */
+    br_vector3* P1;
+    br_vector3* P2;
+    br_vector3* P3;
 
     prepared = model->prepared;
     if (max_face <= 0) {
@@ -927,8 +937,9 @@ int ModelPickBox(br_actor* actor, tBounds* bnds, br_model* model, br_material* m
         for (f = 0; f < prepared->groups[group].nfaces; f++) {
             // fp = &prepared->groups[group].faces[f];
             v1 = grp_ptr->vertex_numbers[f].v[0]; // fp->vertices[0];
+            P1 = FACE_POS(grp_ptr, v1, &face_p[0]);
             // BrVector3Sub(&a, &prepared->groups[group].vertices[v1].p, &bnds->box_centre);
-            BrVector3Sub(&a, &grp_ptr->position[v1], &bnds->box_centre);
+            BrVector3Sub(&a, P1, &bnds->box_centre);
             // t = BrVector3Dot((br_vector3*)&fp->eqn, &a);
             t = BrVector3Dot((br_vector3*)&grp_ptr->eqn[f], &a);
             if (fabs(t) > bnds->radius) {
@@ -938,46 +949,48 @@ int ModelPickBox(br_actor* actor, tBounds* bnds, br_model* model, br_material* m
             // v3 = fp->vertices[2];
             v2 = grp_ptr->vertex_numbers[f].v[1];
             v3 = grp_ptr->vertex_numbers[f].v[2];
+            P2 = FACE_POS(grp_ptr, v2, &face_p[1]);
+            P3 = FACE_POS(grp_ptr, v3, &face_p[2]);
 
             t = bnds->real_bounds.min.v[0];
-            if (t > grp_ptr->position[v1].v[0]
-                && t > grp_ptr->position[v2].v[0]
-                && t > grp_ptr->position[v3].v[0]) {
+            if (t > (*P1).v[0]
+                && t > (*P2).v[0]
+                && t > (*P3).v[0]) {
                 continue;
             }
             t = bnds->real_bounds.max.v[0];
-            if (t < grp_ptr->position[v1].v[0]
-                && t < grp_ptr->position[v2].v[0]
-                && t < grp_ptr->position[v3].v[0]) {
+            if (t < (*P1).v[0]
+                && t < (*P2).v[0]
+                && t < (*P3).v[0]) {
                 continue;
             }
             t = bnds->real_bounds.min.v[1];
-            if (t > grp_ptr->position[v1].v[1]
-                && t > grp_ptr->position[v2].v[1]
-                && t > grp_ptr->position[v3].v[1]) {
+            if (t > (*P1).v[1]
+                && t > (*P2).v[1]
+                && t > (*P3).v[1]) {
                 continue;
             }
             t = bnds->real_bounds.max.v[1];
-            if (t < grp_ptr->position[v1].v[1]
-                && t < grp_ptr->position[v2].v[1]
-                && t < grp_ptr->position[v3].v[1]) {
+            if (t < (*P1).v[1]
+                && t < (*P2).v[1]
+                && t < (*P3).v[1]) {
                 continue;
             }
             t = bnds->real_bounds.min.v[2];
-            if (t > grp_ptr->position[v1].v[2]
-                && t > grp_ptr->position[v2].v[2]
-                && t > grp_ptr->position[v3].v[2]) {
+            if (t > (*P1).v[2]
+                && t > (*P2).v[2]
+                && t > (*P3).v[2]) {
                 continue;
             }
             t = bnds->real_bounds.max.v[2];
-            if (t < grp_ptr->position[v1].v[2]
-                && t < grp_ptr->position[v2].v[2]
-                && t < grp_ptr->position[v3].v[2]) {
+            if (t < (*P1).v[2]
+                && t < (*P2).v[2]
+                && t < (*P3).v[2]) {
                 continue;
             }
-            BrVector3Sub(&polygon[1], &grp_ptr->position[v1], (br_vector3*)bnds->mat->m[3]);
-            BrVector3Sub(&polygon[2], &grp_ptr->position[v2], (br_vector3*)bnds->mat->m[3]);
-            BrVector3Sub(&polygon[3], &grp_ptr->position[v3], (br_vector3*)bnds->mat->m[3]);
+            BrVector3Sub(&polygon[1], P1, (br_vector3*)bnds->mat->m[3]);
+            BrVector3Sub(&polygon[2], P2, (br_vector3*)bnds->mat->m[3]);
+            BrVector3Sub(&polygon[3], P3, (br_vector3*)bnds->mat->m[3]);
             BrMatrix34TApplyV(&polygon[0], &polygon[1], bnds->mat);
             BrMatrix34TApplyV(&polygon[1], &polygon[2], bnds->mat);
             BrMatrix34TApplyV(&polygon[2], &polygon[3], bnds->mat);
@@ -994,15 +1007,15 @@ int ModelPickBox(br_actor* actor, tBounds* bnds, br_model* model, br_material* m
             }
             if (n >= 3) {
                 if (pMat != NULL) {
-                    BrMatrix34ApplyP(&face_list->v[0], &grp_ptr->position[v1], pMat);
-                    BrMatrix34ApplyP(&face_list->v[1], &grp_ptr->position[v2], pMat);
-                    BrMatrix34ApplyP(&face_list->v[2], &grp_ptr->position[v3], pMat);
+                    BrMatrix34ApplyP(&face_list->v[0], P1, pMat);
+                    BrMatrix34ApplyP(&face_list->v[1], P2, pMat);
+                    BrMatrix34ApplyP(&face_list->v[2], P3, pMat);
                     BrVector3Copy(&tv, (br_vector3*)&grp_ptr->eqn[f]);
                     BrMatrix34ApplyV(&face_list->normal, &tv, pMat);
                 } else {
-                    BrVector3Copy(&face_list->v[0], &grp_ptr->position[v1]);
-                    BrVector3Copy(&face_list->v[1], &grp_ptr->position[v2]);
-                    BrVector3Copy(&face_list->v[2], &grp_ptr->position[v3]);
+                    BrVector3Copy(&face_list->v[0], P1);
+                    BrVector3Copy(&face_list->v[1], P2);
+                    BrVector3Copy(&face_list->v[2], P3);
                     BrVector3Copy(&face_list->normal, (br_vector3*)&grp_ptr->eqn[f]);
                 }
                 if (prepared->groups[group].user != NULL) {
