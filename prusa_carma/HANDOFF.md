@@ -38,8 +38,10 @@ host-test` or the script `tools/host_test/view192.txt` (`screen N` step). Shown 
 game's 320x200 screen the push is ~13 ms a frame (~20 fps); doubled to 384x240 it fills more of
 the 480x320 display but the push grows to ~53 ms (~11 fps, ~19 at best with a DMA overlap).
 
+The final layout (1:1, 1.5x or 2x on the display) and the frame rate are decided once the game
+runs on the printer (Kerny, Dec 2026): phase D's display path takes the scale as a switch.
+
 **Next, in order:**
-0. Kerny: 1:1 or doubled for the 192x120 view (above).
 1. RAM: the pedestrian array is allocated for `ped_count / CARMA_PED_DIVISOR + 2` = 179 slots
    (`pedestrn.c` `LoadInPedestrians`), 135 used in the cut configuration: copy it to a
    `gPed_count` array after loading (10 KB; rebase `gFlag_waving_bastard`, the only pointer into
@@ -51,7 +53,8 @@ the 480x320 display but the push grows to ~53 ms (~11 fps, ~19 at best with a DM
 3. The last ~0.8 MB of flash is Kerny's call: the external flash for data read rarely (headup
    pictures, flames, the cops' sprites) or data cuts (fewer pedestrian kinds, quarter textures).
 4. Phase D: the printer's memory map and firmware that restores the snapshot image; in it the
-   display push by DMA overlapping the next frame, and the headups pushed only when they change.
+   display push by DMA overlapping the next frame, the headups pushed only when they change, and
+   the 3D view's scale on the display (1:1, 1.5x, 2x) as a switch, to pick on the printer.
 
 **Commands** (a fresh container; the emulator's venv does not survive one):
 `python3 -m venv /tmp/venv && /tmp/venv/bin/pip install unicorn capstone`; `make demo-data
