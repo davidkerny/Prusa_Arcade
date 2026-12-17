@@ -182,7 +182,7 @@ static void GEOMETRY_CALL Vertex_OS_TransformProjectBoundsSurf(struct br_geometr
 			rend.current_index = v;
 
 			for(i=0; i < renderer->state.cache.nvertex_fns; i++)
-				renderer->state.cache.vertex_fns[i](renderer, vp_p, vp_map, CARMA_VN(vp_n, v), scache.colour, tvp->comp);
+				renderer->state.cache.vertex_fns[i](renderer, vp_p, CARMA_VM(vp_map, v), CARMA_VN(vp_n, v), scache.colour, tvp->comp);
 		}
 	else
 		for(v=0; v < rend.nvertices; v++, vp_p++, vp_map++, vp_n++, tvp++) {
@@ -197,7 +197,7 @@ static void GEOMETRY_CALL Vertex_OS_TransformProjectBoundsSurf(struct br_geometr
 			rend.current_index = v;
 
 			for(i=0; i < renderer->state.cache.nvertex_fns; i++)
-				renderer->state.cache.vertex_fns[i](renderer, vp_p, vp_map, CARMA_VN(vp_n, v), scache.colour, tvp->comp);
+				renderer->state.cache.vertex_fns[i](renderer, vp_p, CARMA_VM(vp_map, v), CARMA_VN(vp_n, v), scache.colour, tvp->comp);
 		}
 }
 #endif
@@ -228,7 +228,7 @@ static void GEOMETRY_CALL Vertex_OS_TransformProjectSurf(struct br_geometry *sel
 			rend.current_index = v;
 
 			for(i=0; i < renderer->state.cache.nvertex_fns; i++)
-				renderer->state.cache.vertex_fns[i](renderer, vp_p, vp_map, CARMA_VN(vp_n, v), scache.colour, tvp->comp);
+				renderer->state.cache.vertex_fns[i](renderer, vp_p, CARMA_VM(vp_map, v), CARMA_VN(vp_n, v), scache.colour, tvp->comp);
 		}
 	else
 		for(v=0; v < rend.nvertices; v++, vp_p++, vp_map++, vp_n++, tvp++) {
@@ -242,7 +242,7 @@ static void GEOMETRY_CALL Vertex_OS_TransformProjectSurf(struct br_geometry *sel
 			rend.current_index = v;
 
 			for(i=0; i < renderer->state.cache.nvertex_fns; i++)
-				renderer->state.cache.vertex_fns[i](renderer, vp_p, vp_map, CARMA_VN(vp_n, v), scache.colour, tvp->comp);
+				renderer->state.cache.vertex_fns[i](renderer, vp_p, CARMA_VM(vp_map, v), CARMA_VN(vp_n, v), scache.colour, tvp->comp);
 		}
 }
 #endif
@@ -274,7 +274,7 @@ static void GEOMETRY_CALL Vertex_OS_TransformProjectBoundsGeom(struct br_geometr
 			rend.current_index = v;
 
 			for(i=0; i < renderer->state.cache.nvertex_fns; i++)
-				renderer->state.cache.vertex_fns[i](renderer, vp_p, vp_map, CARMA_VN(vp_n, v), rend.vertex_colours[v], tvp->comp);
+				renderer->state.cache.vertex_fns[i](renderer, vp_p, CARMA_VM(vp_map, v), CARMA_VN(vp_n, v), rend.vertex_colours[v], tvp->comp);
 		}
 	else
 		for(v=0; v < rend.nvertices; v++, vp_p++, vp_map++, vp_n++, tvp++) {
@@ -289,7 +289,7 @@ static void GEOMETRY_CALL Vertex_OS_TransformProjectBoundsGeom(struct br_geometr
 			rend.current_index = v;
 
 			for(i=0; i < renderer->state.cache.nvertex_fns; i++)
-				renderer->state.cache.vertex_fns[i](renderer, vp_p, vp_map, CARMA_VN(vp_n, v), rend.vertex_colours[v], tvp->comp);
+				renderer->state.cache.vertex_fns[i](renderer, vp_p, CARMA_VM(vp_map, v), CARMA_VN(vp_n, v), rend.vertex_colours[v], tvp->comp);
 		}
 }
 #endif
@@ -320,7 +320,7 @@ static void GEOMETRY_CALL Vertex_OS_TransformProjectGeom(struct br_geometry *sel
 			rend.current_index = v;
 
 			for(i=0; i < renderer->state.cache.nvertex_fns; i++)
-				renderer->state.cache.vertex_fns[i](renderer, vp_p, vp_map, CARMA_VN(vp_n, v), rend.vertex_colours[v], tvp->comp);
+				renderer->state.cache.vertex_fns[i](renderer, vp_p, CARMA_VM(vp_map, v), CARMA_VN(vp_n, v), rend.vertex_colours[v], tvp->comp);
 		}
 	else
 		for(v=0; v < rend.nvertices; v++, vp_p++, vp_map++, vp_n++, tvp++) {
@@ -334,7 +334,7 @@ static void GEOMETRY_CALL Vertex_OS_TransformProjectGeom(struct br_geometry *sel
 			rend.current_index = v;
 
 			for(i=0; i < renderer->state.cache.nvertex_fns; i++)
-				renderer->state.cache.vertex_fns[i](renderer, vp_p, vp_map, CARMA_VN(vp_n, v), rend.vertex_colours[v], tvp->comp);
+				renderer->state.cache.vertex_fns[i](renderer, vp_p, CARMA_VM(vp_map, v), CARMA_VN(vp_n, v), rend.vertex_colours[v], tvp->comp);
 		}
 }
 #endif
@@ -411,7 +411,7 @@ static void GEOMETRY_CALL Vertex_SurfaceComponentsSurf(struct br_geometry *self,
 		rend.current_index = v;
 
 		for(i=0; i < renderer->state.cache.nvertex_fns; i++)
-			renderer->state.cache.vertex_fns[i](renderer, vp_p, vp_map, CARMA_VN(vp_n, v), scache.colour, tvp->comp);
+			renderer->state.cache.vertex_fns[i](renderer, vp_p, CARMA_VM(vp_map, v), CARMA_VN(vp_n, v), scache.colour, tvp->comp);
 	}
 }
 #endif
@@ -436,12 +436,12 @@ static void GEOMETRY_CALL Vertex_SurfaceComponentsTwoSidedSurf(struct br_geometr
 
 		if(tvp->flags & TVDIR_FRONT) {
 			for(i=0; i < renderer->state.cache.nvertex_fns; i++)
-				renderer->state.cache.vertex_fns[i](renderer, vp_p, vp_map, CARMA_VN(vp_n, v), scache.colour, tvp->comp);
+				renderer->state.cache.vertex_fns[i](renderer, vp_p, CARMA_VM(vp_map, v), CARMA_VN(vp_n, v), scache.colour, tvp->comp);
 		} else {
 			BrVector3Negate(&rev_normal, CARMA_VN(vp_n, v));
 
 			for(i=0; i < renderer->state.cache.nvertex_fns; i++)
-				renderer->state.cache.vertex_fns[i](renderer,  vp_p, vp_map, &rev_normal, scache.colour, tvp->comp);
+				renderer->state.cache.vertex_fns[i](renderer, vp_p, CARMA_VM(vp_map, v), &rev_normal, scache.colour, tvp->comp);
 		}
 	}
 }
@@ -468,7 +468,7 @@ static void GEOMETRY_CALL Vertex_SurfaceComponentsGeom(struct br_geometry *self,
 		rend.current_index = v;
 
 		for(i=0; i < renderer->state.cache.nvertex_fns; i++)
-			renderer->state.cache.vertex_fns[i](renderer, vp_p, vp_map, CARMA_VN(vp_n, v), rend.vertex_colours[v], tvp->comp);
+			renderer->state.cache.vertex_fns[i](renderer, vp_p, CARMA_VM(vp_map, v), CARMA_VN(vp_n, v), rend.vertex_colours[v], tvp->comp);
 	}
 }
 #endif
@@ -493,12 +493,12 @@ static void GEOMETRY_CALL Vertex_SurfaceComponentsTwoSidedGeom(struct br_geometr
 
 		if(tvp->flags & TVDIR_FRONT) {
 			for(i=0; i < renderer->state.cache.nvertex_fns; i++)
-				renderer->state.cache.vertex_fns[i](renderer, vp_p, vp_map, CARMA_VN(vp_n, v), rend.vertex_colours[v], tvp->comp);
+				renderer->state.cache.vertex_fns[i](renderer, vp_p, CARMA_VM(vp_map, v), CARMA_VN(vp_n, v), rend.vertex_colours[v], tvp->comp);
 		} else {
 			BrVector3Negate(&rev_normal, CARMA_VN(vp_n, v));
 
 			for(i=0; i < renderer->state.cache.nvertex_fns; i++)
-				renderer->state.cache.vertex_fns[i](renderer, vp_p, vp_map, &rev_normal, rend.vertex_colours[v], tvp->comp);
+				renderer->state.cache.vertex_fns[i](renderer, vp_p, CARMA_VM(vp_map, v), &rev_normal, rend.vertex_colours[v], tvp->comp);
 		}
 	}
 }

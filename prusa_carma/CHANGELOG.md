@@ -95,6 +95,14 @@
   will not have): flash data 2.27 -> 2.15 MB, `make snapshot-check` 0 misses.
   `-DCARMA_PIX_STATS`: a "pix SEQ KIND W H NAME" line per registered pixelmap and table at the
   freeze (`port/host_probe.c`; `carma_mem_seq()` in `mem_track.c` names a pointer's block).
+- BRender and Dethrace (`#ifdef PRUSA_CARMA`): a compacted model's groups keep their UVs in 16
+  bits where they fit (`formats.h` `carma_map16`, `CARMA_GROUPF_MAP16` in the new
+  `v11group.carma_flags`, which takes what was padding; `prepmesh.c` packs, groups spanning 128
+  repeats or more keep floats); softrend unpacks in its vertex loops (`rend.h` `CARMA_VM`),
+  Dethrace's collision through `carma_group_map()` (`finteray.c`, `raycast.c`; `tFace_ref` holds
+  the face's group and vertex numbers instead of three UV pointers, read by the shadow in
+  `graphics.c`). Flash data 2.15 -> 2.08 MB, the PC race heap 7.61 -> 7.53 MB (`boot`); the
+  races the same, screenshots 0.2-2 % of the pixels apart (texel edges), render tests the same.
 - Makefile: the emulated build's header dependencies (`EMU_OBJS` `.d` files) were not read, so a
   changed header left stale objects in `build/emu*` (found when `world.o` saw a smaller
   `v11group` than `prepmesh.o`); now they are.

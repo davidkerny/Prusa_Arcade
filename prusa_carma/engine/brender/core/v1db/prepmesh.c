@@ -743,6 +743,9 @@ static void PrepareGroups(br_model *model)
 
 	v11g[0].stored = sorted_faces[0]->material?sorted_faces[0]->material->stored:NULL;
 	v11g[0].nfaces = 0;
+#ifdef PRUSA_CARMA
+	v11g[0].carma_flags = 0; /* a reused block may hold anything there */
+#endif
 
 	for(f=0, g=0; f < model->nfaces-1; f++) {
 
@@ -762,6 +765,9 @@ static void PrepareGroups(br_model *model)
 
 			v11g[g].stored = sorted_faces[f+1]->material?sorted_faces[f+1]->material->stored:NULL;
 			v11g[g].nfaces = 0;
+#ifdef PRUSA_CARMA
+			v11g[g].carma_flags = 0;
+#endif
 		}
 	}
 
@@ -1085,6 +1091,46 @@ void RegenerateVertexNormals(struct v11model *v11m)
 static const br_colour carma_zero_colours[CARMA_ZERO_COLOURS];
 
 /*
+ * Whether a group's UVs fit the 16-bit form (formats.h carma_map16): whole repeats off, the rest
+ * under 128 repeats at 1/512 a step; 93 % of the track's vertices do (DETAILS.md, Prepared
+ * models), the others keep their floats
+ */
+static int carma_map16_fits(const struct v11group *g, br_int_16 off[2])
+{
+	br_scalar lo[2] = {BR_SCALAR(1e30), BR_SCALAR(1e30)}, hi[2] = {BR_SCALAR(-1e30), BR_SCALAR(-1e30)};
+	int v, k;
+
+	if (g->nvertices == 0 || (g->carma_flags & CARMA_GROUPF_MAP16))
+		return 0;
+	for (v = 0; v < g->nvertices; v++) {
+		for (k = 0; k < 2; k++) {
+			if (g->map[v].v[k] < lo[k])
+				lo[k] = g->map[v].v[k];
+			if (g->map[v].v[k] > hi[k])
+				hi[k] = g->map[v].v[k];
+		}
+	}
+	for (k = 0; k < 2; k++) {
+		br_scalar o;
+		if (lo[k] < BR_SCALAR(-32768.0) || lo[k] > BR_SCALAR(32767.0))
+			return 0;
+		o = (br_scalar)(int)lo[k];
+		if (o > lo[k])
+			o -= BR_SCALAR(1.0);
+		if ((hi[k] - o) * CARMA_MAP16_ONE > BR_SCALAR(65535.0))
+			return 0;
+		off[k] = (br_int_16)o;
+	}
+	return 1;
+}
+
+static br_size_t carma_map_bytes(const struct v11group *g, int packed)
+{
+	return packed ? PREP_ALIGN(sizeof(carma_map16) + g->nvertices * sizeof(((carma_map16 *)0)->uv[0])) :
+		PREP_ALIGN(g->nvertices * sizeof(br_vector2));
+}
+
+/*
  * A prepared model whose original faces and vertices are gone (Dethrace's DodgyModelUpdate does
  * that to the track's models once it has looked up each group's material) is only ever read
  * again: no partial update can reach it, so its user words (prepared vertex and face -> original
@@ -1111,6 +1157,9 @@ void BR_PUBLIC_ENTRY BrModelCompactPrepared(br_model *model)
 #endif
 	br_colour *fcolours, *vcolours;
 	br_uint_8 *fflags;
+	br_size_t map_size;
+	br_int_16 (*map_off)[2];
+	char *packed;
 
 	om = model->prepared;
 	if (om == NULL || om->ngroups == 0 || model->faces != NULL || model->vertices != NULL)
@@ -1136,13 +1185,24 @@ void BR_PUBLIC_ENTRY BrModelCompactPrepared(br_model *model)
 				zv = 0;
 	}
 
+	/*
+	 * UVs: in 16 bits group by group where they fit (each group its own run of the map area)
+	 */
+	map_off = BrScratchAllocate(ngroups * (sizeof(*map_off) + 1));
+	packed = (char *)(map_off + ngroups);
+	map_size = 0;
+	for (g = 0; g < ngroups; g++) {
+		packed[g] = (char)carma_map16_fits(&og[g], map_off[g]);
+		map_size += carma_map_bytes(&og[g], packed[g]);
+	}
+
 	size = PREP_ALIGN(sizeof(struct v11model)) +
 		PREP_ALIGN(ngroups * sizeof(struct v11group)) +
 		PREP_ALIGN(nf * sizeof(*vertex_numbers)) +
 		(has_edges ? PREP_ALIGN(nf * sizeof(*edges)) : 0) +
 		PREP_ALIGN(nf * sizeof(*eqn)) +
 		PREP_ALIGN(nv * sizeof(*position)) +
-		PREP_ALIGN(nv * sizeof(*map)) +
+		map_size +
 #ifdef CARMA_PACKED_NORMALS
 		PREP_ALIGN(nv * sizeof(*normal8)) +
 #else
@@ -1171,8 +1231,7 @@ void BR_PUBLIC_ENTRY BrModelCompactPrepared(br_model *model)
 	BrMemCpy(eqn, og[0].eqn, nf * sizeof(*eqn));
 	position = (void *)cp; cp += PREP_ALIGN(nv * sizeof(*position));
 	BrMemCpy(position, og[0].position, nv * sizeof(*position));
-	map = (void *)cp; cp += PREP_ALIGN(nv * sizeof(*map));
-	BrMemCpy(map, og[0].map, nv * sizeof(*map));
+	map = (void *)cp; cp += map_size; /* filled group by group below */
 #ifdef CARMA_PACKED_NORMALS
 	normal8 = (void *)cp; cp += PREP_ALIGN(nv * sizeof(*normal8));
 	BrMemCpy(normal8, og[0].normal8, nv * sizeof(*normal8));
@@ -1208,7 +1267,24 @@ void BR_PUBLIC_ENTRY BrModelCompactPrepared(br_model *model)
 		ngp[g].face_user = NULL;
 		ngp[g].face_flags = fflags + fo;
 		ngp[g].position = position + vo;
-		ngp[g].map = map + vo;
+		ngp[g].map = map;
+		if (packed[g]) {
+			carma_map16 *m = (carma_map16 *)map;
+			int v, k;
+
+			m->off[0] = map_off[g][0];
+			m->off[1] = map_off[g][1];
+			for (v = 0; v < og[g].nvertices; v++) {
+				for (k = 0; k < 2; k++) {
+					br_scalar q = (og[g].map[v].v[k] - m->off[k]) * CARMA_MAP16_ONE + BR_SCALAR(0.5);
+					m->uv[v][k] = q <= BR_SCALAR(0.0) ? 0 : q >= BR_SCALAR(65535.0) ? 65535 : (br_uint_16)q;
+				}
+			}
+			ngp[g].carma_flags |= CARMA_GROUPF_MAP16;
+		} else {
+			BrMemCpy(map, og[g].map, og[g].nvertices * sizeof(br_vector2));
+		}
+		map = (br_vector2 *)((char *)map + carma_map_bytes(&og[g], packed[g]));
 #ifdef CARMA_PACKED_NORMALS
 		ngp[g].normal = NULL;
 		ngp[g].normal8 = normal8 + vo;
@@ -1219,6 +1295,7 @@ void BR_PUBLIC_ENTRY BrModelCompactPrepared(br_model *model)
 		ngp[g].vertex_user = NULL;
 	}
 
+	BrScratchFree(map_off);
 	model->prepared = nm;
 	BrResFree(om);
 }

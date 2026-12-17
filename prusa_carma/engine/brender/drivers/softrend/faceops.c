@@ -78,11 +78,11 @@ void BR_ASM_CALL OpTriangleClipConstantSurf(struct brp_block *block,
 			BrVector3Negate(&rev_normal, (br_vector3 *)fp_eqn);
 
 			for(i=0; i < rend.renderer->state.cache.nconstant_fns; i++)
-				rend.renderer->state.cache.constant_fns[i](rend.renderer, vp_p, vp_map, &rev_normal, colour, clipped->comp);
+				rend.renderer->state.cache.constant_fns[i](rend.renderer, vp_p, CARMA_VM(vp_map, fp_vertices[0]), &rev_normal, colour, clipped->comp);
 
 		} else {
 			for(i=0; i < rend.renderer->state.cache.nconstant_fns; i++)
-				rend.renderer->state.cache.constant_fns[i](rend.renderer, vp_p, vp_map, (br_vector3 *)fp_eqn, colour, clipped->comp);
+				rend.renderer->state.cache.constant_fns[i](rend.renderer, vp_p, CARMA_VM(vp_map, fp_vertices[0]), (br_vector3 *)fp_eqn, colour, clipped->comp);
 		}
 
 		ClippedRenderTriangles(rend.renderer, block->chain, clipped, nclipped, fp_vertices, fp_edges);
@@ -113,7 +113,7 @@ void BR_ASM_CALL OpTriangleConstantSurf(struct brp_block *block,
 		colour = rend.face_colours[rend.current_index];
 
 	for(i=0; i < rend.renderer->state.cache.nconstant_fns; i++)
-		rend.renderer->state.cache.constant_fns[i](rend.renderer, vp_p, vp_map, (br_vector3 *)fp_eqn, colour, v0->comp);
+		rend.renderer->state.cache.constant_fns[i](rend.renderer, vp_p, CARMA_VM(vp_map, fp_vertices[0]), (br_vector3 *)fp_eqn, colour, v0->comp);
 
 	block->chain->render(block->chain, v0, v1, v2, fp_vertices, fp_edges, NULL, NULL);
 }
@@ -144,11 +144,11 @@ void BR_ASM_CALL OpTriangleTwoSidedConstantSurf(struct brp_block *block,
 		BrVector3Negate(&rev_normal, (br_vector3 *)fp_eqn);
 
 		for(i=0; i < rend.renderer->state.cache.nconstant_fns; i++)
-			rend.renderer->state.cache.constant_fns[i](rend.renderer, vp_p, vp_map, &rev_normal, colour, v0->comp);
+			rend.renderer->state.cache.constant_fns[i](rend.renderer, vp_p, CARMA_VM(vp_map, fp_vertices[0]), &rev_normal, colour, v0->comp);
 
 	} else {
 		for(i=0; i < rend.renderer->state.cache.nconstant_fns; i++)
-			rend.renderer->state.cache.constant_fns[i](rend.renderer, vp_p, vp_map, (br_vector3 *)fp_eqn, colour, v0->comp);
+			rend.renderer->state.cache.constant_fns[i](rend.renderer, vp_p, CARMA_VM(vp_map, fp_vertices[0]), (br_vector3 *)fp_eqn, colour, v0->comp);
 	}
 
 	block->chain->render(block->chain, v0, v1, v2, fp_vertices, fp_edges, NULL, NULL);
@@ -250,7 +250,7 @@ void BR_ASM_CALL OpTriangleRelightTwoSided(struct brp_block *block,
 				BrVector3Negate(&rev_normal, CARMA_VN(vp_n, fp_vertices[v]));
 
 				for(i=0; i < rend.renderer->state.cache.nvertex_fns; i++)
-					rend.renderer->state.cache.vertex_fns[i](rend.renderer, vp_p, vp_map, &rev_normal, colour, tv[v].comp);
+					rend.renderer->state.cache.vertex_fns[i](rend.renderer, vp_p, CARMA_VM(vp_map, fp_vertices[v]), &rev_normal, colour, tv[v].comp);
 			}
 		}
 		block->chain->render(block->chain, tv+0, tv+1, tv+2, fp_vertices, fp_edges, fp_eqn, tfp);

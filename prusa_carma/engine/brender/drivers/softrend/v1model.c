@@ -871,7 +871,17 @@ static br_error V1Model_Render
 #endif
 #if 1
 		rend.vertex_p = model->groups[g].position;
+#ifdef PRUSA_CARMA
+		if (model->groups[g].carma_flags & CARMA_GROUPF_MAP16) {
+			rend.vertex_map = NULL;
+			rend.vertex_map16 = (carma_map16 *)model->groups[g].map;
+		} else {
+			rend.vertex_map = model->groups[g].map;
+			rend.vertex_map16 = NULL;
+		}
+#else
 		rend.vertex_map = model->groups[g].map;
+#endif
 		rend.vertex_n = model->groups[g].normal;
 #ifdef CARMA_PACKED_NORMALS
 		rend.vertex_n8 = model->groups[g].normal8;

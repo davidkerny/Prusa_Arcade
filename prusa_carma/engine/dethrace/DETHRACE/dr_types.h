@@ -1041,10 +1041,20 @@ typedef struct tBounds {
     br_bounds real_bounds;
 } tBounds;
 
+#ifdef PRUSA_CARMA
+struct v11group;
+#endif
 typedef struct tFace_ref {
     br_material* material;
     br_vector3 v[3];
+#ifdef PRUSA_CARMA
+    /* the face's UVs as its group and vertices: a compacted group's UVs may be 16-bit (BRender
+     * formats.h carma_group_map); the same 12 bytes as the three pointers */
+    const struct v11group* map_group;
+    br_uint_16 map_v[3];
+#else
     br_vector2* map[3];
+#endif
     br_vector3 normal;
     int flags;
     br_scalar d;

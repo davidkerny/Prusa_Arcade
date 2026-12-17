@@ -107,6 +107,9 @@ struct v11group {
 	br_uint_16 nfaces;				/* Number of faces in this group		*/
 	br_uint_16 nvertices;			/* Number of vertices in this group		*/
 	br_uint_16 nedges;				/* Number of edges in this group		*/
+#ifdef PRUSA_CARMA
+	br_uint_16 carma_flags;			/* CARMA_GROUPF_* (in what was padding)	*/
+#endif
 
 	// jeff: Added to avoid 64 bit issues in Carmageddon packing a br_material*
 	// into the br_colour `face_colours`. eek ;)
@@ -115,6 +118,34 @@ struct v11group {
 	carma_normal8 *normal8;			/* the normals packed (normal is NULL) */
 #endif
 };
+
+#ifdef PRUSA_CARMA
+/*
+ * A compacted model's group (prepmesh.c BrModelCompactPrepared) may hold its UVs in 16 bits: its
+ * map then points at a carma_map16 and carma_flags has CARMA_GROUPF_MAP16. u = off[0] +
+ * uv[v][0] / CARMA_MAP16_ONE: whole repeats in off, a step of 1/512 of a repeat (exact in float).
+ * Readers go through carma_group_map() (Dethrace's collision) or softrend's CARMA_VM.
+ */
+#define CARMA_GROUPF_MAP16 0x0001
+#define CARMA_MAP16_ONE 512
+typedef struct carma_map16 {
+	br_int_16 off[2];
+	br_uint_16 uv[][2];
+} carma_map16;
+
+/* vertex v's UV as floats: the group's own, or unpacked into tmp */
+static inline br_vector2 *carma_group_map(const struct v11group *g, int v, br_vector2 *tmp)
+{
+	const carma_map16 *m;
+
+	if (!(g->carma_flags & CARMA_GROUPF_MAP16))
+		return &g->map[v];
+	m = (const carma_map16 *)g->map;
+	tmp->v[0] = (br_scalar)m->off[0] + (br_scalar)m->uv[v][0] * (1.0f / CARMA_MAP16_ONE);
+	tmp->v[1] = (br_scalar)m->off[1] + (br_scalar)m->uv[v][1] * (1.0f / CARMA_MAP16_ONE);
+	return tmp;
+}
+#endif
 
 #if 0
 struct v11group_x {

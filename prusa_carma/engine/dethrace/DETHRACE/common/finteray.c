@@ -4,6 +4,14 @@
 #include "car.h"
 #include "depth.h"
 #include "formats.h"
+
+#ifdef PRUSA_CARMA
+/* a vertex's UV: a compacted group's may be 16-bit, unpacked here (formats.h carma_group_map) */
+static br_vector2 carma_uv_tmp;
+#define GRP_MAP(grp, idx) carma_group_map((grp), (idx), &carma_uv_tmp)
+#else
+#define GRP_MAP(grp, idx) (&(grp)->map[idx])
+#endif
 #include "globvars.h"
 #include "harness/trace.h"
 #include "raycast.h"
@@ -321,14 +329,14 @@ int DRModelPick2D__finteray(br_model* model, br_material* material, br_vector3* 
                         if (alpha >= 0.0 && beta + alpha <= 1.0) {
                             s_alpha = alpha;
                             s_beta = beta;
-                            BrVector2Scale(&map, &grp_ptr->map[grp_ptr->vertex_numbers[f].v[1]], s_alpha);
+                            BrVector2Scale(&map, GRP_MAP(grp_ptr, grp_ptr->vertex_numbers[f].v[1]), s_alpha);
                             DRVector2AccumulateScale__finteray(
                                 &map,
-                                &grp_ptr->map[grp_ptr->vertex_numbers[f].v[2]],
+                                GRP_MAP(grp_ptr, grp_ptr->vertex_numbers[f].v[2]),
                                 s_beta);
                             DRVector2AccumulateScale__finteray(
                                 &map,
-                                &grp_ptr->map[grp_ptr->vertex_numbers[f].v[0]],
+                                GRP_MAP(grp_ptr, grp_ptr->vertex_numbers[f].v[0]),
                                 1.0 - (s_alpha + s_beta));
                             v = 0;
                             e = 1;
@@ -1011,9 +1019,16 @@ int ModelPickBox(br_actor* actor, tBounds* bnds, br_model* model, br_material* m
                 } else {
                     face_list->d = grp_ptr->eqn[f].v[3];
                 }
+#ifdef PRUSA_CARMA
+                face_list->map_group = grp_ptr;
+                face_list->map_v[0] = v1;
+                face_list->map_v[1] = v2;
+                face_list->map_v[2] = v3;
+#else
                 face_list->map[0] = &grp_ptr->map[v1];
                 face_list->map[1] = &grp_ptr->map[v2];
                 face_list->map[2] = &grp_ptr->map[v3];
+#endif
                 if (face_list->material != NULL
                     && face_list->material->identifier != NULL
                     && face_list->material->identifier[0] == '!') {

@@ -2,6 +2,14 @@
 #include "brender.h"
 #include "brucetrk.h"
 #include "formats.h"
+
+#ifdef PRUSA_CARMA
+/* a vertex's UV: a compacted group's may be 16-bit, unpacked here (formats.h carma_group_map) */
+static br_vector2 carma_uv_tmp;
+#define GRP_MAP(grp, idx) carma_group_map((grp), (idx), &carma_uv_tmp)
+#else
+#define GRP_MAP(grp, idx) (&(grp)->map[idx])
+#endif
 #include "globvars.h"
 #include "harness/trace.h"
 #include "shortcut.h"
@@ -384,14 +392,14 @@ int DRModelPick2D__raycast(br_model* model, br_material* material, br_vector3* r
                         if (alpha >= 0.0 && beta >= 0.0 && beta + alpha <= 1.0) {
                             s_alpha = alpha;
                             s_beta = beta;
-                            BrVector2Scale(&map, &grp_ptr->map[grp_ptr->vertex_numbers[f].v[1]], s_alpha);
+                            BrVector2Scale(&map, GRP_MAP(grp_ptr, grp_ptr->vertex_numbers[f].v[1]), s_alpha);
                             DRVector2AccumulateScale__raycast(
                                 &map,
-                                &grp_ptr->map[grp_ptr->vertex_numbers[f].v[2]],
+                                GRP_MAP(grp_ptr, grp_ptr->vertex_numbers[f].v[2]),
                                 s_beta);
                             DRVector2AccumulateScale__raycast(
                                 &map,
-                                &grp_ptr->map[grp_ptr->vertex_numbers[f].v[0]],
+                                GRP_MAP(grp_ptr, grp_ptr->vertex_numbers[f].v[0]),
                                 1.0f - (s_alpha + s_beta));
                             v = 0;
                             e = 1;

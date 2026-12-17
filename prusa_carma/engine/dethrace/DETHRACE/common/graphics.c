@@ -1,6 +1,7 @@
 #include "graphics.h"
 #ifdef PRUSA_CARMA
 #include "carma_tune.h"
+#include "formats.h" /* carma_group_map */
 #endif
 
 #include "brender.h"
@@ -1668,12 +1669,22 @@ void ProcessShadow(tCar_spec* pCar, br_actor* pWorld, tTrack_spec* pTrack_spec, 
             BrVector3Copy(&verts[3 * f_num].p, &face_ref->v[0]);
             BrVector3Copy(&verts[3 * f_num + 1].p, &face_ref->v[1]);
             BrVector3Copy(&verts[3 * f_num + 2].p, &face_ref->v[2]);
+#ifdef PRUSA_CARMA
+            {
+                br_vector2 uv;
+                int k;
+                for (k = 0; k < 3; k++) {
+                    verts[3 * f_num + k].map = *carma_group_map(face_ref->map_group, face_ref->map_v[k], &uv);
+                }
+            }
+#else
             verts[3 * f_num].map.v[0] = face_ref->map[0]->v[0];
             verts[3 * f_num].map.v[1] = face_ref->map[0]->v[1];
             verts[3 * f_num + 1].map.v[0] = face_ref->map[1]->v[0];
             verts[3 * f_num + 1].map.v[1] = face_ref->map[1]->v[1];
             verts[3 * f_num + 2].map.v[0] = face_ref->map[2]->v[0];
             verts[3 * f_num + 2].map.v[1] = face_ref->map[2]->v[1];
+#endif
             faces[f_num].vertices[0] = 3 * f_num;
             faces[f_num].vertices[1] = 3 * f_num + 1;
             faces[f_num].vertices[2] = 3 * f_num + 2;
