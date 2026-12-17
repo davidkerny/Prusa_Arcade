@@ -47,6 +47,10 @@
   emulator-only one unmapped), `--args FILE` (semihosting's 255-byte command line): a race
   restored that way runs with no write to flash, screenshots byte for byte; another driving
   writes 4 pages (shadow, a knocked-over object's list neighbours).
+- BRender (`#ifdef PRUSA_CARMA`): models of more than 4 faces are prepared without edge indices
+  (`prepmesh.c`: 6 bytes a face; only line drawing reads them, which the game does with its
+  one-face line model): flash data 3.01 -> 2.94 MB, the PC race heap 8.47 -> 8.17 MB together
+  with the cache table; same pictures, same races.
 - BRender (`#ifdef PRUSA_CARMA`): the stored renderer states' cache (520 of 652 bytes, softrend
   `sstate.h`) lives in a RAM table of `CARMA_STORED_CACHES` entries (`port/carma_tune.h`,
   default 16; `sstate.c`); `V1Model_Render` saves into it always, `StateCopyToStored` leaves

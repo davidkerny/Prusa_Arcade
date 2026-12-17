@@ -110,6 +110,12 @@ static void prepareEdges(struct v11group *group, br_model *model)
 	br_vector3_u16 *vertex_numbers;
 	br_vector3_u16 *edges;
 //	br_vector4 * plane_equation;
+#ifdef PRUSA_CARMA
+	if (group->edges == NULL) { /* prepared without edges: PrepareGroups */
+		group->nedges = 0;
+		return;
+	}
+#endif
 
 	int f;
 
@@ -458,6 +464,9 @@ static void PrepareGroups(br_model *model)
 	struct br_face *fp;
 	struct br_vertex *vp;
 	int g,f,v,i,ntemps,count,nf,nv,ng, old_count;
+#ifdef PRUSA_CARMA
+	int no_edges;
+#endif
 	br_scalar crease_limit;
 	struct v11model *v11m;
 	struct v11group *v11g;
@@ -603,11 +612,23 @@ static void PrepareGroups(br_model *model)
 	/*
 	 * Allocate prepared data area
 	 */
+#ifdef PRUSA_CARMA
+	/*
+	 * Edges are only for drawing faces as lines (softrend OpTriangleToLines); the game does
+	 * that with its one-face line model (init.c InitLineStuff) and nothing bigger: a model of
+	 * more than 4 faces goes without, 6 bytes a face less (flash: HANDOFF.md, phase C)
+	 */
+	no_edges = model->nfaces > 4;
+#endif
 	block_size= PREP_ALIGN(sizeof(struct v11model)) +
 				PREP_ALIGN(ng * sizeof(struct v11group)) +
 
 				PREP_ALIGN(nf * sizeof(*v11g->vertex_numbers)) +
+#ifdef PRUSA_CARMA
+				(no_edges ? 0 : PREP_ALIGN(nf * sizeof(*v11g->edges))) +
+#else
 				PREP_ALIGN(nf * sizeof(*v11g->edges)) +
+#endif
 				PREP_ALIGN(nf * sizeof(*v11g->eqn)) +
 
 				PREP_ALIGN(nv * sizeof(*v11g->position))+
@@ -636,7 +657,14 @@ static void PrepareGroups(br_model *model)
 
 //	v11f = (void *)cp; cp+= PREP_ALIGN(nf * sizeof(struct v11face));
 	vertex_numbers	=	(void *)cp; cp+= PREP_ALIGN(nf * sizeof(*v11g->vertex_numbers));
+#ifdef PRUSA_CARMA
+	if (no_edges) {
+		edges = NULL;
+	} else
+#endif
+	{
 	edges			=	(void *)cp; cp+= PREP_ALIGN(nf * sizeof(*v11g->edges));
+	}
 	eqn				=	(void *)cp; cp+= PREP_ALIGN(nf * sizeof(*v11g->eqn));
 
 //	v11v = (void *)cp; cp+= PREP_ALIGN(nv * sizeof(struct fmt_vertex));
@@ -684,7 +712,7 @@ static void PrepareGroups(br_model *model)
 			g++;
 //    		v11g[g].faces = v11f+f+1;
 			v11g[g].vertex_numbers=vertex_numbers+f+1;
-			v11g[g].edges=edges+f+1;
+			v11g[g].edges=edges ? edges+f+1 : NULL;
 			v11g[g].eqn=eqn+f+1;
 
             v11g[g].face_colours = v11fcolours+f+1;

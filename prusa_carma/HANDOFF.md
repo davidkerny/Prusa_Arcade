@@ -258,7 +258,8 @@ generates `racecode.ld` (`make emu EMU_RACE_CODE=list`): the image's `.text` kee
 --protect` makes inaccessible after a restore: both drives run with no access to it.
 **So the printer image of the cut configuration would hold**: code 432.5 KB + constants 228 KB
 (the loaders' strings still in them) + never-written statics 152.5 KB + the flash data arena
-3.17 MB (3.01 MB since the stored states' cache moved to RAM), against 1919 KB: the flash data
+3.17 MB (2.94 MB since the stored states' cache moved to RAM and big models lost their edge
+indices), against 1919 KB: the flash data
 must come down to ~1.1 MB (compact prepared models,
 smaller textures, BRender's per-material objects shared, no 16-byte header on flash blocks);
 RAM: ~68 KB of written statics (the PC test's own tables included) + 184 KB of written heap +
@@ -268,7 +269,14 @@ First flash cut, done (Dec 2026): BRender's stored renderer state (softrend `sst
 lives in a RAM table of `CARMA_STORED_CACHES` entries (`port/carma_tune.h`, default 16, ~528 B
 each; `sstate.c`): the flash data arena 3.18 -> 3.01 MB (`make snapshot-check`, 0 misses),
 `.bss` +8.4 KB, a race frame +0.5 % instructions (states out of the table work out their cache
-again). The primitive state (`pstate.h`, 432 B a material) next; then the prepared models.
+again). Second, done: models of more than 4 faces are prepared without edge indices (6 B a
+face, `prepmesh.c` `PrepareGroups`; edges only serve drawing faces as lines, which the game does
+with its one-face line model): flash data 3.01 -> 2.94 MB, the PC race heap 8.47 -> 8.17 MB
+(both cuts). Next: the primitive state (`pstate.h`, 396 B a material: `out` 56 B unused in
+stored states, `cache` 144 B never saved into flash ones; but the live primitive state is the
+same type and `match.c` reads its cache every draw, so a table costs more there: ~48-66 KB to
+win); then the prepared models' vertex format (positions, UVs, normals in 16/8 bits: ~0.3-0.4 MB
+of the 1.25 MB; softrend's transform and lighting and Dethrace's collision code read them).
 Risks: a write into a "never written" block the profile and the rules missed is a fault on the
 printer (more and varied profile runs, the PC test's `--write-enforce`); a call into code left
 out (the same, a fault handler that names it). Alternatives: a converter writing
