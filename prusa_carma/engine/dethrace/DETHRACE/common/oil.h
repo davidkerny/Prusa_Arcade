@@ -8,7 +8,12 @@ extern int gNext_oil_pixie;
 extern br_scalar gZ_buffer_diff;
 extern br_scalar gMin_z_diff;
 extern br_pixelmap* gOil_pixies[1];
+#ifdef PRUSA_CARMA
+#include "carma_tune.h"
+extern tOil_spill_info gOily_spills[CARMA_OIL_SPILLS]; /* upstream 15 */
+#else
 extern tOil_spill_info gOily_spills[15];
+#endif
 
 void InitOilSpills(void);
 

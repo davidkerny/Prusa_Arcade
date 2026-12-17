@@ -27,7 +27,11 @@ br_scalar gMin_z_diff = 0.1f;
 br_pixelmap* gOil_pixies[1];
 
 // GLOBAL: CARM95 0x00551dd0
+#ifdef PRUSA_CARMA
+tOil_spill_info gOily_spills[CARMA_OIL_SPILLS]; /* port/carma_tune.h */
+#else
 tOil_spill_info gOily_spills[15];
+#endif
 
 // IDA: void __cdecl InitOilSpills()
 // FUNCTION: CARM95 0x00412510

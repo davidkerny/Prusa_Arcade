@@ -25,8 +25,9 @@ extern "C" {
  * 9 x 1864 B = 17 KB. More lights than slots are not set (v1db ignores the failed part set);
  * a deeper hierarchy is BRE_OVERFLOW. The PC test prints both peaks.
  */
-#define MAX_STATE_STACK			8
-#define MAX_STATE_LIGHTS		8
+#include "carma_tune.h" /* CARMA_STATE_STACK, CARMA_STATE_LIGHTS (default 8 each) */
+#define MAX_STATE_STACK			CARMA_STATE_STACK
+#define MAX_STATE_LIGHTS		CARMA_STATE_LIGHTS
 #else
 #define MAX_STATE_STACK			32
 #define MAX_STATE_LIGHTS		48

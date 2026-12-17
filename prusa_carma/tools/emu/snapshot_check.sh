@@ -20,7 +20,7 @@ set -euo pipefail
 
 DATA=${1:?DATA dir holding DATA/}
 PY=${2:?python with unicorn}
-CUT=${3:-"-DCARMA_SKIDS=24 -DCARMA_PED_DIVISOR=4 -DCARMA_MAX_OPPONENTS=2 -DCARMA_SCRATCH_FLUSH=1 -DCARMA_SOLID_SHADOW=1 -DCARMA_STATIC_NON_CARS=1"}
+CUT=${3:-"-DCARMA_SKIDS=24 -DCARMA_PED_DIVISOR=4 -DCARMA_MAX_OPPONENTS=2 -DCARMA_SCRATCH_FLUSH=1 -DCARMA_SOLID_SHADOW=1 -DCARMA_STATIC_NON_CARS=1 -DCARMA_OIL_SPILLS=4 -DCARMA_STATE_STACK=6 -DCARMA_STATE_LIGHTS=4"}
 SCRIPTS=${SCRIPTS:-"lomem lomem_crash"}
 # classes a race does not use at all: out of the printer image (the emulator-only arena). BRender's
 # registry (name lookups: the game does them while loading, and in a race only for the detail

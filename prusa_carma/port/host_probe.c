@@ -134,7 +134,7 @@ extern int gPed_count;                        /* pedestrn.c */
 extern tPedestrian_data* gPedestrian_array;   /* pedestrn.c */
 extern br_model* gShadow_model;               /* graphics.c */
 extern tShrapnel gShrapnel[15];               /* spark.c */
-extern tOil_spill_info gOily_spills[15];      /* oil.c */
+extern tOil_spill_info gOily_spills[CARMA_OIL_SPILLS]; /* oil.c */
 extern br_material* gShadow_material;         /* graphics.c */
 
 static br_uint_32 BR_CALLBACK mark_tree(void* res, void* arg) {

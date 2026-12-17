@@ -13,7 +13,7 @@ Read AGENTS.md (rules, layout), DETAILS.md (numbers), SAFETY.md (claims) too.
 |---|---|
 | Game on the PC | **runs the freeware demo** (`data/carmdemo.zip`): menus, a race, driving, pedestrians and blood (`game` lines), no sanitizer error; heap 2.5 MB in the menus, **8.5 MB in a race, 4.5 MB in the game's low memory mode** (DETAILS.md) |
 | Game on an emulated M4 | **runs** (`make emu`, `tools/emu/run.py`, Unicorn): menus and a race; **~9 M instructions a race frame** (~70 ms at 168 MHz by the model), 6.2 M with affine walls and no fog (DETAILS.md, Speed of the game) |
-| Game on the printer | no, but the way is shown in the emulator: a **machine snapshot** of the loaded race (registers, RAM image) with the heap, the static variables and the code split into what the race writes (RAM), what it only reads (flash) and what only loading needs (left out); restored with everything else read-only or gone, two different drives play on with 0 misses (`make snapshot-check`). Cut configuration: RAM ~68 KB statics + ~184 KB heap (+ 3D buffers, stack); flash 1.98 MB of data + 665 KB code and constants + 152 KB statics against 1919 KB (The plan, C: the budget table) |
+| Game on the printer | no, but the way is shown in the emulator: a **machine snapshot** of the loaded race (registers, RAM image) with the heap, the static variables and the code split into what the race writes (RAM), what it only reads (flash) and what only loading needs (left out); restored with everything else read-only or gone, two different drives play on with 0 misses (`make snapshot-check`). Cut configuration: RAM ~68 KB statics + ~165 KB heap (+ 3D buffers, stack); flash 1.98 MB of data + 665 KB code and constants + 152 KB statics against 1919 KB (The plan, C: the budget table) |
 | Render demo firmware | builds (`make bbf`: 4 printers x 2 variants, reproducible; no XL for now, `make bbf-xl`); **not run on a printer yet** |
 | Renderer speed, M4 build (`make m4-count`, rough estimate at 168 MHz; 320x200, ~285 small triangles) | flat 6.6 ms, Gouraud 7.1, 2^n textures 9.2-11.4, odd-sized (AWTM) 18-20, perspective 29-31 ms per frame; 0.0.3: 19-60 ms |
 | Whole game on the ARM probe | static RAM 144 KB of 255.75 KB (296 KB at the import; 8.4 KB of it the stored-state cache table since Dec 2026), flash 921 KB of 1919 KB |
@@ -237,10 +237,11 @@ neighbours and names**, the flash set 2.9 MB. With `CARMA_STATIC_NON_CARS=1` (th
 no knocking down lamp posts) the rule is not needed: **RAM set 184 KB of game heap** (pedestrians
 41 KB, actors of pedestrians, skid marks, gibs and cars 38 KB, their prepared models 32 KB,
 BRender's renderer with its state stack 22 KB, 2 opponents 14 KB, ...; the non-car array then
-stays in flash), flash set 3.0 MB, both drives clean (since: ~170 KB, the RAM models' prepared
-arrays aligned to a pointer and stored primitive states shorter). A printer sum: ~170 KB heap +
+stays in flash), flash set 3.0 MB, both drives clean (since: ~165 KB, the RAM models' prepared
+arrays aligned to a pointer, stored primitive states shorter, 4 oil spills and a 6-deep state
+stack with 4 lights, against the shrapnel and oil spill rules). A printer sum: ~165 KB heap +
 ~50 KB written statics + 3D buffers (192x120: 69 KB; 160x100: 48 KB) + 16 KB stack =
-~285-305 KB against 255.75 KB; next: the state stack 8 -> 5 deep (6 KB), one
+~280-300 KB against 255.75 KB; next (the state stack done): one
 pedestrian in 8 (-20 KB), 16 skid marks, a compact pedestrian state, the 3D window, the back
 screen (64 KB, open). Better than static non-cars, later: a hit copies the actor into a small
 RAM pool and hides the flash one through a RAM table (`DoPullActorFromWorld`, BRender's actor
@@ -344,7 +345,12 @@ race exactly): the game looks and plays as before in the screenshots. The PC and
 debris (`gShrapnel`, spark.c) hung under `gNon_track_actor` in a crash. New rules (by kind,
 `port/host_probe.c`): the 15 shrapnel actors, the 15 oil spills with their models and materials
 (oil.c updates both when a wrecked car spills) and `gNon_track_actor` with its children: the RAM
-set +15 KB (fewer oil spills would win it back: a `carma_tune.h` switch to come).
+set +15 KB, won back by `CARMA_OIL_SPILLS` (`port/carma_tune.h`, upstream 15; the cut
+configuration keeps 4: -12 KB). And softrend's state stack and light slots as switches
+(`CARMA_STATE_STACK`, `CARMA_STATE_LIGHTS`, default 8 each; a race reaches 5 levels and 1
+light): the cut configuration's 6 and 4 take the renderer from 9 x 1 864 B to 7 x 1 448 B
+(-7 KB). The game heap in RAM at the race start is now 165 KB (172 142 - 7 056 B; without the
+PC's back screen and depth buffer).
 
 The flash budget as it stands (cut configuration, `make snapshot-check`; the payload by class
 from `build/snapcheck/alloc.profile` and the PC run's "alloc" lines) and what each step could win:

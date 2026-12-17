@@ -15,6 +15,7 @@
 #include "harness/hooks.h"
 
 #include "carma_port.h"
+#include "carma_tune.h" /* CARMA_STATE_STACK, CARMA_STATE_LIGHTS */
 #include "script.h"
 
 #include <stdio.h>
@@ -113,8 +114,9 @@ extern void carma_prim_stats_reset(void);
 static void end_run(int code, const char* why) {
     printf("quit frame %u time %u ms: %s\n", carma_frame_count, (unsigned)vtime, why);
     printf("datafile stack peak %d of 64\n", carma_df_stack_peak);
-    printf("renderer state stack peak %d of 8, overflows %d; lights peak %d of 8\n",
-        carma_state_stack_peak, carma_state_stack_overflows, carma_lights_peak);
+    printf("renderer state stack peak %d of %d, overflows %d; lights peak %d of %d\n",
+        carma_state_stack_peak, CARMA_STATE_STACK, carma_state_stack_overflows, carma_lights_peak,
+        CARMA_STATE_LIGHTS);
     carma_mem_report("end");
     fflush(stdout);
     exit(code);

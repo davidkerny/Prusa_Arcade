@@ -115,6 +115,11 @@
   materials) and `gNon_track_actor` with its children go to RAM (`port/host_probe.c`); found by
   `make snapshot-check` when the M4's `lomem_crash` drive threw debris and the PC's had not.
   RAM set +15 KB, `make snapshot-check` 0 misses.
+- `port/carma_tune.h`: `CARMA_OIL_SPILLS` (oil.c's spills kept ready, upstream 15),
+  `CARMA_STATE_STACK` and `CARMA_STATE_LIGHTS` (softrend `state.h`, 8 each); the snapshot
+  builder's cut configuration takes 4, 6 and 4 (`tools/emu/snapshot_check.sh`): the RAM set
+  -12 KB and -7 KB, `make snapshot-check` 0 misses. The PC test prints the stack and light limits
+  it was built with.
 - Makefile: the emulated build's header dependencies (`EMU_OBJS` `.d` files) were not read, so a
   changed header left stale objects in `build/emu*` (found when `world.o` saw a smaller
   `v11group` than `prepmesh.o`); now they are.

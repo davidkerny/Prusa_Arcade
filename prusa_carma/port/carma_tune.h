@@ -62,6 +62,23 @@
  * this many entries (20 B each) instead; restored, only its ranges are worked out again. A state
  * not in the table is matched again when it is drawn (~1 900 instructions on the M4); 0 entries:
  * always. A race frame restores ~50 different ones. */
+/* Oil spills a race keeps ready (oil.c: an actor, a model and a material each, all in RAM once
+ * a snapshot runs, since a wrecked car's spill rewrites them: ~0.9 KB a spill); upstream 15. */
+#ifndef CARMA_OIL_SPILLS
+#define CARMA_OIL_SPILLS 15
+#endif
+
+/* softrend's renderer state stack and the lights each state holds (state.h: 1 864 B a state with
+ * 8 lights, ~104 B a light; the stack plus the current state). A race reaches 5 levels and 1
+ * light (the PC test prints both peaks); a push past the stack is refused (BRE_OVERFLOW: that
+ * actor is not drawn), lights past the slots are not set. */
+#ifndef CARMA_STATE_STACK
+#define CARMA_STATE_STACK 8
+#endif
+#ifndef CARMA_STATE_LIGHTS
+#define CARMA_STATE_LIGHTS 8
+#endif
+
 #ifndef CARMA_PSTATE_MATCHES
 #define CARMA_PSTATE_MATCHES 64
 #endif
