@@ -328,6 +328,12 @@ low memory race's 116 models, 1 130 groups, 19 720 vertices before the race star
   per model <= 128 units (the track's columns 64-128), so a scale per model gives steps of at
   most 0.002 units.
 
+**Code at `-Os`** (Dec 2026, the emulated build with the cuts, all code; `make
+EMU=build/emu-os CARMA_DEFS="<cuts> -Os"`): `.text` 869 984 -> 753 048 B (-13 %), `.rodata`
+-7 KB; the image keeps ~434 KB of it, so ~55 KB less, with the rasterisers and the physics
+slower (not measured; the render path would stay at `-O2`, the game logic at `-Os` gives about
+half of it).
+
 **Pixels in flash** (Dec 2026, cut configuration, `-DCARMA_PIX_STATS` "pix" lines joined with
 `build/snapcheck/alloc.profile` and the run's "file" lines): 342 blocks, 870 KB before the
 loading screen and the map view's picture left (128 KB). Registered (597 KB): shade, fog and

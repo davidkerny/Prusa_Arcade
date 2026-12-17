@@ -327,17 +327,19 @@ from `build/snapcheck/alloc.profile` and the PC run's "alloc" lines) and what ea
 
 | In flash | now | step | after (estimate) |
 |---|---|---|---|
-| prepared models (117 blocks) | 1 182 KB (848 KB since normals in bytes and the track compacted) | 16-bit positions and UVs, a compact plane equation (softrend transform and lighting, Dethrace collision); measured ranges in DETAILS.md (Prepared models) | ~550 KB |
-| pixels (343 blocks) | 934 KB (742 KB since the menus' screen, the loading screen and the map view's picture left) | the track's textures at a quarter | ~550 KB |
+| prepared models (117 blocks) | 1 182 KB (848 KB since normals in bytes and the track compacted) | 16-bit positions and UVs, a compact plane equation (softrend transform and lighting, Dethrace collision); measured ranges in DETAILS.md (Prepared models) | ~660 KB |
+| pixels (343 blocks) | 934 KB (742 KB since the menus' screen, the loading screen and the map view's picture left) | textures at a quarter (-138 KB, blurred buildings, striped roads: Kerny's call) | ~600 KB |
 | BRender objects: primitive states, stored states, list entries | 252 KB (155 KB since stored primitive states end before `out` and list entries left) | | ~155 KB |
 | actors, materials, strings, pixelmap headers, registry, pedestrian data | ~330 KB (~260 KB since the registry and most names left) | | ~260 KB |
-| code + constants in the image | 432 + 228 KB | constants of loader-only code with it; a small `printf` instead of newlib's | ~450 KB |
+| code + constants in the image | 434 + 232 KB | constants of loader-only code with it; a small `printf`/`scanf` instead of newlib's (~30 KB); `-Os` for the game logic (all code at `-Os`: -13 %, slower rendering) | ~600 KB |
 | static variables in flash | 152 KB | | 152 KB |
 
-So ~2.2 MB after all of it against 1919 KB: the last ~0.3 MB has to come from somewhere bigger
-(textures at a quarter everywhere, a lower-detail track, fewer car models) or from the external
-flash (needs Kerny's go, as prusa_quake's `-xflash`; data used per frame must then be copied
-into RAM, which is the scarcer of the two). Next: the prepared models' vertex format (UVs and
+Now (Dec 2026, after the ninth cut) the image would be 2 964 KB (flash data 2 145, code 434,
+constants 232, statics 153) against 1 965 KB (1919 KiB); after every step in the table ~2.4 MB:
+~0.5 MB has to come from somewhere bigger (fewer pedestrian kinds or car models, a lower-detail
+track, smaller headup pictures) or from the external flash (needs Kerny's go, as prusa_quake's
+`-xflash`; data used per frame must then be copied into RAM, which is the scarcer of the two;
+candidates read rarely: the headup messages, flames and explosions, the cops' sprites). Next: the prepared models' vertex format (UVs and
 positions in 16 bits, a compact plane equation: ~0.15-0.2 MB of the 848 KB; softrend's transform
 and lighting and Dethrace's collision code read them; measured ranges in DETAILS.md, Prepared
 models).
