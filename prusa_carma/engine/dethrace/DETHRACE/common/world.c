@@ -697,6 +697,10 @@ void DodgyModelUpdate(br_model* pM) {
     pM->nvertices = 0;
     pM->faces = NULL;
     pM->vertices = NULL;
+#ifdef PRUSA_CARMA
+    /* without its originals the prepared model only needs reading: a smaller block (prepmesh.c) */
+    BrModelCompactPrepared(pM);
+#endif
 }
 
 // IDA: br_material* __usercall SuffixedMaterial@<EAX>(br_material *pOld@<EAX>, char *pSuffix@<EDX>)

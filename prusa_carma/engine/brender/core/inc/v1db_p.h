@@ -111,6 +111,9 @@ br_uint_32 BR_PUBLIC_ENTRY BrModelEnum(char *pattern,
 		br_model_enum_cbfn *callback, void *arg);
 
 void BR_PUBLIC_ENTRY BrModelUpdate(br_model *model, br_uint_16 flags);
+#ifdef PRUSA_CARMA
+void BR_PUBLIC_ENTRY BrModelCompactPrepared(br_model *model);
+#endif
 
 void BR_PUBLIC_ENTRY BrModelApplyMap(br_model *model,int map_type, br_matrix34 *xform);
 br_matrix34 * BR_PUBLIC_ENTRY BrModelFitMap(br_model *model, int axis_0, int axis_1, br_matrix34 *transform);

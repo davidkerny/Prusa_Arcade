@@ -309,6 +309,25 @@ of cars (`spark.c`, `loading.c`). A compact format (16-bit positions and UVs wit
 model, 8-bit normals, a compact plane equation, no edges, no user words or colours where unused:
 ~14 B a vertex, ~20 B a face) would take ~0.67 MB.
 
+Since (Dec 2026, cut configuration, flash data in `make snapshot-check`): normals in bytes,
+no edges in models of more than 4 faces, arrays aligned to a pointer, the track's models
+compacted (`BrModelCompactPrepared`): 24 B a vertex and 23 B a face are left in a compacted
+model (position 12, UV 8, normal 4; vertex numbers 6, plane equation 16, flags 1), 848 KB of
+prepared models in flash. Measured with `-DCARMA_PREP_STATS` (`prep` and `prepg` lines, the
+low memory race's 116 models, 1 130 groups, 19 720 vertices before the race start):
+
+- every vertex and face colour is zero; the biggest group has 576 vertices and 288 faces;
+- 96 models are `BR_MODF_UPDATEABLE` when prepared (BRender's file loader sets it), so
+  BRender keeps their user words; Dethrace frees the track's originals itself
+  (`DodgyModelUpdate`, 92 models in this race) after looking up each group's material
+  through `face_user[0]`, which is where the compaction runs;
+- UV range per group: <= 32 for 84 % of the vertices, <= 128 for 93 %, up to 1 132 (the
+  track's road strips; per model too, so 16-bit UVs need a scale and offset per group, or
+  floats kept for the wide groups: a 1 024 range in 16 bits is 1/64 of a repeat);
+- position range per axis: <= 32 units in a group for 81 % of the vertices, <= 64 for 99.6 %;
+  per model <= 128 units (the track's columns 64-128), so a scale per model gives steps of at
+  most 0.002 units.
+
 ## Render demo (0.0.2-0.0.7)
 
 | | xBuddy image | XLBuddy image (`make bbf-xl`, not released for now) |

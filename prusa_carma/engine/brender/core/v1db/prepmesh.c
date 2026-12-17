@@ -45,7 +45,15 @@ struct prep_vertex {
 /*
  * Alignment for block in prepared area
  */
+#ifdef PRUSA_CARMA
+/*
+ * 32 is a Pentium cache line; the M4 has no cache and nothing in the prepared data is wider than
+ * a pointer: up to 31 bytes a model and array less (flash: HANDOFF.md, phase C)
+ */
+#define PREP_BOUNDARY sizeof(void *)
+#else
 #define PREP_BOUNDARY 32
+#endif
 #define PREP_ALIGN(x) (((x)+(PREP_BOUNDARY-1)) & ~(PREP_BOUNDARY-1))
 
 /*
@@ -865,6 +873,57 @@ static void PrepareGroups(br_model *model)
 	 * Release scratchpad
 	 */
 	BrScratchFree(temp_verts);
+#ifdef CARMA_PREP_STATS
+	/* a line per prepared model (a measuring aid for the compact formats: DETAILS.md) */
+	{
+		extern int printf(const char *, ...);
+		int zv = 1, zf = 1, maxv = 0, maxf = 0, ff = 0;
+		float u0 = 1e30f, u1 = -1e30f, w0 = 1e30f, w1 = -1e30f;
+		float p0 = 1e30f, p1 = -1e30f;
+		for (g = 0; g < ng; g++) {
+			for (v = 0; v < v11g[g].nvertices; v++) {
+				int k;
+				if (v11g[g].vertex_colours[v]) zv = 0;
+				if (v11g[g].map[v].v[0] < u0) u0 = v11g[g].map[v].v[0];
+				if (v11g[g].map[v].v[0] > u1) u1 = v11g[g].map[v].v[0];
+				if (v11g[g].map[v].v[1] < w0) w0 = v11g[g].map[v].v[1];
+				if (v11g[g].map[v].v[1] > w1) w1 = v11g[g].map[v].v[1];
+				for (k = 0; k < 3; k++) {
+					if (v11g[g].position[v].v[k] < p0) p0 = v11g[g].position[v].v[k];
+					if (v11g[g].position[v].v[k] > p1) p1 = v11g[g].position[v].v[k];
+				}
+			}
+			for (f = 0; f < v11g[g].nfaces; f++) {
+				if (v11g[g].face_colours[f]) zf = 0;
+				ff |= v11g[g].face_flags[f];
+			}
+			if (v11g[g].nvertices > maxv) maxv = v11g[g].nvertices;
+			if (v11g[g].nfaces > maxf) maxf = v11g[g].nfaces;
+			{
+				/* the group's ranges: UVs and positions per axis */
+				float lo[5] = {1e30f, 1e30f, 1e30f, 1e30f, 1e30f}, hi[5] = {-1e30f, -1e30f, -1e30f, -1e30f, -1e30f};
+				for (v = 0; v < v11g[g].nvertices; v++) {
+					float x[5];
+					int k;
+					x[0] = v11g[g].map[v].v[0];
+					x[1] = v11g[g].map[v].v[1];
+					x[2] = v11g[g].position[v].v[0];
+					x[3] = v11g[g].position[v].v[1];
+					x[4] = v11g[g].position[v].v[2];
+					for (k = 0; k < 5; k++) {
+						if (x[k] < lo[k]) lo[k] = x[k];
+						if (x[k] > hi[k]) hi[k] = x[k];
+					}
+				}
+				printf("prepg %d %d %g %g %g %g %g\n", v11g[g].nvertices, v11g[g].nfaces,
+					hi[0] - lo[0], hi[1] - lo[1], hi[2] - lo[2], hi[3] - lo[3], hi[4] - lo[4]);
+			}
+		}
+		printf("prep %s nv %d nf %d ng %d maxv %d maxf %d zv %d zf %d upd %d flags %x ff %x u %g %g v %g %g p %g %g\n",
+			model->identifier ? model->identifier : "?", nv, nf, ng, maxv, maxf, zv, zf,
+			!!(model->flags & BR_MODF_UPDATEABLE), model->flags, ff, u0, u1, w0, w1, p0, p1);
+	}
+#endif
 }
 
 /*
@@ -1016,6 +1075,154 @@ void RegenerateVertexNormals(struct v11model *v11m)
 		BrScratchFree(normals);
 	}
 }
+
+#ifdef PRUSA_CARMA
+/*
+ * Zeros shared by the colours of compacted models (BrModelCompactPrepared): const, so a write
+ * faults on the PC as it would in the printer's flash
+ */
+#define CARMA_ZERO_COLOURS 1024
+static const br_colour carma_zero_colours[CARMA_ZERO_COLOURS];
+
+/*
+ * A prepared model whose original faces and vertices are gone (Dethrace's DodgyModelUpdate does
+ * that to the track's models once it has looked up each group's material) is only ever read
+ * again: no partial update can reach it, so its user words (prepared vertex and face -> original
+ * one) are dead, and nothing writes the colours of a track model. Moved into a block of its own
+ * without the user words and with colours that are all zero pointing at shared zeros: 6 bytes a
+ * vertex and 6 a face less (flash: HANDOFF.md, phase C). A model that still has its originals is
+ * left alone.
+ */
+void BR_PUBLIC_ENTRY BrModelCompactPrepared(br_model *model)
+{
+	struct v11model *om, *nm;
+	struct v11group *og, *ngp;
+	int g, i, nf, nv, ngroups, has_edges, zf, zv;
+	br_size_t size;
+	char *cp;
+	br_vector3_u16 *vertex_numbers, *edges;
+	br_vector4 *eqn;
+	br_vector3 *position;
+	br_vector2 *map;
+#ifdef CARMA_PACKED_NORMALS
+	carma_normal8 *normal8;
+#else
+	br_vector3 *normal;
+#endif
+	br_colour *fcolours, *vcolours;
+	br_uint_8 *fflags;
+
+	om = model->prepared;
+	if (om == NULL || om->ngroups == 0 || model->faces != NULL || model->vertices != NULL)
+		return;
+
+	og = om->groups;
+	ngroups = om->ngroups;
+	has_edges = og[0].edges != NULL;
+	nf = nv = 0;
+	zf = zv = 1;
+	for (g = 0; g < ngroups; g++) {
+		nf += og[g].nfaces;
+		nv += og[g].nvertices;
+		if (og[g].nfaces > CARMA_ZERO_COLOURS)
+			zf = 0;
+		if (og[g].nvertices > CARMA_ZERO_COLOURS)
+			zv = 0;
+		for (i = 0; zf && i < og[g].nfaces; i++)
+			if (og[g].face_colours[i])
+				zf = 0;
+		for (i = 0; zv && i < og[g].nvertices; i++)
+			if (og[g].vertex_colours[i])
+				zv = 0;
+	}
+
+	size = PREP_ALIGN(sizeof(struct v11model)) +
+		PREP_ALIGN(ngroups * sizeof(struct v11group)) +
+		PREP_ALIGN(nf * sizeof(*vertex_numbers)) +
+		(has_edges ? PREP_ALIGN(nf * sizeof(*edges)) : 0) +
+		PREP_ALIGN(nf * sizeof(*eqn)) +
+		PREP_ALIGN(nv * sizeof(*position)) +
+		PREP_ALIGN(nv * sizeof(*map)) +
+#ifdef CARMA_PACKED_NORMALS
+		PREP_ALIGN(nv * sizeof(*normal8)) +
+#else
+		PREP_ALIGN(nv * sizeof(*normal)) +
+#endif
+		(zf ? 0 : PREP_ALIGN(nf * sizeof(br_colour))) +
+		(zv ? 0 : PREP_ALIGN(nv * sizeof(br_colour))) +
+		nf * sizeof(br_uint_8);
+
+	cp = BrResAllocate(model, size, BR_MEMORY_PREPARED_MODEL);
+
+	nm = (void *)cp; cp += PREP_ALIGN(sizeof(struct v11model));
+	ngp = (void *)cp; cp += PREP_ALIGN(ngroups * sizeof(struct v11group));
+
+	/*
+	 * Each array is one run over the groups in order (PrepareGroups): copied whole
+	 */
+	vertex_numbers = (void *)cp; cp += PREP_ALIGN(nf * sizeof(*vertex_numbers));
+	BrMemCpy(vertex_numbers, og[0].vertex_numbers, nf * sizeof(*vertex_numbers));
+	edges = NULL;
+	if (has_edges) {
+		edges = (void *)cp; cp += PREP_ALIGN(nf * sizeof(*edges));
+		BrMemCpy(edges, og[0].edges, nf * sizeof(*edges));
+	}
+	eqn = (void *)cp; cp += PREP_ALIGN(nf * sizeof(*eqn));
+	BrMemCpy(eqn, og[0].eqn, nf * sizeof(*eqn));
+	position = (void *)cp; cp += PREP_ALIGN(nv * sizeof(*position));
+	BrMemCpy(position, og[0].position, nv * sizeof(*position));
+	map = (void *)cp; cp += PREP_ALIGN(nv * sizeof(*map));
+	BrMemCpy(map, og[0].map, nv * sizeof(*map));
+#ifdef CARMA_PACKED_NORMALS
+	normal8 = (void *)cp; cp += PREP_ALIGN(nv * sizeof(*normal8));
+	BrMemCpy(normal8, og[0].normal8, nv * sizeof(*normal8));
+#else
+	normal = (void *)cp; cp += PREP_ALIGN(nv * sizeof(*normal));
+	BrMemCpy(normal, og[0].normal, nv * sizeof(*normal));
+#endif
+	fcolours = vcolours = (br_colour *)carma_zero_colours;
+	if (!zf) {
+		fcolours = (void *)cp; cp += PREP_ALIGN(nf * sizeof(br_colour));
+		BrMemCpy(fcolours, og[0].face_colours, nf * sizeof(br_colour));
+	}
+	if (!zv) {
+		vcolours = (void *)cp; cp += PREP_ALIGN(nv * sizeof(br_colour));
+		BrMemCpy(vcolours, og[0].vertex_colours, nv * sizeof(br_colour));
+	}
+	fflags = (void *)cp;
+	BrMemCpy(fflags, og[0].face_flags, nf * sizeof(br_uint_8));
+
+	*nm = *om;
+	nm->size = size;
+	nm->groups = ngp;
+
+	for (g = 0; g < ngroups; g++) {
+		int fo = og[g].vertex_numbers - og[0].vertex_numbers;
+		int vo = og[g].position - og[0].position;
+
+		ngp[g] = og[g];
+		ngp[g].vertex_numbers = vertex_numbers + fo;
+		ngp[g].edges = has_edges ? edges + fo : NULL;
+		ngp[g].eqn = eqn + fo;
+		ngp[g].face_colours = zf ? fcolours : fcolours + fo;
+		ngp[g].face_user = NULL;
+		ngp[g].face_flags = fflags + fo;
+		ngp[g].position = position + vo;
+		ngp[g].map = map + vo;
+#ifdef CARMA_PACKED_NORMALS
+		ngp[g].normal = NULL;
+		ngp[g].normal8 = normal8 + vo;
+#else
+		ngp[g].normal = normal + vo;
+#endif
+		ngp[g].vertex_colours = zv ? vcolours : vcolours + vo;
+		ngp[g].vertex_user = NULL;
+	}
+
+	model->prepared = nm;
+	BrResFree(om);
+}
+#endif
 
 /*
  * Do all model preprocessing

@@ -55,6 +55,16 @@
   scenes (smooth_lit, tex_lit, tex_npow2_lit, tex_persp_lit) change in 0.08-0.26 % of their
   pixels by one shade step (`compare.py` against `-DCARMA_FLOAT_NORMALS`, which still gives the
   old golden); `golden.txt` updated, PC, qemu and M4 builds agree; the races stay the same.
+- BRender (`#ifdef PRUSA_CARMA`): `BrModelCompactPrepared` (`prepmesh.c`), called by Dethrace's
+  `DodgyModelUpdate` (`world.c`) once the track's models have lost their original faces and
+  vertices: the prepared model moves into a new block without the user words (prepared vertex or
+  face -> original: dead without originals) and with all-zero vertex and face colours pointing
+  at shared const zeros (`carma_zero_colours`, 1024 entries; a bigger group keeps its own);
+  prepared arrays aligned to a pointer instead of 32 bytes. Flash data 2.67 -> 2.49 MB (prepared
+  models 1 026 -> 848 KB; `.rodata` +4 KB), the PC race heap 7.96 -> 7.68 MB (`boot`) and
+  4.06 -> 3.86 MB (`lomem`); same pictures (render tests), same races, `make snapshot-check` 0
+  misses. `-DCARMA_PREP_STATS` prints a line per prepared model and group (colours, ranges of
+  UVs and positions: DETAILS.md, Prepared models).
 - Makefile: the emulated build's header dependencies (`EMU_OBJS` `.d` files) were not read, so a
   changed header left stale objects in `build/emu*` (found when `world.o` saw a smaller
   `v11group` than `prepmesh.o`); now they are.
