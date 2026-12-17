@@ -49,4 +49,12 @@
 #define CARMA_STATIC_NON_CARS 0
 #endif
 
+/* BRender's stored renderer states (one per material) keep their render cache (520 of their
+ * 652 bytes, softrend sstate.h) in a RAM table of this many entries instead (softrend sstate.c):
+ * a state in flash could not take it anyway. A state not in the table has its cache worked out
+ * again when it is drawn; 0 entries: always. Each entry ~528 B of RAM. */
+#ifndef CARMA_STORED_CACHES
+#define CARMA_STORED_CACHES 16
+#endif
+
 #endif

@@ -47,6 +47,11 @@
   emulator-only one unmapped), `--args FILE` (semihosting's 255-byte command line): a race
   restored that way runs with no write to flash, screenshots byte for byte; another driving
   writes 4 pages (shadow, a knocked-over object's list neighbours).
+- BRender (`#ifdef PRUSA_CARMA`): the stored renderer states' cache (520 of 652 bytes, softrend
+  `sstate.h`) lives in a RAM table of `CARMA_STORED_CACHES` entries (`port/carma_tune.h`,
+  default 16; `sstate.c`); `V1Model_Render` saves into it always, `StateCopyToStored` leaves
+  a primitive state in flash unwritten. The flash data arena 3.18 -> 3.01 MB, `.bss` +8.4 KB,
+  +0.5 % instructions a race frame; same pictures (render tests), same races (PC test).
 - `make snapshot-check` (`tools/emu/snapshot_check.sh`): the snapshot builder's whole path in one
   command (PC profiles, statics and code lists, the split emulated build, snapshots, protected
   restores); passes with 0 misses for `lomem.txt` and `lomem_crash.txt` in the cut configuration.

@@ -258,16 +258,17 @@ generates `racecode.ld` (`make emu EMU_RACE_CODE=list`): the image's `.text` kee
 --protect` makes inaccessible after a restore: both drives run with no access to it.
 **So the printer image of the cut configuration would hold**: code 432.5 KB + constants 228 KB
 (the loaders' strings still in them) + never-written statics 152.5 KB + the flash data arena
-3.17 MB, against 1919 KB: the flash data must come down to ~1.1 MB (compact prepared models,
+3.17 MB (3.01 MB since the stored states' cache moved to RAM), against 1919 KB: the flash data
+must come down to ~1.1 MB (compact prepared models,
 smaller textures, BRender's per-material objects shared, no 16-byte header on flash blocks);
 RAM: ~68 KB of written statics (the PC test's own tables included) + 184 KB of written heap +
 3D buffers + stack.
-First flash cut to make: BRender's stored renderer state (`struct br_renderer_state_stored`,
-softrend `state.h`) is 652 B, 520 B of it `cache`, which is never saved into a state in flash
-(`carma_mem_is_readonly()`): dead weight, ~171 KB for the cut configuration's 329 states. Moving
-the cache out into a small RAM table keyed by the state (e.g. 32 entries, ~17 KB of RAM; also
-saves redoing the cache at each draw) leaves 132 B per state (`sstate.c` `StateCopyToStored`,
-`StateCopyFromStored`, `v1model.c`'s save). The primitive state (`pstate.h`, 432 B) next.
+First flash cut, done (Dec 2026): BRender's stored renderer state (softrend `sstate.h`) was
+652 B, 520 B of it `cache`, never saved into a state in flash. Under `PRUSA_CARMA` the cache
+lives in a RAM table of `CARMA_STORED_CACHES` entries (`port/carma_tune.h`, default 16, ~528 B
+each; `sstate.c`): the flash data arena 3.18 -> 3.01 MB (`make snapshot-check`, 0 misses),
+`.bss` +8.4 KB, a race frame +0.5 % instructions (states out of the table work out their cache
+again). The primitive state (`pstate.h`, 432 B a material) next; then the prepared models.
 Risks: a write into a "never written" block the profile and the rules missed is a fault on the
 printer (more and varied profile runs, the PC test's `--write-enforce`); a call into code left
 out (the same, a fault handler that names it). Alternatives: a converter writing

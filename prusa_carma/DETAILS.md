@@ -391,6 +391,7 @@ every instruction; 320x200, the demo's default detail, the normal (not low memor
 | `WallTexturingLevel 1` (walls affine; the road stays perspective) | 6 782 634 | ~52 |
 | ... and `DepthCueingOn 0` (no fog) | 6 197 620 | ~48 |
 | `BrMatrix34Inverse` in float (since Dec 2026, CHANGELOG) | 8 674 977 | ~67 |
+| ... and the stored states' cache in a 16-entry RAM table | 8 721 910 | ~67 |
 
 Where it goes (as it is): the perspective rasteriser `TrapeziumRender_ZPT_I8_D16` 46 % (road
 and walls near the camera cover most pixels), fog `DoDepthByShadeTable` 6.5 %, lit 2^n spans

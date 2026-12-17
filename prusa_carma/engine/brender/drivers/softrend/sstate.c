@@ -13,6 +13,64 @@
 #include "shortcut.h"
 #include "brassert.h"
 
+#ifdef PRUSA_CARMA
+#include "carma_port.h" /* carma_mem_is_readonly() */
+#include "carma_tune.h" /* CARMA_STORED_CACHES */
+
+/*
+ * The stored states' caches: a small table in RAM, filled round robin, instead of 520 bytes in
+ * every stored state (most of them in flash on the printer: HANDOFF.md, phase C). A state not
+ * in the table is drawn with its cache worked out again, as upstream does for an invalid one.
+ */
+typedef struct carma_stored_cache {
+	const struct br_renderer_state_stored *owner;
+	br_timestamp timestamp_cache;
+	struct state_cache cache;
+} carma_stored_cache;
+
+#if CARMA_STORED_CACHES > 0
+static carma_stored_cache carma_caches[CARMA_STORED_CACHES];
+static unsigned carma_cache_next;
+#endif
+
+static carma_stored_cache *carma_cache_find(const struct br_renderer_state_stored *s)
+{
+#if CARMA_STORED_CACHES > 0
+	unsigned i;
+	for (i = 0; i < CARMA_STORED_CACHES; i++)
+		if (carma_caches[i].owner == s)
+			return &carma_caches[i];
+#endif
+	(void)s;
+	return NULL;
+}
+
+static carma_stored_cache *carma_cache_take(const struct br_renderer_state_stored *s)
+{
+#if CARMA_STORED_CACHES > 0
+	carma_stored_cache *e = carma_cache_find(s);
+	if (e == NULL) {
+		e = &carma_caches[carma_cache_next];
+		carma_cache_next = (carma_cache_next + 1) % CARMA_STORED_CACHES;
+		e->owner = s;
+		e->timestamp_cache = 0;
+		e->cache.valid = BR_FALSE;
+	}
+	return e;
+#else
+	(void)s;
+	return NULL;
+#endif
+}
+
+static void carma_cache_drop(const struct br_renderer_state_stored *s)
+{
+	carma_stored_cache *e = carma_cache_find(s);
+	if (e != NULL)
+		e->owner = NULL;
+}
+#endif
+
 BR_RCS_ID("$Id: sstate.c 1.1 1997/12/10 16:52:39 jon Exp $");
 
 /*
@@ -61,15 +119,24 @@ br_error StateCopyToStored(struct br_renderer_state_stored *dest, struct state_a
 	 */
 #ifdef PRUSA_CARMA
 	/* only when it changes: a stored state saved again unchanged (V1Model_Render saves the
-	 * cache after every draw) is not written, so it can stay in flash (HANDOFF.md, phase C) */
-	if ((dest->valid & copy_mask) != copy_mask)
-#endif
+	 * cache after every draw) is not written, so it can stay in flash (HANDOFF.md, phase C);
+	 * the cache's own validity is its entry in the RAM table */
+	if ((dest->valid & copy_mask & ~MASK_STATE_CACHE) != (copy_mask & ~MASK_STATE_CACHE))
+		dest->valid |= copy_mask & ~MASK_STATE_CACHE;
+#else
 	dest->valid |= copy_mask;
+#endif
 
 	/*
 	 * See if any parts of primitive state need copying
 	 */
 	if(copy_mask & ~MASK_STATE_LOCAL) {
+#ifdef PRUSA_CARMA
+		/* the primitive state's cache is not saved into one in flash: matched again instead */
+		if(dest->pstate && carma_mem_is_readonly(dest->pstate) && !(copy_mask & ~MASK_STATE_CACHE))
+			;
+		else
+#endif
 		if(dest->pstate) {
 			if(src->pstate)
 				PrimitiveStateStateCopy(dest->pstate, src->pstate, copy_mask);
@@ -105,16 +172,30 @@ br_error StateCopyToStored(struct br_renderer_state_stored *dest, struct state_a
 
 		if (src->cache.valid && dest->cull.timestamp == src->cull.timestamp &&
 			dest->surface.timestamp == src->surface.timestamp) {
+#ifdef PRUSA_CARMA
+			carma_stored_cache *e = carma_cache_take(dest);
+
+			if (e != NULL && e->timestamp_cache != src->timestamp_cache) {
+
+				e->cache = src->cache;
+				e->timestamp_cache = src->timestamp_cache;
+			}
+#else
 
 			if (dest->timestamp_cache != src->timestamp_cache) {
 
 				dest->cache = src->cache;
 				dest->timestamp_cache = src->timestamp_cache;
 			}
+#endif
 
 		} else {
+#ifdef PRUSA_CARMA
+			carma_cache_drop(dest);
+#else
 
 			dest->cache.valid = BR_FALSE;
+#endif
 		}
 	}
 
@@ -123,6 +204,10 @@ br_error StateCopyToStored(struct br_renderer_state_stored *dest, struct state_a
 
 br_error StateCopyFromStored(struct state_all *dest, struct br_renderer_state_stored *src, br_uint_32 copy_mask, void *res)
 {
+#ifdef PRUSA_CARMA
+	br_uint_32 carma_cache_mask;
+#endif
+
 	if (copy_mask & MASK_CACHED_STATES)
 		copy_mask |= MASK_STATE_CACHE;
 
@@ -135,7 +220,14 @@ br_error StateCopyFromStored(struct state_all *dest, struct br_renderer_state_st
 	/*
 	 * Restrict copy_mask to valid source parts
 	 */
+#ifdef PRUSA_CARMA
+	/* the stored state's valid mask has no cache bit: its cache is in the RAM table or not */
+	carma_cache_mask = copy_mask & MASK_STATE_CACHE;
 	copy_mask &= src->valid;
+	copy_mask |= carma_cache_mask;
+#else
+	copy_mask &= src->valid;
+#endif
 
 	/*
 	 * Merge valid mask into destination
@@ -177,6 +269,25 @@ br_error StateCopyFromStored(struct state_all *dest, struct br_renderer_state_st
 	/*
 	 * Copy cache, or mark destination's cache as invalid as necessary
 	 */
+#ifdef PRUSA_CARMA
+	if (carma_cache_mask & MASK_STATE_CACHE) {
+		carma_stored_cache *e = carma_cache_find(src);
+
+		if (e != NULL && e->cache.valid && dest->cull.timestamp == src->cull.timestamp &&
+			dest->surface.timestamp == src->surface.timestamp) {
+
+			if (dest->timestamp_cache != e->timestamp_cache) {
+
+				dest->cache = e->cache;
+				dest->timestamp_cache = e->timestamp_cache;
+			}
+
+		} else {
+
+			dest->cache.valid = BR_FALSE;
+		}
+	}
+#else
 	if (copy_mask & MASK_STATE_CACHE) {
 
 		if (src->cache.valid && dest->cull.timestamp == src->cull.timestamp &&
@@ -193,6 +304,7 @@ br_error StateCopyFromStored(struct state_all *dest, struct br_renderer_state_st
 			dest->cache.valid = BR_FALSE;
 		}
 	}
+#endif
 
 	return BRE_OK;
 }
@@ -227,6 +339,9 @@ br_renderer_state_stored * RendererStateStoredSoftAllocate(br_renderer *renderer
 
 static void BR_CMETHOD_DECL(br_renderer_state_stored_soft, free)(br_renderer_state_stored *self)
 {
+#ifdef PRUSA_CARMA
+	carma_cache_drop(self); /* its address may be a new state's next */
+#endif
 	ObjectContainerRemove(self->renderer, (br_object *)self);
 
 	/*

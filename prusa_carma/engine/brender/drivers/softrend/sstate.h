@@ -56,10 +56,14 @@ typedef struct br_renderer_state_stored {
 
 	struct state_cull cull;
 	struct state_surface surface;
+#ifndef PRUSA_CARMA
 	struct state_cache cache;
 
 	br_timestamp timestamp_copy_cache;
 	br_timestamp timestamp_cache;
+#endif
+	/* PRUSA_CARMA: the cache is kept in a RAM table instead (sstate.c, CARMA_STORED_CACHES):
+	 * 520 of 652 bytes, which a state in flash could never take (HANDOFF.md, phase C) */
 
 	/*
 	 * Pointer to primitive specific state
