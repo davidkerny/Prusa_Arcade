@@ -16,8 +16,8 @@ Read AGENTS.md (rules, layout), DETAILS.md (numbers), SAFETY.md (claims) too.
 | Game on the printer | no, but the way is shown in the emulator: a **machine snapshot** of the loaded race (registers, RAM image) with the heap, the static variables and the code split into what the race writes (RAM), what it only reads (flash) and what only loading needs (left out); restored with everything else read-only or gone, two different drives play on with 0 misses (`make snapshot-check`). Cut configuration: RAM ~68 KB statics + 184 KB heap (+ 3D buffers, stack); flash 2.83 MB of data + 660 KB code and constants + 152 KB statics against 1919 KB (The plan, C: the budget table) |
 | Render demo firmware | builds (`make bbf`: 4 printers x 2 variants, reproducible; no XL for now, `make bbf-xl`); **not run on a printer yet** |
 | Renderer speed, M4 build (`make m4-count`, rough estimate at 168 MHz; 320x200, ~285 small triangles) | flat 6.6 ms, Gouraud 7.1, 2^n textures 9.2-11.4, odd-sized (AWTM) 18-20, perspective 29-31 ms per frame; 0.0.3: 19-60 ms |
-| Whole game on the ARM probe | static RAM 136 KB of 255.75 KB (296 KB at the import), flash 921 KB of 1919 KB |
-| Tests | `render-test`, `qemu-render-test`, `m4-render-test` (80 frames, the three builds bit-identical), `unit-test`, `demo-test`, `arm-probe`, `bbf`, `host-test` (4 scripts), `emu-test`: all pass |
+| Whole game on the ARM probe | static RAM 144 KB of 255.75 KB (296 KB at the import; 8.4 KB of it the stored-state cache table since Dec 2026), flash 921 KB of 1919 KB |
+| Tests | `render-test`, `qemu-render-test`, `m4-render-test` (80 frames, the three builds bit-identical), `unit-test`, `demo-test`, `arm-probe`, `bbf`, `host-test` (4 scripts), `emu-test`, `snapshot-check` (0 misses): all pass |
 | Waiting for Kerny | the demo's numbers from a printer (Next steps 1); a decision on the screen size and the HUD (The plan, C: the back screen) |
 
 ## Decisions (Kerny)
