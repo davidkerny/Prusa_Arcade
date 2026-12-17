@@ -68,6 +68,23 @@ struct v11face_f {
 };
 #endif
 
+#if defined(PRUSA_CARMA) && !defined(CARMA_FLOAT_NORMALS)
+/*
+ * PRUSA_CARMA: prepared vertex normals packed into bytes (a unit normal times 127, v[3]
+ * unused): 4 bytes instead of 12 a vertex in the flash data (HANDOFF.md, phase C). The group's
+ * normal pointer is NULL then; prepmesh.c packs, softrend unpacks (CARMA_UNPACK_NORMAL).
+ */
+#define CARMA_PACKED_NORMALS 1
+typedef struct carma_normal8 {
+	br_int_8 v[4];
+} carma_normal8;
+#define CARMA_UNPACK_NORMAL(out, p) do { \
+	(out)->v[0] = (p)->v[0] * (1.0f / 127.0f); \
+	(out)->v[1] = (p)->v[1] * (1.0f / 127.0f); \
+	(out)->v[2] = (p)->v[2] * (1.0f / 127.0f); \
+	} while (0)
+#endif
+
 // This groups together all the faces with the same material.
 struct v11group {
 	void *stored;					/* Group material (or NULL) 			*/
@@ -94,6 +111,9 @@ struct v11group {
 	// jeff: Added to avoid 64 bit issues in Carmageddon packing a br_material*
 	// into the br_colour `face_colours`. eek ;)
 	void* user;
+#ifdef CARMA_PACKED_NORMALS
+	carma_normal8 *normal8;			/* the normals packed (normal is NULL) */
+#endif
 };
 
 #if 0

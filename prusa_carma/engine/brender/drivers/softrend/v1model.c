@@ -873,6 +873,9 @@ static br_error V1Model_Render
 		rend.vertex_p = model->groups[g].position;
 		rend.vertex_map = model->groups[g].map;
 		rend.vertex_n = model->groups[g].normal;
+#ifdef CARMA_PACKED_NORMALS
+		rend.vertex_n8 = model->groups[g].normal8;
+#endif
 #else
 		rend.vertices = NULL;//model->groups[g].vertices;
 #endif

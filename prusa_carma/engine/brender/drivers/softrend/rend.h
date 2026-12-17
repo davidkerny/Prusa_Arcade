@@ -82,6 +82,9 @@ typedef struct rend_block {
 	br_vector3 *vertex_p;
 	br_vector2 *vertex_map;
 	br_vector3 *vertex_n;
+#ifdef CARMA_PACKED_NORMALS
+	carma_normal8 *vertex_n8; /* the group's normals packed (formats.h): vertex_n is NULL then */
+#endif
 #else
 	struct fmt_vertex *vertices;
 #endif
@@ -229,6 +232,22 @@ typedef struct static_cache {
 } _static_cache;
 
 extern _rend BR_ASM_DATA rend;
+
+#ifdef CARMA_PACKED_NORMALS
+/* vertex v's normal as floats: unpacked into a scratch vector when the group's normals are
+ * packed (formats.h), else the float one (vp_n) */
+static inline br_vector3 *carma_vertex_normal(br_vector3 *vp_n, int v)
+{
+	static br_vector3 n;
+	if (rend.vertex_n8 == NULL)
+		return vp_n;
+	CARMA_UNPACK_NORMAL(&n, rend.vertex_n8 + v);
+	return &n;
+}
+#define CARMA_VN(vp_n, v) carma_vertex_normal((vp_n), (v))
+#else
+#define CARMA_VN(vp_n, v) (vp_n)
+#endif
 extern _static_cache BR_ASM_DATA scache;
 
 /*

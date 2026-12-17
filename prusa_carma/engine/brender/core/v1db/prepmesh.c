@@ -412,6 +412,19 @@ static void SmoothingCreased(br_model *model, br_scalar crease_limit,
 /*
  * Copies info. from a br_vertex to fmt_vertex
  */
+#ifdef CARMA_PACKED_NORMALS
+/* a unit normal into the packed form (formats.h), rounded to the nearest */
+static void carma_pack_normal(carma_normal8 *out, const br_vector3 *n)
+{
+	int k;
+	for (k = 0; k < 3; k++) {
+		float f = n->v[k] * 127.0f;
+		out->v[k] = (br_int_8)(f < 0 ? f - 0.5f : f + 0.5f);
+	}
+	out->v[3] = 0;
+}
+#endif
+
 static void CopyVertex(struct v11group *group, int v, struct prep_vertex *src, br_model *model)
 {
 	br_vertex *srcv = model->vertices + src->v;
@@ -423,7 +436,15 @@ static void CopyVertex(struct v11group *group, int v, struct prep_vertex *src, b
 
 	group->map[v] = srcv->map;
 
+#ifdef CARMA_PACKED_NORMALS
+	{
+		br_vector3 n;
+		BrVector3Normalise(&n, &src->n);
+		carma_pack_normal(&group->normal8[v], &n);
+	}
+#else
 	BrVector3Normalise(&group->normal[v], &src->n);
+#endif
 
 	group->vertex_colours[v] = BR_COLOUR_RGBA(srcv->red, srcv->grn, srcv->blu, srcv->index);
 
@@ -478,6 +499,9 @@ static void PrepareGroups(br_model *model)
 	br_vector3 *position;
 	br_vector2 *map;
 	br_vector3 *normal;
+#ifdef CARMA_PACKED_NORMALS
+	carma_normal8 *normal8;
+#endif
 	br_fvector3 last_n;
 
     br_colour *v11fcolours, *v11vcolours;
@@ -633,7 +657,11 @@ static void PrepareGroups(br_model *model)
 
 				PREP_ALIGN(nv * sizeof(*v11g->position))+
 				PREP_ALIGN(nv * sizeof(*v11g->map))+
+#ifdef CARMA_PACKED_NORMALS
+				PREP_ALIGN(nv * sizeof(*v11g->normal8))+
+#else
 				PREP_ALIGN(nv * sizeof(*v11g->normal))+
+#endif
 
 				PREP_ALIGN(nf * sizeof(br_colour)) +
                 PREP_ALIGN(nv * sizeof(br_colour)) +
@@ -670,7 +698,12 @@ static void PrepareGroups(br_model *model)
 //	v11v = (void *)cp; cp+= PREP_ALIGN(nv * sizeof(struct fmt_vertex));
 	position	= (void *)cp; cp+= PREP_ALIGN(nv * sizeof(*v11g->position));
 	map			= (void *)cp; cp+= PREP_ALIGN(nv * sizeof(*v11g->map));
+#ifdef CARMA_PACKED_NORMALS
+	normal8		= (void *)cp; cp+= PREP_ALIGN(nv * sizeof(*v11g->normal8));
+	normal		= NULL;
+#else
 	normal		= (void *)cp; cp+= PREP_ALIGN(nv * sizeof(*v11g->normal));
+#endif
 
     v11vcolours = (void *)cp; cp+= PREP_ALIGN(nv * sizeof(br_colour));
 	v11fcolours = (void *)cp; cp+= PREP_ALIGN(nf * sizeof(br_colour));
@@ -734,6 +767,9 @@ static void PrepareGroups(br_model *model)
 	v11g[0].position=position;
 	v11g[0].map=map;
 	v11g[0].normal=normal;
+#ifdef CARMA_PACKED_NORMALS
+	v11g[0].normal8=normal8;
+#endif
 
 	v11g[0].vertex_colours = v11vcolours;
 	v11g[0].vertex_user = v11vuser;
@@ -743,9 +779,17 @@ static void PrepareGroups(br_model *model)
 
 	if (model->flags & BR_MODF_UPDATEABLE) {
 
+#ifdef CARMA_PACKED_NORMALS
+		br_vector3 un;
+		CARMA_UNPACK_NORMAL(&un, &v11g[0].normal8[0]);
+		last_n.v[0] = BrScalarToFractionClamp(un.v[0]);
+		last_n.v[1] = BrScalarToFractionClamp(un.v[1]);
+		last_n.v[2] = BrScalarToFractionClamp(un.v[2]);
+#else
 		last_n.v[0] = BrScalarToFractionClamp(v11g[0].normal[0].v[0]);
 		last_n.v[1] = BrScalarToFractionClamp(v11g[0].normal[0].v[1]);
 		last_n.v[2] = BrScalarToFractionClamp(v11g[0].normal[0].v[2]);
+#endif
 
 		model->vertices[sorted_vertices[0]->v].n = last_n;
 	}
@@ -758,7 +802,12 @@ static void PrepareGroups(br_model *model)
 //			v11g[g].vertices = v11v+count+1;
 			v11g[g].position = position+count+1;
 			v11g[g].map = map+count+1;
+#ifdef CARMA_PACKED_NORMALS
+			v11g[g].normal = NULL;
+			v11g[g].normal8 = normal8+count+1;
+#else
 			v11g[g].normal = normal+count+1;
+#endif
 
         	v11g[g].vertex_colours = v11vcolours+count+1;
         	v11g[g].vertex_user = v11vuser+count+1;
@@ -774,9 +823,17 @@ static void PrepareGroups(br_model *model)
 
 			if (model->flags & BR_MODF_UPDATEABLE) {
 
+#ifdef CARMA_PACKED_NORMALS
+				br_vector3 un;
+				CARMA_UNPACK_NORMAL(&un, &v11g[g].normal8[v11g[g].nvertices]);
+				last_n.v[0] = BrScalarToFractionClamp(un.v[0]);
+				last_n.v[1] = BrScalarToFractionClamp(un.v[1]);
+				last_n.v[2] = BrScalarToFractionClamp(un.v[2]);
+#else
 				last_n.v[0] = BrScalarToFractionClamp(v11g[g].normal[v11g[g].nvertices].v[0]);
 				last_n.v[1] = BrScalarToFractionClamp(v11g[g].normal[v11g[g].nvertices].v[1]);
 				last_n.v[2] = BrScalarToFractionClamp(v11g[g].normal[v11g[g].nvertices].v[2]);
+#endif
 			}
 
 			v11g[g].nvertices++;
@@ -943,9 +1000,18 @@ void RegenerateVertexNormals(struct v11model *v11m)
 		/*
 		 * Normalise accumulated normals into vertices
 		 */
+#ifdef CARMA_PACKED_NORMALS
+		for(v=0; v < v11m->groups[g].nvertices; v++) {
+			br_vector3 n;
+			BrVector3Normalise(&n,normals+v);
+			carma_pack_normal(&v11m->groups[g].normal8[v], &n);
+		}
+		(void)normal;
+#else
 		normal = v11m->groups[g].normal;
 		for(v=0; v < v11m->groups[g].nvertices; v++,normal++)
 			BrVector3Normalise(normal,normals+v);
+#endif
 
 		BrScratchFree(normals);
 	}
@@ -1085,9 +1151,18 @@ void BR_PUBLIC_ENTRY BrModelUpdate(br_model *model, br_uint_16 flags)
 						*map = vp->map;
 
 					if((flags & BR_MODU_VERTEX_NORMALS) && (model->flags & BR_MODF_CUSTOM_NORMALS)) {
+#ifdef CARMA_PACKED_NORMALS
+						br_vector3 n;
+						n.v[0] = BrFractionToScalar(vp->n.v[0]);
+						n.v[1] = BrFractionToScalar(vp->n.v[1]);
+						n.v[2] = BrFractionToScalar(vp->n.v[2]);
+						carma_pack_normal(&v11m->groups[g].normal8[v], &n);
+						(void)normal;
+#else
 						normal->v[0] = BrFractionToScalar(vp->n.v[0]);
 						normal->v[1] = BrFractionToScalar(vp->n.v[1]);
 						normal->v[2] = BrFractionToScalar(vp->n.v[2]);
+#endif
                     }
 				}
 			}

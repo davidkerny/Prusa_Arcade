@@ -247,7 +247,7 @@ void BR_ASM_CALL OpTriangleRelightTwoSided(struct brp_block *block,
 				if(rend.renderer->state.surface.colour_source == BRT_GEOMETRY)
 					colour = rend.vertex_colours[fp_vertices[v]];
 
-				BrVector3Negate(&rev_normal, vp_n);
+				BrVector3Negate(&rev_normal, CARMA_VN(vp_n, fp_vertices[v]));
 
 				for(i=0; i < rend.renderer->state.cache.nvertex_fns; i++)
 					rend.renderer->state.cache.vertex_fns[i](rend.renderer, vp_p, vp_map, &rev_normal, colour, tv[v].comp);

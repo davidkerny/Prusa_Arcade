@@ -480,4 +480,4 @@ clean:
 # header dependencies of every object set (a stale object after a header change gives
 # wrong numbers: x86emu.h changes the FPU stack's layout)
 -include $(HOST_OBJS:.o=.d) $(ARM_OBJS:.o=.d) $(FW_DEMO:.o=.d) $(FW_XBUDDY:.o=.d) $(FW_XL:.o=.d) \
-         $(Q_OBJS:.o=.d) $(M4_OBJS:.o=.d)
+         $(Q_OBJS:.o=.d) $(M4_OBJS:.o=.d) $(EMU_OBJS:.o=.d)

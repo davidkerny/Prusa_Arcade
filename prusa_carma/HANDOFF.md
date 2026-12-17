@@ -259,8 +259,8 @@ generates `racecode.ld` (`make emu EMU_RACE_CODE=list`): the image's `.text` kee
 --protect` makes inaccessible after a restore: both drives run with no access to it.
 **So the printer image of the cut configuration would hold**: code 432.5 KB + constants 228 KB
 (the loaders' strings still in them) + never-written statics 152.5 KB + the flash data arena
-3.17 MB (2.83 MB since the stored states' cache moved to RAM, big models lost their edge
-indices and flash blocks their header), against 1919 KB: the flash data
+3.17 MB (2.67 MB since the stored states' cache moved to RAM, big models lost their edge
+indices, flash blocks their header and normals went to bytes), against 1919 KB: the flash data
 must come down to ~1.1 MB (compact prepared models,
 smaller textures, BRender's per-material objects shared, no 16-byte header on flash blocks);
 RAM: ~68 KB of written statics (the PC test's own tables included) + 184 KB of written heap +
@@ -274,14 +274,18 @@ again). Second, done: models of more than 4 faces are prepared without edge indi
 face, `prepmesh.c` `PrepareGroups`; edges only serve drawing faces as lines, which the game does
 with its one-face line model): flash data 3.01 -> 2.94 MB, the PC race heap 8.47 -> 8.17 MB
 (both cuts). Third, done: blocks of the flash data arena have no allocator header
-(`mem_track.c`: freeing one is a no-op, told by its address): 2.94 -> 2.83 MB.
+(`mem_track.c`: freeing one is a no-op, told by its address): 2.94 -> 2.83 MB. Fourth, done:
+prepared vertex normals packed into bytes (`formats.h` `carma_normal8`, 4 B instead of 12 a
+vertex; `prepmesh.c` packs, softrend's vertex loops unpack; `-DCARMA_FLOAT_NORMALS` keeps the
+floats): 2.83 -> 2.67 MB; the smooth-lit render-test scenes change by one shade step in
+0.08-0.26 % of their pixels (golden.txt updated), the games stay the same.
 
 The flash budget as it stands (cut configuration, `make snapshot-check`; the payload by class
 from `build/snapcheck/alloc.profile` and the PC run's "alloc" lines) and what each step could win:
 
 | In flash | now | step | after (estimate) |
 |---|---|---|---|
-| prepared models (117 blocks) | 1 182 KB | 16-bit positions and UVs, 8-bit normals, no colours or user words where unused, a compact plane equation (softrend transform and lighting, Dethrace collision) | ~550 KB |
+| prepared models (117 blocks) | 1 182 KB (normals packed since: ~1 030 KB) | 16-bit positions and UVs, no colours or user words where unused, a compact plane equation (softrend transform and lighting, Dethrace collision); normals in bytes done | ~550 KB |
 | pixels (343 blocks) | 934 KB | the PC's screens left out (~128 KB: the printer has its own buffers); the track's textures at a quarter | ~670 KB |
 | BRender objects: primitive states, stored states, list entries | 252 KB | the primitive states' `cache` and `out` out (table), shorter lists | ~160 KB |
 | actors, materials, strings, pixelmap headers, registry, pedestrian data | ~330 KB | names and registry of flash resources dropped after loading (needs a check that nothing looks them up in a race) | ~250 KB |

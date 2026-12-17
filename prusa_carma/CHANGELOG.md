@@ -47,6 +47,17 @@
   emulator-only one unmapped), `--args FILE` (semihosting's 255-byte command line): a race
   restored that way runs with no write to flash, screenshots byte for byte; another driving
   writes 4 pages (shadow, a knocked-over object's list neighbours).
+- BRender (`#ifdef PRUSA_CARMA`, `CARMA_FLOAT_NORMALS` keeps upstream): prepared vertex normals
+  packed into bytes (`core/fw/ddi/formats.h` `carma_normal8` and the group's `normal8`;
+  `prepmesh.c` packs in `CopyVertex`, `RegenerateVertexNormals` and the partial update;
+  softrend's vertex loops and two-sided paths unpack, `CARMA_VN`): 12 -> 4 bytes a vertex,
+  flash data 2.83 -> 2.67 MB, the PC race heap 8.17 -> 7.96 MB. The smooth-lit render-test
+  scenes (smooth_lit, tex_lit, tex_npow2_lit, tex_persp_lit) change in 0.08-0.26 % of their
+  pixels by one shade step (`compare.py` against `-DCARMA_FLOAT_NORMALS`, which still gives the
+  old golden); `golden.txt` updated, PC, qemu and M4 builds agree; the races stay the same.
+- Makefile: the emulated build's header dependencies (`EMU_OBJS` `.d` files) were not read, so a
+  changed header left stale objects in `build/emu*` (found when `world.o` saw a smaller
+  `v11group` than `prepmesh.o`); now they are.
 - The emulated build's flash data arena gives its blocks no allocator header (`mem_track.c`
   `CARMA_EMU`: 16 bytes a block; freeing one is a no-op, told by its address): flash data
   2.94 -> 2.83 MB, `make snapshot-check` 0 misses.
