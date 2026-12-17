@@ -53,8 +53,14 @@ __attribute__((weak, noinline)) void carma_frame_mark(int on) {
     __asm__ volatile("" : : "r"(on) : "memory");
 }
 
+/* RT_W/RT_H: another frame size, e.g. the printer demo's 256x128 for m4-count calibration */
+#ifdef RT_W
+#define W RT_W
+#define H RT_H
+#else
 #define W 320
 #define H 200
+#endif
 #define SHADES 32
 
 static br_pixelmap *screen, *colour, *depth, *palette, *shade;

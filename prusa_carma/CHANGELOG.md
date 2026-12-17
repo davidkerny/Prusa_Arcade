@@ -2,6 +2,12 @@
 
 ## 0.0.8 (Dec 2026, work in progress): phase C, the snapshot builder and the flash budget
 
+- The render demo measured on a printer (Kerny, both variants; DETAILS.md, The render demo on a
+  printer): render 5.1-16 ms (float) and 10.5-21.6 ms (x87double) per 256x128 frame, display
+  push 18.8 ms; the `m4-count` model within about +-20 % (`tools/render_test/render_test.c`:
+  `RT_W`/`RT_H` count the demo's frame size). The frame rate of the game will hang on the 3D
+  window size and the display push.
+
 Saved mid-phase. The race as a machine snapshot in the emulator, split into what goes to the
 printer's RAM, its flash and nowhere (`make snapshot-check`, 0 misses); flash data 3.18 -> 1.98 MB,
 the game heap in RAM 165 KB; still ~0.8 MB of flash and ~30-45 KB of RAM over the printer

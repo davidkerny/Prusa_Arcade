@@ -404,6 +404,63 @@ perspective path and `SETUP_FLOAT_UV_PERSPECTIVE` are still emulated, `SETUP_FLO
 `x87_store_m64` from the perspective setup), Gouraud and flat 5 %. In the perspective scenes
 (0.0.7) the setup is now a quarter of the frame.
 
+## The render demo on a printer (0.0.8, Dec 2026)
+
+Measured by Kerny on an xBuddy printer (model not given; every xBuddy has the STM32F427 at
+168 MHz and the same display), the 256x128 demo (`port/demo_scene.c`), the times it shows:
+"render" is `BrZbSceneRender()`, "display" the push of the picture to the screen.
+
+| Scene | float (default): render ms / display ms / fps | x87double: render / display / fps | float saves |
+|---|---|---|---|
+| 1 flat lit | 5.2 / 18.8 / 38.7 | 11 / 18 / 31.2-31.4 | 5.8 ms (53 %) |
+| 2 smooth lit | 5.1-5.2 / 18.8 / 38.7 | 10.5 / 18.8 / 32 | 5.3 ms |
+| 3 texture 64x64 | 5.1 / 18.8 / 38.7 | 12.2-12.4 / 18.8 / 30.1-31 | 7.2 ms |
+| 4 texture lit | 7.3-7.5 / 18.8 / 35.7-37 | 13.3-13.5 / 18.8 / 29-30.1 | 6.0 ms |
+| 5 texture lit 48x48 (AWTM) | 13.4 / 18.8 / 29.2-33.4 | 19.1-19.6 / 18.8 / 24.9-29.1 | 6.0 ms |
+| 6 perspective | 13.2-15 / 18.8 / 27.9-29.3 | 19.6-20.4 / 18.8 / 24.3-24.7 | 5.9 ms |
+| 7 perspective lit | 15.6-16.3 / 18.8 / 27-27.8 | 20.7-21.6 / 18.8 / 23.5-24.3 | 5.2 ms |
+
+x87double, scene 1: heap 66 KB (peak 74 KB), free stack 26 456 B.
+
+**The model against the printer** (float; the render test's scenes at the demo's size: `make
+M4RENDER=build/m4-render-256 CARMA_DEFS="-DRT_W=256 -DRT_H=128" m4-count`; the demo animates the
+same kinds of scene, not the same frames):
+
+| Scene | instructions a frame | model ms | printer ms | printer / model |
+|---|---|---|---|---|
+| flat lit | 612 928 | 4.73 | 5.2 | 1.10 |
+| smooth lit | 640 158 | 4.84 | 5.15 | 1.06 |
+| texture 64x64 | 758 205 | 6.13 | 5.1 | 0.83 |
+| texture lit | 908 642 | 7.42 | 7.4 | 1.00 |
+| texture lit 48x48 | 1 706 504 | 14.05 | 13.4 | 0.95 |
+| perspective | 2 632 925 | 20.37 | 14.1 | 0.69 |
+| perspective lit | 2 775 955 | 21.61 | 15.95 | 0.74 |
+
+(The x87double counts of the same run, 2.6-5.6 M instructions a frame, are inflated by the
+build's counters around every double helper, `count_caller` and `__wrap___aeabi_*` ~30 %: no
+calibration from them.)
+
+What follows:
+- The model (1 cycle an instruction, +1 a load, +1 a code block) holds within -17/+10 % for flat,
+  Gouraud, 2^n and AWTM textures. The perspective scenes run ~30 % faster than modelled: below one
+  cycle an instruction is not possible on the M4, so the demo's perspective frames are lighter
+  than the test's. Instruction counts stay the measure between versions; milliseconds from them
+  are good to about +-20 %, pessimistic for perspective-heavy frames such as the race.
+- The float triangle setup (the default since 0.0.3) saves 5-7 ms of a ~285-primitive frame on
+  the real CPU, 20-25 us a primitive, half of the flat frame. The x87double variant has served
+  its purpose: it stays a switch (`CARMA_X87_DOUBLE`), `make bbf` need not build it.
+- The display push costs 18.8 ms for 256x128 whatever the scene (0.57 us a pixel), more than the
+  rendering in every scene, and it does not overlap the rendering: a frame costs render + display
+  + ~1.5-2 ms (fps against the two times). At the game's 320x200 the push alone would be ~37 ms,
+  240x150 ~21 ms, 192x120 ~13 ms, 160x100 ~9 ms.
+- The race frame (8.8 M instructions at 320x200, game logic included) is ~55-70 ms of CPU by the
+  model (the lower end with the perspective correction); with the push ~10 fps at 320x200. A
+  playable rate needs a smaller 3D window (Kerny's call; at 192x120 the rasterising, ~70 % of the
+  frame, shrinks with the pixels: ~35 ms + 13 ms of push, ~20 fps), the push overlapped with the
+  next frame (DMA from a second 8-bit frame: 23 KB at 192x120, RAM the budget does not have yet:
+  ~28 fps) and only what changed pushed (the 3D window every frame, a headup when it changes).
+- The demo's heap peak of 74 KB and 26 KB of free stack: the board layer and BRender leave room.
+
 ## Speed of the game on the M4 (emulated: `make emu`, `tools/emu/run.py`)
 
 Dec 2026. The whole game with the PC test's platform layer built for the Cortex-M4F as the

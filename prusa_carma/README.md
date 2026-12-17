@@ -49,8 +49,9 @@ stack. Seven scenes change every 120 frames.
 | knob held 10 s | restart into the bootloader |
 | USB keyboard (xBuddy) | arrows: next / previous scene |
 
-**Wanted:** a photo of the screen in each scene (or the render/display/fps numbers) of both
-variants, and which printer.
+Measured on a printer (0.0.8, Dec 2026): 5.1-16 ms to render a frame, 18.8 ms to push it to
+the display, 27-39 fps (DETAILS.md, The render demo on a printer). Numbers from other printers
+are still welcome (render/display/fps per scene, and which printer).
 
 ## Game data
 

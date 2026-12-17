@@ -25,7 +25,15 @@ PC's screens and two full-screen pictures out, stored primitive states shortened
 list entries and most names out, UVs and positions in 16 bits); RAM rules for shrapnel and oil
 spills; switches for oil spills, the state stack and light slots.
 
+**Printer numbers (Dec 2026, DETAILS.md, The render demo on a printer):** the demo renders a
+256x128 frame in 5.1-16 ms (float) and pushes it in 18.8 ms, one after the other; the model is
+good to about +-20 %. The race frame (~55-70 ms of CPU at 320x200) plus a 320x200 push (~37 ms)
+would be ~10 fps: the 3D window size, a push overlapped with the next frame (DMA, a second 8-bit
+frame in RAM) and pushing only what changed decide the frame rate.
+
 **Next, in order:**
+0. Kerny: the 3D window size (192x120 or 160x100: frame rate, RAM for the 3D buffers and the
+   display push all follow from it).
 1. RAM: the pedestrian array is allocated for `ped_count / CARMA_PED_DIVISOR + 2` = 179 slots
    (`pedestrn.c` `LoadInPedestrians`), 135 used in the cut configuration: copy it to a
    `gPed_count` array after loading (10 KB; rebase `gFlag_waving_bastard`, the only pointer into
@@ -36,7 +44,8 @@ spills; switches for oil spills, the state stack and light slots.
    `printf`/`scanf` (~30 KB).
 3. The last ~0.8 MB of flash is Kerny's call: the external flash for data read rarely (headup
    pictures, flames, the cops' sprites) or data cuts (fewer pedestrian kinds, quarter textures).
-4. Phase D: the printer's memory map and firmware that restores the snapshot image.
+4. Phase D: the printer's memory map and firmware that restores the snapshot image; in it the
+   display push by DMA overlapping the next frame, and the headups pushed only when they change.
 
 **Commands** (a fresh container; the emulator's venv does not survive one):
 `python3 -m venv /tmp/venv && /tmp/venv/bin/pip install unicorn capstone`; `make demo-data
@@ -62,7 +71,7 @@ them by plausibility, not by equal kill counts.
 | Game on an emulated M4 | **runs** (`make emu`, `tools/emu/run.py`, Unicorn): menus and a race; **~9 M instructions a race frame** (~70 ms at 168 MHz by the model), 6.2 M with affine walls and no fog (DETAILS.md, Speed of the game) |
 | Game on the printer | no, but the way is shown in the emulator: a **machine snapshot** of the loaded race (registers, RAM image) with the heap, the static variables and the code split into what the race writes (RAM), what it only reads (flash) and what only loading needs (left out); restored with everything else read-only or gone, two different drives play on with 0 misses (`make snapshot-check`). Cut configuration (`tools/emu/snapshot_check.sh` `CUT`: half textures, 24 skid marks, one pedestrian in 4, 2 opponents, solid shadow, static non-car objects, 4 oil spills, a 6-deep state stack with 4 lights): RAM ~68 KB statics + ~165 KB heap (+ 3D buffers, stack); flash 1.98 MB of data + 665 KB code and constants + 152 KB statics against 1919 KB (The plan, C: the budget table) |
 | Render demo firmware | builds (`make bbf`: 4 printers x 2 variants, reproducible; no XL for now, `make bbf-xl`); **not run on a printer yet** |
-| Renderer speed, M4 build (`make m4-count`, rough estimate at 168 MHz; 320x200, ~285 small triangles) | flat 6.6 ms, Gouraud 7.1, 2^n textures 9.2-11.4, odd-sized (AWTM) 18-20, perspective 29-31 ms per frame; 0.0.3: 19-60 ms |
+| Renderer speed, M4 build (`make m4-count`, rough estimate at 168 MHz; 320x200, ~285 small triangles) | flat 6.6 ms, Gouraud 7.1, 2^n textures 9.2-11.4, odd-sized (AWTM) 18-20, perspective 29-31 ms per frame; 0.0.3: 19-60 ms. **On a printer** (0.0.8, 256x128): 5.1-16 ms, display push 18.8 ms (DETAILS.md) |
 | Whole game on the ARM probe | static RAM 144 KB of 255.75 KB (296 KB at the import; 8.4 KB of it the stored-state cache table since Dec 2026), flash 921 KB of 1919 KB |
 | Tests | `render-test`, `qemu-render-test`, `m4-render-test` (80 frames, the three builds bit-identical), `unit-test`, `demo-test`, `arm-probe`, `bbf`, `host-test` (4 scripts), `emu-test`, `snapshot-check` (0 misses): all pass |
 | Waiting for Kerny | the demo's numbers from a printer (Next steps 1); a decision on the screen size and the HUD (The plan, C: the back screen) |
@@ -143,12 +152,11 @@ Done:
 
 ## Next steps
 
-1. **Flash the render demo on a printer** (Kerny): `prusa_carma-<printer>-0.0.7-renderdemo.bbf`
-   and `...-renderdemo-x87double.bbf`, and note per scene: "render" ms, "display" ms, fps,
-   stack free (README.md, The render demo). That gives the renderer's real speed, checks the
-   `m4-count` estimates (DETAILS.md, Speed: instructions are exact, the milliseconds a model),
-   shows the saving of the float x87 and what is left for phase E. If it crashes: the error
-   screen shows the log tail; a photo of it.
+1. **Done (Dec 2026): the render demo on a printer** (Kerny, 0.0.8, both variants; DETAILS.md,
+   The render demo on a printer): float render 5.1-16 ms per 256x128 frame, the display push
+   18.8 ms in every scene and not overlapped, float saves 5-7 ms a frame against x87double.
+   The `m4-count` model holds to about +-20 % (pessimistic for perspective). Consequence: the
+   game's frame rate is decided by the 3D window size and the display push (Next, below).
 2. **Phase C: the flash data budget, then the remaining RAM cuts** (The plan, C). The whole
    snapshot path is one command: `make DATA=build/data/carmdemo-half EMU_PYTHON=<venv>/bin/python
    snapshot-check` (`tools/emu/snapshot_check.sh`, ~6 minutes: PC profiles of `lomem.txt` and
