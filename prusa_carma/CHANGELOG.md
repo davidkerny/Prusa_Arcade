@@ -1,6 +1,11 @@
 # Changelog
 
-## Unreleased
+## 0.0.8 (Dec 2026, work in progress): phase C, the snapshot builder and the flash budget
+
+Saved mid-phase. The race as a machine snapshot in the emulator, split into what goes to the
+printer's RAM, its flash and nowhere (`make snapshot-check`, 0 misses); flash data 3.18 -> 1.98 MB,
+the game heap in RAM 165 KB; still ~0.8 MB of flash and ~30-45 KB of RAM over the printer
+(HANDOFF.md, Resume here). The render demo firmware draws as 0.0.7.
 
 - **Phase C measured** (HANDOFF.md, The plan C; DETAILS.md, The low memory mode and what a race
   writes): the game's own low memory mode (`-lomem`) holds a race in 4.5 MB instead of 8.5 MB

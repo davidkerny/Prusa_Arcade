@@ -4,7 +4,9 @@ Carmageddon (Dethrace + BRender 1.3.2 software renderer) for Prusa printers with
 board (STM32F427, 192 KB SRAM + 64 KB CCM, 1919 KB flash for the firmware, ILI9488 on SPI6,
 knob, GT911, beeper, USB-A host). **No game yet**: the game on a PC test, the game's size on
 the ARM probe, and a render demo firmware (BRender alone on the printer). Start with
-HANDOFF.md (state, plan), DETAILS.md (numbers), SAFETY.md (claims of the firmware).
+HANDOFF.md (state, plan), DETAILS.md (numbers), SAFETY.md (claims of the firmware). A new
+session: HANDOFF.md's "Resume here" first (one page: state, next steps, commands, how to keep a
+session cheap); the rest only where the task needs it.
 
 ## Layout
 

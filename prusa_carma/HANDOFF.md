@@ -1,13 +1,60 @@
 # HANDOFF: prusa_carma
 
-Version 0.0.7 (`VERSION`), Dec 2026. **No game on the printer yet.** Goal: Carmageddon (Dethrace
+Version 0.0.8 (`VERSION`, work in progress), Dec 2026. **No game on the printer yet.** Goal: Carmageddon (Dethrace
 engine, BRender software renderer) as a standalone firmware for the xBuddy printers like the
 other games here. What exists: the game on a PC test (it runs the freeware demo: menus, a
 race), size, RAM and speed work on the engine, and a **render demo firmware** (BRender on the
 printer, synthetic scenes, frame times on screen).
 Read AGENTS.md (rules, layout), DETAILS.md (numbers), SAFETY.md (claims) too.
 
-## Status in short (0.0.7 + unreleased, 16 Dec 2026)
+## Resume here (next session; 0.0.8, work in progress, 17 Dec 2026)
+
+A one-page start: read this, then the budget table (The plan, C); DETAILS.md only for a number.
+
+**Where it stands** (cut configuration, `make snapshot-check`: both drives restore with 0 misses):
+the printer image would be ~2.79 MB (flash data 1.98 MB, code 434 KB, constants 232 KB, flash
+statics 153 KB) against 1 965 KB (1919 KiB); RAM ~280-300 KB (written statics ~68 KB, game heap
+165 KB, 3D buffers 48-69 KB, stack 16 KB) against 255.75 KB. A race frame on the M4 ~8.8 M
+instructions (~68 ms by the model). PC races, the emulated M4 and the render tests all run.
+
+**Milestones of 0.0.8** (phase C, Dec 2026; CHANGELOG.md): the snapshot builder (machine
+snapshot of a loaded race, heap/statics/code split into RAM, flash and left out, `make
+snapshot-check`); flash data 3.18 -> 1.98 MB in eleven cuts (stored states' caches in RAM tables,
+no edge indices, headerless flash blocks, normals in bytes, the track's models compacted, the
+PC's screens and two full-screen pictures out, stored primitive states shortened, the registry,
+list entries and most names out, UVs and positions in 16 bits); RAM rules for shrapnel and oil
+spills; switches for oil spills, the state stack and light slots.
+
+**Next, in order:**
+1. RAM: the pedestrian array is allocated for `ped_count / CARMA_PED_DIVISOR + 2` = 179 slots
+   (`pedestrn.c` `LoadInPedestrians`), 135 used in the cut configuration: copy it to a
+   `gPed_count` array after loading (10 KB; rebase `gFlag_waving_bastard`, the only pointer into
+   it taken while loading; gibs and proximity rays use indices or race-time pointers); then a
+   compact pedestrian state, the 3D window (Kerny), fewer skid marks.
+2. Flash: a compact plane equation (16 -> 12 B a face: int16 normal + float d; softrend culling and
+   flat lighting, Dethrace collision read it; ~38 KB); the game logic at `-Os` (~25 KB); a small
+   `printf`/`scanf` (~30 KB).
+3. The last ~0.8 MB of flash is Kerny's call: the external flash for data read rarely (headup
+   pictures, flames, the cops' sprites) or data cuts (fewer pedestrian kinds, quarter textures).
+4. Phase D: the printer's memory map and firmware that restores the snapshot image.
+
+**Commands** (a fresh container; the emulator's venv does not survive one):
+`python3 -m venv /tmp/venv && /tmp/venv/bin/pip install unicorn capstone`; `make demo-data
+demo-data-half` (from `data/carmdemo.zip`); `make DATA=build/data/carmdemo host-test` (~3 min);
+`make render-test m4-render-test qemu-render-test unit-test` (~5 min); `make
+DATA=build/data/carmdemo-half EMU_PYTHON=/tmp/venv/bin/python snapshot-check` (~10 min, ends with
+"misses in all drives: 0"); speed: `make DATA=build/data/carmdemo EMU_PYTHON=/tmp/venv/bin/python
+EMU_COUNT=1001-1010 emu-test` ("m4frames" line).
+
+**Cheaper sessions:** run `snapshot-check` in the background and read only its last lines; judge
+a drive by its contact sheet (`build/host/<script>-sheet.png`), not by single screenshots;
+measuring aids instead of new code: `-DCARMA_PREP_STATS` (prepared models), `-DCARMA_PIX_STATS`
+(pixelmaps with allocation numbers), `carma_mem_seq()` (a pointer's block), the "protect" lines of
+`run.py` (pc and lr of a miss: `arm-none-eabi-addr2line -f -e build/snapcheck/emu/carma.elf`).
+A change to what a race reads in collision (positions, planes) changes the scripted races: judge
+them by plausibility, not by equal kill counts.
+
+## Status in short (0.0.8 work in progress, 17 Dec 2026)
 
 | | |
 |---|---|

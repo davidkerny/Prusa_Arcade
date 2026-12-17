@@ -1,6 +1,6 @@
 # prusa_carma: Carmageddon for Prusa printers (in development)
 
-**Status 0.0.7: no game yet. There is a render demo to flash**: BRender, the software
+**Status 0.0.8 (work in progress): no game yet. There is a render demo to flash**: BRender, the software
 renderer Carmageddon uses, draws synthetic scenes (a spinning cube over a road, flat, shaded,
 textured and perspective-correct) on the printer and shows how long a frame takes. It measures
 the renderer on the real hardware before the game is fitted in. Please report the numbers on
@@ -22,10 +22,10 @@ Part of [prusa_arcade](../README.md).
 
 | Printer | File |
 |---|---|
-| MK4, MK4S, MK3.9, MK3.9S | `prusa_carma-mk4-0.0.7-renderdemo.bbf` |
-| MK3.5, MK3.5S | `prusa_carma-mk3.5-0.0.7-renderdemo.bbf` |
-| CORE One | `prusa_carma-coreone-0.0.7-renderdemo.bbf` |
-| CORE One L | `prusa_carma-coreonel-0.0.7-renderdemo.bbf` |
+| MK4, MK4S, MK3.9, MK3.9S | `prusa_carma-mk4-0.0.8-renderdemo.bbf` |
+| MK3.5, MK3.5S | `prusa_carma-mk3.5-0.0.8-renderdemo.bbf` |
+| CORE One | `prusa_carma-coreone-0.0.8-renderdemo.bbf` |
+| CORE One L | `prusa_carma-coreonel-0.0.8-renderdemo.bbf` |
 
 Each also comes as `...-renderdemo-x87double.bbf`: the same demo with BRender's original
 triangle setup arithmetic (emulated x87 in double precision, which the printer's CPU can only
