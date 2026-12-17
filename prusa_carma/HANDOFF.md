@@ -273,7 +273,24 @@ again). Second, done: models of more than 4 faces are prepared without edge indi
 face, `prepmesh.c` `PrepareGroups`; edges only serve drawing faces as lines, which the game does
 with its one-face line model): flash data 3.01 -> 2.94 MB, the PC race heap 8.47 -> 8.17 MB
 (both cuts). Third, done: blocks of the flash data arena have no allocator header
-(`mem_track.c`: freeing one is a no-op, told by its address): 2.94 -> 2.83 MB. Next: the primitive state (`pstate.h`, 396 B a material: `out` 56 B unused in
+(`mem_track.c`: freeing one is a no-op, told by its address): 2.94 -> 2.83 MB.
+
+The flash budget as it stands (cut configuration, `make snapshot-check`; the payload by class
+from `build/snapcheck/alloc.profile` and the PC run's "alloc" lines) and what each step could win:
+
+| In flash | now | step | after (estimate) |
+|---|---|---|---|
+| prepared models (117 blocks) | 1 182 KB | 16-bit positions and UVs, 8-bit normals, no colours or user words where unused, a compact plane equation (softrend transform and lighting, Dethrace collision) | ~550 KB |
+| pixels (343 blocks) | 934 KB | the PC's screens left out (~128 KB: the printer has its own buffers); the track's textures at a quarter | ~670 KB |
+| BRender objects: primitive states, stored states, list entries | 252 KB | the primitive states' `cache` and `out` out (table), shorter lists | ~160 KB |
+| actors, materials, strings, pixelmap headers, registry, pedestrian data | ~330 KB | names and registry of flash resources dropped after loading (needs a check that nothing looks them up in a race) | ~250 KB |
+| code + constants in the image | 432 + 228 KB | constants of loader-only code with it; a small `printf` instead of newlib's | ~450 KB |
+| static variables in flash | 152 KB | | 152 KB |
+
+So ~2.2 MB after all of it against 1919 KB: the last ~0.3 MB has to come from somewhere bigger
+(textures at a quarter everywhere, a lower-detail track, fewer car models) or from the external
+flash (needs Kerny's go, as prusa_quake's `-xflash`; data used per frame must then be copied
+into RAM, which is the scarcer of the two). Next: the primitive state (`pstate.h`, 396 B a material: `out` 56 B unused in
 stored states, `cache` 144 B never saved into flash ones; but the live primitive state is the
 same type and `match.c` reads its cache every draw, so a table costs more there: ~48-66 KB to
 win); then the prepared models' vertex format (positions, UVs, normals in 16/8 bits: ~0.3-0.4 MB
