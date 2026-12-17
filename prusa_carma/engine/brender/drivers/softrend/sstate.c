@@ -14,8 +14,10 @@
 #include "brassert.h"
 
 #ifdef PRUSA_CARMA
-#include "carma_port.h" /* carma_mem_is_readonly() */
 #include "carma_tune.h" /* CARMA_STORED_CACHES */
+
+/* pentprim pstate.c: a primitive state without output part or cache, for a stored state */
+br_error CarmaPrimitiveStateNewStored(struct br_primitive_library *plib, struct br_primitive_state **rps);
 
 /*
  * The stored states' caches: a small table in RAM, filled round robin, instead of 520 bytes in
@@ -131,12 +133,8 @@ br_error StateCopyToStored(struct br_renderer_state_stored *dest, struct state_a
 	 * See if any parts of primitive state need copying
 	 */
 	if(copy_mask & ~MASK_STATE_LOCAL) {
-#ifdef PRUSA_CARMA
-		/* the primitive state's cache is not saved into one in flash: matched again instead */
-		if(dest->pstate && carma_mem_is_readonly(dest->pstate) && !(copy_mask & ~MASK_STATE_CACHE))
-			;
-		else
-#endif
+		/* PRUSA_CARMA: a stored primitive state takes a cache save into pentprim's RAM table of
+		 * matches, not into itself (pstate.c), so one in flash takes it too */
 		if(dest->pstate) {
 			if(src->pstate)
 				PrimitiveStateStateCopy(dest->pstate, src->pstate, copy_mask);
@@ -147,7 +145,11 @@ br_error StateCopyToStored(struct br_renderer_state_stored *dest, struct state_a
 			/*
 			 * Create new dest. state and copy into it
 			 */
+#ifdef PRUSA_CARMA
+			if(CarmaPrimitiveStateNewStored(src->renderer->plib, &dest->pstate) == BRE_OK) {
+#else
 			if(PrimitiveLibraryStateNew(src->renderer->plib, &dest->pstate) == BRE_OK) {
+#endif
 				/*
 				 * Attach new primitive state to given resource parent
 				 */

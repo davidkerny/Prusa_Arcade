@@ -1032,9 +1032,14 @@ void SwitchToPalette(char* pPal_name) {
 // FUNCTION: CARM95 0x004b3d76
 void ClearEntireScreen(void) {
 
+#ifndef PRUSA_CARMA
+    /* the harness shows the back screen (the virtual frame buffer's doubleBuffer hands it over)
+     * and never the front one: left alone, a race does not touch it at all, so it stays out of
+     * the printer image (port/host_probe.c carma_snapshot_rules; HANDOFF.md, phase C) */
     if (gScreen) {
         BrPixelmapFill(gScreen, gGraf_specs[gGraf_spec_index].black_value);
     }
+#endif
     BrPixelmapFill(gBack_screen, gGraf_specs[gGraf_spec_index].black_value);
     PDScreenBufferSwap(0);
 }

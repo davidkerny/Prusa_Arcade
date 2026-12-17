@@ -6,7 +6,8 @@
 RUN.LOG: build/host/carmahost with --write-track --alloc-log and a script with a freeze step
 and a final mem ... quit (the "alloc", "free", "write freeze" and "wblk" lines). PROFILE gets one
 byte per allocation number up to the freeze: 'T' if the block was freed again before the freeze
-(an emulator-only arena), 'R' if the race wrote it afterwards, the rules by kind marked it
+or the rules say a race does not use it ("temp" lines: the PC's screens) and it was not
+written (an emulator-only arena), 'R' if the race wrote it afterwards, the rules by kind marked it
 ("ram" lines, port/host_probe.c: pedestrians, skid marks, gibs, non-car objects and their list
 neighbours, the shadow, the cars), freed it afterwards (a block that
 comes and goes moves: on the M4 the same model may be prepared again in place, floats round
@@ -30,6 +31,7 @@ def main():
         return 2
     log, out = args
     cls, freed, freed_later, written, frozen_at = {}, set(), set(), set(), None
+    temp = set()
     with open(log, errors="replace") as f:
         for line in f:
             p = line.split()
@@ -45,13 +47,17 @@ def main():
                 written.add(int(p[2]))
             elif p[0] == "ram" and len(p) == 2:
                 written.add(int(p[1]))  # port/host_probe.c's rules by kind
+            elif p[0] == "temp" and len(p) == 2:
+                temp.add(int(p[1]))  # the rules: not used by a race (the PC's screens)
     if frozen_at is None:
         print("no freeze in %s (--write-track, a script with freeze)" % log)
         return 1
     prof = bytearray()
     counts = collections.Counter()
+    for seq in sorted(temp & (written | freed_later)):
+        print("%s: %d is marked temp but the race writes or frees it: kept in RAM" % (log, seq))
     for seq in range(1, frozen_at + 1):
-        if seq in freed:
+        if seq in freed or (seq in temp and seq not in written and seq not in freed_later):
             c = "T"
         elif seq in written or seq in freed_later or cls.get(seq) in ram_classes:
             c = "R"

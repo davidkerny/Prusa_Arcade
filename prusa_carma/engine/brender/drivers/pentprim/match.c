@@ -476,6 +476,14 @@ static brp_block *carmaBlockFor(const struct local_block *pb, struct br_primitiv
 }
 #endif
 
+#ifdef PRUSA_CARMA
+/* pstate.c: a match taken back from the RAM table of stored states' matches */
+void CarmaPrimitiveStateRangesUpdate(struct br_primitive_state *self)
+{
+	updateRanges(self);
+}
+#endif
+
 br_error BR_CMETHOD_DECL(br_primitive_state_soft, renderBegin)(
 		struct br_primitive_state *self,
 		struct brp_block **rpb,

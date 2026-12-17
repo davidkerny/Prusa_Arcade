@@ -57,4 +57,13 @@
 #define CARMA_STORED_CACHES 16
 #endif
 
+/* Stored primitive states (pentprim, one per material) have no cache of their own (pstate.c
+ * CarmaPrimitiveStateNewStored): the rasteriser each one last matched is kept in a RAM table of
+ * this many entries (20 B each) instead; restored, only its ranges are worked out again. A state
+ * not in the table is matched again when it is drawn (~1 900 instructions on the M4); 0 entries:
+ * always. A race frame restores ~50 different ones. */
+#ifndef CARMA_PSTATE_MATCHES
+#define CARMA_PSTATE_MATCHES 64
+#endif
+
 #endif

@@ -62,6 +62,10 @@ int carma_mem_is_readonly(const void* p);
  * whatever the profile says: a "ram SEQ" line (port/host_probe.c's rules by kind,
  * tools/emu/make_profile.py). */
 void carma_mark_ram(const void* p);
+/* Write tracking only: the block holding p is not used by a race at all and stays out of the
+ * printer image (a "temp SEQ" line: the emulator-only arena, unmapped after a restore, so a
+ * wrong rule shows as a miss in make snapshot-check). */
+void carma_mark_temp(const void* p);
 void carma_mem_write_report(const char* tag, int blocks);
 
 /* ---- platform (port/plat_host.c, later port/xb_*.c) --------------------------------------- */

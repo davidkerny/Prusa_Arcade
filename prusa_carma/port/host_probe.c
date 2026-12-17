@@ -202,8 +202,17 @@ static void mark_track_non_cars(br_actor* a, int depth) {
     }
 }
 
+extern br_pixelmap* gTemp_screen; /* pc-all/allsys.c: the low resolution menus' screen */
+
 void carma_snapshot_rules(void) {
     int i;
+    /* the PC's screens a race leaves alone: the virtual frame buffer's front pixels (the
+     * harness presents the back screen) and the menus' low resolution screen; the printer has
+     * its own display buffers */
+    carma_mark_temp(gScreen->pixels);
+    if (gTemp_screen != NULL) {
+        carma_mark_temp(gTemp_screen->pixels);
+    }
 #if !CARMA_STATIC_NON_CARS
     mark_track_non_cars(gProgram_state.track_spec.the_actor, 0);
 #endif

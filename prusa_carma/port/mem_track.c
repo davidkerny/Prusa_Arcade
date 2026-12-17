@@ -326,6 +326,7 @@ typedef struct {
     uint32_t written_pages, first_write;
     uint32_t seq; /* allocation number (carma_alloc calls with tracking on, from 1) */
     uint8_t ram;  /* enforcing: the profile says written, not frozen */
+    uint8_t temp; /* a "temp" line printed (carma_mark_temp) */
     uintptr_t writer;
     uintptr_t site[WT_BT];
     uintptr_t chain[WT_BT]; /* the first writer's callers */
@@ -660,6 +661,23 @@ void carma_mark_ram(const void* p) {
     if (!b->ram) {
         b->ram = 1;
         printf("ram %u\n", b->seq);
+    }
+}
+
+void carma_mark_temp(const void* p) {
+    uint32_t idx;
+    wt_block_t* b;
+    if (W == NULL || p == NULL) {
+        return;
+    }
+    idx = W->owner[(uintptr_t)p / WT_PAGE];
+    if (idx == 0) {
+        return;
+    }
+    b = &W->blocks[idx - 1];
+    if (!b->temp) {
+        b->temp = 1;
+        printf("temp %u\n", b->seq);
     }
 }
 

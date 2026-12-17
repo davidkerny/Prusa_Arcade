@@ -65,6 +65,24 @@
   4.06 -> 3.86 MB (`lomem`); same pictures (render tests), same races, `make snapshot-check` 0
   misses. `-DCARMA_PREP_STATS` prints a line per prepared model and group (colours, ranges of
   UVs and positions: DETAILS.md, Prepared models).
+- The PC's screens out of the printer image: the snapshot rules mark the menus' low resolution
+  screen (`gTemp_screen`) and the virtual frame buffer's front pixels "temp" (`port/host_probe.c`,
+  `mem_track.c` `carma_mark_temp`, "temp SEQ" lines; `make_profile.py` puts such a block in the
+  emulator-only arena unless the race writes it, and says so); Dethrace's `ClearEntireScreen` no
+  longer fills the front screen under `PRUSA_CARMA` (`graphics.c`: the harness presents the back
+  screen, the front one is never shown). Flash data 2.49 -> 2.43 MB, the RAM set -64 KB;
+  `make snapshot-check` 0 misses (the emulator-only arena is unmapped after a restore, so a race
+  touching either screen would show).
+- BRender (`#ifdef PRUSA_CARMA`): stored primitive states (pentprim, one per material) end before
+  their output part and cache (`pstate.c` `CarmaPrimitiveStateNewStored`, called by softrend's
+  `StateCopyToStored`: 196 of 396 bytes; `stateCopy` and `stateDefault` leave the missing parts
+  alone); the match each last had lives in a RAM table of `CARMA_PSTATE_MATCHES` entries
+  (`port/carma_tune.h`, default 64 x 20 B), restored with its ranges worked out again
+  (`match.c` `CarmaPrimitiveStateRangesUpdate`); softrend no longer skips cache saves into stored
+  states in flash (they only reach the table). Flash data 2.43 -> 2.36 MB, the PC race heap
+  7.68 -> 7.61 MB (`boot`), a race frame on the M4 8 744 804 -> 8 803 818 instructions (without
+  the table 8 965 499); the boot race's 60 screenshots byte for byte as before, render tests the
+  same.
 - Makefile: the emulated build's header dependencies (`EMU_OBJS` `.d` files) were not read, so a
   changed header left stale objects in `build/emu*` (found when `world.o` saw a smaller
   `v11group` than `prepmesh.o`); now they are.

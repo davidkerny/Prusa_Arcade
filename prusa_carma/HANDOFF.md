@@ -13,7 +13,7 @@ Read AGENTS.md (rules, layout), DETAILS.md (numbers), SAFETY.md (claims) too.
 |---|---|
 | Game on the PC | **runs the freeware demo** (`data/carmdemo.zip`): menus, a race, driving, pedestrians and blood (`game` lines), no sanitizer error; heap 2.5 MB in the menus, **8.5 MB in a race, 4.5 MB in the game's low memory mode** (DETAILS.md) |
 | Game on an emulated M4 | **runs** (`make emu`, `tools/emu/run.py`, Unicorn): menus and a race; **~9 M instructions a race frame** (~70 ms at 168 MHz by the model), 6.2 M with affine walls and no fog (DETAILS.md, Speed of the game) |
-| Game on the printer | no, but the way is shown in the emulator: a **machine snapshot** of the loaded race (registers, RAM image) with the heap, the static variables and the code split into what the race writes (RAM), what it only reads (flash) and what only loading needs (left out); restored with everything else read-only or gone, two different drives play on with 0 misses (`make snapshot-check`). Cut configuration: RAM ~68 KB statics + 184 KB heap (+ 3D buffers, stack); flash 2.49 MB of data + 665 KB code and constants + 152 KB statics against 1919 KB (The plan, C: the budget table) |
+| Game on the printer | no, but the way is shown in the emulator: a **machine snapshot** of the loaded race (registers, RAM image) with the heap, the static variables and the code split into what the race writes (RAM), what it only reads (flash) and what only loading needs (left out); restored with everything else read-only or gone, two different drives play on with 0 misses (`make snapshot-check`). Cut configuration: RAM ~68 KB statics + ~170 KB heap (+ 3D buffers, stack); flash 2.36 MB of data + 665 KB code and constants + 152 KB statics against 1919 KB (The plan, C: the budget table) |
 | Render demo firmware | builds (`make bbf`: 4 printers x 2 variants, reproducible; no XL for now, `make bbf-xl`); **not run on a printer yet** |
 | Renderer speed, M4 build (`make m4-count`, rough estimate at 168 MHz; 320x200, ~285 small triangles) | flat 6.6 ms, Gouraud 7.1, 2^n textures 9.2-11.4, odd-sized (AWTM) 18-20, perspective 29-31 ms per frame; 0.0.3: 19-60 ms |
 | Whole game on the ARM probe | static RAM 144 KB of 255.75 KB (296 KB at the import; 8.4 KB of it the stored-state cache table since Dec 2026), flash 921 KB of 1919 KB |
@@ -109,9 +109,9 @@ Done:
    it passes with 0 misses and prints the image's sizes). Next, by the budget table (The plan,
    C): the compact prepared-model format (the biggest step: 1.18 MB -> ~0.55 MB, at 0.85 MB
    now: normals in bytes, the track compacted; left are 16-bit UVs and positions and a compact
-   plane equation: BRender `softrend` + Dethrace's collision code), the PC's screens out of the
-   image, the primitive
-   states, the loaders' constants and a small `printf`; more profile drives (a race end, a
+   plane equation: BRender `softrend` + Dethrace's collision code), the names and registry of
+   flash resources, the loaders' constants and a small `printf` (done since: the PC's screens
+   out of the image, stored primitive states shortened); more profile drives (a race end, a
    crash, wasted); then the printer's own memory map and firmware (phase D). The venv:
    `python3 -m venv <dir>; <dir>/bin/pip install unicorn capstone`.
 3. Phase B leftovers: a script for a race end (the demo's timer) and a crash. The demo is in git
@@ -237,9 +237,10 @@ neighbours and names**, the flash set 2.9 MB. With `CARMA_STATIC_NON_CARS=1` (th
 no knocking down lamp posts) the rule is not needed: **RAM set 184 KB of game heap** (pedestrians
 41 KB, actors of pedestrians, skid marks, gibs and cars 38 KB, their prepared models 32 KB,
 BRender's renderer with its state stack 22 KB, 2 opponents 14 KB, ...; the non-car array then
-stays in flash), flash set 3.0 MB, both drives clean. A printer sum: 184 KB heap + ~50 KB written
-statics + 3D buffers (192x120: 69 KB; 160x100: 48 KB) + 16 KB stack = ~310-330 KB against
-255.75 KB; next: the state stack 8 -> 5 deep (6 KB), one
+stays in flash), flash set 3.0 MB, both drives clean (since: ~170 KB, the RAM models' prepared
+arrays aligned to a pointer and stored primitive states shorter). A printer sum: ~170 KB heap +
+~50 KB written statics + 3D buffers (192x120: 69 KB; 160x100: 48 KB) + 16 KB stack =
+~285-305 KB against 255.75 KB; next: the state stack 8 -> 5 deep (6 KB), one
 pedestrian in 8 (-20 KB), 16 skid marks, a compact pedestrian state, the 3D window, the back
 screen (64 KB, open). Better than static non-cars, later: a hit copies the actor into a small
 RAM pool and hides the flash one through a RAM table (`DoPullActorFromWorld`, BRender's actor
@@ -261,12 +262,13 @@ generates `racecode.ld` (`make emu EMU_RACE_CODE=list`): the image's `.text` kee
 --protect` makes inaccessible after a restore: both drives run with no access to it.
 **So the printer image of the cut configuration would hold**: code 432.5 KB + constants 228 KB
 (the loaders' strings still in them) + never-written statics 152.5 KB + the flash data arena
-3.17 MB (2.49 MB since the stored states' cache moved to RAM, big models lost their edge
-indices, flash blocks their header, normals went to bytes and the track's models were
-compacted), against 1919 KB: the flash data
+3.17 MB (2.36 MB since the stored states' cache moved to RAM, big models lost their edge
+indices, flash blocks their header, normals went to bytes, the track's models were compacted,
+the PC's menu screen left the image and stored primitive states lost their output part and
+cache), against 1919 KB: the flash data
 must come down to ~1.1 MB (compact prepared models,
 smaller textures, BRender's per-material objects shared, no 16-byte header on flash blocks);
-RAM: ~68 KB of written statics (the PC test's own tables included) + 184 KB of written heap +
+RAM: ~68 KB of written statics (the PC test's own tables included) + ~170 KB of written heap +
 3D buffers + stack.
 First flash cut, done (Dec 2026): BRender's stored renderer state (softrend `sstate.h`) was
 652 B, 520 B of it `cache`, never saved into a state in flash. Under `PRUSA_CARMA` the cache
@@ -288,6 +290,21 @@ which only map prepared vertices and faces back to originals that are gone, and 
 colours pointing at shared const zeros; every colour of the race's models is zero), and
 prepared arrays aligned to a pointer instead of BRender's 32-byte Pentium cache line: 2.67 ->
 2.49 MB (prepared models 1 026 -> 848 KB, +4 KB of zeros in `.rodata`), same pictures, same races.
+Sixth, done: the PC's screens out of the image. The rules mark the menus' low resolution screen
+(`gTemp_screen`) and the virtual frame buffer's front pixels "temp" (`port/host_probe.c`,
+`carma_mark_temp`; `make_profile.py` puts them in the emulator-only arena unless the race writes
+them); the front pixels were only ever filled black by `ClearEntireScreen` at the race start
+and never shown (the harness presents the back screen), so under `PRUSA_CARMA` that fill is
+gone (`graphics.c`): flash data 2.49 -> 2.43 MB, and the RAM set loses the front screen (64 KB:
+the PC's screens in it are now the back screen and depth buffer, 193 KB, which the printer has
+its own of). Seventh, done: stored primitive states (pentprim, one per material) end before
+their output part and cache (`pstate.c` `CarmaPrimitiveStateNewStored`, created by softrend's
+`StateCopyToStored`: 196 of 396 bytes; stored states hold no output part, and one in flash could
+not keep a cache), the match each one last had kept in a RAM table of `CARMA_PSTATE_MATCHES`
+entries instead (`port/carma_tune.h`, 64 x 20 B; restored, only the ranges are worked out
+again): 2.43 -> 2.36 MB, the RAM set -1.8 KB, a race frame +0.7 % instructions (without the
+table +2.5 %: every material switch matched again); the boot race's 60 screenshots byte for
+byte as before.
 
 The flash budget as it stands (cut configuration, `make snapshot-check`; the payload by class
 from `build/snapcheck/alloc.profile` and the PC run's "alloc" lines) and what each step could win:
@@ -295,8 +312,8 @@ from `build/snapcheck/alloc.profile` and the PC run's "alloc" lines) and what ea
 | In flash | now | step | after (estimate) |
 |---|---|---|---|
 | prepared models (117 blocks) | 1 182 KB (848 KB since normals in bytes and the track compacted) | 16-bit positions and UVs, a compact plane equation (softrend transform and lighting, Dethrace collision); measured ranges in DETAILS.md (Prepared models) | ~550 KB |
-| pixels (343 blocks) | 934 KB | the PC's screens left out (~128 KB: the printer has its own buffers); the track's textures at a quarter | ~670 KB |
-| BRender objects: primitive states, stored states, list entries | 252 KB | the primitive states' `cache` and `out` out (table), shorter lists | ~160 KB |
+| pixels (343 blocks) | 934 KB (870 KB since the menus' screen left) | the track's textures at a quarter | ~670 KB |
+| BRender objects: primitive states, stored states, list entries | 252 KB (187 KB since stored primitive states end before `out`) | shorter lists | ~160 KB |
 | actors, materials, strings, pixelmap headers, registry, pedestrian data | ~330 KB | names and registry of flash resources dropped after loading (needs a check that nothing looks them up in a race) | ~250 KB |
 | code + constants in the image | 432 + 228 KB | constants of loader-only code with it; a small `printf` instead of newlib's | ~450 KB |
 | static variables in flash | 152 KB | | 152 KB |
@@ -304,11 +321,11 @@ from `build/snapcheck/alloc.profile` and the PC run's "alloc" lines) and what ea
 So ~2.2 MB after all of it against 1919 KB: the last ~0.3 MB has to come from somewhere bigger
 (textures at a quarter everywhere, a lower-detail track, fewer car models) or from the external
 flash (needs Kerny's go, as prusa_quake's `-xflash`; data used per frame must then be copied
-into RAM, which is the scarcer of the two). Next: the primitive state (`pstate.h`, 396 B a material: `out` 56 B unused in
-stored states, `cache` 144 B never saved into flash ones; but the live primitive state is the
-same type and `match.c` reads its cache every draw, so a table costs more there: ~48-66 KB to
-win); then the prepared models' vertex format (positions, UVs, normals in 16/8 bits: ~0.3-0.4 MB
-of the 1.25 MB; softrend's transform and lighting and Dethrace's collision code read them).
+into RAM, which is the scarcer of the two). Next: the prepared models' vertex format (UVs and
+positions in 16 bits, a compact plane equation: ~0.15-0.2 MB of the 848 KB; softrend's transform
+and lighting and Dethrace's collision code read them; measured ranges in DETAILS.md, Prepared
+models), the names and registry of flash resources (a try: their classes in the emulator-only
+arena, `make snapshot-check` shows what a race still looks up).
 Risks: a write into a "never written" block the profile and the rules missed is a fault on the
 printer (more and varied profile runs, the PC test's `--write-enforce`); a call into code left
 out (the same, a fault handler that names it). Alternatives: a converter writing

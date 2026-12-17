@@ -11,6 +11,9 @@
 
 #include "drv.h"
 #include "brassert.h"
+#ifdef PRUSA_CARMA
+#include "carma_tune.h" /* CARMA_PSTATE_MATCHES */
+#endif
 
 BR_RCS_ID("$Id: pstate.c 1.1 1997/12/10 16:47:56 jon Exp $");
 
@@ -81,8 +84,128 @@ struct br_primitive_state * PrimitiveStateSoftAllocate(struct br_primitive_libra
 	return self;
 }
 
+#ifdef PRUSA_CARMA
+/*
+ * A primitive state for a stored renderer state (softrend StateCopyToStored, one per
+ * material): stored states hold no output part (MASK_STATE_STORED) and one in flash cannot keep
+ * a cache, so it ends before `out`: 196 of 396 bytes (flash: HANDOFF.md, phase C). Told apart by
+ * its identifier (nothing else names a primitive state); stateCopy and stateDefault leave its
+ * missing parts alone.
+ */
+static const char carma_stored_id[] = "stored primitive state";
+
+#define CARMA_PSTATE_STORED(s) ((s)->identifier == carma_stored_id)
+
+br_error CarmaPrimitiveStateNewStored(struct br_primitive_library *plib, struct br_primitive_state **rps)
+{
+	struct br_primitive_state *self;
+
+	self = BrResAllocate(plib->device, offsetof(struct br_primitive_state, out), BR_MEMORY_OBJECT);
+
+	if(self == NULL)
+		return BRE_FAIL;
+
+	self->plib = plib;
+	self->dispatch = (struct br_primitive_state_dispatch*)&primitiveStateDispatch;
+	self->identifier = (char *)carma_stored_id;
+	self->device = plib->device;
+
+	ObjectContainerAddFront(plib,(br_object *)self);
+
+	*rps = self;
+	return BRE_OK;
+}
+
+/*
+ * The match a stored state's material last had (renderBegin: the rasteriser block and the
+ * timestamps it was matched at) in a RAM table, as the cache of an upstream stored state held
+ * it: saved when the renderer saves its cache into the stored state, taken back when the state
+ * is restored, if still good for the same primitive and output parts; the ranges are worked out
+ * again then (match.c). A round robin over CARMA_PSTATE_MATCHES entries (port/carma_tune.h).
+ */
+void CarmaPrimitiveStateRangesUpdate(struct br_primitive_state *self);
+
+#if CARMA_PSTATE_MATCHES > 0
+static struct carma_pmatch {
+	const struct br_primitive_state *owner;
+	const struct local_block *last_block;
+	br_token last_type;
+	br_uint_32 timestamp_prim;
+	br_uint_32 timestamp_out;
+} carma_pmatches[CARMA_PSTATE_MATCHES];
+static unsigned carma_pmatch_next;
+
+static struct carma_pmatch *carma_pmatch_find(const struct br_primitive_state *owner)
+{
+	int i;
+	for (i = 0; i < CARMA_PSTATE_MATCHES; i++)
+		if (carma_pmatches[i].owner == owner)
+			return &carma_pmatches[i];
+	return NULL;
+}
+#endif
+
+/* the renderer's state's match into the table for the stored state it is saved into */
+static void carma_pmatch_save(const struct br_primitive_state *stored, const struct br_primitive_state *live)
+{
+#if CARMA_PSTATE_MATCHES > 0
+	struct carma_pmatch *e;
+
+	if (live->cache.last_block == NULL || live->cache.timestamp_prim != stored->prim.timestamp_major)
+		return;
+
+	e = carma_pmatch_find(stored);
+	if (e == NULL) {
+		e = &carma_pmatches[carma_pmatch_next];
+		carma_pmatch_next = (carma_pmatch_next + 1) % CARMA_PSTATE_MATCHES;
+		e->owner = stored;
+	}
+	e->last_block = live->cache.last_block;
+	e->last_type = live->cache.last_type;
+	e->timestamp_prim = live->cache.timestamp_prim;
+	e->timestamp_out = live->cache.timestamp_out;
+#else
+	(void)stored;
+	(void)live;
+#endif
+}
+
+/* a stored state restored into the renderer's state: its match back, if the table has it */
+static void carma_pmatch_load(struct br_primitive_state *live, const struct br_primitive_state *stored)
+{
+#if CARMA_PSTATE_MATCHES > 0
+	struct carma_pmatch *e;
+
+	if (live->cache.timestamp_prim == live->prim.timestamp_major &&
+		live->cache.timestamp_out == live->out.timestamp_major)
+		return; /* the match in hand is good for this primitive part already */
+
+	e = carma_pmatch_find(stored);
+	if (e == NULL || e->timestamp_prim != live->prim.timestamp_major ||
+		e->timestamp_out != live->out.timestamp_major)
+		return; /* renderBegin matches again */
+
+	live->cache.last_block = e->last_block;
+	live->cache.last_type = e->last_type;
+	live->cache.timestamp_prim = e->timestamp_prim;
+	live->cache.timestamp_out = e->timestamp_out;
+	CarmaPrimitiveStateRangesUpdate(live);
+#else
+	(void)live;
+	(void)stored;
+#endif
+}
+#endif
+
 static void BR_CMETHOD_DECL(br_primitive_state_soft, free)(br_primitive_state *self)
 {
+#if defined(PRUSA_CARMA) && CARMA_PSTATE_MATCHES > 0
+	if (CARMA_PSTATE_STORED(self)) {
+		struct carma_pmatch *e = carma_pmatch_find(self);
+		if (e != NULL)
+			e->owner = NULL;
+	}
+#endif
 	ObjectContainerRemove(self->plib, (br_object *)self);
 
 	BrResFreeNoCallback(self);
@@ -100,6 +223,10 @@ static br_boolean BR_CMETHOD_DECL(br_primitive_state_soft, isType)(br_primitive_
 
 static br_int_32 BR_CMETHOD_DECL(br_primitive_state_soft, space)(br_primitive_state *self)
 {
+#ifdef PRUSA_CARMA
+	if (CARMA_PSTATE_STORED(self))
+		return offsetof(struct br_primitive_state, out);
+#endif
 	return sizeof(br_primitive_state);
 }
 
@@ -645,6 +772,10 @@ static br_error BR_CMETHOD_DECL(br_primitive_state_soft, stateDefault)(
 		self->prim.timestamp_major = Timestamp();
 	}
 
+#ifdef PRUSA_CARMA
+	if (CARMA_PSTATE_STORED(self))
+		mask &= ~MASK_STATE_OUTPUT;
+#endif
 	if(mask & MASK_STATE_OUTPUT) {
 		self->out.colour.pixelmap = NULL;
 		self->out.depth.pixelmap = NULL;
@@ -662,6 +793,27 @@ static br_error BR_CMETHOD_DECL(br_primitive_state_soft, stateCopy)(
 		struct br_primitive_state *source,
 		br_uint_32 mask)
 {
+#ifdef PRUSA_CARMA
+	if (CARMA_PSTATE_STORED(self) || CARMA_PSTATE_STORED(source)) {
+		/*
+		 * Only the primitive part: a stored state has no output part or cache. Its match goes
+		 * into or comes out of the RAM table; without one, the renderer's state keeps its own
+		 * cache, which renderBegin and rangesQuery check against the primitive part's major
+		 * timestamp, copied with the part
+		 */
+		if((mask & MASK_STATE_PRIMITIVE) && (self->prim.timestamp != source->prim.timestamp))
+			self->prim = source->prim;
+
+		if (mask & (MASK_STATE_PRIMITIVE | MASK_STATE_CACHE)) {
+			if (!CARMA_PSTATE_STORED(self))
+				carma_pmatch_load(self, source);
+			else if (!CARMA_PSTATE_STORED(source)) /* no cache to read in a stored one */
+				carma_pmatch_save(self, source);
+		}
+
+		return BRE_OK;
+	}
+#endif
 	if (mask & (MASK_STATE_PRIMITIVE | MASK_STATE_OUTPUT))
 		mask |= MASK_STATE_CACHE;
 
