@@ -13,7 +13,7 @@ Read AGENTS.md (rules, layout), DETAILS.md (numbers), SAFETY.md (claims) too.
 |---|---|
 | Game on the PC | **runs the freeware demo** (`data/carmdemo.zip`): menus, a race, driving, pedestrians and blood (`game` lines), no sanitizer error; heap 2.5 MB in the menus, **8.5 MB in a race, 4.5 MB in the game's low memory mode** (DETAILS.md) |
 | Game on an emulated M4 | **runs** (`make emu`, `tools/emu/run.py`, Unicorn): menus and a race; **~9 M instructions a race frame** (~70 ms at 168 MHz by the model), 6.2 M with affine walls and no fog (DETAILS.md, Speed of the game) |
-| Game on the printer | no: memory. Of the low memory race a race writes ~0.5 MB after loading (screens included), the rest is read-only data; with half textures and the cuts (`port/carma_tune.h`) ~170 KB of written heap + 50 KB of written statics; a race runs 332 KB of the code. Plan: a snapshot built in the emulator, RAM for the written part, flash for the rest (The plan, C) |
+| Game on the printer | no, but the way is shown in the emulator: a **machine snapshot** of the loaded race (registers, RAM image) with the heap, the static variables and the code split into what the race writes (RAM), what it only reads (flash) and what only loading needs (left out); restored with everything else read-only or gone, two different drives play on with 0 misses (`make snapshot-check`). Cut configuration: RAM ~68 KB statics + 184 KB heap (+ 3D buffers, stack); flash 2.83 MB of data + 660 KB code and constants + 152 KB statics against 1919 KB (The plan, C: the budget table) |
 | Render demo firmware | builds (`make bbf`: 4 printers x 2 variants, reproducible; no XL for now, `make bbf-xl`); **not run on a printer yet** |
 | Renderer speed, M4 build (`make m4-count`, rough estimate at 168 MHz; 320x200, ~285 small triangles) | flat 6.6 ms, Gouraud 7.1, 2^n textures 9.2-11.4, odd-sized (AWTM) 18-20, perspective 29-31 ms per frame; 0.0.3: 19-60 ms |
 | Whole game on the ARM probe | static RAM 136 KB of 255.75 KB (296 KB at the import), flash 921 KB of 1919 KB |
@@ -106,11 +106,12 @@ Done:
    snapshot path is one command: `make DATA=build/data/carmdemo-half EMU_PYTHON=<venv>/bin/python
    snapshot-check` (`tools/emu/snapshot_check.sh`, ~6 minutes: PC profiles of `lomem.txt` and
    `lomem_crash.txt` with the cuts, the split emulated build, snapshots and protected restores;
-   it passes with 0 misses and prints the image's sizes). Next: the flash data from 3.2 MB to
-   ~1.1 MB (compact prepared models in BRender `softrend` + Dethrace's collision code, smaller
-   textures, BRender's per-material renderer objects shared, no header on flash blocks), more
-   profile drives (a race end, a crash, wasted), then the printer's own memory map and firmware
-   (phase D). The venv: `python3 -m venv <dir>; <dir>/bin/pip install unicorn capstone`.
+   it passes with 0 misses and prints the image's sizes). Next, by the budget table (The plan,
+   C): the compact prepared-model format (the biggest step: 1.18 MB -> ~0.55 MB; BRender
+   `softrend` + Dethrace's collision code), the PC's screens out of the image, the primitive
+   states, the loaders' constants and a small `printf`; more profile drives (a race end, a
+   crash, wasted); then the printer's own memory map and firmware (phase D). The venv:
+   `python3 -m venv <dir>; <dir>/bin/pip install unicorn capstone`.
 3. Phase B leftovers: a script for a race end (the demo's timer) and a crash. The demo is in git
    (`data/carmdemo.zip`, added by Kerny: a session cannot fetch it, the site's bot protection
    answers 403).
