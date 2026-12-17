@@ -1,7 +1,7 @@
 #!/usr/bin/env python3
 """The snapshot builder's placement profile from a PC test run (HANDOFF.md, phase C).
 
-  python3 tools/emu/make_profile.py RUN.LOG PROFILE [--ram CLASS,...]
+  python3 tools/emu/make_profile.py RUN.LOG PROFILE [--ram CLASS,...] [--temp CLASS,...]
 
 RUN.LOG: build/host/carmahost with --write-track --alloc-log and a script with a freeze step
 and a final mem ... quit (the "alloc", "free", "write freeze" and "wblk" lines). PROFILE gets one
@@ -26,12 +26,18 @@ def main():
         i = args.index("--ram")
         ram_classes = set(args[i + 1].split(","))
         del args[i:i + 2]
+    temp_classes = set()  # --temp: classes a race should not use at all (a try: misses tell)
+    if "--temp" in args:
+        i = args.index("--temp")
+        temp_classes = set(args[i + 1].split(","))
+        del args[i:i + 2]
     if len(args) != 2:
         print(__doc__)
         return 2
     log, out = args
     cls, freed, freed_later, written, frozen_at = {}, set(), set(), set(), None
     temp = set()
+    keep = set()
     with open(log, errors="replace") as f:
         for line in f:
             p = line.split()
@@ -49,11 +55,14 @@ def main():
                 written.add(int(p[1]))  # port/host_probe.c's rules by kind
             elif p[0] == "temp" and len(p) == 2:
                 temp.add(int(p[1]))  # the rules: not used by a race (the PC's screens)
+            elif p[0] == "keep" and len(p) == 2:
+                keep.add(int(p[1]))  # the rules: read by a race though its class is --temp
     if frozen_at is None:
         print("no freeze in %s (--write-track, a script with freeze)" % log)
         return 1
     prof = bytearray()
     counts = collections.Counter()
+    temp |= set(q for q, c in cls.items() if c in temp_classes and q not in keep)
     for seq in sorted(temp & (written | freed_later)):
         print("%s: %d is marked temp but the race writes or frees it: kept in RAM" % (log, seq))
     for seq in range(1, frozen_at + 1):

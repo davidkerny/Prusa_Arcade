@@ -66,6 +66,10 @@ void carma_mark_ram(const void* p);
  * printer image (a "temp SEQ" line: the emulator-only arena, unmapped after a restore, so a
  * wrong rule shows as a miss in make snapshot-check). */
 void carma_mark_temp(const void* p);
+/* Write tracking only: the block holding p is read by a race though its class is left out of
+ * the image (make_profile.py --temp): a "keep SEQ" line keeps it in flash (the identifiers of
+ * materials and actors, which the race reads, among the strings). */
+void carma_mark_keep(const void* p);
 void carma_mem_write_report(const char* tag, int blocks);
 
 /* ---- platform (port/plat_host.c, later port/xb_*.c) --------------------------------------- */

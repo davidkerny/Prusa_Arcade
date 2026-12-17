@@ -22,6 +22,7 @@
 #include "globvars.h"
 
 #include "carma_tune.h"
+#include "carma_port.h"
 
 #include <stdio.h>
 #include <string.h>
@@ -104,6 +105,16 @@ static br_uint_32 BR_CALLBACK sum_model(br_model* model, void* arg) {
 
 void carma_probe_models(const char* tag) {
     model_sum_t t = { 0 };
+#ifdef CARMA_EMU
+    uint32_t ro, temp;
+    carma_alloc_arenas(&ro, &temp);
+    if (temp != 0) {
+        /* placed by a profile: BRender's registry is in the emulator-only arena
+         * (tools/emu/snapshot_check.sh), which a restored snapshot cannot read, as the printer */
+        printf("models %s: not counted (the registry is out of the image)\n", tag);
+        return;
+    }
+#endif
     BrModelEnum(NULL, sum_model, &t);
     printf("models %s: %u prepared models, %u groups, %u faces, %u vertices, %u edges, %u bytes\n", tag,
         t.models, t.groups, t.faces, t.vertices, t.edges, t.bytes);
@@ -118,7 +129,6 @@ void carma_probe_models(const char* tag) {
  * model and material with their resource
  * trees (prepared data, vertices, faces), the material's stored renderer state and its tree
  * (the primitive state), and its children; for the cars the actors only. */
-#include "carma_port.h"
 
 extern int gPed_count;                        /* pedestrn.c */
 extern tPedestrian_data* gPedestrian_array;   /* pedestrn.c */
@@ -204,6 +214,40 @@ static void mark_track_non_cars(br_actor* a, int depth) {
 
 extern br_pixelmap* gTemp_screen; /* pc-all/allsys.c: the low resolution menus' screen */
 
+/* Identifiers a race reads, kept in flash while the other strings leave the image: materials'
+ * (car.c the surface under a wheel by the name's first character, raycast.c and finteray.c skip
+ * "!" ones) and actors' (finteray.c, car.c: "&" non-car objects and their numbers) */
+static void keep_material_name(br_material* m) {
+    if (m != NULL) {
+        carma_mark_keep(m->identifier);
+    }
+}
+
+static br_uint_32 BR_CALLBACK keep_material_cb(br_material* m, void* arg) {
+    (void)arg;
+    keep_material_name(m);
+    return 0;
+}
+
+static void keep_actor_names(br_actor* a, int depth) {
+    br_actor* c;
+    if (a == NULL || depth > 32) {
+        return;
+    }
+    carma_mark_keep(a->identifier);
+    keep_material_name(a->material);
+    if (a->model != NULL && a->model->prepared != NULL) {
+        const struct v11model* m = a->model->prepared;
+        int g;
+        for (g = 0; g < m->ngroups; g++) {
+            keep_material_name(m->groups[g].user); /* Dethrace's face material (world.c) */
+        }
+    }
+    for (c = a->children; c != NULL; c = c->next) {
+        keep_actor_names(c, depth + 1);
+    }
+}
+
 void carma_snapshot_rules(void) {
     int i;
     /* the PC's screens a race leaves alone: the virtual frame buffer's front pixels (the
@@ -213,6 +257,8 @@ void carma_snapshot_rules(void) {
     if (gTemp_screen != NULL) {
         carma_mark_temp(gTemp_screen->pixels);
     }
+    BrMaterialEnum(NULL, keep_material_cb, NULL);
+    keep_actor_names(gUniverse_actor, 0);
 #if !CARMA_STATIC_NON_CARS
     mark_track_non_cars(gProgram_state.track_spec.the_actor, 0);
 #endif

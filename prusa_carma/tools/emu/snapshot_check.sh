@@ -5,7 +5,8 @@
 #   (or: tools/emu/snapshot_check.sh DATA_DIR EMU_PYTHON [CUT_DEFS])
 #
 # 1. the PC test with the cuts (CUT_DEFS) profiles the race from its start (--freeze-at-start):
-#    written heap blocks and the rules by kind (make_profile.py), static variables never written
+#    written heap blocks and the rules by kind (make_profile.py; the classes in $TEMP_CLASSES
+#    left out of the image), static variables never written
 #    (make host-pages, write_report.py --statics-list) and functions entered (make host-cov,
 #    code_report.py --list), over the drives in $SCRIPTS;
 # 2. make emu with those lists (statics and code split) and the cuts;
@@ -21,6 +22,12 @@ DATA=${1:?DATA dir holding DATA/}
 PY=${2:?python with unicorn}
 CUT=${3:-"-DCARMA_SKIDS=24 -DCARMA_PED_DIVISOR=4 -DCARMA_MAX_OPPONENTS=2 -DCARMA_SCRATCH_FLUSH=1 -DCARMA_SOLID_SHADOW=1 -DCARMA_STATIC_NON_CARS=1"}
 SCRIPTS=${SCRIPTS:-"lomem lomem_crash"}
+# classes a race does not use at all: out of the printer image (the emulator-only arena). BRender's
+# registry (name lookups: the game does them while loading, and in a race only for the detail
+# keys, which the printer has not), object containers' list entries (walked when an object is
+# made or freed, which a race does not) and the strings but for the identifiers of materials and
+# actors, which a race reads (port/host_probe.c's "keep" rules). TEMP_CLASSES= (empty) keeps them.
+TEMP_CLASSES=${TEMP_CLASSES-BR_MEMORY_REGISTRY,BR_MEMORY_OBJECT_LIST_ENTRY,BR_MEMORY_STRING}
 DATA=$(cd "$DATA" && pwd)
 OUT=build/snapcheck
 HOST=$OUT/host
@@ -43,7 +50,7 @@ for s in $SCRIPTS; do
         > $d/cov.log 2>&1
     first=${first:-$d}
 done
-python3 tools/emu/make_profile.py $first/run.log $OUT/alloc.profile
+python3 tools/emu/make_profile.py $first/run.log $OUT/alloc.profile ${TEMP_CLASSES:+--temp $TEMP_CLASSES}
 # statics never written in any drive; functions entered in any drive (the emulated build's sizes
 # come from a plain make emu with the cuts)
 make --no-print-directory EMU=$EMU-plain CARMA_DEFS="$CUT" $EMU-plain/carma.elf >/dev/null

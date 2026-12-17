@@ -83,6 +83,13 @@
   7.68 -> 7.61 MB (`boot`), a race frame on the M4 8 744 804 -> 8 803 818 instructions (without
   the table 8 965 499); the boot race's 60 screenshots byte for byte as before, render tests the
   same.
+- The snapshot builder leaves classes a race does not use out of the image
+  (`tools/emu/snapshot_check.sh` `TEMP_CLASSES`, default BRender's registry, object containers'
+  list entries and strings; `make_profile.py --temp CLASS,...`) and keeps what a race reads of
+  them in flash by rule ("keep SEQ" lines, `carma_mark_keep`: the identifiers of materials and
+  actors, `port/host_probe.c`); the PC test's models probe skips its registry walk in the
+  emulated build. Flash data 2.36 -> 2.27 MB, `make snapshot-check` 0 misses (a try with every
+  string out missed only the material names: car.c, raycast.c and finteray.c read them).
 - Makefile: the emulated build's header dependencies (`EMU_OBJS` `.d` files) were not read, so a
   changed header left stale objects in `build/emu*` (found when `world.o` saw a smaller
   `v11group` than `prepmesh.o`); now they are.
