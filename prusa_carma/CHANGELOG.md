@@ -2,6 +2,17 @@
 
 ## 0.0.8 (Dec 2026, work in progress): phase C, the snapshot builder and the flash budget
 
+- BRender (`#ifdef PRUSA_CARMA`, pentprim `fti8pizp.c`): the unlit perspective rasteriser for
+  128x128 textures, which upstream left as `BrAbort()` (half-size textures made a full-detail race
+  reach it), built from the 64x64 one with the size parts of the lit 128x128 one; and the 128x128
+  scanline parameters' shift (`post1` 1, upstream 2: wrong texels, a black road). The road with
+  half-size textures now looks like the full-size one; render tests the same.
+- Skid marks (Kerny: not important): the cut configuration keeps 12 (`CARMA_SKIDS`, was 24), and
+  with fewer than upstream's 100 a plain mark takes the oldest slot not holding blood
+  (`skidmark.c`): blood trails in 100 frames of the low memory drive instead of 16, the game heap
+  at the race start 165 -> 155 KB, `make snapshot-check` 0 misses. MEETINGS.md: the controls the
+  race needs and a proposal for the knob and touchscreen without USB.
+
 - `CARMA_STORED_CACHES` defaults to 0 (`port/carma_tune.h`): no RAM table of stored states'
   caches; measured faster (a race frame 8 778 043 -> 8 725 597 instructions; 4 entries: 8 761 341)
   and 8.4 KB of `.bss` less; the same races, render tests the same, `make snapshot-check` 0

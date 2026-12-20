@@ -260,6 +260,21 @@ void SkidSection(tCar_spec* pCar, int pWheel_num, br_vector3* pPos, int pMateria
 
         pCar->skid_line_start[pWheel_num] = pCar->prev_skid_pos[pWheel_num];
         pCar->skid_line_end[pWheel_num] = *pPos;
+#if defined(PRUSA_CARMA) && CARMA_SKIDS < 100
+        /* with few skid marks (port/carma_tune.h) blood is kept longest: a plain mark takes the
+         * oldest slot that does not hold blood (GIBSMEAR, gMaterial[1]) if there is one, so the
+         * trail behind a pedestrian stays in sight while the car keeps skidding */
+        if (material != gMaterial[1]) {
+            int k;
+            for (k = 0; k < COUNT_OF(gSkids); k++) {
+                int s = (skid + k) % COUNT_OF(gSkids);
+                if (gSkids[s].actor->material != gMaterial[1] || gSkids[s].actor->render_style == BR_RSTYLE_NONE) {
+                    skid = s;
+                    break;
+                }
+            }
+        }
+#endif
         gSkids[skid].actor->render_style = BR_RSTYLE_DEFAULT;
         gSkids[skid].actor->material = material;
         gSkids[skid].normal = pCar->nor[pWheel_num];

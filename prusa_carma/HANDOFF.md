@@ -57,8 +57,11 @@ the RAM budget, what was done, what is open, what is his call).
 3. The last ~0.8 MB of flash is Kerny's call: the external flash for data read rarely (headup
    pictures, flames, the cops' sprites) or data cuts (fewer pedestrian kinds, quarter textures).
 4. Phase D: the printer's memory map and firmware that restores the snapshot image; in it the
-   display push by DMA overlapping the next frame, the headups pushed only when they change, and
-   the 3D view's scale on the display (1:1, 1.5x, 2x) as a switch, to pick on the printer.
+   display push by DMA overlapping the next frame, the headups pushed only when they change, the
+   3D view's scale on the display (1:1, 1.5x, 2x) as a switch, to pick on the printer, and the
+   controls without USB (MEETINGS.md, Controls: touch halves for throttle and brake, the knob
+   for steering and the handbrake, touch buttons for recovery, repair and pause; the board's
+   knob-held-10-s bootloader jump must not fire in a race).
 
 **Commands** (a fresh container; the emulator's venv does not survive one):
 `python3 -m venv /tmp/venv && /tmp/venv/bin/pip install unicorn capstone`; `make demo-data
@@ -82,7 +85,7 @@ them by plausibility, not by equal kill counts.
 |---|---|
 | Game on the PC | **runs the freeware demo** (`data/carmdemo.zip`): menus, a race, driving, pedestrians and blood (`game` lines), no sanitizer error; heap 2.5 MB in the menus, **8.5 MB in a race, 4.5 MB in the game's low memory mode** (DETAILS.md) |
 | Game on an emulated M4 | **runs** (`make emu`, `tools/emu/run.py`, Unicorn): menus and a race; **~9 M instructions a race frame** (~70 ms at 168 MHz by the model), 6.2 M with affine walls and no fog (DETAILS.md, Speed of the game) |
-| Game on the printer | no, but the way is shown in the emulator: a **machine snapshot** of the loaded race (registers, RAM image) with the heap, the static variables and the code split into what the race writes (RAM), what it only reads (flash) and what only loading needs (left out); restored with everything else read-only or gone, two different drives play on with 0 misses (`make snapshot-check`). Cut configuration (`tools/emu/snapshot_check.sh` `CUT`: half textures, 24 skid marks, one pedestrian in 4, 2 opponents, solid shadow, static non-car objects, 4 oil spills, a 6-deep state stack with 4 lights): RAM ~68 KB statics + ~165 KB heap (+ 3D buffers, stack); flash 1.98 MB of data + 638 KB code and constants + 153 KB statics against 1919 KB (The plan, C: the budget table) |
+| Game on the printer | no, but the way is shown in the emulator: a **machine snapshot** of the loaded race (registers, RAM image) with the heap, the static variables and the code split into what the race writes (RAM), what it only reads (flash) and what only loading needs (left out); restored with everything else read-only or gone, two different drives play on with 0 misses (`make snapshot-check`). Cut configuration (`tools/emu/snapshot_check.sh` `CUT`: half textures, 12 skid marks (blood kept longest), one pedestrian in 4, 2 opponents, solid shadow, static non-car objects, 4 oil spills, a 6-deep state stack with 4 lights): RAM ~60 KB statics + ~155 KB heap (+ 18 KB allocated in the race) (+ 3D buffers, stack); flash 1.98 MB of data + 638 KB code and constants + 153 KB statics against 1919 KB (The plan, C: the budget table) |
 | Render demo firmware | builds (`make bbf`: 4 printers x 2 variants, reproducible; no XL for now, `make bbf-xl`); **not run on a printer yet** |
 | Renderer speed, M4 build (`make m4-count`, rough estimate at 168 MHz; 320x200, ~285 small triangles) | flat 6.6 ms, Gouraud 7.1, 2^n textures 9.2-11.4, odd-sized (AWTM) 18-20, perspective 29-31 ms per frame; 0.0.3: 19-60 ms. **On a printer** (0.0.8, 256x128): 5.1-16 ms, display push 18.8 ms (DETAILS.md) |
 | Whole game on the ARM probe | static RAM 144 KB of 255.75 KB (296 KB at the import; 8.4 KB of it the stored-state cache table since Dec 2026), flash 921 KB of 1919 KB |
