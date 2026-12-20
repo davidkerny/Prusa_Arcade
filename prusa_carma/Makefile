@@ -241,10 +241,13 @@ $(EMU)/flashdata.ld: $(EMU_STATICS_RO) tools/emu/flashdata.py
 
 # EMU_RACE_CODE: the functions a race enters (code_report.py --list) for the image's code, the
 # rest in the loader-only region; all code in the image by default
+# EMU_LIB_CODE: with EMU_RACE_CODE, the library members a race can reach (tools/emu/libreach.py);
+# without it the libraries stay whole in the image
 EMU_RACE_CODE ?=
-$(EMU)/racecode.ld: $(EMU_RACE_CODE) tools/emu/racecode.py
+EMU_LIB_CODE ?=
+$(EMU)/racecode.ld: $(EMU_RACE_CODE) $(EMU_LIB_CODE) tools/emu/racecode.py
 	@mkdir -p $(EMU)
-	@$(if $(EMU_RACE_CODE),$(PYTHON) tools/emu/racecode.py $(EMU_RACE_CODE) $@,echo "*(.text .text.*)" > $@)
+	@$(if $(EMU_RACE_CODE),$(PYTHON) tools/emu/racecode.py $(EMU_RACE_CODE) $@ $(EMU_LIB_CODE),echo "*(.text .text.*)" > $@)
 
 $(EMU)/carma.elf: $(EMU_OBJS) tools/emu/emu.ld $(EMU)/flashdata.ld $(EMU)/racecode.ld
 	@echo "  LD    $@"

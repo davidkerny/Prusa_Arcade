@@ -9,18 +9,20 @@
 #    left out of the image), static variables never written
 #    (make host-pages, write_report.py --statics-list) and functions entered (make host-cov,
 #    code_report.py --list), over the drives in $SCRIPTS;
-# 2. make emu with those lists (statics and code split) and the cuts;
+#    the C library members race code can reach (tools/emu/libreach.py on the unsplit build);
+# 2. make emu with those lists (statics and code split, the library split too) and the cuts;
 # 3. for each drive: the emulated M4 loads the race with the placement profile and saves a
 #    snapshot at the race start, then a fresh emulator restores it with everything the printer
 #    will not have writable read-only or inaccessible (run.py --protect) and plays the drive on:
-#    every "protect" line is a miss.
+#    every "protect" line is a miss; and no library member a race can reach (from its code, the
+#    image's data or the snapshot's RAM) may be outside the image ("libmiss" lines).
 # Ends with the sizes of the printer image and the misses. Needs unicorn and capstone in
 # EMU_PYTHON's packages. Takes ~10 minutes.
 set -euo pipefail
 
 DATA=${1:?DATA dir holding DATA/}
 PY=${2:?python with unicorn}
-CUT=${3:-"-DCARMA_SKIDS=12 -DCARMA_PED_DIVISOR=4 -DCARMA_MAX_OPPONENTS=2 -DCARMA_SCRATCH_FLUSH=1 -DCARMA_SOLID_SHADOW=1 -DCARMA_STATIC_NON_CARS=1 -DCARMA_OIL_SPILLS=4 -DCARMA_STATE_STACK=6 -DCARMA_STATE_LIGHTS=4"}
+CUT=${3:-"-DCARMA_SKIDS=12 -DCARMA_PED_DIVISOR=4 -DCARMA_MAX_OPPONENTS=2 -DCARMA_SCRATCH_FLUSH=1 -DCARMA_SOLID_SHADOW=1 -DCARMA_STATIC_NON_CARS=1 -DCARMA_OIL_SPILLS=4 -DCARMA_STATE_STACK=6 -DCARMA_STATE_LIGHTS=4 -DCARMA_GROUP_VERTICES=128"}
 SCRIPTS=${SCRIPTS:-"lomem lomem_crash"}
 # classes a race does not use at all: out of the printer image (the emulator-only arena). BRender's
 # registry (name lookups: the game does them while loading, and in a race only for the detail
@@ -68,11 +70,13 @@ for s in $SCRIPTS; do
 done
 sort $OUT/statics_all.txt | uniq -c | awk -v n=$n '$1 == n {print $2, $3}' > $OUT/statics_ro.txt
 sort -u $OUT/race_all.txt > $OUT/racecode.txt
+python3 tools/emu/libreach.py $EMU-plain/carma.elf $EMU-plain/carma.map $OUT/racecode.txt $OUT/libcode.txt \
+    | head -1
 
 echo "== 2. the emulated build with the statics and code split"
 rm -f $EMU/flashdata.ld $EMU/racecode.ld
 make --no-print-directory EMU=$EMU CARMA_DEFS="$CUT" EMU_STATICS_RO=$OUT/statics_ro.txt \
-    EMU_RACE_CODE=$OUT/racecode.txt $EMU/carma.elf | grep -v "^  LD" || true
+    EMU_RACE_CODE=$OUT/racecode.txt EMU_LIB_CODE=$OUT/libcode.txt $EMU/carma.elf | grep -v "^  LD" || true
 
 echo "== 3. snapshot and protected restore per drive"
 misses=0
@@ -88,6 +92,15 @@ for s in $SCRIPTS; do
     echo "$s: $m misses; $(grep '^game race' $d-restored/run.log | cut -c1-80)"
     grep "^protect" $d-restored/run.log | head -5 || true
 done
+
+# library members reachable through the snapshots' RAM (function pointers set while loading)
+snaps=""
+for s in $SCRIPTS; do snaps="$snaps $OUT/$s.snap"; done
+python3 tools/emu/libreach.py $EMU/carma.elf $EMU/carma.map $OUT/racecode.txt $OUT/libcode_check.txt \
+    --check $snaps > $OUT/libreach_check.txt || true
+m=$(grep -c "^libmiss" $OUT/libreach_check.txt || true)
+misses=$((misses + m))
+grep -h "^libreach check\|^libmiss" $OUT/libreach_check.txt | head -5
 
 echo "== sizes"
 grep -h "^arenas at the race start" $OUT/emu-*/run.log | head -1

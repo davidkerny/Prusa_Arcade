@@ -34,7 +34,15 @@ extern tSkid gSkids[CARMA_SKIDS]; /* skidmark.c */
 
 static unsigned gib_frames, gib_max, skid_frames, skid_max, wheel_frames, probe_frames;
 extern int gFace_num__car; /* car.c: +1 each time the collision face list starts again */
-static int face_num_last;
+static int face_num_last, box_max;
+
+/* the most faces one car's box holds in the collision face list (car.c; CARMA_FACE_LIST must
+ * hold the biggest box, else that car's faces are cut short) */
+static void box_faces(const tCar_spec* c) {
+    if (c != NULL && c->box_face_end - c->box_face_start > box_max) {
+        box_max = c->box_face_end - c->box_face_start;
+    }
+}
 
 static void ped_fields_frame(void);
 
@@ -44,6 +52,10 @@ void carma_probe_frame(void) {
 
     ped_fields_frame();
     probe_frames++;
+    box_faces(car);
+    for (i = 0; i < (unsigned)gCurrent_race.number_of_racers && i < 6; i++) {
+        box_faces(gCurrent_race.opponent_list[i].car_spec);
+    }
 
     for (i = 0; i < sizeof(gPed_gibs) / sizeof(gPed_gibs[0]); i++) {
         if (gPed_gibs[i].size >= 0 && gPed_gibs[i].actor != NULL) {
@@ -146,10 +158,11 @@ void carma_probe_report(const char* tag) {
         damage += (unsigned)car->damage_units[j].damage_level;
     }
     printf("game %s: kills %d/%d, gibs %u frames (max %u at once), blood skids %u frames (max %u), "
-           "bloody wheels %u frames, damage %u, face list full %d times in %u frames\n",
+           "bloody wheels %u frames, damage %u, face list full %d times in %u frames (a car's box up to %d faces)\n",
         tag, gProgram_state.peds_killed, gTotal_peds, gib_frames, gib_max, skid_frames, skid_max,
-        wheel_frames, damage, gFace_num__car - face_num_last, probe_frames);
+        wheel_frames, damage, gFace_num__car - face_num_last, probe_frames, box_max);
     gib_frames = gib_max = skid_frames = skid_max = wheel_frames = probe_frames = 0;
+    box_max = 0;
     face_num_last = gFace_num__car;
 }
 
@@ -211,6 +224,9 @@ static void scratch_report(const char* tag) {
 
 void carma_probe_models(const char* tag) {
     model_sum_t t = { 0 };
+#ifdef CARMA_SCRATCH_STATS
+    scratch_report(tag);
+#endif
 #ifdef CARMA_EMU
     uint32_t ro, temp;
     carma_alloc_arenas(&ro, &temp);

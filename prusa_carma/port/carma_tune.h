@@ -28,6 +28,15 @@
 #define CARMA_PED_CONST 1
 #endif
 
+/* At most this many vertices in a prepared model's group (BRender prepmesh.c PrepareGroups; 0:
+ * as upstream, one group per material): softrend works a group's vertices out into its scratch
+ * buffer, 64 B a vertex, so the biggest group drawn sizes that buffer (the player's car has a
+ * group of 255 vertices: 17 KB; a track model one of 576: 38 KB). Split groups store the
+ * vertices they share twice. */
+#ifndef CARMA_GROUP_VERTICES
+#define CARMA_GROUP_VERTICES 0
+#endif
+
 /* Entries of the cars' collision face list (car.c gFace_list__car, 72 B each; upstream 150): a
  * ring each car appends the track faces near it to; when it is full it starts again from 0 and
  * the other cars find their faces again (gFace_num__car), so fewer entries cost time, not

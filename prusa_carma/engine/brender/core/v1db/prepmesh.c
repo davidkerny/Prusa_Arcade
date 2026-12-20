@@ -18,6 +18,9 @@
 #include "brmath.h"
 
 #include "formats.h"
+#ifdef PRUSA_CARMA
+#include "carma_tune.h" /* CARMA_GROUP_VERTICES */
+#endif
 
 #define MODU_FACE_COPY_FLAGS \
 	(BR_MODU_FACE_COLOURS|\
@@ -200,6 +203,22 @@ void BrPrepareEdges(br_model *model)
 /*
  * Comparison function for qsorting pointers to faces
  */
+static br_model *compareModel;
+#if defined(PRUSA_CARMA) && CARMA_GROUP_VERTICES
+/*
+ * prusa_carma (port/carma_tune.h CARMA_GROUP_VERTICES): a group holds at most that many vertices.
+ * softrend works a group's vertices out into its scratch buffer (64 B a vertex), so the biggest
+ * group drawn sizes that buffer: the player's car has one of 255 vertices, a track model one of
+ * 576. Faces get a chunk number within their material (PrepareGroups), and groups split where
+ * the material or the chunk changes; a vertex two chunks share is stored in both.
+ */
+static br_uint_16 *compareChunks; /* per face of compareModel, NULL: no split */
+#define FACE_CHUNK(f) (compareChunks ? compareChunks[f] : 0)
+/* the same prepared vertex as far as a chunk's count goes: the same vertex and normal */
+#define CARMA_SAME_KEY(a, b) ((a)->v == (b)->v && (a)->n.v[0] == (b)->n.v[0] && \
+	(a)->n.v[1] == (b)->n.v[1] && (a)->n.v[2] == (b)->n.v[2])
+#endif
+
 static int BR_CALLBACK FacesCompare(const void *p1, const void *p2)
 {
 	const br_face *f1 = *(br_face **)p1, *f2 = *(br_face **)p2;
@@ -208,6 +227,12 @@ static int BR_CALLBACK FacesCompare(const void *p1, const void *p2)
 		return 1;
 	if(f1->material < f2->material)
 		return -1;
+#if defined(PRUSA_CARMA) && CARMA_GROUP_VERTICES
+	if(FACE_CHUNK(f1 - compareModel->faces) > FACE_CHUNK(f2 - compareModel->faces))
+		return 1;
+	if(FACE_CHUNK(f1 - compareModel->faces) < FACE_CHUNK(f2 - compareModel->faces))
+		return -1;
+#endif
 
 	return 0;
 }
@@ -215,7 +240,6 @@ static int BR_CALLBACK FacesCompare(const void *p1, const void *p2)
 /*
  * Compare temp vertices by  X,Y,Z
  */
-static br_model *compareModel;
 
 static int BR_CALLBACK TVCompare_XYZ(const void *p1, const void *p2)
 {
@@ -262,6 +286,12 @@ static int BR_CALLBACK TVCompare_MXYZUVN(const void *p1, const void *p2)
 		return 1;
 	if(compareModel->faces[tv1->f].material < compareModel->faces[tv2->f].material)
 		return -1;
+#if defined(PRUSA_CARMA) && CARMA_GROUP_VERTICES
+	if(FACE_CHUNK(tv1->f) > FACE_CHUNK(tv2->f))
+		return 1;
+	if(FACE_CHUNK(tv1->f) < FACE_CHUNK(tv2->f))
+		return -1;
+#endif
 
 	if(tv1->v != tv2->v) {
 		v1 = compareModel->vertices+tv1->v;
@@ -319,6 +349,12 @@ static int BR_CALLBACK TVCompare_MVN(const void *p1, const void *p2)
 		return 1;
 	if(compareModel->faces[tv1->f].material < compareModel->faces[tv2->f].material)
 		return -1;
+#if defined(PRUSA_CARMA) && CARMA_GROUP_VERTICES
+	if(FACE_CHUNK(tv1->f) > FACE_CHUNK(tv2->f))
+		return 1;
+	if(FACE_CHUNK(tv1->f) < FACE_CHUNK(tv2->f))
+		return -1;
+#endif
 
 	if(tv1->v > tv2->v)
 		return 1;
@@ -554,12 +590,18 @@ static void PrepareGroups(br_model *model)
 	ntemps = model->nfaces * 3;
 
 	block_size = ntemps * (sizeof(*temp_verts) + sizeof(*sorted_vertices)) + model->nfaces * sizeof(sorted_faces);
+#if defined(PRUSA_CARMA) && CARMA_GROUP_VERTICES
+	block_size += model->nfaces * sizeof(*compareChunks);
+#endif
 	temp_verts = BrScratchAllocate(block_size);
 
 	BrMemSet(temp_verts, 0, block_size);
 
 	sorted_vertices = (struct prep_vertex **)(temp_verts + ntemps);
 	sorted_faces = (struct br_face **)(sorted_vertices + ntemps);
+#if defined(PRUSA_CARMA) && CARMA_GROUP_VERTICES
+	compareChunks = NULL; /* set once the faces are sorted by material and smoothed */
+#endif
 
 	gtvp = temp_verts;
 	for(i=0, f = 0, fp = model->faces; f< model->nfaces; f++, fp++) {
@@ -617,6 +659,57 @@ static void PrepareGroups(br_model *model)
 		smoothing_fn(model, crease_limit, sorted_vertices+i, sorted_vertices+ntemps);
 	}
 
+#if defined(PRUSA_CARMA) && CARMA_GROUP_VERTICES
+	/*
+	 * Chunks of at most CARMA_GROUP_VERTICES vertices within each material: faces in their
+	 * material order, a face's corners counted as distinct by vertex and normal (welding can
+	 * only merge more), a new chunk when a face would not fit
+	 */
+	{
+		br_uint_16 *chunks = (br_uint_16 *)(sorted_faces + model->nfaces);
+		struct prep_vertex *keys[CARMA_GROUP_VERTICES];
+		int nkeys = 0, chunk = 0, c, k, split = 0;
+
+		for(f = 0; f < model->nfaces; f++) {
+			struct prep_vertex *corner[3];
+			int fresh = 0, fi = sorted_faces[f] - model->faces, dup;
+
+			if(f > 0 && sorted_faces[f]->material != sorted_faces[f-1]->material) {
+				nkeys = 0;
+				chunk = 0;
+			}
+			for(c = 0; c < 3; c++) {
+				corner[c] = temp_verts + fi * 3 + c;
+			}
+			for(c = 0; c < 3; c++) {
+				dup = 0;
+				for(k = 0; k < nkeys && !dup; k++)
+					dup = CARMA_SAME_KEY(keys[k], corner[c]);
+				for(k = 0; k < c && !dup; k++)
+					dup = CARMA_SAME_KEY(corner[k], corner[c]);
+				fresh += !dup;
+			}
+			if(nkeys + fresh > CARMA_GROUP_VERTICES) {
+				nkeys = 0;
+				chunk++;
+				split = 1;
+			}
+			for(c = 0; c < 3; c++) {
+				dup = 0;
+				for(k = 0; k < nkeys && !dup; k++)
+					dup = CARMA_SAME_KEY(keys[k], corner[c]);
+				if(!dup)
+					keys[nkeys++] = corner[c];
+			}
+			chunks[fi] = chunk;
+		}
+		if(split) {
+			compareChunks = chunks;
+			BrQsort(sorted_faces, model->nfaces, sizeof(*sorted_faces), FacesCompare);
+		}
+	}
+#endif
+
 	/*
 	 * Resort temp. vertices into groups
 	 */
@@ -633,7 +726,11 @@ static void PrepareGroups(br_model *model)
 	 * Count groups
 	 */
 	for(f=1, ng=1; f < model->nfaces; f++)
-		if(sorted_faces[f]->material != sorted_faces[f-1]->material)
+		if(sorted_faces[f]->material != sorted_faces[f-1]->material
+#if defined(PRUSA_CARMA) && CARMA_GROUP_VERTICES
+			|| FACE_CHUNK(sorted_faces[f] - model->faces) != FACE_CHUNK(sorted_faces[f-1] - model->faces)
+#endif
+			)
 			ng++;
 
 	/*
@@ -752,7 +849,11 @@ static void PrepareGroups(br_model *model)
 		CopyFace(v11g+g, v11g[g].nfaces, sorted_faces[f], model);
 		v11g[g].nfaces++;
 
-		if(sorted_faces[f]->material != sorted_faces[f+1]->material) {
+		if(sorted_faces[f]->material != sorted_faces[f+1]->material
+#if defined(PRUSA_CARMA) && CARMA_GROUP_VERTICES
+			|| FACE_CHUNK(sorted_faces[f] - model->faces) != FACE_CHUNK(sorted_faces[f+1] - model->faces)
+#endif
+			) {
 			g++;
 //    		v11g[g].faces = v11f+f+1;
 			v11g[g].vertex_numbers=vertex_numbers+f+1;
@@ -811,7 +912,11 @@ static void PrepareGroups(br_model *model)
 	for(v=0, g=0, count=0; v < ntemps-1; v++) {
 
 		if(model->faces[sorted_vertices[v]->f].material !=
-			model->faces[sorted_vertices[v+1]->f].material ) {
+			model->faces[sorted_vertices[v+1]->f].material
+#if defined(PRUSA_CARMA) && CARMA_GROUP_VERTICES
+			|| FACE_CHUNK(sorted_vertices[v]->f) != FACE_CHUNK(sorted_vertices[v+1]->f)
+#endif
+			) {
             g++;
 //			v11g[g].vertices = v11v+count+1;
 			v11g[g].position = position+count+1;
@@ -879,6 +984,9 @@ static void PrepareGroups(br_model *model)
 	 * Release scratchpad
 	 */
 	BrScratchFree(temp_verts);
+#if defined(PRUSA_CARMA) && CARMA_GROUP_VERTICES
+	compareChunks = NULL;
+#endif
 #ifdef CARMA_PREP_STATS
 	/* a line per prepared model (a measuring aid for the compact formats: DETAILS.md) */
 	{
