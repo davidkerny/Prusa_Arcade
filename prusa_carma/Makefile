@@ -221,12 +221,15 @@ $(EMU)/engine/brender/core/fw/%.o $(EMU)/engine/brender/core/math/%.o \
 $(EMU)/engine/brender/core/nulldev/%.o $(EMU)/engine/brender/core/pixelmap/%.o \
 $(EMU)/engine/brender/core/std/%.o: EXTRA := $(NOV1DB)
 $(EMU)/engine/brender/drivers/pentprim/%.o: EXTRA := -DDEFINE_BR_ENTRY_POINT -DPARTS=0xffff
-$(EMU)/engine/dethrace/DETHRACE/%.o: EXTRA := -DINSIDE_DETHRACE
+# EMU_DR_OPT: the game's own code (DETHRACE/) at -Os, as the firmware will have it: ~30 KB less of
+# the race's code, no more instructions a race frame (DETAILS.md, Code at -Os); EMU_DR_OPT= for -O2
+EMU_DR_OPT ?= -Os
+$(EMU)/engine/dethrace/DETHRACE/%.o: EXTRA := -DINSIDE_DETHRACE $(EMU_DR_OPT)
 
 $(EMU)/%.o: %.c
 	@mkdir -p $(dir $@)
 	@$(CROSS)gcc $(EMU_CFLAGS) $(EXTRA) -MMD -MP -c $< -o $@
-$(eval $(call FLAGS_RULE,$(EMU),$(CROSS)gcc $(EMU_CFLAGS)))
+$(eval $(call FLAGS_RULE,$(EMU),$(CROSS)gcc $(EMU_CFLAGS) $(EMU_DR_OPT)))
 $(EMU_OBJS): $(EMU)/.flags
 
 # EMU_STATICS_RO: a list of static variables a race never writes (write_report.py --statics-list)

@@ -328,11 +328,13 @@ low memory race's 116 models, 1 130 groups, 19 720 vertices before the race star
   per model <= 128 units (the track's columns 64-128), so a scale per model gives steps of at
   most 0.002 units.
 
-**Code at `-Os`** (Dec 2026, the emulated build with the cuts, all code; `make
-EMU=build/emu-os CARMA_DEFS="<cuts> -Os"`): `.text` 869 984 -> 753 048 B (-13 %), `.rodata`
--7 KB; the image keeps ~434 KB of it, so ~55 KB less, with the rasterisers and the physics
-slower (not measured; the render path would stay at `-O2`, the game logic at `-Os` gives about
-half of it).
+**Code at `-Os`** (Dec 2026, the emulated build with the cuts): all code at `-Os` (`make
+EMU=build/emu-os CARMA_DEFS="<cuts> -Os"`) takes `.text` 869 984 -> 753 048 B (-13 %), with the
+rasterisers slower. The game's own code alone (`DETHRACE/`, BRender and the platform at `-O2`:
+`EMU_DR_OPT=-Os`, the emulated build's default since): `.text` 877 472 -> 809 184 B over the
+whole game, the race's functions 335 870 -> 306 204 B; the printer image's code 434 -> 409 KB
+and constants 232 -> 229 KB (`make snapshot-check`, 0 misses); a race frame 8 809 756 ->
+8 778 043 instructions (-0.4 %: no slower), the boot race the same.
 
 **Pixels in flash** (Dec 2026, cut configuration, `-DCARMA_PIX_STATS` "pix" lines joined with
 `build/snapcheck/alloc.profile` and the run's "file" lines): 342 blocks, 870 KB before the
@@ -489,6 +491,7 @@ every instruction; 320x200, the demo's default detail, the normal (not low memor
 | ... with the 64-entry RAM table of their matches (`CARMA_PSTATE_MATCHES`) | 8 803 818 | ~68 |
 | ... and the track's UVs in 16 bits (unpacked per vertex) | 8 819 506 | ~68 |
 | ... and its positions in 16 bits (the race goes elsewhere: another scene) | 8 809 756 | ~68 |
+| ... and the game's own code at `-Os` (`EMU_DR_OPT`, the same race) | 8 778 043 | ~68 |
 
 Where it goes (as it is): the perspective rasteriser `TrapeziumRender_ZPT_I8_D16` 46 % (road
 and walls near the camera cover most pixels), fog `DoDepthByShadeTable` 6.5 %, lit 2^n spans

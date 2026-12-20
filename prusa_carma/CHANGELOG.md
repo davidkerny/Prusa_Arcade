@@ -2,6 +2,12 @@
 
 ## 0.0.8 (Dec 2026, work in progress): phase C, the snapshot builder and the flash budget
 
+- The emulated build (as the firmware will be) compiles the game's own code at `-Os`
+  (`EMU_DR_OPT`, Makefile; BRender and the platform stay at `-O2`; a change of it now rebuilds,
+  it is in the flags file): the printer image's code 434 -> 409 KB, constants -3 KB, a race frame
+  -0.4 % instructions, the same race; `make snapshot-check` 0 misses. The pedestrian array turned
+  out full (177 pedestrians, 135 of them counted for kills): HANDOFF.md's next step corrected.
+
 - PC test scripts: `screen N` (the game's screen size step: `SetScreenSize`, 3D view 320x200
   less 32x20 a step); `tools/host_test/view192.txt` (the low memory drive with the printer's
   3D window, 192x120; not in `host-test`'s default list). Kerny chose 192x120.
