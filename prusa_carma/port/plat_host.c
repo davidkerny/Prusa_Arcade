@@ -35,7 +35,9 @@ unsigned carma_seed(void) {
 int carma_freeze_at_start; /* host_main.c --freeze-at-start */
 
 void carma_race_starting(void) {
+    extern void carma_probe_race_start(void); /* host_probe.c */
     printf("race starting at frame %u\n", carma_frame_count);
+    carma_probe_race_start();
 #ifdef CARMA_FUNC_TRACE
     if (carma_freeze_at_start) {
         extern void carma_func_trace_start(void); /* func_trace.c */

@@ -244,6 +244,9 @@ br_pixelmap* gProx_ray_shade_table;
 
 // GLOBAL: CARM95 0x0053791c
 tPedestrian_data* gPedestrian_array;
+#if defined(PRUSA_CARMA) && CARMA_PED_CONST
+tPed_const* gPed_const; /* pedestrn.h PED_C(): the fields only loading sets */
+#endif
 
 // GLOBAL: CARM95 0x00536b34
 tU32 gLast_ped_splat_time;
@@ -281,14 +284,14 @@ br_scalar PedHeightFromActor(br_actor* pActor) {
 // FUNCTION: CARM95 0x004558fa
 int GetPedestrianValue(br_actor* pActor) {
 
-    return ActorToPedestrianData(pActor)->credits_value;
+    return PED_C(ActorToPedestrianData(pActor))->credits_value;
 }
 
 // IDA: int __usercall PedestrianActorIsPerson@<EAX>(br_actor *pActor@<EAX>)
 // FUNCTION: CARM95 0x00455913
 int PedestrianActorIsPerson(br_actor* pActor) {
 
-    return ActorToPedestrianData(pActor)->ref_number < 100 && ActorToPedestrianData(pActor)->hit_points != -100;
+    return PED_C(ActorToPedestrianData(pActor))->ref_number < 100 && ActorToPedestrianData(pActor)->hit_points != -100;
 }
 
 // IDA: br_actor* __usercall GetPedestrianActor@<EAX>(int pIndex@<EAX>)
@@ -535,10 +538,10 @@ int BurstPedestrian(tPedestrian_data* pPedestrian, float pSplattitudinalitude, i
                 return exploded;
             }
         }
-        if (pPedestrian->number_of_exploding_sounds != 0) {
+        if (PED_C(pPedestrian)->number_of_exploding_sounds != 0) {
             DRS3StopSound(pPedestrian->last_sound);
             pPedestrian->last_sound = DRS3StartSound2(gPedestrians_outlet,
-                pPedestrian->exploding_sounds[IRandomBetween(0, pPedestrian->number_of_exploding_sounds - 1)],
+                PED_C(pPedestrian)->exploding_sounds[IRandomBetween(0, PED_C(pPedestrian)->number_of_exploding_sounds - 1)],
                 1,
                 -1,
                 -1,
@@ -733,7 +736,7 @@ void MungePedGibs(tU32 pFrame_period) {
 void KillPedestrian(tPedestrian_data* pPedestrian) {
 
     if (pPedestrian->hit_points != -100) {
-        if (pPedestrian->ref_number < 100) {
+        if (PED_C(pPedestrian)->ref_number < 100) {
             gProgram_state.peds_killed++;
         }
         pPedestrian->hit_points = -100;
@@ -762,15 +765,15 @@ void CalcPedWidthNHeight(tPedestrian_data* pPedestrian, br_pixelmap* pPixelmap, 
     br_pixelmap* reference_pixel_bastard;
     br_scalar scale_to_use;
 
-    if (pPedestrian->ref_number < 100) {
+    if (PED_C(pPedestrian)->ref_number < 100) {
         scale_to_use = gPed_scale_factor;
     } else {
         scale_to_use = 1.0f;
     }
-    reference_pixel_bastard = pPedestrian->sequences->frames[0].pixelmap;
+    reference_pixel_bastard = PED_C(pPedestrian)->sequences->frames[0].pixelmap;
     *pHeight = (float)pPixelmap->height
         / (float)reference_pixel_bastard->height
-        * pPedestrian->height
+        * PED_C(pPedestrian)->height
         * scale_to_use;
     *pWidth = (float)pPixelmap->width / (float)pPixelmap->height * *pHeight;
 }
@@ -790,9 +793,9 @@ int PedestrianNextInstruction(tPedestrian_data* pPedestrian, float pDanger_level
     int the_marker_ref;
 
     result = 0;
-    if (pPedestrian->number_of_instructions < 2) {
+    if (PED_C(pPedestrian)->number_of_instructions < 2) {
         pPedestrian->current_instruction = 0;
-        pPedestrian->to_pos = pPedestrian->instruction_list->data.point_data.position;
+        pPedestrian->to_pos = PED_C(pPedestrian)->instruction_list->data.point_data.position;
         BrVector3Set(&pPedestrian->direction, 1.f, 0.f, 0.f);
         if (pPosition_explicitly) {
             pPedestrian->pos = pPedestrian->actor->t.t.translate.t = pPedestrian->to_pos;
@@ -801,15 +804,15 @@ int PedestrianNextInstruction(tPedestrian_data* pPedestrian, float pDanger_level
     }
     if (pMove_pc) {
         pPedestrian->current_instruction += pPedestrian->instruction_direction;
-        if (pPedestrian->current_instruction >= pPedestrian->number_of_instructions) {
+        if (pPedestrian->current_instruction >= PED_C(pPedestrian)->number_of_instructions) {
             pPedestrian->current_instruction = 0;
             result = 1;
         } else if (pPedestrian->current_instruction < 0) {
-            pPedestrian->current_instruction = pPedestrian->number_of_instructions - 1;
+            pPedestrian->current_instruction = PED_C(pPedestrian)->number_of_instructions - 1;
             result = 1;
         }
     }
-    instruction = &pPedestrian->instruction_list[pPedestrian->current_instruction];
+    instruction = &PED_C(pPedestrian)->instruction_list[pPedestrian->current_instruction];
     pPedestrian->irreversable = 0;
     if (instruction->type != ePed_instruc_point && instruction->type != ePed_instruc_reverse) {
         KillPedestrian(pPedestrian);
@@ -870,10 +873,10 @@ int PedestrianNextInstruction(tPedestrian_data* pPedestrian, float pDanger_level
                 }
             }
             the_marker_ref = instruction->data.choice_data.choices[choice].marker_ref;
-            for (i = 0; i < pPedestrian->number_of_instructions; i++) {
-                if (((pPedestrian->instruction_list[i].type == ePed_instruc_bmarker && pPedestrian->instruction_direction < 0)
-                        || (pPedestrian->instruction_list[i].type == ePed_instruc_fmarker && pPedestrian->instruction_direction > 0))) {
-                    if (pPedestrian->instruction_list[i].data.marker_data.marker_ref == the_marker_ref) {
+            for (i = 0; i < PED_C(pPedestrian)->number_of_instructions; i++) {
+                if (((PED_C(pPedestrian)->instruction_list[i].type == ePed_instruc_bmarker && pPedestrian->instruction_direction < 0)
+                        || (PED_C(pPedestrian)->instruction_list[i].type == ePed_instruc_fmarker && pPedestrian->instruction_direction > 0))) {
+                    if (PED_C(pPedestrian)->instruction_list[i].data.marker_data.marker_ref == the_marker_ref) {
                         pPedestrian->current_instruction = i;
                         break;
                     }
@@ -890,10 +893,10 @@ int PedestrianNextInstruction(tPedestrian_data* pPedestrian, float pDanger_level
         break;
     case ePed_instruc_bmarker:
         if (pPedestrian->instruction_direction > 0) {
-            for (i = 0; i < pPedestrian->number_of_instructions; i++) {
-                if (pPedestrian->instruction_list[i].type == ePed_instruc_bchoice) {
-                    for (j = 0; j < pPedestrian->instruction_list[i].data.choice_data.number_of_choices; j++) {
-                        if (pPedestrian->instruction_list[i].data.choice_data.choices[j].marker_ref == pPedestrian->instruction_list[pPedestrian->current_instruction].data.marker_data.marker_ref) {
+            for (i = 0; i < PED_C(pPedestrian)->number_of_instructions; i++) {
+                if (PED_C(pPedestrian)->instruction_list[i].type == ePed_instruc_bchoice) {
+                    for (j = 0; j < PED_C(pPedestrian)->instruction_list[i].data.choice_data.number_of_choices; j++) {
+                        if (PED_C(pPedestrian)->instruction_list[i].data.choice_data.choices[j].marker_ref == PED_C(pPedestrian)->instruction_list[pPedestrian->current_instruction].data.marker_data.marker_ref) {
                             pPedestrian->current_instruction = i;
                         }
                     }
@@ -904,10 +907,10 @@ int PedestrianNextInstruction(tPedestrian_data* pPedestrian, float pDanger_level
         break;
     case ePed_instruc_fmarker:
         if (pPedestrian->instruction_direction < 0) {
-            for (i = 0; i < pPedestrian->number_of_instructions; i++) {
-                if (pPedestrian->instruction_list[i].type == ePed_instruc_fchoice) {
-                    for (j = 0; j < pPedestrian->instruction_list[i].data.choice_data.number_of_choices; j++) {
-                        if (pPedestrian->instruction_list[i].data.choice_data.choices[j].marker_ref == pPedestrian->instruction_list[pPedestrian->current_instruction].data.marker_data.marker_ref) {
+            for (i = 0; i < PED_C(pPedestrian)->number_of_instructions; i++) {
+                if (PED_C(pPedestrian)->instruction_list[i].type == ePed_instruc_fchoice) {
+                    for (j = 0; j < PED_C(pPedestrian)->instruction_list[i].data.choice_data.number_of_choices; j++) {
+                        if (PED_C(pPedestrian)->instruction_list[i].data.choice_data.choices[j].marker_ref == PED_C(pPedestrian)->instruction_list[pPedestrian->current_instruction].data.marker_data.marker_ref) {
                             pPedestrian->current_instruction = i;
                             break;
                         }
@@ -950,9 +953,9 @@ void MungePedestrianSequence(tPedestrian_data* pPedestrian, int pAction_changed)
     float heading_difference;
     tPedestrian_sequence* sequence_ptr;
 
-    the_action = &pPedestrian->action_list[pPedestrian->current_action];
+    the_action = &PED_C(pPedestrian)->action_list[pPedestrian->current_action];
 
-    if (pPedestrian->ref_number < 100) {
+    if (PED_C(pPedestrian)->ref_number < 100) {
         ped_movement_angle = FastScalarArcTan2(pPedestrian->direction.v[X], pPedestrian->direction.v[Z]);
         if (ped_movement_angle < pPedestrian->car_to_ped) {
             ped_movement_angle += 360.f;
@@ -965,14 +968,14 @@ void MungePedestrianSequence(tPedestrian_data* pPedestrian, int pAction_changed)
         if (heading_difference <= the_action->sequences[i].max_bearing) {
             the_sequence = the_action->sequences[i].sequence_index;
             if (pPedestrian->current_sequence != the_sequence) {
-                sequence_ptr = &((tPedestrian_sequence*)DR_FF_PTR(pPedestrian->sequences))[the_sequence];
-                current_looping = pPedestrian->sequences[pPedestrian->current_sequence].looping_frame_start;
+                sequence_ptr = &((tPedestrian_sequence*)DR_FF_PTR(PED_C(pPedestrian)->sequences))[the_sequence];
+                current_looping = PED_C(pPedestrian)->sequences[pPedestrian->current_sequence].looping_frame_start;
                 if (pAction_changed || current_looping > pPedestrian->current_frame) {
                     pPedestrian->current_frame = -1;
                     pPedestrian->done_initial = 0;
-                } else if (pPedestrian->fatal_car_impact_action != pPedestrian->current_action
-                    && DR_FF(pPedestrian->fatal_ground_impact_action) != pPedestrian->current_action
-                    && pPedestrian->giblets_action != pPedestrian->current_action) {
+                } else if (PED_C(pPedestrian)->fatal_car_impact_action != pPedestrian->current_action
+                    && DR_FF(PED_C(pPedestrian)->fatal_ground_impact_action) != pPedestrian->current_action
+                    && PED_C(pPedestrian)->giblets_action != pPedestrian->current_action) {
                     pPedestrian->current_frame = pPedestrian->current_frame + sequence_ptr->looping_frame_start - current_looping - 1;
                     pPedestrian->done_initial = 1;
                 } else if (pPedestrian->current_frame >= sequence_ptr->number_of_frames) {
@@ -1036,7 +1039,7 @@ void MungePedestrianFrames(tPedestrian_data* pPedestrian) {
 
     f_the_time = GetTotalTime();
     the_time = f_the_time;
-    the_sequence = &pPedestrian->sequences[pPedestrian->current_sequence];
+    the_sequence = &PED_C(pPedestrian)->sequences[pPedestrian->current_sequence];
     if (pPedestrian->done_initial) {
         frame_offset = the_sequence->looping_frame_start;
         number_of_frames = the_sequence->number_of_frames - the_sequence->looping_frame_start;
@@ -1095,7 +1098,7 @@ void MungePedestrianFrames(tPedestrian_data* pPedestrian) {
             if (pPedestrian->actor->parent != gDont_render_actor
                 || !pPedestrian->mid_air
                 || pPedestrian->current_frame < number_of_frames - 2
-                || (pPedestrian->current_action != pPedestrian->fatal_ground_impact_action && pPedestrian->current_action != pPedestrian->fatal_car_impact_action)) {
+                || (pPedestrian->current_action != PED_C(pPedestrian)->fatal_ground_impact_action && pPedestrian->current_action != PED_C(pPedestrian)->fatal_car_impact_action)) {
                 if (pPedestrian->reverse_frames) {
                     pPedestrian->current_frame--;
                     if (pPedestrian->current_frame < 0) {
@@ -1113,15 +1116,15 @@ void MungePedestrianFrames(tPedestrian_data* pPedestrian) {
             }
         }
         if (gPedestrian_harvest
-            && pPedestrian->ref_number < 100
+            && PED_C(pPedestrian)->ref_number < 100
             && pPedestrian->actor->parent != gDont_render_actor
-            && pPedestrian->current_action == pPedestrian->fatal_car_impact_action
+            && pPedestrian->current_action == PED_C(pPedestrian)->fatal_car_impact_action
             && pPedestrian->current_frame >= 2) {
             pPedestrian->current_frame = 0;
             if (PercentageChance(20)
-                && pPedestrian->number_of_actions >= 2
-                && pPedestrian->action_list[1].number_of_sounds != 0) {
-                DRS3StartSound3D(gPedestrians_outlet, pPedestrian->action_list[1].sounds[0],
+                && PED_C(pPedestrian)->number_of_actions >= 2
+                && PED_C(pPedestrian)->action_list[1].number_of_sounds != 0) {
+                DRS3StartSound3D(gPedestrians_outlet, PED_C(pPedestrian)->action_list[1].sounds[0],
                     &pPedestrian->pos, &gZero_v__pedestrn, 1, 255, gZombie_factor * 65536.f, -1);
             }
         } else if (number_of_frames <= pPedestrian->current_frame) {
@@ -1129,18 +1132,18 @@ void MungePedestrianFrames(tPedestrian_data* pPedestrian) {
             if (the_sequence->number_of_frames == the_sequence->looping_frame_start) {
                 pPedestrian->current_frame--;
             }
-            if (pPedestrian->current_action == pPedestrian->fatal_car_impact_action) {
+            if (pPedestrian->current_action == PED_C(pPedestrian)->fatal_car_impact_action) {
                 if (pPedestrian->actor->parent != gDont_render_actor) {
                     pPedestrian->actor->t.t.translate.t = pPedestrian->offset;
                 }
                 DetachPedFromCar(pPedestrian);
                 pPedestrian->spin_period = 0.f;
-                if (pPedestrian->ref_number >= 100) {
+                if (PED_C(pPedestrian)->ref_number >= 100) {
                     KillPedestrian(pPedestrian);
                 }
-            } else if (pPedestrian->current_action == pPedestrian->non_fatal_car_impact_action
-                || pPedestrian->current_action == pPedestrian->non_fatal_ground_impact_action) {
-                ChangeActionTo(pPedestrian, pPedestrian->after_impact_action, 1);
+            } else if (pPedestrian->current_action == PED_C(pPedestrian)->non_fatal_car_impact_action
+                || pPedestrian->current_action == PED_C(pPedestrian)->non_fatal_ground_impact_action) {
+                ChangeActionTo(pPedestrian, PED_C(pPedestrian)->after_impact_action, 1);
                 MungePedestrianPath(pPedestrian, gDanger_level, &gDanger_direction);
             } else {
                 MungePedestrianFrames(pPedestrian);
@@ -1175,8 +1178,8 @@ void MungePedModel(tPedestrian_data* pPedestrian) {
     current_pixel_bastard = pPedestrian->colour_map;
     CalcPedWidthNHeight(pPedestrian, current_pixel_bastard, &pPedestrian->height2, &pPedestrian->width);
     vertices = pPedestrian->actor->model->vertices;
-    the_frame = &pPedestrian->sequences[pPedestrian->current_sequence].frames[MAX(pPedestrian->current_frame, 0)];
-    if (pPedestrian->ref_number < 100 || pPedestrian->current_action != pPedestrian->fatal_car_impact_action) {
+    the_frame = &PED_C(pPedestrian)->sequences[pPedestrian->current_sequence].frames[MAX(pPedestrian->current_frame, 0)];
+    if (PED_C(pPedestrian)->ref_number < 100 || pPedestrian->current_action != PED_C(pPedestrian)->fatal_car_impact_action) {
         x_offset = the_frame->offset.v[X];
         y_offset = the_frame->offset.v[Y];
     } else {
@@ -1207,12 +1210,12 @@ void MungePedModel(tPedestrian_data* pPedestrian) {
     }
     DRMatrix34PostRotateY(&pPedestrian->actor->t.t.mat, FastScalarArcTan2Angle(gCamera_to_world.m[2][0], gCamera_to_world.m[2][2]));
     if (old_parent != NULL
-        && pPedestrian->current_action == pPedestrian->fatal_car_impact_action
+        && pPedestrian->current_action == PED_C(pPedestrian)->fatal_car_impact_action
         && !pPedestrian->done_initial
         && pPedestrian->actor->model != NULL) {
 
         y_offset += FastScalarSin(((br_scalar)MAX(pPedestrian->current_frame, 0)
-                        / (br_scalar)(pPedestrian->sequences[pPedestrian->current_sequence].looping_frame_start - 1) * 180.0))
+                        / (br_scalar)(PED_C(pPedestrian)->sequences[pPedestrian->current_sequence].looping_frame_start - 1) * 180.0))
             * pPedestrian->jump_magnitude;
     } else {
     }
@@ -1247,7 +1250,7 @@ void ChangeActionTo(tPedestrian_data* pPedestrian, int pAction_index, int pRedo_
     int the_sound;
     tU32 the_pitch;
 
-    if (pAction_index != pPedestrian->current_action && pPedestrian->number_of_actions > pAction_index) {
+    if (pAction_index != pPedestrian->current_action && PED_C(pPedestrian)->number_of_actions > pAction_index) {
         pPedestrian->last_action_change = GetTotalTime();
         pPedestrian->current_action = pAction_index;
         pPedestrian->current_frame = -1;
@@ -1258,7 +1261,7 @@ void ChangeActionTo(tPedestrian_data* pPedestrian, int pAction_index, int pRedo_
             MungePedestrianFrames(pPedestrian);
             MungePedModel(pPedestrian);
         }
-        the_action = &pPedestrian->action_list[pAction_index];
+        the_action = &PED_C(pPedestrian)->action_list[pAction_index];
         if (!gPed_sound_disable && the_action->number_of_sounds != 0) {
             if (pAction_index != pPedestrian->last_sound_action || GetTotalTime() - pPedestrian->last_sound_make >= 4000) {
                 DRS3StopSound(pPedestrian->last_sound);
@@ -1284,11 +1287,11 @@ int MungePedestrianAction(tPedestrian_data* pPedestrian, float pDanger_level) {
     float chance_value;
     float most_dangerous;
 
-    if (pPedestrian->current_action == pPedestrian->fatal_car_impact_action
-        || pPedestrian->current_action == pPedestrian->non_fatal_car_impact_action
-        || pPedestrian->current_action == pPedestrian->fatal_ground_impact_action
-        || pPedestrian->current_action == pPedestrian->non_fatal_ground_impact_action
-        || pPedestrian->current_action == pPedestrian->giblets_action
+    if (pPedestrian->current_action == PED_C(pPedestrian)->fatal_car_impact_action
+        || pPedestrian->current_action == PED_C(pPedestrian)->non_fatal_car_impact_action
+        || pPedestrian->current_action == PED_C(pPedestrian)->fatal_ground_impact_action
+        || pPedestrian->current_action == PED_C(pPedestrian)->non_fatal_ground_impact_action
+        || pPedestrian->current_action == PED_C(pPedestrian)->giblets_action
         || pPedestrian->mid_air) {
         return 0;
     }
@@ -1301,16 +1304,16 @@ int MungePedestrianAction(tPedestrian_data* pPedestrian, float pDanger_level) {
             start_index = 0;
             end_index = 0;
 #endif
-            for (i = 0; i < pPedestrian->number_of_actions; i++) {
-                if (pPedestrian->action_list[i].danger_level < 999.f
-                    && pPedestrian->action_list[i].danger_level <= pDanger_level
-                    && pPedestrian->action_list[i].reaction_time <= time_diff
-                    && (gFlag_waving_bastard != pPedestrian || pPedestrian->current_action != 7 || pPedestrian->action_list[i].danger_level != 0.f)) {
-                    if (pPedestrian->action_list[i].danger_level > most_dangerous) {
-                        most_dangerous = pPedestrian->action_list[i].danger_level;
+            for (i = 0; i < PED_C(pPedestrian)->number_of_actions; i++) {
+                if (PED_C(pPedestrian)->action_list[i].danger_level < 999.f
+                    && PED_C(pPedestrian)->action_list[i].danger_level <= pDanger_level
+                    && PED_C(pPedestrian)->action_list[i].reaction_time <= time_diff
+                    && (gFlag_waving_bastard != pPedestrian || pPedestrian->current_action != 7 || PED_C(pPedestrian)->action_list[i].danger_level != 0.f)) {
+                    if (PED_C(pPedestrian)->action_list[i].danger_level > most_dangerous) {
+                        most_dangerous = PED_C(pPedestrian)->action_list[i].danger_level;
                         start_index = i;
                         end_index = i;
-                    } else if (pPedestrian->action_list[i].danger_level == most_dangerous) {
+                    } else if (PED_C(pPedestrian)->action_list[i].danger_level == most_dangerous) {
                         end_index = i;
                     }
                 }
@@ -1319,7 +1322,7 @@ int MungePedestrianAction(tPedestrian_data* pPedestrian, float pDanger_level) {
                 chance_value = FRandomBetween(0.f, 99.f);
                 choice = start_index;
                 for (i = start_index; i <= end_index; i++) {
-                    chance_value -= pPedestrian->action_list[i].percentage_chance;
+                    chance_value -= PED_C(pPedestrian)->action_list[i].percentage_chance;
                     if (chance_value < 0.f) {
                         choice = i;
                         break;
@@ -1342,8 +1345,8 @@ int MungePedestrianAction(tPedestrian_data* pPedestrian, float pDanger_level) {
 void MakeFlagWavingBastardWaveHisFlagWhichIsTheProbablyTheLastThingHeWillEverDo(void) {
 
     if (gFlag_waving_bastard != NULL
-        && (gFlag_waving_bastard->current_action != gFlag_waving_bastard->fatal_car_impact_action)
-        && gFlag_waving_bastard->current_action != gFlag_waving_bastard->fatal_ground_impact_action) {
+        && (gFlag_waving_bastard->current_action != PED_C(gFlag_waving_bastard)->fatal_car_impact_action)
+        && gFlag_waving_bastard->current_action != PED_C(gFlag_waving_bastard)->fatal_ground_impact_action) {
         ChangeActionTo(gFlag_waving_bastard, 7, 1);
     }
 }
@@ -1368,17 +1371,17 @@ void MungePedestrianPath(tPedestrian_data* pPedestrian, float pDanger_level, br_
         BrVector3Scale(pDanger_direction, pDanger_direction, -1.f);
     }
     old_y = pPedestrian->actor->t.t.translate.t.v[Y];
-    if (pPedestrian->current_action != pPedestrian->fatal_car_impact_action
-        && pPedestrian->current_action != pPedestrian->fatal_ground_impact_action
-        && pPedestrian->current_action != pPedestrian->giblets_action) {
-        the_action = &pPedestrian->action_list[pPedestrian->current_action];
+    if (pPedestrian->current_action != PED_C(pPedestrian)->fatal_car_impact_action
+        && pPedestrian->current_action != PED_C(pPedestrian)->fatal_ground_impact_action
+        && pPedestrian->current_action != PED_C(pPedestrian)->giblets_action) {
+        the_action = &PED_C(pPedestrian)->action_list[pPedestrian->current_action];
         if (pPedestrian->done_initial) {
             terminal_speed = the_action->looping_speed;
         } else {
             terminal_speed = the_action->initial_speed;
         }
         if (pPedestrian->current_speed < terminal_speed) {
-            pPedestrian->current_speed += gFrame_period * pPedestrian->acceleration;
+            pPedestrian->current_speed += gFrame_period * PED_C(pPedestrian)->acceleration;
         }
         if (pPedestrian->current_speed > terminal_speed) {
             pPedestrian->current_speed = terminal_speed;
@@ -1416,7 +1419,7 @@ void MungePedestrianPath(tPedestrian_data* pPedestrian, float pDanger_level, br_
     }
     ped_gravity = ped_gravity * gGravity_multiplier;
     if (gVesuvian_corpses
-        && (pPedestrian->current_action == pPedestrian->fatal_car_impact_action || pPedestrian->current_action == pPedestrian->fatal_ground_impact_action)) {
+        && (pPedestrian->current_action == PED_C(pPedestrian)->fatal_car_impact_action || pPedestrian->current_action == PED_C(pPedestrian)->fatal_ground_impact_action)) {
         if (PercentageChance(100 / (gVesuvians_last_time != 0 ? gVesuvians_last_time : 1))) {
             BurstPedestrian(pPedestrian, .001f, 0);
         }
@@ -1484,12 +1487,12 @@ void MungePedestrianPath(tPedestrian_data* pPedestrian, float pDanger_level, br_
                                 if (pPedestrian->hit_points <= -100) {
                                     pPedestrian->hit_points = -99;
                                 }
-                                if (pPedestrian->ref_number < 100
-                                    && pPedestrian->current_action != pPedestrian->fatal_car_impact_action
-                                    && pPedestrian->current_action != pPedestrian->fatal_ground_impact_action
-                                    && pPedestrian->current_action != pPedestrian->giblets_action) {
+                                if (PED_C(pPedestrian)->ref_number < 100
+                                    && pPedestrian->current_action != PED_C(pPedestrian)->fatal_car_impact_action
+                                    && pPedestrian->current_action != PED_C(pPedestrian)->fatal_ground_impact_action
+                                    && pPedestrian->current_action != PED_C(pPedestrian)->giblets_action) {
                                     gProgram_state.peds_killed++;
-                                    ChangeActionTo(pPedestrian, pPedestrian->fatal_ground_impact_action, 1);
+                                    ChangeActionTo(pPedestrian, PED_C(pPedestrian)->fatal_ground_impact_action, 1);
                                 }
                                 pPedestrian->spin_period = 0.f;
                                 BrVector3Set(&pPedestrian->offset, 0.f, 0.f, 0.f);
@@ -1497,7 +1500,7 @@ void MungePedestrianPath(tPedestrian_data* pPedestrian, float pDanger_level, br_
                                     BurstPedestrian(pPedestrian, pPedestrian->falling_speed * 3.f, 0);
                                 }
                             } else if (pPedestrian->hit_points < damage) {
-                                ChangeActionTo(pPedestrian, pPedestrian->non_fatal_ground_impact_action, 1);
+                                ChangeActionTo(pPedestrian, PED_C(pPedestrian)->non_fatal_ground_impact_action, 1);
                             }
                         }
                         pPedestrian->falling_speed = 0.f;
@@ -1700,7 +1703,7 @@ int BloodyWheels(tCar_spec* pCar, br_vector3* pPed_car, br_scalar pSize, br_vect
 int FancyATossOffMate(tPedestrian_data* pPedestrian, tCollision_info* pCar, float pImpact_speed) {
 
     return !gPedestrian_harvest
-        && pPedestrian->ref_number < 100
+        && PED_C(pPedestrian)->ref_number < 100
         && (pCar->driver > 1 || ((tCar_spec*)pCar)->number_of_wheels_on_ground >= 4)
         && PercentageChance(50)
         && pImpact_speed >= .0035;
@@ -1756,7 +1759,7 @@ void CheckPedestrianDeathScenario(tPedestrian_data* pPedestrian) {
     orig_gib_flag = pPedestrian->giblets_being_sat_upon;
     pPedestrian->giblets_being_sat_upon = 0;
     ped_pos = &pPedestrian->actor->t.t.translate.t;
-    if (!gDetect_peds || pPedestrian->giblets_action == pPedestrian->current_action || pPedestrian->actor->model == NULL) {
+    if (!gDetect_peds || PED_C(pPedestrian)->giblets_action == pPedestrian->current_action || pPedestrian->actor->model == NULL) {
         return;
     }
     scalar_frame_time = gFrame_period;
@@ -1765,11 +1768,11 @@ void CheckPedestrianDeathScenario(tPedestrian_data* pPedestrian) {
     if (pPedestrian->last_special_volume != NULL) {
         volume_damage = gFrame_period * pPedestrian->last_special_volume->ped_damage_per_ms;
         if (volume_damage != 0.f
-            && pPedestrian->current_action != pPedestrian->fatal_car_impact_action
-            && pPedestrian->current_action != pPedestrian->fatal_ground_impact_action) {
+            && pPedestrian->current_action != PED_C(pPedestrian)->fatal_car_impact_action
+            && pPedestrian->current_action != PED_C(pPedestrian)->fatal_ground_impact_action) {
             pPedestrian->hit_points -= MAX(volume_damage, 1.0f);
             if (pPedestrian->hit_points <= 0) {
-                ChangeActionTo(pPedestrian, pPedestrian->fatal_ground_impact_action, 1);
+                ChangeActionTo(pPedestrian, PED_C(pPedestrian)->fatal_ground_impact_action, 1);
             }
         }
     }
@@ -1797,9 +1800,9 @@ void CheckPedestrianDeathScenario(tPedestrian_data* pPedestrian) {
             if (gross_dismiss < 1.44f) {
                 gross_dismiss = 1.44f;
             }
-            if (pPedestrian->ref_number >= 100
-                || pPedestrian->current_action == pPedestrian->fatal_car_impact_action
-                || pPedestrian->current_action == pPedestrian->fatal_ground_impact_action
+            if (PED_C(pPedestrian)->ref_number >= 100
+                || pPedestrian->current_action == PED_C(pPedestrian)->fatal_car_impact_action
+                || pPedestrian->current_action == PED_C(pPedestrian)->fatal_ground_impact_action
                 || the_car->driver <= eDriver_non_car
                 || ((tCar_spec*)the_car)->knackered
                 || gCountdown) {
@@ -1918,10 +1921,10 @@ void CheckPedestrianDeathScenario(tPedestrian_data* pPedestrian) {
                 }
                 pPedestrian->fate = NULL;
                 gPed_colliding = 'Y';
-                if (pPedestrian->current_action == pPedestrian->fatal_car_impact_action
-                    || pPedestrian->current_action == pPedestrian->fatal_ground_impact_action) {
-                    if (pPedestrian->ref_number < 100) {
-                        if (the_car->driver <= 1 || BloodyWheels((tCar_spec*)the_car, (br_vector3*)ped_to_car.m[3], MIN(-pPedestrian->min_x, pPedestrian->max_x), &pPedestrian->actor->t.t.translate.t)) {
+                if (pPedestrian->current_action == PED_C(pPedestrian)->fatal_car_impact_action
+                    || pPedestrian->current_action == PED_C(pPedestrian)->fatal_ground_impact_action) {
+                    if (PED_C(pPedestrian)->ref_number < 100) {
+                        if (the_car->driver <= 1 || BloodyWheels((tCar_spec*)the_car, (br_vector3*)ped_to_car.m[3], MIN(-PED_C(pPedestrian)->min_x, PED_C(pPedestrian)->max_x), &pPedestrian->actor->t.t.translate.t)) {
                             if (!orig_gib_flag) {
                                 BurstPedestrian(pPedestrian, impact_speed, 0);
                             }
@@ -1952,7 +1955,7 @@ void CheckPedestrianDeathScenario(tPedestrian_data* pPedestrian) {
                         hit_pos = ePed_hit_unknown;
                     }
                     incident_actor = the_car->car_master_actor;
-                    if (the_car->driver <= eDriver_non_car && the_car->who_last_hit_me != NULL && pPedestrian->ref_number != 114) {
+                    if (the_car->driver <= eDriver_non_car && the_car->who_last_hit_me != NULL && PED_C(pPedestrian)->ref_number != 114) {
                         the_car = (tCollision_info*)the_car->who_last_hit_me;
                         billiards_shot = 1;
                     }
@@ -1967,7 +1970,7 @@ void CheckPedestrianDeathScenario(tPedestrian_data* pPedestrian) {
                     } else {
 
                         pPedestrian->hit_points = -1;
-                        if (!proximity_rayed && gPed_scale_factor == 1.0f && pPedestrian->ref_number < 100) {
+                        if (!proximity_rayed && gPed_scale_factor == 1.0f && PED_C(pPedestrian)->ref_number < 100) {
                             pPedestrian->jump_magnitude = impact_speed * 30.0f;
                         } else {
                             pPedestrian->jump_magnitude = 0.0f;
@@ -1976,10 +1979,10 @@ void CheckPedestrianDeathScenario(tPedestrian_data* pPedestrian) {
                             pPedestrian->jump_magnitude = 0.4f;
                         }
                         pPedestrian->jump_magnitude /= gGravity_multiplier;
-                        if (pPedestrian->ref_number < 100 && (gNet_mode == eNet_mode_none || pPedestrian->murderer == -1)) {
+                        if (PED_C(pPedestrian)->ref_number < 100 && (gNet_mode == eNet_mode_none || pPedestrian->murderer == -1)) {
                             gProgram_state.peds_killed++;
                         }
-                        if (pPedestrian->ref_number < 100 && the_car->driver >= eDriver_net_human) {
+                        if (PED_C(pPedestrian)->ref_number < 100 && the_car->driver >= eDriver_net_human) {
                             if (pPedestrian->murderer == -1 && gNet_mode == eNet_mode_host && gCurrent_net_game->type == eNet_game_type_carnage) {
                                 NetPlayerFromCar((tCar_spec*)the_car)->score++;
                             }
@@ -2027,7 +2030,7 @@ void CheckPedestrianDeathScenario(tPedestrian_data* pPedestrian) {
                         }
                         if (!proximity_rayed
                             && ((impact_speed >= 0.004 && PercentageChance(50) && gPed_scale_factor == 1.0f) || tossing)
-                            && pPedestrian->ref_number < 100
+                            && PED_C(pPedestrian)->ref_number < 100
                             && !gPedestrian_harvest) {
 
                             if (PercentageChance(50)) {
@@ -2039,21 +2042,21 @@ void CheckPedestrianDeathScenario(tPedestrian_data* pPedestrian) {
                             pPedestrian->spin_period = 0.0f;
                         }
                         if (proximity_rayed || tossing) {
-                            ChangeActionTo(pPedestrian, pPedestrian->fatal_ground_impact_action, 1);
+                            ChangeActionTo(pPedestrian, PED_C(pPedestrian)->fatal_ground_impact_action, 1);
                         } else {
-                            ChangeActionTo(pPedestrian, pPedestrian->fatal_car_impact_action, 1);
+                            ChangeActionTo(pPedestrian, PED_C(pPedestrian)->fatal_car_impact_action, 1);
                         }
-                        if (pPedestrian->ref_number < 100) {
+                        if (PED_C(pPedestrian)->ref_number < 100) {
                             exploded = BurstPedestrian(pPedestrian, impact_speed, 1);
                             ReportMurderToPoliceDepartment((tCar_spec*)the_car);
                         } else {
                             exploded = 0;
                         }
                         BrVector3Set(&zero_v, 0.f, 0.f, 0.f);
-                        if (gNet_mode != eNet_mode_none && gCurrent_net_game->options.powerup_respawn && pPedestrian->ref_number >= 100) {
+                        if (gNet_mode != eNet_mode_none && gCurrent_net_game->options.powerup_respawn && PED_C(pPedestrian)->ref_number >= 100) {
                             pPedestrian->respawn_time = GetRaceTime() + IRandomBetween(0, gRespawn_variance) + gMin_respawn_time;
                         }
-                        if (the_car->driver == eDriver_local_human && !gRace_finished && pPedestrian->ref_number < 100) {
+                        if (the_car->driver == eDriver_local_human && !gRace_finished && PED_C(pPedestrian)->ref_number < 100) {
                             PipeSinglePedIncident(pPedestrian - gPedestrian_array, incident_actor);
                             AwardTime(gPed_time_value[gProgram_state.skill_level]);
                             if (the_time - gLast_ped_splat_time <= 1000) {
@@ -2064,7 +2067,7 @@ void CheckPedestrianDeathScenario(tPedestrian_data* pPedestrian) {
                                 gCurrent_ped_multiplier = 1;
                             }
                             gLast_ped_splat_time = the_time;
-                            credits_value = pPedestrian->credits_value;
+                            credits_value = PED_C(pPedestrian)->credits_value;
                             credits_value *= gCurrent_ped_multiplier;
                             if (exploded) {
                                 credits_value *= 2;
@@ -2106,15 +2109,15 @@ void CheckPedestrianDeathScenario(tPedestrian_data* pPedestrian) {
                         } else {
                             DRS3StartSound3D(
                                 gPedestrians_outlet,
-                                pPedestrian->exploding_sounds[IRandomBetween(0, pPedestrian->number_of_exploding_sounds - 1)],
+                                PED_C(pPedestrian)->exploding_sounds[IRandomBetween(0, PED_C(pPedestrian)->number_of_exploding_sounds - 1)],
                                 &pPedestrian->pos,
                                 &zero_v,
                                 1,
                                 255,
                                 65536,
                                 65536);
-                            if ((the_car->driver == eDriver_local_human || pPedestrian->ref_number == 114) && !gRace_finished && !billiards_shot) {
-                                GotPowerup((tCar_spec*)the_car, pPedestrian->ref_number - 100);
+                            if ((the_car->driver == eDriver_local_human || PED_C(pPedestrian)->ref_number == 114) && !gRace_finished && !billiards_shot) {
+                                GotPowerup((tCar_spec*)the_car, PED_C(pPedestrian)->ref_number - 100);
                             }
                         }
                         if (the_car->driver == eDriver_local_human && gProgram_state.cockpit_on) {
@@ -2143,19 +2146,19 @@ void SendPedestrian(tPedestrian_data* pPedestrian, int pIndex) {
     int size_decider;
 
     if (!gSend_peds
-        || (pPedestrian->ref_number >= 100 && pPedestrian->hit_points > 0)
+        || (PED_C(pPedestrian)->ref_number >= 100 && pPedestrian->hit_points > 0)
         || pPedestrian->sent_dead_message > 3) {
         return;
     }
     if (pPedestrian->hit_points < 0 && pPedestrian->hit_points != -100) {
         size_decider = 2;
-        if (pPedestrian->current_frame == pPedestrian->sequences[pPedestrian->current_sequence].number_of_frames - 1) {
+        if (pPedestrian->current_frame == PED_C(pPedestrian)->sequences[pPedestrian->current_sequence].number_of_frames - 1) {
             pPedestrian->sent_dead_message++;
         }
         the_message = NetBuildMessage(NETMSGID_PEDESTRIAN, size_decider);
         the_contents = &the_message->contents;
     } else {
-        if (!Vector3AreEqual(&pPedestrian->instruction_list[pPedestrian->current_instruction].data.point_data.position, &pPedestrian->to_pos)) {
+        if (!Vector3AreEqual(&PED_C(pPedestrian)->instruction_list[pPedestrian->current_instruction].data.point_data.position, &pPedestrian->to_pos)) {
             size_decider = 1;
         } else {
             size_decider = 0;
@@ -2194,7 +2197,7 @@ void SendPedestrian(tPedestrian_data* pPedestrian, int pIndex) {
             the_contents->data.pedestrian.frame = pPedestrian->current_frame;
             BrVector3Copy(&the_contents->data.pedestrian.offset, &pPedestrian->offset);
             the_contents->data.pedestrian.murderer = pPedestrian->murderer;
-            if (pPedestrian->ref_number < 100) {
+            if (PED_C(pPedestrian)->ref_number < 100) {
 // copy float into the respawn_time_or_spin_period slot without converting it
 #ifdef DETHRACE_FIX_BUGS
                 // avoid type punning
@@ -2230,7 +2233,7 @@ void DoPedestrian(tPedestrian_data* pPedestrian, int pIndex) {
     pPedestrian->active = 1;
     pPedestrian->munged = 1;
     if (pPedestrian->done_initial
-        && pPedestrian->sequences[pPedestrian->current_sequence].number_of_frames == pPedestrian->sequences[pPedestrian->current_sequence].looping_frame_start) {
+        && PED_C(pPedestrian)->sequences[pPedestrian->current_sequence].number_of_frames == PED_C(pPedestrian)->sequences[pPedestrian->current_sequence].looping_frame_start) {
         pPedestrian->done_initial = 0;
     }
     if (gAction_replay_mode) {
@@ -2239,12 +2242,12 @@ void DoPedestrian(tPedestrian_data* pPedestrian, int pIndex) {
             pPedestrian->pos.v[X] - gCamera_to_world.m[3][X],
             pPedestrian->pos.v[Z] - gCamera_to_world.m[3][Z]);
         MungePedestrianSequence(pPedestrian, 0);
-        if (pPedestrian->sequences[pPedestrian->current_sequence].number_of_frames < old_frame) {
+        if (PED_C(pPedestrian)->sequences[pPedestrian->current_sequence].number_of_frames < old_frame) {
             pPedestrian->current_frame = 0;
         } else {
             pPedestrian->current_frame = old_frame;
         }
-        pPedestrian->colour_map = pPedestrian->sequences[pPedestrian->current_sequence > 0 ? pPedestrian->current_sequence : 0]
+        pPedestrian->colour_map = PED_C(pPedestrian)->sequences[pPedestrian->current_sequence > 0 ? pPedestrian->current_sequence : 0]
                                       .frames[pPedestrian->current_frame > 0 ? pPedestrian->current_frame : 0]
                                       .pixelmap;
         gCurrent_lollipop_index = -1;
@@ -2256,10 +2259,10 @@ void DoPedestrian(tPedestrian_data* pPedestrian, int pIndex) {
         start_act = pPedestrian->current_action;
         start_hp = pPedestrian->hit_points;
         start_ins_dir = pPedestrian->instruction_direction;
-        alive = pPedestrian->current_action != pPedestrian->fatal_car_impact_action
-            && pPedestrian->current_action != pPedestrian->fatal_ground_impact_action
-            && pPedestrian->current_action != pPedestrian->giblets_action;
-        if (alive && pPedestrian->ref_number < 100) {
+        alive = pPedestrian->current_action != PED_C(pPedestrian)->fatal_car_impact_action
+            && pPedestrian->current_action != PED_C(pPedestrian)->fatal_ground_impact_action
+            && pPedestrian->current_action != PED_C(pPedestrian)->giblets_action;
+        if (alive && PED_C(pPedestrian)->ref_number < 100) {
             gDanger_level = CalcPedestrianDangerLevel(pPedestrian, &gDanger_direction);
             action_changed = MungePedestrianAction(pPedestrian, gDanger_level);
         } else {
@@ -2267,18 +2270,18 @@ void DoPedestrian(tPedestrian_data* pPedestrian, int pIndex) {
         }
         MungePedestrianSequence(pPedestrian, action_changed);
         MungePedestrianFrames(pPedestrian);
-        if (pPedestrian->ref_number < 100) {
+        if (PED_C(pPedestrian)->ref_number < 100) {
             MungePedestrianPath(pPedestrian, gDanger_level, &gDanger_direction);
             if (old_pos.v[X] == pPedestrian->pos.v[X]
                 && old_pos.v[Y] == pPedestrian->pos.v[Y]
                 && old_pos.v[Z] + 0.0f == pPedestrian->pos.v[Z]) {
-                if (gReally_stupid_ped_bug_enable || (pPedestrian->actor->parent == gDont_render_actor && pPedestrian->done_initial && pPedestrian->sequences[pPedestrian->current_sequence].frame_rate_type == ePed_frame_speed)) {
+                if (gReally_stupid_ped_bug_enable || (pPedestrian->actor->parent == gDont_render_actor && pPedestrian->done_initial && PED_C(pPedestrian)->sequences[pPedestrian->current_sequence].frame_rate_type == ePed_frame_speed)) {
                     ChangeActionTo(pPedestrian, 0, 0);
                 }
             }
         }
         MungePedModel(pPedestrian);
-        if (pPedestrian->current_action != pPedestrian->giblets_action) {
+        if (pPedestrian->current_action != PED_C(pPedestrian)->giblets_action) {
             CheckPedestrianDeathScenario(pPedestrian);
         }
         SetPedPos(pPedestrian);
@@ -2317,7 +2320,7 @@ void AdjustPedestrian(int pIndex, int pAction_index, int pFrame_index, int pHit_
     br_vector3 old_pos;
 
     pedestrian = &gPedestrian_array[pIndex];
-    if (pAction_index >= pedestrian->number_of_actions || pAction_index < 0) {
+    if (pAction_index >= PED_C(pedestrian)->number_of_actions || pAction_index < 0) {
         pAction_index = 0;
     }
     pedestrian->current_action = pAction_index;
@@ -2351,7 +2354,7 @@ void AdjustPedestrian(int pIndex, int pAction_index, int pFrame_index, int pHit_
     }
     pedestrian->actor->t.t.translate.t = *pTrans;
     SetPedPos(pedestrian);
-    if (pFrame_index >= pedestrian->sequences[pedestrian->current_sequence].number_of_frames || pFrame_index < 0) {
+    if (pFrame_index >= PED_C(pedestrian)->sequences[pedestrian->current_sequence].number_of_frames || pFrame_index < 0) {
         pFrame_index = 0;
     }
     pedestrian->current_frame = pFrame_index;
@@ -2410,7 +2413,7 @@ void GroundPedestrian(tPedestrian_data* pPedestrian) {
     new_y = FindYVerticallyBelow2(&cast_point);
     pPedestrian->actor->t.t.translate.t.v[Y] = pPedestrian->pos.v[Y] = new_y;
     pPedestrian->spin_period = 0.f;
-    sequence = &pPedestrian->sequences[pPedestrian->current_sequence];
+    sequence = &PED_C(pPedestrian)->sequences[pPedestrian->current_sequence];
     if (sequence->number_of_frames == sequence->looping_frame_start) {
         pPedestrian->current_frame = sequence->number_of_frames - 1;
         pPedestrian->done_initial = 0;
@@ -2441,19 +2444,19 @@ void RevivePedestrian(tPedestrian_data* pPedestrian, int pAnimate) {
     pPedestrian->respawn_time = 0;
     pPedestrian->current_sequence = 0;
     if (pAnimate) {
-        if (pPedestrian->fatal_ground_impact_action >= 0) {
-            pPedestrian->current_action = pPedestrian->fatal_ground_impact_action;
+        if (PED_C(pPedestrian)->fatal_ground_impact_action >= 0) {
+            pPedestrian->current_action = PED_C(pPedestrian)->fatal_ground_impact_action;
         } else {
-            pPedestrian->current_action = pPedestrian->fatal_car_impact_action;
+            pPedestrian->current_action = PED_C(pPedestrian)->fatal_car_impact_action;
         }
         MungePedestrianSequence(pPedestrian, 1);
-        pPedestrian->current_frame = pPedestrian->sequences[pPedestrian->current_sequence].number_of_frames - 1;
+        pPedestrian->current_frame = PED_C(pPedestrian)->sequences[pPedestrian->current_sequence].number_of_frames - 1;
         pPedestrian->reverse_frames = 1;
         MungePedestrianFrames(pPedestrian);
     } else {
         pPedestrian->current_action = 0;
         pPedestrian->current_frame = 0;
-        pPedestrian->colour_map = pPedestrian->sequences->frames[0].pixelmap;
+        pPedestrian->colour_map = PED_C(pPedestrian)->sequences->frames[0].pixelmap;
         pPedestrian->reverse_frames = 0;
     }
     pPedestrian->current_action_mode = -1;
@@ -2469,7 +2472,7 @@ void RevivePedestrian(tPedestrian_data* pPedestrian, int pAnimate) {
     pPedestrian->last_sound_action = -1;
     pPedestrian->last_sound_make = 0;
     pPedestrian->hit_points = 10;
-    pPedestrian->current_instruction = pPedestrian->first_instruction;
+    pPedestrian->current_instruction = PED_C(pPedestrian)->first_instruction;
     pPedestrian->killers_ID = -1;
     pPedestrian->murderer = -1;
     pPedestrian->fate = NULL;
@@ -2477,7 +2480,7 @@ void RevivePedestrian(tPedestrian_data* pPedestrian, int pAnimate) {
     PedestrianNextInstruction(pPedestrian, 0.f, 1, 0);
     pPedestrian->from_pos = pPedestrian->actor->t.t.translate.t;
     MungePedModel(pPedestrian);
-    pPedestrian->pos.v[Y] += pPedestrian->sequences[pPedestrian->current_sequence].frames[0].offset.v[Y];
+    pPedestrian->pos.v[Y] += PED_C(pPedestrian)->sequences[pPedestrian->current_sequence].frames[0].offset.v[Y];
 }
 
 // IDA: void __usercall MungePedestrians(tU32 pFrame_period@<EAX>)
@@ -2529,7 +2532,7 @@ void MungePedestrians(tU32 pFrame_period) {
                     || fabs(the_pedestrian->pos.v[Z] - gCamera_to_world.m[3][Z]) > max_distance)) {
                 continue;
             }
-            if ((gPedestrians_on || the_pedestrian->ref_number >= 100)
+            if ((gPedestrians_on || PED_C(the_pedestrian)->ref_number >= 100)
                 && the_pedestrian->hit_points != -100) {
                 gCurrent_lollipop_index = -1;
                 DoPedestrian(the_pedestrian, i);
@@ -2544,7 +2547,7 @@ void MungePedestrians(tU32 pFrame_period) {
                 continue;
             }
             if (the_pedestrian->hit_points != -100) {
-                if (gPedestrians_on || the_pedestrian->ref_number >= 100) {
+                if (gPedestrians_on || PED_C(the_pedestrian)->ref_number >= 100) {
                     if (the_pedestrian->mid_air && !the_pedestrian->active) {
                         GroundPedestrian(the_pedestrian);
                     } else {
@@ -2592,7 +2595,7 @@ void RespawnPedestrians(void) {
     tPedestrian_data* the_pedestrian;
 
     for (i = 0, the_pedestrian = gPedestrian_array; i < gPed_count; i++, the_pedestrian++) {
-        if (the_pedestrian->ref_number < 100) {
+        if (PED_C(the_pedestrian)->ref_number < 100) {
 #if defined(DETHRACE_FIX_BUGS)
             // Only animate the respawn when we are in viewing distance.
             // This is done such that the "Peds visible on map" powerup draws far away items.
@@ -2608,7 +2611,7 @@ void RespawnPedestrians(void) {
 #endif
             if (the_pedestrian->hit_points == -100) {
                 RevivePedestrian(the_pedestrian, ped_respawn_animate);
-            } else if ((the_pedestrian->fatal_car_impact_action == the_pedestrian->current_action || the_pedestrian->current_action == the_pedestrian->fatal_ground_impact_action || the_pedestrian->current_action == the_pedestrian->giblets_action)
+            } else if ((PED_C(the_pedestrian)->fatal_car_impact_action == the_pedestrian->current_action || the_pedestrian->current_action == PED_C(the_pedestrian)->fatal_ground_impact_action || the_pedestrian->current_action == PED_C(the_pedestrian)->giblets_action)
                 && the_pedestrian->actor->parent == gDont_render_actor) {
                 RevivePedestrian(the_pedestrian, ped_respawn_animate);
             }
@@ -2629,11 +2632,11 @@ int GetPedPosition(int pIndex, br_vector3* pPos) {
     tPedestrian_data* pedestrian;
 
     pedestrian = &gPedestrian_array[pIndex];
-    if (pedestrian->ref_number < 100) {
+    if (PED_C(pedestrian)->ref_number < 100) {
         if (pedestrian->hit_points != -100
-            && pedestrian->current_action != pedestrian->fatal_car_impact_action
-            && pedestrian->current_action != pedestrian->fatal_ground_impact_action
-            && pedestrian->current_action != pedestrian->giblets_action) {
+            && pedestrian->current_action != PED_C(pedestrian)->fatal_car_impact_action
+            && pedestrian->current_action != PED_C(pedestrian)->fatal_ground_impact_action
+            && pedestrian->current_action != PED_C(pedestrian)->giblets_action) {
             BrVector3Copy(pPos, &pedestrian->pos);
             return 1;
         } else {
@@ -2681,14 +2684,17 @@ void CreatePedestrian(FILE* pG, tPedestrian_instruction* pInstructions, int pIns
     PossibleService();
     the_pedestrian = &gPedestrian_array[gPed_count];
     gPed_count++;
-    the_pedestrian->ref_number = pRef_num;
+    PED_C(the_pedestrian)->ref_number = pRef_num;
     the_pedestrian->magic_number = PEDESTRIAN_MAGIC;
-    the_pedestrian->cloned = 0;
+    PED_C(the_pedestrian)->cloned = 0;
     if (!pForce_read) {
         for (j = 0; j < gPed_count - 1; j++) {
-            if (gPedestrian_array[j].ref_number == the_pedestrian->ref_number) {
+            if (PED_C(&gPedestrian_array[j])->ref_number == PED_C(the_pedestrian)->ref_number) {
                 *the_pedestrian = gPedestrian_array[j];
-                the_pedestrian->cloned = 1;
+#if defined(PRUSA_CARMA) && CARMA_PED_CONST
+                *PED_C(the_pedestrian) = *PED_C(&gPedestrian_array[j]);
+#endif
+                PED_C(the_pedestrian)->cloned = 1;
                 break;
             }
         }
@@ -2698,13 +2704,13 @@ void CreatePedestrian(FILE* pG, tPedestrian_instruction* pInstructions, int pIns
     the_pedestrian->actor->type_data = the_pedestrian;
     BrActorAdd(gDont_render_actor, the_pedestrian->actor);
     the_pedestrian->actor->model = gPed_model;
-    if (!the_pedestrian->cloned) {
+    if (!PED_C(the_pedestrian)->cloned) {
         rewind(pG);
         do {
             GetALineAndDontArgue(pG, s2);
             str2 = strtok(s2, "\t ,/");
             sscanf(str2, "%d", &the_ref);
-            if (the_pedestrian->ref_number != the_ref) {
+            if (PED_C(the_pedestrian)->ref_number != the_ref) {
                 do {
                     PossibleService();
                     GetALineAndDontArgue(pG, s2);
@@ -2717,23 +2723,23 @@ void CreatePedestrian(FILE* pG, tPedestrian_instruction* pInstructions, int pIns
                     }
                 } while (strcmp(s2, "NEXT PEDESTRIAN") != 0);
             }
-        } while (the_pedestrian->ref_number != the_ref);
+        } while (PED_C(the_pedestrian)->ref_number != the_ref);
 
         temp_float1 = GetAFloat(pG);
-        the_pedestrian->height = temp_float1;
-        the_pedestrian->credits_value = GetAnInt(pG);
+        PED_C(the_pedestrian)->height = temp_float1;
+        PED_C(the_pedestrian)->credits_value = GetAnInt(pG);
         the_pedestrian->hit_points = GetAnInt(pG);
         the_pedestrian->active = 0;
         GetALineAndDontArgue(pG, s);
         str = strtok(s, "\t ,/");
-        sscanf(str, "%d", &the_pedestrian->number_of_exploding_sounds);
-        for (k = 0; k < the_pedestrian->number_of_exploding_sounds; k++) {
+        sscanf(str, "%d", &PED_C(the_pedestrian)->number_of_exploding_sounds);
+        for (k = 0; k < PED_C(the_pedestrian)->number_of_exploding_sounds; k++) {
             str = strtok(NULL, "\t ,/");
-            sscanf(str, "%d", &the_pedestrian->exploding_sounds[k]);
+            sscanf(str, "%d", &PED_C(the_pedestrian)->exploding_sounds[k]);
         }
         the_pedestrian->falling_sound = GetAnInt(pG);
-        the_pedestrian->acceleration = GetAFloat(pG);
-        the_pedestrian->image_index = GetAnInt(pG);
+        PED_C(the_pedestrian)->acceleration = GetAFloat(pG);
+        PED_C(the_pedestrian)->image_index = GetAnInt(pG);
         LoadNShadeTables(&gPedestrians_storage_space, pG, 1);
         LoadNPixelmaps(&gPedestrians_storage_space, pG, 1);
         GetALineAndDontArgue(pG, s);
@@ -2753,12 +2759,12 @@ void CreatePedestrian(FILE* pG, tPedestrian_instruction* pInstructions, int pIns
         }
         gPed_material->colour_map = gPedestrians_storage_space.pixelmaps[0];
         the_pedestrian->actor->material = gPed_material;
-        the_pedestrian->fatal_car_impact_action = GetAnInt(pG);
-        the_pedestrian->non_fatal_car_impact_action = GetAnInt(pG);
-        the_pedestrian->after_impact_action = GetAnInt(pG);
-        the_pedestrian->fatal_ground_impact_action = GetAnInt(pG);
-        the_pedestrian->non_fatal_ground_impact_action = GetAnInt(pG);
-        the_pedestrian->giblets_action = GetAnInt(pG);
+        PED_C(the_pedestrian)->fatal_car_impact_action = GetAnInt(pG);
+        PED_C(the_pedestrian)->non_fatal_car_impact_action = GetAnInt(pG);
+        PED_C(the_pedestrian)->after_impact_action = GetAnInt(pG);
+        PED_C(the_pedestrian)->fatal_ground_impact_action = GetAnInt(pG);
+        PED_C(the_pedestrian)->non_fatal_ground_impact_action = GetAnInt(pG);
+        PED_C(the_pedestrian)->giblets_action = GetAnInt(pG);
         the_pedestrian->current_sequence = 0;
         the_pedestrian->current_frame = 0;
         the_pedestrian->current_action = 0;
@@ -2786,9 +2792,9 @@ void CreatePedestrian(FILE* pG, tPedestrian_instruction* pInstructions, int pIns
         maxest_min = BR_SCALAR_MIN;
         minnest_max = BR_SCALAR_MAX;
         maxest_max = BR_SCALAR_MIN;
-        the_pedestrian->number_of_actions = GetAnInt(pG);
-        the_pedestrian->action_list = BrMemAllocate(sizeof(tPedestrian_action) * the_pedestrian->number_of_actions, kMem_ped_action_list);
-        for (j = 0, the_action = the_pedestrian->action_list; j < the_pedestrian->number_of_actions; j++, the_action++) {
+        PED_C(the_pedestrian)->number_of_actions = GetAnInt(pG);
+        PED_C(the_pedestrian)->action_list = BrMemAllocate(sizeof(tPedestrian_action) * PED_C(the_pedestrian)->number_of_actions, kMem_ped_action_list);
+        for (j = 0, the_action = PED_C(the_pedestrian)->action_list; j < PED_C(the_pedestrian)->number_of_actions; j++, the_action++) {
             PossibleService();
             GetPairOfFloats(pG, &the_action->danger_level, &the_action->percentage_chance);
             GetPairOfFloats(pG, &the_action->initial_speed, &the_action->looping_speed);
@@ -2809,11 +2815,11 @@ void CreatePedestrian(FILE* pG, tPedestrian_instruction* pInstructions, int pIns
                 the_action->sequences[k].sequence_index = (int)temp_float1;
             }
         }
-        the_pedestrian->number_of_sequences = GetAnInt(pG);
+        PED_C(the_pedestrian)->number_of_sequences = GetAnInt(pG);
         the_pedestrian->last_frame = 0;
         the_pedestrian->last_action_change = 0;
-        the_pedestrian->sequences = BrMemAllocate(sizeof(tPedestrian_sequence) * the_pedestrian->number_of_sequences, kMem_ped_sequences);
-        for (j = 0, the_sequence = the_pedestrian->sequences; j < the_pedestrian->number_of_sequences; j++, the_sequence++) {
+        PED_C(the_pedestrian)->sequences = BrMemAllocate(sizeof(tPedestrian_sequence) * PED_C(the_pedestrian)->number_of_sequences, kMem_ped_sequences);
+        for (j = 0, the_sequence = PED_C(the_pedestrian)->sequences; j < PED_C(the_pedestrian)->number_of_sequences; j++, the_sequence++) {
             PossibleService();
             collide_frame = GetALineAndInterpretCommand(pG, gCollide_commands, COUNT_OF(gCollide_commands));
             the_sequence->frame_rate_type = GetALineAndInterpretCommand(pG, gRate_commands, COUNT_OF(gRate_commands));
@@ -2883,17 +2889,17 @@ void CreatePedestrian(FILE* pG, tPedestrian_instruction* pInstructions, int pIns
                 }
             }
         }
-        the_pedestrian->min_x = maxest_min;
-        the_pedestrian->max_x = minnest_max;
+        PED_C(the_pedestrian)->min_x = maxest_min;
+        PED_C(the_pedestrian)->max_x = minnest_max;
     } else {
         the_pedestrian->actor->material = gPed_material;
     }
     PossibleService();
-    the_pedestrian->number_of_instructions = pInstruc_count;
-    the_pedestrian->first_instruction = pInit_instruc;
+    PED_C(the_pedestrian)->number_of_instructions = pInstruc_count;
+    PED_C(the_pedestrian)->first_instruction = pInit_instruc;
     the_pedestrian->current_instruction = pInit_instruc;
-    the_pedestrian->instruction_list = pInstructions;
-    the_pedestrian->colour_map = the_pedestrian->sequences->frames[0].pixelmap;
+    PED_C(the_pedestrian)->instruction_list = pInstructions;
+    the_pedestrian->colour_map = PED_C(the_pedestrian)->sequences->frames[0].pixelmap;
     BrVector3Set(&the_pedestrian->offset, 0.0f, 0.0f, 0.0f);
     gInitial_instruction = 0;
     PedestrianNextInstruction(the_pedestrian, 0.0f, 1, 0);
@@ -2977,6 +2983,10 @@ void LoadInPedestrians(FILE* pF, int pSubs_count, tPed_subs* pSubs_array) {
 #ifdef PRUSA_CARMA
     /* the low memory mode keeps one in CARMA_PED_DIVISOR (port/carma_tune.h; upstream 2) */
     gPedestrian_array = BrMemAllocate(sizeof(tPedestrian_data) * ((gAusterity_mode ? ped_count / CARMA_PED_DIVISOR + 2 : ped_count) + (gAusterity_mode ? 0 : 200)), kMem_ped_array_stain);
+#if CARMA_PED_CONST
+    /* the parallel array of what only loading sets (dr_types.h tPed_const): read-only in a race */
+    gPed_const = BrMemAllocate(sizeof(tPed_const) * ((gAusterity_mode ? ped_count / CARMA_PED_DIVISOR + 2 : ped_count) + (gAusterity_mode ? 0 : 200)), kMem_ped_array_stain);
+#endif
 #else
     gPedestrian_array = BrMemAllocate(sizeof(tPedestrian_data) * ((gAusterity_mode ? ped_count / 2 + 2 : ped_count) + (gAusterity_mode ? 0 : 200)), kMem_ped_array_stain);
 #endif
@@ -3073,7 +3083,7 @@ void LoadInPedestrians(FILE* pF, int pSubs_count, tPed_subs* pSubs_array) {
         }
         if (check_for_duplicates) {
             for (j = 0; j < i; j++) {
-                if (Vector3AreEqual(&gPedestrian_array[j].instruction_list->data.point_data.position, &instructions->data.point_data.position)) {
+                if (Vector3AreEqual(&PED_C(&gPedestrian_array[j])->instruction_list->data.point_data.position, &instructions->data.point_data.position)) {
                     i--;
                     ped_count--;
                     duplicates_found++;
@@ -3093,7 +3103,7 @@ void LoadInPedestrians(FILE* pF, int pSubs_count, tPed_subs* pSubs_array) {
             } else {
                 CreatePedestrian(g, instructions, instruc_count, init_instruc, ref_number, 0);
             }
-            gPedestrian_array[i].ref_number = ref_number;
+            PED_C(&gPedestrian_array[i])->ref_number = ref_number;
             if (ref_number == FLAG_WAVING_BASTARD_REF) {
                 gFlag_waving_bastard = &gPedestrian_array[i];
             }
@@ -3265,10 +3275,10 @@ void WriteOutPeds(void) {
     fprintf(f, "%d\t\t\t\t// Number of pedestrians\n\n", gPed_count);
     for (i = 0, the_pedestrian = gPedestrian_array; i < gPed_count; i++, the_pedestrian++) {
         fprintf(f, "// Pedestrian number %d\n\n", i + 1);
-        fprintf(f, "%d\t\t\t\t// Ref num\n", the_pedestrian->ref_number);
-        fprintf(f, "%d\t\t\t\t// Number of instructions\n", the_pedestrian->number_of_instructions);
-        fprintf(f, "%d\t\t\t\t// Initial instruction\n\n", the_pedestrian->first_instruction + 1);
-        for (j = 0, the_instruction = the_pedestrian->instruction_list; j < gPedestrian_array[i].number_of_instructions; j++, the_instruction++) {
+        fprintf(f, "%d\t\t\t\t// Ref num\n", PED_C(the_pedestrian)->ref_number);
+        fprintf(f, "%d\t\t\t\t// Number of instructions\n", PED_C(the_pedestrian)->number_of_instructions);
+        fprintf(f, "%d\t\t\t\t// Initial instruction\n\n", PED_C(the_pedestrian)->first_instruction + 1);
+        for (j = 0, the_instruction = PED_C(the_pedestrian)->instruction_list; j < PED_C(&gPedestrian_array[i])->number_of_instructions; j++, the_instruction++) {
             switch (the_instruction->type) {
             case ePed_instruc_xpoint:
                 fprintf(f, "\txpoint\n");
@@ -3693,9 +3703,9 @@ void GetPedPos(int* pPed_index, int* pPoint_index) {
     min_distance = BR_SCALAR_MAX;
     for (i = 0; i < gPed_count; i++) {
         point_count = 0;
-        for (j = 0; j < gPedestrian_array[i].number_of_instructions; j++) {
-            if (gPedestrian_array[i].instruction_list[j].type == ePed_instruc_point || gPedestrian_array[i].instruction_list[j].type == ePed_instruc_xpoint) {
-                the_point = gPedestrian_array[i].instruction_list[j].data.point_data.position;
+        for (j = 0; j < PED_C(&gPedestrian_array[i])->number_of_instructions; j++) {
+            if (PED_C(&gPedestrian_array[i])->instruction_list[j].type == ePed_instruc_point || PED_C(&gPedestrian_array[i])->instruction_list[j].type == ePed_instruc_xpoint) {
+                the_point = PED_C(&gPedestrian_array[i])->instruction_list[j].data.point_data.position;
                 if (the_point.v[Y] >= 500.f) {
                     the_point.v[Y] -= 999.6f;
                     the_point.v[Y] = FindYVerticallyBelow2(&the_point);
@@ -3757,9 +3767,9 @@ void ShowPedPaths(void) {
         BrMaterialAdd(gInit_pos_mat_calc);
 
         for (i = 0; i < gPed_count; i++) {
-            BuildPedPaths(gPedestrian_array[i].instruction_list,
-                gPedestrian_array[i].number_of_instructions,
-                gPedestrian_array[i].first_instruction);
+            BuildPedPaths(PED_C(&gPedestrian_array[i])->instruction_list,
+                PED_C(&gPedestrian_array[i])->number_of_instructions,
+                PED_C(&gPedestrian_array[i])->first_instruction);
         }
     }
     if (gPath_actor->render_style != BR_RSTYLE_FACES) {
@@ -3777,7 +3787,7 @@ void PullPedPoint(void) {
 
     if (gPed_instruc_count == 0) {
         GetPedPos(&the_ped, &the_point);
-        gPedestrian_array[the_ped].instruction_list[the_point].data.point_data.position = *gOur_pos;
+        PED_C(&gPedestrian_array[the_ped])->instruction_list[the_point].data.point_data.position = *gOur_pos;
         WriteOutPeds();
         DisposePedPaths();
         ShowPedPaths();
@@ -3792,8 +3802,8 @@ void PullPedPointAir(void) {
 
     if (gPed_instruc_count == 0) {
         GetPedPos(&the_ped, &the_point);
-        gPedestrian_array[the_ped].instruction_list[the_point].data.point_data.position = *gOur_pos;
-        gPedestrian_array[the_ped].instruction_list[the_point].data.point_data.position.v[Y] += 1000.4f;
+        PED_C(&gPedestrian_array[the_ped])->instruction_list[the_point].data.point_data.position = *gOur_pos;
+        PED_C(&gPedestrian_array[the_ped])->instruction_list[the_point].data.point_data.position.v[Y] += 1000.4f;
         WriteOutPeds();
         DisposePedPaths();
         ShowPedPaths();
@@ -3810,6 +3820,9 @@ void DeletePedPath(void) {
     GetPedPos(&the_ped, &the_point);
     for (i = the_ped; i < gPed_count - 1; i++) {
         gPedestrian_array[i] = gPedestrian_array[i + 1];
+#if defined(PRUSA_CARMA) && CARMA_PED_CONST
+        *PED_C(&gPedestrian_array[i]) = *PED_C(&gPedestrian_array[i + 1]);
+#endif
     }
     gPed_count--;
     WriteOutPeds();
@@ -3863,14 +3876,18 @@ void DisposePedestrians(void) {
         PossibleService();
         BrActorRemove(the_pedestrian->actor);
         BrActorFree(the_pedestrian->actor);
-        BrMemFree(the_pedestrian->instruction_list);
-        if (!the_pedestrian->cloned) {
-            BrMemFree(the_pedestrian->action_list);
-            BrMemFree(the_pedestrian->sequences);
+        BrMemFree(PED_C(the_pedestrian)->instruction_list);
+        if (!PED_C(the_pedestrian)->cloned) {
+            BrMemFree(PED_C(the_pedestrian)->action_list);
+            BrMemFree(PED_C(the_pedestrian)->sequences);
         }
     }
     ClearOutStorageSpace(&gPedestrians_storage_space);
     BrMemFree(gPedestrian_array);
+#if defined(PRUSA_CARMA) && CARMA_PED_CONST
+    BrMemFree(gPed_const);
+    gPed_const = NULL;
+#endif
     BrTableRemove(gProx_ray_shade_table);
     BrPixelmapFree(gProx_ray_shade_table);
 
@@ -3906,8 +3923,8 @@ void DoPedReport(void) {
     fprintf(f, "RefNum   Count\n===============================\n");
     last_ref_num = -1;
     for (i = 0; i < gPed_count; i++) {
-        if (last_ref_num < gPedestrian_array[i].ref_number) {
-            last_ref_num = gPedestrian_array[i].ref_number;
+        if (last_ref_num < PED_C(&gPedestrian_array[i])->ref_number) {
+            last_ref_num = PED_C(&gPedestrian_array[i])->ref_number;
         }
     }
     for (i = 0; i <= last_ref_num; i++) {
@@ -3916,7 +3933,7 @@ void DoPedReport(void) {
         }
         powerups_count = 0;
         for (peds_count = 0; peds_count < gPed_count; peds_count++) {
-            if (gPedestrian_array[peds_count].ref_number == i) {
+            if (PED_C(&gPedestrian_array[peds_count])->ref_number == i) {
                 powerups_count++;
             }
         }
@@ -4046,34 +4063,34 @@ void ReceivedPedestrian(tNet_contents* pContents, tNet_message* pMessage, tU32 p
         action = (pContents->data.pedestrian.action_instruction & 0xf) - 1;
         if (action < 0) {
             action = 0;
-        } else if (action >= the_pedestrian->number_of_actions) {
-            action = the_pedestrian->number_of_actions - 1;
+        } else if (action >= PED_C(the_pedestrian)->number_of_actions) {
+            action = PED_C(the_pedestrian)->number_of_actions - 1;
         }
         instruction = pContents->data.pedestrian.action_instruction >> 4;
         if (instruction < 0) {
             instruction = 0;
-        } else if (instruction >= the_pedestrian->number_of_instructions) {
-            instruction = the_pedestrian->number_of_instructions - 1;
+        } else if (instruction >= PED_C(the_pedestrian)->number_of_instructions) {
+            instruction = PED_C(the_pedestrian)->number_of_instructions - 1;
         }
         dead = pContents->data.pedestrian.flags & 0x8;
         sender = NetPlayerFromID(pMessage->sender);
         if (dead) {
             murderer = NetPlayerFromID(pContents->data.pedestrian.murderer);
             modified_action = action;
-            if (modified_action == the_pedestrian->fatal_ground_impact_action) {
-                modified_action = the_pedestrian->fatal_car_impact_action;
+            if (modified_action == PED_C(the_pedestrian)->fatal_ground_impact_action) {
+                modified_action = PED_C(the_pedestrian)->fatal_car_impact_action;
             }
             if (the_pedestrian->reverse_frames) {
                 modified_action_2 = 0;
             } else {
                 modified_action_2 = the_pedestrian->current_action;
-                if (modified_action_2 == the_pedestrian->fatal_ground_impact_action) {
-                    modified_action_2 = the_pedestrian->fatal_car_impact_action;
+                if (modified_action_2 == PED_C(the_pedestrian)->fatal_ground_impact_action) {
+                    modified_action_2 = PED_C(the_pedestrian)->fatal_car_impact_action;
                 }
             }
             if (modified_action != modified_action_2
-                && modified_action == the_pedestrian->fatal_car_impact_action
-                && the_pedestrian->ref_number < 100
+                && modified_action == PED_C(the_pedestrian)->fatal_car_impact_action
+                && PED_C(the_pedestrian)->ref_number < 100
                 && gNet_mode == eNet_mode_host
                 && gCurrent_net_game->type == eNet_game_type_carnage
                 && murderer != NULL
@@ -4096,8 +4113,8 @@ void ReceivedPedestrian(tNet_contents* pContents, tNet_message* pMessage, tU32 p
                 the_pedestrian->instruction_direction = 1;
             }
             if (the_pedestrian->current_action != action
-                && the_pedestrian->current_action != the_pedestrian->fatal_car_impact_action
-                && the_pedestrian->current_action != the_pedestrian->fatal_ground_impact_action) {
+                && the_pedestrian->current_action != PED_C(the_pedestrian)->fatal_car_impact_action
+                && the_pedestrian->current_action != PED_C(the_pedestrian)->fatal_ground_impact_action) {
                 gPed_sound_disable = 1;
                 ChangeActionTo(the_pedestrian, action, 0);
                 gPed_sound_disable = 0;
@@ -4108,7 +4125,7 @@ void ReceivedPedestrian(tNet_contents* pContents, tNet_message* pMessage, tU32 p
                 if (pContents->data.pedestrian.flags & 0x8) {
                     if (the_pedestrian->hit_points > 0) {
                         the_pedestrian->current_sequence = 0;
-                        the_sequence = &the_pedestrian->sequences[the_pedestrian->action_list[the_pedestrian->current_action].sequences[0].sequence_index];
+                        the_sequence = &PED_C(the_pedestrian)->sequences[PED_C(the_pedestrian)->action_list[the_pedestrian->current_action].sequences[0].sequence_index];
                         the_pedestrian->current_frame = the_sequence->number_of_frames - 1;
                         the_pedestrian->done_initial = 0;
                         the_pedestrian->colour_map = the_sequence->frames[the_pedestrian->current_frame].pixelmap;
@@ -4120,7 +4137,7 @@ void ReceivedPedestrian(tNet_contents* pContents, tNet_message* pMessage, tU32 p
             }
             if (the_pedestrian->current_instruction != instruction) {
                 the_pedestrian->current_instruction = instruction;
-                if (the_pedestrian->current_action != the_pedestrian->fatal_car_impact_action) {
+                if (the_pedestrian->current_action != PED_C(the_pedestrian)->fatal_car_impact_action) {
                     PedestrianNextInstruction(the_pedestrian, 0.f, 1, 0);
                 }
             }
@@ -4130,15 +4147,15 @@ void ReceivedPedestrian(tNet_contents* pContents, tNet_message* pMessage, tU32 p
             if (pContents->data.pedestrian.flags & 0x20) {
                 BrVector3Copy(&the_pedestrian->to_pos, &pContents->data.pedestrian.to_pos);
             }
-        } else if (the_pedestrian->current_action != the_pedestrian->fatal_car_impact_action
-            && action == the_pedestrian->fatal_car_impact_action
+        } else if (the_pedestrian->current_action != PED_C(the_pedestrian)->fatal_car_impact_action
+            && action == PED_C(the_pedestrian)->fatal_car_impact_action
             && !the_pedestrian->reverse_frames) {
             the_pedestrian->fate = NetCarFromPlayerID(pContents->data.pedestrian.murderer);
-        } else if (the_pedestrian->action_list[the_pedestrian->current_action].danger_level < the_pedestrian->action_list[action * 1].danger_level) {
+        } else if (PED_C(the_pedestrian)->action_list[the_pedestrian->current_action].danger_level < PED_C(the_pedestrian)->action_list[action * 1].danger_level) {
             ChangeActionTo(the_pedestrian, action, 0);
         }
         if (pContents->data.pedestrian.flags & 0x40
-            && the_pedestrian->ref_number >= 100
+            && PED_C(the_pedestrian)->ref_number >= 100
             && pContents->data.pedestrian.respawn_time_or_spin_period
             && the_pedestrian->respawn_time == 0) {
             the_pedestrian->respawn_time = pContents->data.pedestrian.respawn_time_or_spin_period;

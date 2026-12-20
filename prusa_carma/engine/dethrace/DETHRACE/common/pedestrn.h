@@ -63,6 +63,13 @@ extern tPedestrian_data* gFlag_waving_bastard;
 extern int gNumber_of_pedestrians;
 extern br_pixelmap* gProx_ray_shade_table;
 extern tPedestrian_data* gPedestrian_array;
+#if defined(PRUSA_CARMA) && CARMA_PED_CONST
+/* the fields only loading sets, one entry per pedestrian (dr_types.h tPed_const) */
+extern tPed_const* gPed_const;
+#define PED_C(PED) (&gPed_const[(PED) - gPedestrian_array])
+#else
+#define PED_C(PED) (PED)
+#endif
 extern tU32 gLast_ped_splat_time;
 extern int gCurrent_ped_multiplier;
 

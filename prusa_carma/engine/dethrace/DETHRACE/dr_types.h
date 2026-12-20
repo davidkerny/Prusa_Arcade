@@ -16,6 +16,9 @@
 
 #include "brender.h"
 #include "s3/s3.h"
+#ifdef PRUSA_CARMA
+#include "carma_tune.h" /* CARMA_PED_CONST */
+#endif
 #include <assert.h>
 #include <stdarg.h>
 #include <stddef.h>
@@ -2944,6 +2947,85 @@ typedef struct tPedestrian_sequence {
     tPed_frame_info frames[10];
 } tPedestrian_sequence;
 
+#if defined(PRUSA_CARMA) && CARMA_PED_CONST
+/* prusa_carma (port/carma_tune.h CARMA_PED_CONST): a pedestrian in two parts. What a race writes
+ * stays in tPedestrian_data (the array the snapshot keeps in RAM); what only loading sets goes to
+ * tPed_const, a parallel array (gPed_const, one entry per pedestrian, pedestrn.c PED_C()) that a
+ * race only reads, so the snapshot puts it in flash: 228 -> 164 B of RAM a pedestrian. The
+ * magic number stays first: ActorIsPedestrian() reads it through any actor's type_data. */
+typedef struct tPed_const {
+    br_scalar height;
+    br_scalar min_x;
+    br_scalar max_x;
+    int credits_value;
+    int number_of_exploding_sounds;
+    int exploding_sounds[3];
+    tPedestrian_instruction* instruction_list;
+    tPedestrian_action* action_list;
+    float acceleration;
+    tPedestrian_sequence* sequences;
+    tU8 ref_number;
+    tS8 image_index;
+    tS8 number_of_actions;
+    tS8 number_of_instructions;
+    tS8 first_instruction;
+    tS8 fatal_car_impact_action;
+    tS8 non_fatal_car_impact_action;
+    tS8 after_impact_action;
+    tS8 fatal_ground_impact_action;
+    tS8 non_fatal_ground_impact_action;
+    tS8 giblets_action;
+    tS8 number_of_sequences;
+    tS8 cloned;
+} tPed_const;
+
+typedef struct tPedestrian_data {
+    int magic_number;
+    br_scalar jump_magnitude;
+    br_scalar car_to_ped;
+    int hit_points;
+    int falling_sound;
+    int last_sound_action;
+    br_scalar width;
+    br_scalar height2;
+    tCar_spec* fate;
+    br_actor* actor;
+    tPlayer_ID murderer;
+    float current_speed;
+    float spin_period;
+    tU32 last_frame;
+    tU32 last_action_change;
+    tU32 last_sound_make;
+    tS32 respawn_time;
+    br_vector3 pos;
+    br_vector3 direction;
+    br_vector3 from_pos;
+    br_vector3 to_pos;
+    br_vector3 offset;
+    float falling_speed;
+    tSpecial_volume* last_special_volume;
+    tS3_sound_tag last_sound;
+    br_pixelmap* colour_map;
+    tU16 killers_ID;
+    tU8 active;
+    tU8 munged;
+    tU8 collided_last_time;
+    tU8 flipped;
+    tU8 reverse_frames;
+    tU8 sent_dead_message;
+    tS8 current_instruction;
+    tS8 current_sequence;
+    tS8 current_action;
+    tS8 current_action_mode;
+    tS8 current_frame;
+    tS8 done_initial;
+    tS8 giblets_being_sat_upon;
+    tS8 mid_air;
+    tS8 instruction_direction;
+    tS8 irreversable;
+    tS8 frightened_of_us;
+} tPedestrian_data;
+#else
 typedef struct tPedestrian_data {              // size: 0xe4
     int magic_number;                          // @0x0
     br_scalar height;                          // @0x4
@@ -3013,6 +3095,7 @@ typedef struct tPedestrian_data {              // size: 0xe4
     tS3_sound_tag last_sound;                  // @0xdc
     br_pixelmap* colour_map;                   // @0xe0
 } tPedestrian_data;
+#endif
 
 typedef struct tPed_gib {
     br_actor* actor;

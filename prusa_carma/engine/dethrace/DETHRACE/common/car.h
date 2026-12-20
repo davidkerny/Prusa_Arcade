@@ -48,7 +48,11 @@ extern float gCar_simplification_factor[2][5];
 extern int gCar_simplification_level;
 extern int gNum_active_non_cars;
 extern int gCamera_has_collided;
+#ifdef PRUSA_CARMA
+extern tFace_ref gFace_list__car[CARMA_FACE_LIST]; /* port/carma_tune.h */
+#else
 extern tFace_ref gFace_list__car[150]; // suffix added to avoid duplicate symbol
+#endif
 extern tNon_car_spec* gActive_non_car_list[50];
 extern int gOver_shoot;
 extern br_scalar gMin_world_y;

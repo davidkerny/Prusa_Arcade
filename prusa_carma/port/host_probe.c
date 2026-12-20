@@ -25,17 +25,25 @@
 #include "carma_port.h"
 
 #include <stdio.h>
+#include <stdlib.h>
 #include <string.h>
 
 extern int gTotal_peds;       /* pedestrn.c */
 extern tPed_gib gPed_gibs[30]; /* pedestrn.c */
 extern tSkid gSkids[CARMA_SKIDS]; /* skidmark.c */
 
-static unsigned gib_frames, gib_max, skid_frames, skid_max, wheel_frames;
+static unsigned gib_frames, gib_max, skid_frames, skid_max, wheel_frames, probe_frames;
+extern int gFace_num__car; /* car.c: +1 each time the collision face list starts again */
+static int face_num_last;
+
+static void ped_fields_frame(void);
 
 void carma_probe_frame(void) {
     const tCar_spec* car = &gProgram_state.current_car;
     unsigned gibs = 0, skids = 0, i;
+
+    ped_fields_frame();
+    probe_frames++;
 
     for (i = 0; i < sizeof(gPed_gibs) / sizeof(gPed_gibs[0]); i++) {
         if (gPed_gibs[i].size >= 0 && gPed_gibs[i].actor != NULL) {
@@ -65,19 +73,84 @@ void carma_probe_frame(void) {
     }
 }
 
+/* The pedestrian array's fields a race changes (MEETINGS.md, the compact pedestrian state): a
+ * copy at the race start, compared after every frame; each report gives the byte offsets any
+ * pedestrian has differed in since the race start ("pedfields TAG: changed OFF-OFF ...";
+ * offsets of tPedestrian_data, dr_types.h). */
+extern int gPed_count;                      /* pedestrn.c */
+extern tPedestrian_data* gPedestrian_array; /* pedestrn.c */
+static unsigned char* ped_copy;
+static int ped_copy_count;
+static unsigned char ped_changed[sizeof(tPedestrian_data)]; /* since the race start, every frame */
+
+static void ped_fields_frame(void) {
+    const unsigned char* now = (const unsigned char*)gPedestrian_array;
+    int i, j;
+
+    if (ped_copy == NULL || gPedestrian_array == NULL) {
+        return;
+    }
+    for (i = 0; i < ped_copy_count; i++) {
+        for (j = 0; j < (int)sizeof(tPedestrian_data); j++) {
+            ped_changed[j] |= now[i * sizeof(tPedestrian_data) + j] != ped_copy[i * sizeof(tPedestrian_data) + j];
+        }
+    }
+}
+
+void carma_probe_race_start(void) {
+    free(ped_copy);
+    ped_copy = NULL;
+    ped_copy_count = 0;
+    memset(ped_changed, 0, sizeof(ped_changed));
+    if (gPedestrian_array != NULL && gPed_count > 0) {
+        ped_copy = malloc(sizeof(tPedestrian_data) * gPed_count);
+        if (ped_copy != NULL) {
+            memcpy(ped_copy, gPedestrian_array, sizeof(tPedestrian_data) * gPed_count);
+            ped_copy_count = gPed_count;
+        }
+    }
+}
+
+static void ped_fields_report(const char* tag) {
+    const unsigned char* changed = ped_changed;
+    int i, j, start = -1;
+
+    if (ped_copy == NULL || gPedestrian_array == NULL) {
+        return;
+    }
+    ped_fields_frame();
+    for (i = j = 0; j < (int)sizeof(tPedestrian_data); j++) {
+        i += changed[j];
+    }
+    printf("pedfields %s (%d of %d B a pedestrian, %d pedestrians): changed", tag, i, (int)sizeof(tPedestrian_data), ped_copy_count);
+    for (j = 0; j <= (int)sizeof(tPedestrian_data); j++) {
+        int c = j < (int)sizeof(tPedestrian_data) && changed[j];
+        if (c && start < 0) {
+            start = j;
+        } else if (!c && start >= 0) {
+            printf(" 0x%02x-0x%02x", start, j - 1);
+            start = -1;
+        }
+    }
+    printf("\n");
+}
+
 void carma_probe_report(const char* tag) {
     const tCar_spec* car = &gProgram_state.current_car;
     unsigned damage = 0;
     int j;
 
+    ped_fields_report(tag);
+
     for (j = 0; j < 12; j++) {
         damage += (unsigned)car->damage_units[j].damage_level;
     }
     printf("game %s: kills %d/%d, gibs %u frames (max %u at once), blood skids %u frames (max %u), "
-           "bloody wheels %u frames, damage %u\n",
+           "bloody wheels %u frames, damage %u, face list full %d times in %u frames\n",
         tag, gProgram_state.peds_killed, gTotal_peds, gib_frames, gib_max, skid_frames, skid_max,
-        wheel_frames, damage);
-    gib_frames = gib_max = skid_frames = skid_max = wheel_frames = 0;
+        wheel_frames, damage, gFace_num__car - face_num_last, probe_frames);
+    gib_frames = gib_max = skid_frames = skid_max = wheel_frames = probe_frames = 0;
+    face_num_last = gFace_num__car;
 }
 
 typedef struct {
@@ -102,6 +175,39 @@ static br_uint_32 BR_CALLBACK sum_model(br_model* model, void* arg) {
     }
     return 0;
 }
+
+#ifdef CARMA_SCRATCH_STATS
+/* the biggest group softrend drew since the last report (v1model.c V1Faces_ScratchAllocate):
+ * "scratch TAG: N B for V vertices, F faces, model NAME (G groups, flags)" */
+br_size_t carma_scratch_max;
+int carma_scratch_max_vertices, carma_scratch_max_faces;
+const void* carma_scratch_max_model;
+
+static br_uint_32 BR_CALLBACK scratch_model_cb(br_model* model, void* arg) {
+    if (model->prepared == carma_scratch_max_model) {
+        const struct v11model* m = model->prepared;
+        int g, vmax = 0;
+        for (g = 0; g < m->ngroups; g++) {
+            if (m->groups[g].nvertices > vmax) {
+                vmax = m->groups[g].nvertices;
+            }
+        }
+        printf(" model %s (%d groups, the biggest %d vertices, %d vertices in all)",
+            model->identifier ? model->identifier : "?", m->ngroups, vmax, model->nvertices);
+        *(int*)arg = 1;
+    }
+    return 0;
+}
+
+static void scratch_report(const char* tag) {
+    int found = 0;
+    printf("scratch %s: %u B for %d vertices, %d faces;", tag, (unsigned)carma_scratch_max,
+        carma_scratch_max_vertices, carma_scratch_max_faces);
+    BrModelEnum(NULL, scratch_model_cb, &found);
+    printf("%s\n", found ? "" : " model not registered");
+    carma_scratch_max = 0;
+}
+#endif
 
 void carma_probe_models(const char* tag) {
     model_sum_t t = { 0 };
@@ -130,8 +236,6 @@ void carma_probe_models(const char* tag) {
  * trees (prepared data, vertices, faces), the material's stored renderer state and its tree
  * (the primitive state), and its children; for the cars the actors only. */
 
-extern int gPed_count;                        /* pedestrn.c */
-extern tPedestrian_data* gPedestrian_array;   /* pedestrn.c */
 extern br_model* gShadow_model;               /* graphics.c */
 extern tShrapnel gShrapnel[15];               /* spark.c */
 extern tOil_spill_info gOily_spills[CARMA_OIL_SPILLS]; /* oil.c */

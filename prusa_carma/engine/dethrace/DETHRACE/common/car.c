@@ -188,7 +188,11 @@ int gNum_active_non_cars = 0;
 int gCamera_has_collided = 0;
 
 // GLOBAL: CARM95 0x0053a5b8
+#ifdef PRUSA_CARMA
+tFace_ref gFace_list__car[CARMA_FACE_LIST]; /* port/carma_tune.h (upstream 150) */
+#else
 tFace_ref gFace_list__car[150]; // suffix added to avoid duplicate symbol
+#endif
 
 // GLOBAL: CARM95 0x00550680
 tNon_car_spec* gActive_non_car_list[50];

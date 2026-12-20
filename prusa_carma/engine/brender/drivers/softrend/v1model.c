@@ -49,6 +49,20 @@ static void GEOMETRY_CALL V1Faces_ScratchAllocate(struct br_geometry *self, stru
 		scratch_size += SCRATCH_ALIGN(rend.nvertices * sizeof(*rend.vertex_heap_pointers));
 
 	rend.scratch = BrScratchAllocate(scratch_size+SCRATCH_BOUNDARY);
+#ifdef CARMA_SCRATCH_STATS
+	{
+		/* the biggest group drawn sizes the scratch (port/host_probe.c reports it) */
+		extern br_size_t carma_scratch_max;
+		extern int carma_scratch_max_vertices, carma_scratch_max_faces;
+		extern const void *carma_scratch_max_model;
+		if (scratch_size > carma_scratch_max) {
+			carma_scratch_max = scratch_size;
+			carma_scratch_max_vertices = rend.nvertices;
+			carma_scratch_max_faces = rend.nfaces;
+			carma_scratch_max_model = rend.v11model;
+		}
+	}
+#endif
 
 	/*
 	 * Allocate common scratch areas

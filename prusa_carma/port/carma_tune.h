@@ -19,6 +19,23 @@
 #define CARMA_PED_DIVISOR 2
 #endif
 
+/* 1: a pedestrian's fields that only loading sets (its sequences, actions, path, sounds, credit
+ * value, kind: 64 of its 228 bytes) live in a parallel array (dr_types.h tPed_const, pedestrn.c
+ * PED_C()) that a race only reads, so the snapshot keeps them in flash and the RAM array shrinks
+ * to 164 B a pedestrian (~11 KB for the low memory mode's 177). The game plays the same; 0
+ * keeps upstream's one array. */
+#ifndef CARMA_PED_CONST
+#define CARMA_PED_CONST 1
+#endif
+
+/* Entries of the cars' collision face list (car.c gFace_list__car, 72 B each; upstream 150): a
+ * ring each car appends the track faces near it to; when it is full it starts again from 0 and
+ * the other cars find their faces again (gFace_num__car), so fewer entries cost time, not
+ * correctness. */
+#ifndef CARMA_FACE_LIST
+#define CARMA_FACE_LIST 150
+#endif
+
 /* At most this many opponents in a race (structur.c SelectOpponents; 0: as upstream, 5). A
  * car's spec alone is 6.8 KB of written state. */
 #ifndef CARMA_MAX_OPPONENTS
