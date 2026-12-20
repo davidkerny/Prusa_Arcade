@@ -22,7 +22,7 @@ set -euo pipefail
 
 DATA=${1:?DATA dir holding DATA/}
 PY=${2:?python with unicorn}
-CUT=${3:-"-DCARMA_SKIDS=12 -DCARMA_PED_DIVISOR=4 -DCARMA_MAX_OPPONENTS=2 -DCARMA_SCRATCH_FLUSH=1 -DCARMA_SOLID_SHADOW=1 -DCARMA_STATIC_NON_CARS=1 -DCARMA_OIL_SPILLS=4 -DCARMA_STATE_STACK=6 -DCARMA_STATE_LIGHTS=4 -DCARMA_GROUP_VERTICES=128"}
+CUT=${3:-"-DCARMA_SKIDS=12 -DCARMA_PED_DIVISOR=4 -DCARMA_MAX_OPPONENTS=2 -DCARMA_SCRATCH_FLUSH=1 -DCARMA_SOLID_SHADOW=1 -DCARMA_STATIC_NON_CARS=1 -DCARMA_OIL_SPILLS=4 -DCARMA_STATE_STACK=6 -DCARMA_STATE_LIGHTS=4 -DCARMA_GROUP_VERTICES=128 -DCARMA_FACE_LIST=100 -DCARMA_SHRAPNEL=8"}
 SCRIPTS=${SCRIPTS:-"lomem lomem_crash"}
 # classes a race does not use at all: out of the printer image (the emulator-only arena). BRender's
 # registry (name lookups: the game does them while loading, and in a race only for the detail
@@ -85,11 +85,12 @@ for s in $SCRIPTS; do
     $PY tools/emu/run.py $EMU/carma.elf --snapshot-at-start $OUT/$s.snap -- --dir "$DATA" \
         --script $T/$s.txt --shots $(pwd)/$d --alloc-profile $(pwd)/$OUT/alloc.profile \
         > $d/run.log 2> $d/err.log
-    $PY tools/emu/run.py $EMU/carma.elf --restore $OUT/$s.snap --protect \
+    $PY tools/emu/run.py $EMU/carma.elf --restore $OUT/$s.snap --protect --stack-mark \
         --redirect "$(pwd)/$d=$(pwd)/$d-restored" -- > $d-restored/run.log 2> $d-restored/err.log || true
     m=$(grep -c "^protect" $d-restored/run.log || true)
     misses=$((misses + m))
     echo "$s: $m misses; $(grep '^game race' $d-restored/run.log | cut -c1-80)"
+    grep "^stack:" $d-restored/run.log || true
     grep "^protect" $d-restored/run.log | head -5 || true
 done
 

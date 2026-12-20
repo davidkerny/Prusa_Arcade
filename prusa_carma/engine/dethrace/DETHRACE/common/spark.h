@@ -40,7 +40,11 @@ extern br_model* gSplash_model;
 extern int gDust_rotate;
 extern br_camera* gSpark_cam;
 extern br_material* gBlack_material;
+#ifdef PRUSA_CARMA
+extern tShrapnel gShrapnel[CARMA_SHRAPNEL]; /* port/carma_tune.h */
+#else
 extern tShrapnel gShrapnel[15];
+#endif
 
 void DrawDot(br_scalar z, tU8* scr_ptr, tU16* depth_ptr, tU8* shade_ptr);
 

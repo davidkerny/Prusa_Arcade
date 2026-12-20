@@ -127,7 +127,11 @@ br_camera* gSpark_cam;
 br_material* gBlack_material;
 
 // GLOBAL: CARM95 0x00538b50
+#ifdef PRUSA_CARMA
+tShrapnel gShrapnel[CARMA_SHRAPNEL]; /* port/carma_tune.h (upstream 15) */
+#else
 tShrapnel gShrapnel[15];
+#endif
 
 #ifdef DETHRACE_FIX_BUGS
 // Smoke in mirror should use correct transform matrix

@@ -37,6 +37,12 @@
 #define CARMA_GROUP_VERTICES 0
 #endif
 
+/* Pieces of debris a crash throws at once (spark.c gShrapnel; upstream 15): each an actor kept in
+ * RAM with its state (~170 B). */
+#ifndef CARMA_SHRAPNEL
+#define CARMA_SHRAPNEL 15
+#endif
+
 /* Entries of the cars' collision face list (car.c gFace_list__car, 72 B each; upstream 150): a
  * ring each car appends the track faces near it to; when it is full it starts again from 0 and
  * the other cars find their faces again (gFace_num__car), so fewer entries cost time, not

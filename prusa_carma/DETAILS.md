@@ -336,6 +336,49 @@ whole game, the race's functions 335 870 -> 306 204 B; the printer image's code 
 and constants 232 -> 229 KB (`make snapshot-check`, 0 misses); a race frame 8 809 756 ->
 8 778 043 instructions (-0.4 %: no slower), the boot race the same.
 
+**RAM, 20 Dec 2026** (cut configuration, `make snapshot-check`; MEETINGS.md has the budget):
+- *Pedestrians in two parts.* The PC test copies the pedestrian array at the race start and
+  compares it after every frame (`pedfields` lines, `port/host_probe.c`): over `boot`, `peds`,
+  `lomem` and `lomem_crash` a race changes 57-105 of a pedestrian's 228 bytes. Taking out of
+  `tPedestrian_data` every field nothing but loading writes (the compiler lists each access:
+  378 in `pedestrn.c` alone, none elsewhere) leaves 25 fields, 64 B: height, x range, credit
+  value, sounds, the instruction, action and sequence lists and counts, the impact actions,
+  kind, cloned flag, acceleration. They live in `gPed_const` (`dr_types.h` `tPed_const`,
+  `pedestrn.h` `PED_C()`: the same index as the pedestrian), a block the race never writes, so
+  the profile puts it in flash; the magic number stays first in the RAM part
+  (`ActorIsPedestrian` reads it through any actor's `type_data`). 177 pedestrians + 2 slots:
+  the RAM array 40 812 -> 29 356 B, flash +11 456 B, code +1.5 KB (the index in every access);
+  the low memory drives' 136 and 156 screenshots byte for byte as without the split.
+- *Groups of at most 128 vertices.* softrend works each group's vertices out into BRender's
+  scratch buffer (64 B a vertex + 4 B a face): `-DCARMA_SCRATCH_STATS` names the biggest group
+  drawn in the drives, the player's car (`EAGLE.DAT`, 255 vertices, 158 faces: 17 216 B), but
+  a track model holds one of 576 vertices (38 KB) that the drives never drew. `PrepareGroups`
+  now gives faces a chunk number within their material (corners counted by vertex and normal,
+  a new chunk when a face would not fit) and splits groups there: the scratch 8 676 B at most,
+  prepared models 710 020 -> 713 852 B (shared vertices stored twice), the cars' models in
+  flash (the low memory mode's cars are rigid), the same screenshots.
+- *Face list and debris.* `gFace_list__car` is a ring each car appends the track faces in its
+  box to (72 B an entry): in four drives the biggest box held 33 faces, and the ring filled
+  about once in 100 frames with 150 entries, 1-2 times with 100 (the other cars find their
+  faces again), the screenshots the same: 100 entries (-3.6 KB). 8 pieces of debris instead of
+  15 (actor and state, -1.2 KB).
+- *Stack.* `run.py --stack-mark` fills the free stack below the restored SP and reports the
+  lowest word written: both drives reach 12 360 B below the top of the RAM (440 B in use at the
+  snapshot point). With the board's interrupts ~14 KB.
+- *Board layer.* The render demo's map: `platform/` 1.1 KB of statics (LCD, touch, LEDs, sound,
+  knob), TinyUSB's host 2.0 KB, newlib 0.8 KB.
+
+**The C library in the image** (20 Dec 2026, `tools/emu/libreach.py`): newlib, libm and libgcc
+put 97 KB of code into the emulated build (the printf and scanf families with `strtod` and
+`dtoa` ~42 KB). From the race's functions (the coverage list), through every call, branch and
+literal-pool word, a race reaches 48.5 KB of it, plus library functions whose entry address is
+a word in the image's data or the snapshot's live RAM (4: stdio's hooks and the like; old return
+addresses on the dead stack are not pointers: a stale one equal to `_strtol_r`'s entry, right
+after a call that does not return, was the one false alarm). Out of the image: the scanf family
+(main's argument parsing calls it, and main is only on the stack at the snapshot point),
+`strtod`, `qsort`, time and locale, `pow`/`exp`/`log`, the unwinder, 64-bit division: `.text`
+410 336 -> 363 240 B. The printf family stays: the headups' `sprintf` and `dr_dprintf`.
+
 **Pixels in flash** (Dec 2026, cut configuration, `-DCARMA_PIX_STATS` "pix" lines joined with
 `build/snapcheck/alloc.profile` and the run's "file" lines): 342 blocks, 870 KB before the
 loading screen and the map view's picture left (128 KB). Registered (597 KB): shade, fog and

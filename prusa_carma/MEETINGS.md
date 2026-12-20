@@ -38,23 +38,31 @@ the measurements in DETAILS.md, the changes in CHANGELOG.md.
 float render 5.1-16 ms per 256x128 frame, x87double 10.5-21.6 ms, the display push 18.8 ms in
 every scene and not overlapped; the emulator's estimates hold to about +-20 %.
 
-**State** (cut configuration, `make snapshot-check`, 0 misses): the printer image would be
-~2.77 MB against 1 965 KB of flash (data 1.98 MB, code 409 KB, constants 229 KB, flash
-statics 153 KB).
+**State** (cut configuration, `make snapshot-check`, 0 misses; 20 Dec 2026): the printer image
+would be ~2.74 MB against 1 965 KB of flash (data 1.99 MB, code 363 KB, constants 229 KB, flash
+statics 153 KB): ~760 KB over; RAM ~276 KB against 255.75 KB: ~20 KB over (was ~45-60).
 
 **RAM budget** (255.75 KB: 192 KB SRAM + 64 KB CCM):
 
 | Part | KB |
 |---|---|
-| game heap at the race start (blocks the race writes; 12 skid marks) | 155 |
-| allocated during the race (the renderer's scratch 17.3 KB, gibs, skid models) | ~18 |
-| written static variables of the game (the PC test's own tables left out; -8.4 KB since the cache table went) | ~42 |
+| game heap at the race start (blocks the race writes; was 155 before the pedestrians' split) | 142 |
+| allocated during the race (the renderer's scratch 8.7 KB at most since groups hold 128 vertices at most, was 17.3; gibs, skid models) | ~9.5 |
+| written static variables of the game (the PC test's own tables left out; the face list at 100 entries) | ~38 |
 | 3D buffers at 192x120 (8-bit colour 23 KB, 16-bit depth 46 KB) | 69 |
-| stack | ~16 (to measure on the printer) |
-| board layer (display, USB, controls) | to measure |
-| **sum** | **~300 + board: ~45-60 KB over** |
+| stack (measured in the emulator, `run.py --stack-mark`: 12.1 KB at most in both drives; + the board's interrupts) | ~14 |
+| board layer (the render demo's map: display, touch, knob, LEDs, sound 1.1 KB; TinyUSB 2 KB) | ~3 |
+| **sum** | **~276: ~20 KB over** |
 
-**Done for RAM in 0.0.8**: 12 skid marks with blood kept longest (-10.5 KB), no stored states' cache table (`CARMA_STORED_CACHES` 0: -8.4 KB, and
+**Done for RAM in 0.0.8**: pedestrians in two parts (20 Dec 2026: the 64 of a pedestrian's 228
+bytes that only loading sets, its sequences, actions, path, sounds, credit value and kind, in a
+parallel array the snapshot keeps in flash, `CARMA_PED_CONST`: -11.2 KB, the same game), groups of
+at most 128 vertices in prepared models (`CARMA_GROUP_VERTICES`: the renderer's scratch 17.3 ->
+8.7 KB at most, and bounded: a track model's group of 576 vertices, not drawn in the drives,
+would have taken 38 KB; +3.9 KB of flash, the same pictures), the cars' collision face list 150
+-> 100 entries (`CARMA_FACE_LIST`: -3.6 KB; the biggest car box in four drives holds 33 faces, the
+list fills 1-2 times in 100 frames instead of about once, the same races), 8 pieces of debris
+instead of 15 (`CARMA_SHRAPNEL`: -1.2 KB), 12 skid marks with blood kept longest (-10.5 KB), no stored states' cache table (`CARMA_STORED_CACHES` 0: -8.4 KB, and
 a race frame 0.6 % faster: ~50 materials a frame cycled through its 16 entries, the search cost
 more than the hits saved), 4 oil spills instead of 15 (-12 KB), a 6-deep state stack with 4
 light slots (-7 KB), the PC's front screen no longer written (-64 KB of the PC set), shorter
@@ -66,15 +74,19 @@ them count for kills).
 
 | Option | Saves | Cost, risk | Status |
 |---|---|---|---|
-| Renderer scratch: groups split at <= 128 vertices in every model (`PrepareGroups`; 64 B a vertex, sized by the biggest group drawn, ~250 vertices) | ~8 KB | vertices on the split duplicated (flash), more work per group | open |
-| Compact pedestrian state (~85 of the 228 B a pedestrian are set while loading: a table in flash) | ~15 KB | `pedestrn.c` reads the fields everywhere | open |
-| Collision face list 150 -> 100 entries (`gFace_list__car`, 72 B each) | 3.6 KB | needs the peak in use measured first | open |
-| Oil spills 4 -> 2, shrapnel 15 -> 8 | ~3 KB | fewer effects at once | open |
+| Renderer scratch: groups split at <= 128 vertices in every model (`PrepareGroups`; 64 B a vertex, sized by the biggest group drawn: the player's car, 255 vertices) | 8.6 KB | +3.9 KB of flash (shared vertices twice) | **done** |
+| Groups of at most 64 vertices instead of 128 | ~4 KB more | more duplicated vertices in flash, more groups to set up | open |
+| Compact pedestrian state (the fields only loading sets in a flash array; found by a probe and the compiler: 64 of the 228 B) | 11.2 KB | +11.2 KB of flash, +1.5 KB of code | **done** |
+| Compact car spec (`tCar_spec`, 6.8 KB a car, 3 cars: what only loading sets in flash, as the pedestrians) | ~8-10 KB (estimate) | `car.c`, `controls.c`, `crush.c`, `opponent.c` read the fields everywhere | open: next |
+| Collision face list 150 -> 100 entries (`gFace_list__car`, 72 B each) | 3.6 KB | the biggest car box seen holds 33 faces | **done** |
+| Shrapnel 15 -> 8 | 1.2 KB | fewer pieces of debris at once | **done** |
+| Oil spills 4 -> 2 | ~2.2 KB | 4 covers a wreck of every car in the race | kept at 4 |
+| Renderer state stack 6 -> 5 levels (a race reaches 5) | 1.4 KB | no spare level | open |
 | Depth buffer in two half-height passes | 23 KB | the geometry twice (~+30 % a frame) | last resort |
 | Pedestrians 1 in 5 (`CARMA_PED_DIVISOR` 5; now 1 in 4) | ~12 KB | fewer pedestrians | Kerny |
 | Pedestrians 1 in 6 | ~20 KB | | Kerny |
 | Opponents 2 -> 1 (`CARMA_MAX_OPPONENTS`) | ~10 KB | less of a race | Kerny |
-| USB host left out of the game firmware (TinyUSB in the render demo: ~2 KB of RAM, ~17 KB of code) | ~2 KB (and ~17 KB of flash) | no keyboard | Kerny's idea, phase D |
+| USB host left out of the game firmware (TinyUSB in the render demo: 2.0 KB of RAM measured, ~17 KB of code) | 2 KB (and ~17 KB of flash) | no keyboard | Kerny's idea, phase D |
 | The display push overlapped with the next frame (DMA from a second 8-bit frame) | costs 23 KB | +~8 fps | once the RAM fits |
 
 **Controls** (what the race reads, `controls.c`; a proposal for the printer's knob and
@@ -102,5 +114,11 @@ and roads into 128x128 ones): upstream had no unlit 128x128 perspective rasteris
 a full-detail race crashed) and its 128x128 scanline parameters had the wrong shift (the
 texture read wrong texels, the road black). Both fixed in `fti8pizp.c`.
 
+**Flash in 0.0.8** (20 Dec 2026): the C library's code a race cannot reach left the image
+(`tools/emu/libreach.py`: from the race's code, its data and the snapshot's RAM; the scanf family,
+`strtod`, `qsort`, time, `pow`/`exp`/`log`, unwinding: the image's code 410 -> 363 KB, `make
+snapshot-check` checks that nothing reachable is out). A small `printf` saves less now: the
+race's own `sprintf` (headups) and debug prints keep the printf family.
+
 **Open for Kerny**: the content cuts above; the external flash or data cuts for the last
-~0.8 MB of flash (HANDOFF.md, the budget table).
+~760 KB of flash (HANDOFF.md, the budget table).

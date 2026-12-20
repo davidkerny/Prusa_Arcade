@@ -2,6 +2,29 @@
 
 ## 0.0.8 (Dec 2026, work in progress): phase C, the snapshot builder and the flash budget
 
+- RAM, 20 Dec 2026 (the RAM set ~45-60 KB -> ~20 KB over; MEETINGS.md has the budget):
+  pedestrians in two parts (`dr_types.h` `tPed_const`, `pedestrn.h` `PED_C()`,
+  `CARMA_PED_CONST`, default on): the 64 of a pedestrian's 228 bytes that only loading sets move
+  to a parallel array the snapshot keeps in flash, found by a new PC test probe (`pedfields`
+  lines: the bytes a race changes, compared every frame) and the compiler; the game heap in RAM
+  at the race start 154 606 -> 143 150 B, the same screenshots with and without. Groups of at
+  most `CARMA_GROUP_VERTICES` vertices in prepared models (BRender `prepmesh.c`; 128 in the cut
+  configuration): softrend's scratch buffer, sized by the biggest group drawn, 17.3 -> 8.7 KB
+  and now bounded (a track model has a group of 576 vertices: 38 KB had it been drawn), +3.9 KB
+  of flash, the same screenshots (`-DCARMA_SCRATCH_STATS` reports the biggest group). The cars'
+  collision face list at 100 entries (`CARMA_FACE_LIST`; the `game` lines count how often it
+  fills and the biggest car box: 33 faces) and 8 pieces of debris (`CARMA_SHRAPNEL`): -4.8 KB.
+  The race's stack measured (`run.py --stack-mark`, in `make snapshot-check`): 12 360 B; the
+  board layer's RAM from the render demo's map: 1.1 KB, TinyUSB 2 KB.
+- Flash: the C library's code a race cannot reach leaves the image (`tools/emu/libreach.py`:
+  calls, branches and literal-pool words from the race's code, library entries in the image's
+  data and the live part of a snapshot's RAM; `racecode.py` keeps only the reachable members,
+  `EMU_LIB_CODE`): the image's code 410 -> 363 KB; `make snapshot-check` checks the split build
+  against its snapshots ("libmiss" lines) and passes with 0 misses.
+- Controls (Kerny, MEETINGS.md): the touchscreen's left part as the PC's up and down arrows
+  (throttle above, brake and reverse below), its right part recovery and repair for now; the
+  knob held 4 s for the game's menu; no knob-held bootloader jump in the game.
+
 - BRender (`#ifdef PRUSA_CARMA`, pentprim `fti8pizp.c`): the unlit perspective rasteriser for
   128x128 textures, which upstream left as `BrAbort()` (half-size textures made a full-detail race
   reach it), built from the 64x64 one with the size parts of the lit 128x128 one; and the 128x128

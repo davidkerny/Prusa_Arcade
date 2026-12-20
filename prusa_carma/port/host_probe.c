@@ -253,7 +253,7 @@ void carma_probe_models(const char* tag) {
  * (the primitive state), and its children; for the cars the actors only. */
 
 extern br_model* gShadow_model;               /* graphics.c */
-extern tShrapnel gShrapnel[15];               /* spark.c */
+extern tShrapnel gShrapnel[CARMA_SHRAPNEL];   /* spark.c */
 extern tOil_spill_info gOily_spills[CARMA_OIL_SPILLS]; /* oil.c */
 extern br_material* gShadow_material;         /* graphics.c */
 

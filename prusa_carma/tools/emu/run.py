@@ -30,6 +30,9 @@ start of the paths the program opens for writing (the screenshots of a restored 
 --protect (with --restore) makes the flash data arena read-only and the emulator-only arena
 inaccessible, as on the printer: each first write or access per page is reported ("protect"
 lines: a block the placement profile put in the wrong place) and let through.
+--stack-mark (with --restore) fills the free stack below the restored SP with a pattern and, when
+the program ends, reports how deep the race went ("stack" line: the bytes from the top of the RAM
+down to the lowest word written, which is what the printer's stack must hold, interrupts aside).
 
 Needs the unicorn package (pip install unicorn; capstone for --count-frames).
 """
@@ -519,13 +522,31 @@ def main():
                 return True
 
             uc.hook_add(UC_HOOK_MEM_WRITE_PROT | UC_HOOK_MEM_READ_PROT | UC_HOOK_MEM_FETCH_PROT, on_prot)
+    stack_mark = restore and "--stack-mark" in opts
+    if stack_mark:
+        sp0 = uc.reg_read(UC_ARM_REG_SP)
+        lo = RAM + RAM_SIZE - STACK_SIZE
+        uc.mem_write(lo, b"\xa5\x5a\xc3\x3c" * ((sp0 - 64 - lo) // 4))
+
+    def report_stack():
+        if stack_mark:
+            lo = RAM + RAM_SIZE - STACK_SIZE
+            data = bytes(uc.mem_read(lo, sp0 - 64 - lo))
+            k = 0
+            while k + 4 <= len(data) and data[k:k + 4] == b"\xa5\x5a\xc3\x3c":
+                k += 4
+            print("stack: %d B from the top of the RAM at most (%d B at the snapshot point)" % (
+                RAM + RAM_SIZE - (lo + k), RAM + RAM_SIZE - sp0), flush=True)
+
     t = time.time()
     try:
         uc.emu_start(start, 0xFFFFFFFE)
     except UcError as e:
         print("emu: stopped: %s (pc 0x%08x, lr 0x%08x)" % (
             e, uc.reg_read(UC_ARM_REG_PC), uc.reg_read(UC_ARM_REG_LR)), file=sys.stderr)
+        report_stack()
         return 3
+    report_stack()
     print("emu: exit %s after %.1f s" % (sh.exit_code, time.time() - t), file=sys.stderr)
     return sh.exit_code or 0
 
