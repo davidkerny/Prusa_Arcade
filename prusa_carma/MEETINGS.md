@@ -17,6 +17,10 @@ the measurements in DETAILS.md, the changes in CHANGELOG.md.
   trails in 100 frames instead of 16).
 - USB is probably not needed (20 Dec 2026): driving as in prusa_doom, forward and back on the
   touchscreen, steering on the knob (controls below).
+- No knob-held-10-s jump to the bootloader in the game (20 Dec 2026): the reset button by the
+  display restarts the printer at once, and the bootloader that runs on every start flashes a
+  `.bbf` from the USB stick (the way back to the official firmware), so no such failsafe is
+  needed; holding the knob is free for the handbrake. (The render demo keeps its 10 s hold.)
 - Standing decisions from before (HANDOFF.md, Decisions): pedestrians stay and running them over
   shows blood (fewer at a time is fine, none is not); no XL builds for now; the rear-view mirror
   may go; game data may live in the repository while the game is developed.
@@ -72,7 +76,7 @@ touchscreen, without USB):
 | accelerate | up | touch, upper half (hold) | needed |
 | brake, then reverse at a standstill | down | touch, lower half (hold) | needed |
 | steer left / right | left / right | knob turn (each detent steers for a moment, faster turning longer) | needed |
-| handbrake (tight turns, slides) | space | knob held | needed (the board's "knob held 10 s: bootloader" must not apply in a race) |
+| handbrake (tight turns, slides) | space | knob held | needed (no knob-held bootloader jump in the game: Kerny, above) |
 | recovery (car back on the track, costs credits) | Ins | touch button | needed: a stuck or upside-down car otherwise ends the race |
 | repair (held, costs credits) | Backspace | touch button (held) | needed |
 | pause, quit the race | Esc | touch button | needed |
