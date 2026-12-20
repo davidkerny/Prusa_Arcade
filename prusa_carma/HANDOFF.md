@@ -60,9 +60,9 @@ the RAM budget, what was done, what is open, what is his call).
    display push by DMA overlapping the next frame, the headups pushed only when they change, the
    3D view's scale on the display (1:1, 1.5x, 2x) as a switch, to pick on the printer, and the
    controls without USB (MEETINGS.md, Controls: touch halves for throttle and brake, the knob
-   for steering and the handbrake, touch buttons for recovery, repair and pause; no
-   knob-held-10-s bootloader jump in the game, Kerny: the reset button by the display is the
-   way out, the bootloader flashes from USB on every start).
+   for steering and the handbrake, the knob held 4 s for the game's menu, touch buttons for
+   recovery and repair; no knob-held-10-s bootloader jump in the game, Kerny: the reset button
+   by the display is the way out, the bootloader flashes from USB on every start).
 
 **Commands** (a fresh container; the emulator's venv does not survive one):
 `python3 -m venv /tmp/venv && /tmp/venv/bin/pip install unicorn capstone`; `make demo-data

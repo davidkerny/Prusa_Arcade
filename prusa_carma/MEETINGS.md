@@ -21,6 +21,9 @@ the measurements in DETAILS.md, the changes in CHANGELOG.md.
   display restarts the printer at once, and the bootloader that runs on every start flashes a
   `.bbf` from the USB stick (the way back to the official firmware), so no such failsafe is
   needed; holding the knob is free for the handbrake. (The render demo keeps its 10 s hold.)
+  Instead, the knob held 4 s opens the game's menu (pause), Kerny 20 Dec 2026: the handbrake
+  works while the knob is held, at 4 s it lets go and the menu opens (a handbrake is rarely held
+  that long), so no pause button on the touchscreen is needed.
 - Standing decisions from before (HANDOFF.md, Decisions): pedestrians stay and running them over
   shows blood (fewer at a time is fine, none is not); no XL builds for now; the rear-view mirror
   may go; game data may live in the repository while the game is developed.
@@ -76,15 +79,15 @@ touchscreen, without USB):
 | accelerate | up | touch, upper half (hold) | needed |
 | brake, then reverse at a standstill | down | touch, lower half (hold) | needed |
 | steer left / right | left / right | knob turn (each detent steers for a moment, faster turning longer) | needed |
-| handbrake (tight turns, slides) | space | knob held | needed (no knob-held bootloader jump in the game: Kerny, above) |
+| handbrake (tight turns, slides) | space | knob held (under 4 s) | needed (no bootloader jump on the knob in the game: Kerny, above) |
 | recovery (car back on the track, costs credits) | Ins | touch button | needed: a stuck or upside-down car otherwise ends the race |
 | repair (held, costs credits) | Backspace | touch button (held) | needed |
-| pause, quit the race | Esc | touch button | needed |
+| pause, quit the race (the game's menu) | Esc | knob held 4 s | needed (Kerny) |
 | camera, look left / right / behind | C, F-keys, Q/W/E | pause menu or none | optional |
 | horn, buying armour, power or offence in the race | H, F5-F7 | pause menu or none | optional |
 | map, mirror, pratcam, screen size, sound, pedestrians on/off, cheats, network | Tab, M, P, ... | none | not needed (map and mirror are out) |
 
-The touch buttons go into the margins around the 3D view; the touch controller reads several
+The touch buttons (recovery, repair) go into the margins around the 3D view; the touch controller reads several
 fingers, so a button works while the throttle is held.
 
 **Found and fixed in 0.0.8**: perspective textures of 128x128 (half-size data turns 256x256 walls
