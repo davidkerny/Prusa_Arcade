@@ -4,7 +4,8 @@ Carmageddon (Dethrace + BRender 1.3.2 software renderer) for Prusa printers with
 board (STM32F427, 192 KB SRAM + 64 KB CCM, 1919 KB flash for the firmware, ILI9488 on SPI6,
 knob, GT911, beeper, USB-A host). **No game yet**: the game on a PC test, the game's size on
 the ARM probe, and a render demo firmware (BRender alone on the printer). Start with
-HANDOFF.md (state, plan), DETAILS.md (numbers), SAFETY.md (claims of the firmware). A new
+HANDOFF.md (state, plan), DETAILS.md (numbers), MEETINGS.md (decisions and RAM options per
+version), SAFETY.md (claims of the firmware). A new
 session: HANDOFF.md's "Resume here" first (one page: state, next steps, commands, how to keep a
 session cheap); the rest only where the task needs it.
 
@@ -93,4 +94,6 @@ Needs gcc with 32-bit support (gcc-multilib), arm-none-eabi-gcc + newlib; for
 - No file writes on the printer (`_open()` refuses); the PC test refuses them too.
 - VERSION < 1.0. Reproducible builds (no `__DATE__`).
 - One folder per game: never edit other game folders from this folder's work.
-- Docs: English, terse; update CHANGELOG.md, DETAILS.md, HANDOFF.md.
+- Docs: English, terse; update CHANGELOG.md, DETAILS.md, HANDOFF.md. Every development version
+  gets its section in MEETINGS.md (Kerny's decisions, printer results, open questions and the RAM
+  saving options with their sizes and status).

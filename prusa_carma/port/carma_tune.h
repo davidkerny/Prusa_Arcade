@@ -54,7 +54,9 @@
  * a state in flash could not take it anyway. A state not in the table has its cache worked out
  * again when it is drawn; 0 entries: always. Each entry ~528 B of RAM. */
 #ifndef CARMA_STORED_CACHES
-#define CARMA_STORED_CACHES 16
+#define CARMA_STORED_CACHES 0 /* measured Dec 2026: a race frame -0.6 % instructions without the
+                                 table (~50 materials a frame cycle through it, the search costs
+                                 more than the few hits save) and 8.4 KB of RAM less than 16 */
 #endif
 
 /* Stored primitive states (pentprim, one per material) have no cache of their own (pstate.c

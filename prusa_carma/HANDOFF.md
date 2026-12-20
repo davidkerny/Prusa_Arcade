@@ -41,8 +41,11 @@ the 480x320 display but the push grows to ~53 ms (~11 fps, ~19 at best with a DM
 The final layout (1:1, 1.5x or 2x on the display) and the frame rate are decided once the game
 runs on the printer (Kerny, Dec 2026): phase D's display path takes the scale as a switch.
 
+**RAM options and Kerny's decisions are kept per version in MEETINGS.md** (the meeting notes:
+the RAM budget, what was done, what is open, what is his call).
+
 **Next, in order:**
-1. RAM: the pedestrian array is full (checked Dec 2026: 177 pedestrians load in the cut
+1. RAM (MEETINGS.md has the list with sizes): the pedestrian array is full (checked Dec 2026: 177 pedestrians load in the cut
    configuration, 135 of them count for the kills, 42 others, + 2 slots `AddPed` may use; "135" in
    the `game` lines is `gTotal_peds`, not the array). What is left there: fewer pedestrians
    (Kerny's call: `CARMA_PED_DIVISOR` 5 saves ~8 KB of array + their actors) or a compact

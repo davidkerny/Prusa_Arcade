@@ -2,6 +2,11 @@
 
 ## 0.0.8 (Dec 2026, work in progress): phase C, the snapshot builder and the flash budget
 
+- `CARMA_STORED_CACHES` defaults to 0 (`port/carma_tune.h`): no RAM table of stored states'
+  caches; measured faster (a race frame 8 778 043 -> 8 725 597 instructions; 4 entries: 8 761 341)
+  and 8.4 KB of `.bss` less; the same races, render tests the same, `make snapshot-check` 0
+  misses. MEETINGS.md: meeting notes per version, with the RAM budget and the saving options.
+
 - The emulated build (as the firmware will be) compiles the game's own code at `-Os`
   (`EMU_DR_OPT`, Makefile; BRender and the platform stay at `-O2`; a change of it now rebuilds,
   it is in the flags file): the printer image's code 434 -> 409 KB, constants -3 KB, a race frame
