@@ -204,7 +204,7 @@ void LoadTheGame(int pSlot_index) {
         gRace_list[i].been_there_done_that = gSaved_games[pSlot_index]->race_info[i].been_there_done_that;
     }
     for (i = 0; i < gNumber_of_racers; i++) {
-        gOpponents[i].dead = gSaved_games[pSlot_index]->opponent_info[i].dead;
+        OPPO_LIVE(i).dead = gSaved_games[pSlot_index]->opponent_info[i].dead;
     }
     gProgram_state.credits = gSaved_games[pSlot_index]->credits;
     gProgram_state.rank = gSaved_games[pSlot_index]->rank;
@@ -672,7 +672,7 @@ void MakeSavedGame(tSave_game** pSave_record) {
         (*pSave_record)->race_info[i].been_there_done_that = gRace_list[i].been_there_done_that;
     }
     for (i = 0; gNumber_of_racers > i; i++) {
-        (*pSave_record)->opponent_info[i].dead = gOpponents[i].dead;
+        (*pSave_record)->opponent_info[i].dead = OPPO_LIVE(i).dead;
     }
     (*pSave_record)->credits = gProgram_state.credits;
     (*pSave_record)->rank = gProgram_state.rank;

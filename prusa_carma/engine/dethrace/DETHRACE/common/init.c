@@ -722,7 +722,7 @@ void InitGame(int pStart_race) {
         gRace_list[i].been_there_done_that = 0;
     }
     for (i = 0; i < DR_FF(gNumber_of_racers); i++) {
-        gOpponents[i].dead = 0;
+        OPPO_LIVE(i).dead = 0;
     }
     gProgram_state.rank = gInitial_rank;
     gProgram_state.credits = gInitial_credits[gProgram_state.skill_level];

@@ -2,6 +2,17 @@
 
 ## 0.0.8 (Dec 2026, work in progress): phase C, the snapshot builder and the flash budget
 
+- RAM, last cuts of 20 Dec 2026 (265.5 KB, 9.8 KB over; `tools/emu/ram_budget.py` computes the
+  budget from a `make snapshot-check` run and the run now ends with it; the earlier statics figure
+  was low): the AI tables in `gProgram_state` sized for the race (opponents `CARMA_MAX_OPPONENTS`,
+  cops `CARMA_AI_COPS`, 1 in the cut configuration; the low memory mode has none; more cop start
+  points in a track file are dropped): `gProgram_state` 11 204 -> 6 284 B. The opponents' table
+  (`tOpponent`, ~30 entries) keeps what loading sets; dead and grudge, all a race writes, live in
+  `gOppo_live` (`OPPO_LIVE()`, `CARMA_OPPO_CONST`, default on): -5.1 KB of RAM, the table in flash.
+  Headup texts of `CARMA_HEADUP_TEXT` characters (64 in the cut configuration, cut with a bounded
+  copy): -3.6 KB. Groups of 64 vertices in the cut configuration: the scratch 4.4 KB. Every one
+  checked with the drives' screenshots (the same; groups of 64: one pixel in one shot) and `make
+  snapshot-check` (0 misses).
 - RAM: a car spec's headup slots and parts shop data (`tCar_spec`, 2.3 KB, loaded for the
   player's car only and only read in a race) in blocks of their own, NULL in the opponents' specs
   (`CARMA_CAR_CONST`, default on; `dr_types.h`, `loading.c`): -7.0 KB of RAM (the opponents' specs

@@ -1100,7 +1100,7 @@ void ProcessPursueAndTwat(tOpponent_spec* pOpponent_spec, tProcess_objective_com
         if (pOpponent_spec->player_to_oppo_d > 3.0f) {
             data->time_last_away_from_pursuee = gTime_stamp_for_this_munging;
         }
-        if (gOpponents[pOpponent_spec->index].psyche.grudge_against_player < 15) {
+        if (OPPO_LIVE(pOpponent_spec->index).psyche.grudge_against_player < 15) {
             dr_dprintf("%s: Completing pursuit objective because I'm happy now", pOpponent_spec->car_spec->driver_name);
             ObjectiveComplete(pOpponent_spec);
             return;
@@ -1698,29 +1698,29 @@ void ChooseNewObjective(tOpponent_spec* pOpponent_spec, int pMust_choose_one) {
             }
             if (!gMellow_opponents && (pOpponent_spec->current_objective != eOOT_run_away || pOpponent_spec->time_this_objective_started + 15000 <= gTime_stamp_for_this_munging)) {
                 if (CAR_SPEC_IS_ROZZER(pOpponent_spec->car_spec) && pOpponent_spec->murder_reported && pOpponent_spec->player_to_oppo_d < 20.0f && !AlreadyPursuingCar(pOpponent_spec, &gProgram_state.current_car)) {
-                    gOpponents[pOpponent_spec->index].psyche.grudge_against_player = MIN(100, MAX(20, gOpponents[pOpponent_spec->index].psyche.grudge_against_player) + general_grudge_increase);
+                    OPPO_LIVE(pOpponent_spec->index).psyche.grudge_against_player = MIN(100, MAX(20, OPPO_LIVE(pOpponent_spec->index).psyche.grudge_against_player) + general_grudge_increase);
                     sprintf(str, "%s: Furderous melon!", pOpponent_spec->car_spec->driver_name);
                     dr_dprintf("%s: Decided to pursue after MURDER", pOpponent_spec->car_spec->driver_name);
                     NewObjective(pOpponent_spec, eOOT_pursue_and_twat, &gProgram_state.current_car);
                     return;
                 }
                 if (pOpponent_spec->car_spec->big_bang && LastTwatterAPlayer(pOpponent_spec) && !AlreadyPursuingCar(pOpponent_spec, pOpponent_spec->car_spec->last_person_to_hit_us)) {
-                    gOpponents[pOpponent_spec->index].psyche.grudge_against_player = MIN(100, MAX(20, gOpponents[pOpponent_spec->index].psyche.grudge_against_player) + general_grudge_increase);
+                    OPPO_LIVE(pOpponent_spec->index).psyche.grudge_against_player = MIN(100, MAX(20, OPPO_LIVE(pOpponent_spec->index).psyche.grudge_against_player) + general_grudge_increase);
                     sprintf(str, "%s: Christ! What was that?", pOpponent_spec->car_spec->driver_name);
                     dr_dprintf("%s: Decided to pursue after big bang; last person to twat us was %s", pOpponent_spec->car_spec->driver_name, pOpponent_spec->car_spec->last_person_to_hit_us->driver_name);
                     NewObjective(pOpponent_spec, eOOT_pursue_and_twat, pOpponent_spec->car_spec->last_person_to_hit_us);
                     return;
                 }
                 if (LastTwatteeAPlayer(pOpponent_spec) && !AlreadyPursuingCar(pOpponent_spec, pOpponent_spec->car_spec->last_person_we_hit)) {
-                    gOpponents[pOpponent_spec->index].psyche.grudge_against_player = MIN(100, MAX(20, gOpponents[pOpponent_spec->index].psyche.grudge_against_player) + general_grudge_increase);
+                    OPPO_LIVE(pOpponent_spec->index).psyche.grudge_against_player = MIN(100, MAX(20, OPPO_LIVE(pOpponent_spec->index).psyche.grudge_against_player) + general_grudge_increase);
                     sprintf(str, "%s: Ha! Bet you weren't expecting that!", pOpponent_spec->car_spec->driver_name);
                     dr_dprintf("%s: Decided to pursue %s after accidentally hitting them", pOpponent_spec->car_spec->driver_name, pOpponent_spec->car_spec->last_person_we_hit->driver_name);
                     NewObjective(pOpponent_spec, eOOT_pursue_and_twat, &gProgram_state.current_car);
                     return;
                 }
                 if (!AlreadyPursuingCar(pOpponent_spec, &gProgram_state.current_car)) {
-                    if (pOpponent_spec->car_spec->grudge_raised_recently && (!CAR_SPEC_IS_ROZZER(pOpponent_spec->car_spec) || pOpponent_spec->player_to_oppo_d <= 20.f) && LastTwatterAPlayer(pOpponent_spec) && gOpponents[pOpponent_spec->index].psyche.grudge_against_player > 20) {
-                        gOpponents[pOpponent_spec->index].psyche.grudge_against_player = MIN(100, MAX(20, gOpponents[pOpponent_spec->index].psyche.grudge_against_player) + general_grudge_increase);
+                    if (pOpponent_spec->car_spec->grudge_raised_recently && (!CAR_SPEC_IS_ROZZER(pOpponent_spec->car_spec) || pOpponent_spec->player_to_oppo_d <= 20.f) && LastTwatterAPlayer(pOpponent_spec) && OPPO_LIVE(pOpponent_spec->index).psyche.grudge_against_player > 20) {
+                        OPPO_LIVE(pOpponent_spec->index).psyche.grudge_against_player = MIN(100, MAX(20, OPPO_LIVE(pOpponent_spec->index).psyche.grudge_against_player) + general_grudge_increase);
                         sprintf(str, "%s: Right! That's enough, %s!", pOpponent_spec->car_spec->driver_name, gProgram_state.current_car.driver_name);
                         dr_dprintf("%s: Decided to pursue after grudginess raised; last person to twat us was %s", pOpponent_spec->car_spec->driver_name, pOpponent_spec->car_spec->last_person_to_hit_us->driver_name);
                         NewObjective(pOpponent_spec, eOOT_pursue_and_twat, &gProgram_state.current_car);
@@ -1735,7 +1735,7 @@ void ChooseNewObjective(tOpponent_spec* pOpponent_spec, int pMust_choose_one) {
                             if (CAR_SPEC_IS_ROZZER(pOpponent_spec->car_spec)) {
                                 percentage = (BrVector3Length(&gProgram_state.current_car.v) - gDefinite_no_cop_pursuit_speed) * gCop_pursuit_speed_percentage_multiplier;
                             } else if (gProgram_state.skill_level + 3 > gNum_of_opponents_pursuing) {
-                                percentage = gOpponents[pOpponent_spec->index].psyche.grudge_against_player - 20 + pOpponent_spec->nastiness * 30.f;
+                                percentage = OPPO_LIVE(pOpponent_spec->index).psyche.grudge_against_player - 20 + pOpponent_spec->nastiness * 30.f;
                             } else {
                                 percentage = 0;
                             }
@@ -1744,7 +1744,7 @@ void ChooseNewObjective(tOpponent_spec* pOpponent_spec, int pMust_choose_one) {
                             do_it = PercentageChance(percentage);
                             dr_dprintf("%s: Spotted player; chance of pursuing %d%%: %s", pOpponent_spec->car_spec->driver_name, percentage, do_it ? "YES, Decided to pursue" : "NO, Decided NOT to pursue");
                             if (do_it) {
-                                gOpponents[pOpponent_spec->index].psyche.grudge_against_player = MIN(100, MAX(20, gOpponents[pOpponent_spec->index].psyche.grudge_against_player) + general_grudge_increase);
+                                OPPO_LIVE(pOpponent_spec->index).psyche.grudge_against_player = MIN(100, MAX(20, OPPO_LIVE(pOpponent_spec->index).psyche.grudge_against_player) + general_grudge_increase);
                                 sprintf(str, "%s: I've decided to kill you for the fun of it", pOpponent_spec->car_spec->driver_name);
                                 NewObjective(pOpponent_spec, eOOT_pursue_and_twat, &gProgram_state.current_car);
                                 return;
@@ -1788,7 +1788,7 @@ void ChooseNewObjective(tOpponent_spec* pOpponent_spec, int pMust_choose_one) {
                 NewObjective(pOpponent_spec, eOOT_wait_for_some_hapless_sod);
                 return;
             } else if (pOpponent_spec->pursue_from_start && !gMellow_opponents) {
-                gOpponents[pOpponent_spec->index].psyche.grudge_against_player = MIN(100.f, pOpponent_spec->nastiness * 40.f + (MAX(20, gOpponents[pOpponent_spec->index].psyche.grudge_against_player) + 20));
+                OPPO_LIVE(pOpponent_spec->index).psyche.grudge_against_player = MIN(100.f, pOpponent_spec->nastiness * 40.f + (MAX(20, OPPO_LIVE(pOpponent_spec->index).psyche.grudge_against_player) + 20));
                 NewObjective(pOpponent_spec, eOOT_pursue_and_twat, &gProgram_state.current_car);
                 return;
 
@@ -2446,6 +2446,13 @@ void LoadInOppoPaths(FILE* pF) {
             gProgram_state.AI_vehicles.number_of_cops = 0;
         } else {
             gProgram_state.AI_vehicles.number_of_cops = GetAnInt(pF);
+#ifdef PRUSA_CARMA
+            /* port/carma_tune.h CARMA_AI_COPS: only the first start points are kept; the loop
+             * to "END OF OPPONENT PATHS" below skips the rest */
+            if (gProgram_state.AI_vehicles.number_of_cops > COUNT_OF(gProgram_state.AI_vehicles.cops)) {
+                gProgram_state.AI_vehicles.number_of_cops = COUNT_OF(gProgram_state.AI_vehicles.cops);
+            }
+#endif
             if (gProgram_state.AI_vehicles.number_of_cops != 0) {
                 for (i = 0; i < gProgram_state.AI_vehicles.number_of_cops; i++) {
                     PossibleService();
@@ -2576,7 +2583,7 @@ void MungeOpponents(tU32 pFrame_period) {
         gNext_grudge_reduction = gTime_stamp_for_this_munging + 3000;
         for (i = 0; i < gProgram_state.AI_vehicles.number_of_opponents; i++) {
             if (!gProgram_state.AI_vehicles.opponents[i].finished_for_this_race) {
-                gOpponents[gProgram_state.AI_vehicles.opponents[i].index].psyche.grudge_against_player -= MIN(gOpponents[gProgram_state.AI_vehicles.opponents[i].index].psyche.grudge_against_player, gGrudge_reduction_per_period);
+                OPPO_LIVE(gProgram_state.AI_vehicles.opponents[i].index).psyche.grudge_against_player -= MIN(OPPO_LIVE(gProgram_state.AI_vehicles.opponents[i].index).psyche.grudge_against_player, gGrudge_reduction_per_period);
             }
         }
     }
@@ -2681,7 +2688,7 @@ void InitOpponents(tRace_info* pRace_info) {
                                                                 + gProgram_state.skill_level / 2.0)
             / 3.0 * gOpponent_nastyness_frigger;
         BrVector3Set(&gProgram_state.AI_vehicles.opponents[i].pos_last_frame, 0.f, 0.f, 0.f);
-        gOpponents[gProgram_state.AI_vehicles.opponents[i].index].psyche.grudge_against_player = 10;
+        OPPO_LIVE(gProgram_state.AI_vehicles.opponents[i].index).psyche.grudge_against_player = 10;
         gViewable_car_list[gNum_viewable_cars] = gProgram_state.AI_vehicles.opponents[i].car_spec;
         gNum_viewable_cars++;
         StunTheBugger(&gProgram_state.AI_vehicles.opponents[i], 10000);
@@ -2743,7 +2750,7 @@ void InitOpponents(tRace_info* pRace_info) {
         gProgram_state.AI_vehicles.cops[i].car_spec->last_time_we_touched_a_player = 0;
         gProgram_state.AI_vehicles.cops[i].car_spec->no_of_processes_recording_my_trail = 0;
         gProgram_state.AI_vehicles.cops[i].car_spec->grudge_raised_recently = 1;
-        gOpponents[gProgram_state.AI_vehicles.cops[i].index].psyche.grudge_against_player = 10;
+        OPPO_LIVE(gProgram_state.AI_vehicles.cops[i].index).psyche.grudge_against_player = 10;
         StunTheBugger(&gProgram_state.AI_vehicles.cops[i], 10000);
     }
     gActive_car_list_rebuild_required = 1;
@@ -3080,7 +3087,7 @@ int GetOpponentsSectionMaxSpeed(tOpponent_spec* pOpponent_spec, tS16 pSection, i
 void InitOpponentPsyche(int pOpponent_index) {
     int i;
 
-    gOpponents[pOpponent_index].psyche.grudge_against_player = 0;
+    OPPO_LIVE(pOpponent_index).psyche.grudge_against_player = 0;
 }
 
 // IDA: void __usercall ClearTwattageOccurrenceVariables(tOpponent_spec *pOpponent_spec@<EAX>)
@@ -3162,22 +3169,22 @@ void RecordOpponentTwattageOccurrence(tCar_spec* pTwatter, tCar_spec* pTwattee) 
             StunTheBugger(twattee_opponent_spec, 30 * MIN(bangness, 100) + 1000);
         }
         twattee_index = twattee_opponent_spec->index;
-        new_grudge_value = grudginess_caused_by_damage + gOpponents[twattee_index].psyche.grudge_against_player;
+        new_grudge_value = grudginess_caused_by_damage + OPPO_LIVE(twattee_index).psyche.grudge_against_player;
         if (new_grudge_value > 100) {
             new_grudge_value = 100;
         }
-        gOpponents[twattee_index].psyche.grudge_against_player = new_grudge_value;
+        OPPO_LIVE(twattee_index).psyche.grudge_against_player = new_grudge_value;
     } else if (pTwattee->driver == eDriver_local_human) {
         twatter_opponent_spec = GetOpponentSpecFromCarSpec(pTwatter);
         if (twatter_opponent_spec->current_objective == eOOT_pursue_and_twat && twatter_opponent_spec->pursue_car_data.pursuee == pTwattee) {
             twatter_opponent_spec->pursue_car_data.time_last_twatted_em = gTime_stamp_for_this_munging;
         }
         twatter_index = twatter_opponent_spec->index;
-        new_grudge_value = gOpponents[twatter_index].psyche.grudge_against_player - (twatter_opponent_spec->current_objective == eOOT_pursue_and_twat ? 0 : 2 * grudginess_caused_by_damage);
+        new_grudge_value = OPPO_LIVE(twatter_index).psyche.grudge_against_player - (twatter_opponent_spec->current_objective == eOOT_pursue_and_twat ? 0 : 2 * grudginess_caused_by_damage);
         if (new_grudge_value < 0) {
             new_grudge_value = 0;
         }
-        gOpponents[twatter_index].psyche.grudge_against_player = new_grudge_value;
+        OPPO_LIVE(twatter_index).psyche.grudge_against_player = new_grudge_value;
     } else {
         twatter_opponent_spec = GetOpponentSpecFromCarSpec(pTwatter);
         twattee_opponent_spec = GetOpponentSpecFromCarSpec(pTwattee);
@@ -3190,11 +3197,11 @@ void RecordOpponentTwattageOccurrence(tCar_spec* pTwatter, tCar_spec* pTwattee) 
             twatter_opponent_spec->pursue_car_data.time_last_twatted_em = gTime_stamp_for_this_munging;
         }
         if (CAR_SPEC_IS_OPPONENT(pTwatter) && CAR_SPEC_IS_ROZZER(pTwattee)) {
-            new_grudge_value = grudginess_caused_by_damage + gOpponents[twattee_index].psyche.grudge_against_player;
+            new_grudge_value = grudginess_caused_by_damage + OPPO_LIVE(twattee_index).psyche.grudge_against_player;
             if (new_grudge_value > 100) {
                 new_grudge_value = 100;
             }
-            gOpponents[twattee_index].psyche.grudge_against_player = new_grudge_value;
+            OPPO_LIVE(twattee_index).psyche.grudge_against_player = new_grudge_value;
         }
     }
 }

@@ -59,6 +59,28 @@
 #define CARMA_CAR_CONST 1
 #endif
 
+/* 1: the opponents' table (dr_types.h tOpponent, ~30 of them: names, texts, pictures; 5.8 KB)
+ * keeps only what loading sets; the two fields a race writes, dead and the grudge, live in a small
+ * array of their own (gOppo_live, OPPO_LIVE()), so the snapshot puts the table in flash. The game
+ * plays the same; 0 keeps upstream's table. */
+#ifndef CARMA_OPPO_CONST
+#define CARMA_OPPO_CONST 1
+#endif
+
+/* Characters of a headup's text (dr_types.h tHeadup, tQueued_headup: 15 + 4 slots; upstream 250 and
+ * 256): a longer message is cut at this length (192 pixels of 3D view show ~30 characters of the
+ * headup font anyway). */
+#ifndef CARMA_HEADUP_TEXT
+#define CARMA_HEADUP_TEXT 250
+#endif
+
+/* Cops the AI tables hold (dr_types.h tIntelligent_vehicles, 400 B each in gProgram_state;
+ * upstream 10): the low memory mode has none (opponent.c reads no cop start points), so the
+ * printer needs one slot at most; more start points in a track file are read and dropped. */
+#ifndef CARMA_AI_COPS
+#define CARMA_AI_COPS 10
+#endif
+
 /* At most this many opponents in a race (structur.c SelectOpponents; 0: as upstream, 5). A
  * car's spec alone is 6.8 KB of written state. */
 #ifndef CARMA_MAX_OPPONENTS

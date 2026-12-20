@@ -64,6 +64,12 @@ extern br_font* gFont_7;
 extern tU32 gLast_replay_frame_time;
 extern tU32 gTag_start_time;
 extern tOpponent* gOpponents;
+#if defined(PRUSA_CARMA) && CARMA_OPPO_CONST
+extern tOppo_live* gOppo_live; /* the opponents' fields a race writes (dr_types.h tOppo_live) */
+#define OPPO_LIVE(I) gOppo_live[I]
+#else
+#define OPPO_LIVE(I) gOpponents[I]
+#endif
 extern tU32 gLast_credit_tick;
 extern tBrender_storage gTheir_cars_storage_space;
 extern br_font* gHeadup_font;

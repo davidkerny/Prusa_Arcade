@@ -63,6 +63,10 @@ tU32 gLast_time_credit_amount;
 int gLast_credit_amount;
 
 // GLOBAL: CARM95 0x0053fdd8
+#ifdef PRUSA_CARMA
+/* headup texts are CARMA_HEADUP_TEXT long (port/carma_tune.h): a longer one is cut there */
+#define CARMA_HEADUP_COPY(DST, SRC) (strncpy((DST), (SRC), sizeof(DST) - 1), (DST)[sizeof(DST) - 1] = '\0')
+#endif
 tHeadup gHeadups[15];
 
 // GLOBAL: CARM95 0x00544e60
@@ -814,7 +818,11 @@ int NewTextHeadupSlot2(int pSlot_index, int pFlash_rate, int pLifetime, int pFon
         gQueued_headups[gQueued_headup_count].flash_rate = pFlash_rate;
         gQueued_headups[gQueued_headup_count].lifetime = pLifetime;
         gQueued_headups[gQueued_headup_count].font_index = pFont_index;
+#ifdef PRUSA_CARMA
+        CARMA_HEADUP_COPY(gQueued_headups[gQueued_headup_count].text, pText);
+#else
         strcpy(gQueued_headups[gQueued_headup_count].text, pText);
+#endif
         gQueued_headup_count++;
         index = -1;
     } else {
@@ -831,7 +839,11 @@ int NewTextHeadupSlot2(int pSlot_index, int pFlash_rate, int pLifetime, int pFon
             } else {
                 the_headup->type = eHeadup_coloured_text;
             }
+#ifdef PRUSA_CARMA
+            CARMA_HEADUP_COPY(the_headup->data.text_info.text, pText);
+#else
             strcpy(the_headup->data.text_info.text, pText);
+#endif
 
             the_headup->slot_index = pSlot_index;
             the_headup->justification = headup_slot->justification;
@@ -1004,7 +1016,11 @@ void ChangeHeadupText(int pHeadup_index, char* pNew_text) {
         return;
     }
     the_headup = &gHeadups[pHeadup_index];
+#ifdef PRUSA_CARMA
+    CARMA_HEADUP_COPY(the_headup->data.text_info.text, pNew_text);
+#else
     strcpy(the_headup->data.text_info.text, pNew_text);
+#endif
     MungeHeadupWidth(the_headup);
 }
 

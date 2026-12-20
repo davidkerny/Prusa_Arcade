@@ -16,13 +16,13 @@
 #    will not have writable read-only or inaccessible (run.py --protect) and plays the drive on:
 #    every "protect" line is a miss; and no library member a race can reach (from its code, the
 #    image's data or the snapshot's RAM) may be outside the image ("libmiss" lines).
-# Ends with the sizes of the printer image and the misses. Needs unicorn and capstone in
+# Ends with the sizes of the printer image, the RAM budget (tools/emu/ram_budget.py) and the misses. Needs unicorn and capstone in
 # EMU_PYTHON's packages. Takes ~10 minutes.
 set -euo pipefail
 
 DATA=${1:?DATA dir holding DATA/}
 PY=${2:?python with unicorn}
-CUT=${3:-"-DCARMA_SKIDS=12 -DCARMA_PED_DIVISOR=4 -DCARMA_MAX_OPPONENTS=2 -DCARMA_SCRATCH_FLUSH=1 -DCARMA_SOLID_SHADOW=1 -DCARMA_STATIC_NON_CARS=1 -DCARMA_OIL_SPILLS=4 -DCARMA_STATE_STACK=6 -DCARMA_STATE_LIGHTS=4 -DCARMA_GROUP_VERTICES=128 -DCARMA_FACE_LIST=100 -DCARMA_SHRAPNEL=8"}
+CUT=${3:-"-DCARMA_SKIDS=12 -DCARMA_PED_DIVISOR=4 -DCARMA_MAX_OPPONENTS=2 -DCARMA_SCRATCH_FLUSH=1 -DCARMA_SOLID_SHADOW=1 -DCARMA_STATIC_NON_CARS=1 -DCARMA_OIL_SPILLS=4 -DCARMA_STATE_STACK=6 -DCARMA_STATE_LIGHTS=4 -DCARMA_GROUP_VERTICES=64 -DCARMA_FACE_LIST=100 -DCARMA_SHRAPNEL=8 -DCARMA_HEADUP_TEXT=64 -DCARMA_AI_COPS=1"}
 SCRIPTS=${SCRIPTS:-"lomem lomem_crash"}
 # classes a race does not use at all: out of the printer image (the emulator-only arena). BRender's
 # registry (name lookups: the game does them while loading, and in a race only for the detail
@@ -106,5 +106,6 @@ grep -h "^libreach check\|^libmiss" $OUT/libreach_check.txt | head -5
 echo "== sizes"
 grep -h "^arenas at the race start" $OUT/emu-*/run.log | head -1
 arm-none-eabi-size -A $EMU/carma.elf | grep -E "^\.text|^\.rodata|^\.flashdata|^\.loadertext|^\.data|^\.bss"
+python3 tools/emu/ram_budget.py $OUT || true
 echo "misses in all drives: $misses"
 [ "$misses" = 0 ]

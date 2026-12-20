@@ -984,7 +984,7 @@ void StealCar(tCar_spec* pCar) {
     pCar->has_been_stolen = 1;
     gProgram_state.cars_available[gProgram_state.number_of_cars] = pCar->index;
     gProgram_state.number_of_cars++;
-    gOpponents[pCar->index].dead = 1;
+    OPPO_LIVE(pCar->index).dead = 1;
 }
 
 // IDA: int __usercall DoCrashEarnings@<EAX>(tCar_spec *pCar1@<EAX>, tCar_spec *pCar2@<EDX>)
@@ -1202,7 +1202,7 @@ int DoCrashEarnings(tCar_spec* pCar1, tCar_spec* pCar2) {
                         credits = 100 * (int)((sqr(0.7 / victim->car_model_actors[victim->principal_car_actor].crush_data.softness_factor) * gWasted_creds[gProgram_state.skill_level] + 50.0f) / 100.0);
                         AwardTime(gWasted_time[gProgram_state.skill_level]);
                         EarnCredits(credits);
-                        if (victim->can_be_stolen && !gOpponents[victim->index].dead
+                        if (victim->can_be_stolen && !OPPO_LIVE(victim->index).dead
                             // strength_rating is between 1 and 5
                             && ((PercentageChance(50) && gProgram_state.rank <= gSteal_ranks[gOpponents[victim->index].strength_rating - 1]) || victim->index == BIGAPC_OPPONENT_INDEX)) {
                             StealCar(victim);

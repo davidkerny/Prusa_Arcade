@@ -1037,10 +1037,19 @@ typedef struct tIntelligent_vehicles {
     int number_of_cops;
     int number_of_path_nodes;
     int number_of_path_sections;
+#ifdef PRUSA_CARMA
+    /* port/carma_tune.h: as many opponents as a race may have (CARMA_MAX_OPPONENTS, upstream 5)
+     * and CARMA_AI_COPS cops (upstream 10; the low memory mode has none), 400 B each */
+    br_vector3 cop_start_points[CARMA_AI_COPS];
+    br_vector3 cop_start_vectors[CARMA_AI_COPS];
+    tOpponent_spec opponents[CARMA_MAX_OPPONENTS ? CARMA_MAX_OPPONENTS : 5];
+    tOpponent_spec cops[CARMA_AI_COPS];
+#else
     br_vector3 cop_start_points[10];
     br_vector3 cop_start_vectors[10];
     tOpponent_spec opponents[5];
     tOpponent_spec cops[10];
+#endif
     tPath_node* path_nodes;
     tPath_section* path_sections;
 } tIntelligent_vehicles;
@@ -1685,13 +1694,28 @@ typedef struct tOpponent {
     int car_number;
     int strength_rating;
     int picked;
+#if !(defined(PRUSA_CARMA) && CARMA_OPPO_CONST)
     int dead;
+#endif
     int text_chunk_count;
     tNet_avail network_availability;
     br_pixelmap* grid_icon_image;
+#if defined(PRUSA_CARMA) && CARMA_OPPO_CONST
+    /* prusa_carma (port/carma_tune.h CARMA_OPPO_CONST): dead and psyche, the only fields a race
+     * writes, are in gOppo_live (OPPO_LIVE()): the rest of the ~30 opponents' names, texts and
+     * pictures is read-only in a race and goes to flash in the snapshot */
+#else
     tOppo_psyche psyche;
+#endif
     tText_chunk* text_chunks;
 } tOpponent;
+
+#if defined(PRUSA_CARMA) && CARMA_OPPO_CONST
+typedef struct tOppo_live {
+    int dead;
+    tOppo_psyche psyche;
+} tOppo_live;
+#endif
 
 typedef struct tProgram_state {         // size: 0x356c
     tS32 credits;                       // @0x0
@@ -2558,12 +2582,20 @@ typedef struct tHeadup {              // size: 0x14c
     tU32 last_flash;                  // @0x44
     union {                           // size: 0x104
         struct {                      // size: 0x104
+#ifdef PRUSA_CARMA
+            char text[CARMA_HEADUP_TEXT]; /* port/carma_tune.h (upstream 250) */
+#else
             char text[250];           // @0x0
+#endif
             int colour;               // @0xfc
             br_font* font;            // @0x100
         } text_info;                  // @0x0
         struct {                      // size: 0x100
+#ifdef PRUSA_CARMA
+            char text[CARMA_HEADUP_TEXT];
+#else
             char text[250];           // @0x0
+#endif
             tDR_font* coloured_font;  // @0xfc
         } coloured_text_info;         // @0x0
         struct {                      // size: 0x4
@@ -2584,7 +2616,11 @@ typedef struct tQueued_headup {
     int flash_rate;
     int lifetime;
     int font_index;
+#ifdef PRUSA_CARMA
+    char text[CARMA_HEADUP_TEXT]; /* port/carma_tune.h (upstream 256) */
+#else
     char text[256];
+#endif
 } tQueued_headup;
 
 typedef struct tFlicette {

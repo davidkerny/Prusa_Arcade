@@ -374,9 +374,26 @@ and constants 232 -> 229 KB (`make snapshot-check`, 0 misses); a race frame 8 80
   actors, all written. With `CARMA_CAR_CONST` the two are pointers to blocks of their own (the
   same indexing): every spec 2 324 B smaller, the player's blocks in flash: -6 972 B of RAM, the
   low memory drives' screenshots the same.
-- *Groups of 64 vertices* (tried): the scratch 4 388 B, prepared models 725 916 B (+12 KB over
-  128), one pixel of 64 000 apart in one shot of each drive (a depth tie, the order of faces in a
-  material changed).
+- *Groups of 64 vertices* (the cut configuration since): the scratch 4 388 B, prepared models
+  725 916 B (+12 KB over 128), one pixel of 64 000 apart in one shot of each drive (a depth tie,
+  the order of faces in a material changed).
+- *AI tables.* `gProgram_state` (13.7 KB upstream) holds the player's car spec and
+  `AI_vehicles`: 5 opponents and 10 cops of 400 B each, cop start points. The low memory mode
+  reads no cops (`opponent.c`), and the cut configuration races 2 opponents: with the tables at
+  2 and 1 (`CARMA_AI_COPS`) `gProgram_state` is 6 284 B. The full mode then keeps the first cop
+  of a track's (boot and peds drives: other races, the same kills).
+- *Opponents' table.* `gOpponents` holds all ~30 opponents of the game (names, mug shot and
+  car file names, text chunks, network availability: 5.4 KB); a race writes only `dead` (crush.c)
+  and `psyche.grudge_against_player` (opponent.c), so those two moved to `gOppo_live`
+  (`OPPO_LIVE()`, 32 accesses rewritten) and the table goes to flash: -5.1 KB of RAM.
+- *Headup texts.* 15 headups with a 250-character text each and 4 queued with 256: with 64
+  characters (bounded copies in `displays.c`) 3.6 KB less; no message of the drives is longer.
+- *The budget, computed.* `tools/emu/ram_budget.py` (the end of `make snapshot-check`) adds the
+  profile's RAM blocks without the PC's screens (130.1 KB), the race's own allocations at their
+  peak (5.3 KB), the split build's written statics from its map (game 42.4 KB, C library 3.1 KB;
+  the PC test's 9.1 KB left out), the 3D buffers at 192x120 (67.5 KB), the measured stack + 2 KB
+  and the board layer (3.1 KB): 265.5 KB, 9.8 KB over 255.75 KB. The game's statics had been
+  counted low before (~36-42 KB; the map said 48 KB before the AI tables and headups went).
 
 **The C library in the image** (20 Dec 2026, `tools/emu/libreach.py`): newlib, libm and libgcc
 put 97 KB of code into the emulated build (the printf and scanf families with `strtod` and

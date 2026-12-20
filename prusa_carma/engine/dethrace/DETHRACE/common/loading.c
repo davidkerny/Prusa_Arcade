@@ -2904,6 +2904,9 @@ void LoadOpponents(void) {
     str = strtok(s, "\t ,/");
     sscanf(str, "%d", &gNumber_of_racers);
     gOpponents = BrMemAllocate(sizeof(tOpponent) * gNumber_of_racers, kMem_oppo_array);
+#if defined(PRUSA_CARMA) && CARMA_OPPO_CONST
+    gOppo_live = BrMemAllocate(sizeof(tOppo_live) * gNumber_of_racers, kMem_oppo_array);
+#endif
 
     for (i = 0; i < gNumber_of_racers; i++) {
         PossibleService();
@@ -2952,7 +2955,7 @@ void LoadOpponents(void) {
             }
         }
 
-        gOpponents[i].dead = 0;
+        OPPO_LIVE(i).dead = 0;
         InitOpponentPsyche(i);
     }
     GetALineAndDontArgue(f, s);

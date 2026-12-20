@@ -12,11 +12,11 @@ Read AGENTS.md (rules, layout), DETAILS.md (numbers), SAFETY.md (claims) too.
 A one-page start: read this, then the budget table (The plan, C); DETAILS.md only for a number.
 
 **Where it stands** (cut configuration, `make snapshot-check`: both drives restore with 0 misses):
-the printer image would be ~2.74 MB (flash data 1.99 MB, code 363 KB, constants 229 KB, flash
-statics 153 KB) against 1 965 KB (1919 KiB): ~760 KB over; RAM ~269 KB (game heap 138 KB at the
-race start + ~9.5 KB allocated in it, written statics ~36 KB, 3D buffers 69 KB at 192x120, stack
-~14 KB (12.1 KB measured), board ~3 KB) against 255.75 KB: ~13 KB over (MEETINGS.md has the
-table). A race frame on the M4 ~8.8 M instructions (~68 ms by the model). PC races, the emulated
+the printer image would be ~2.76 MB (flash data 2.01 MB, code 362 KB, constants 229 KB, flash
+statics 153 KB) against 1 965 KB (1919 KiB): ~780 KB over; RAM 265.5 KB (game heap 130 KB at the
+race start + 5.3 KB allocated in it, written statics 42.4 KB + 3.1 KB of the C library, 3D buffers
+67.5 KB at 192x120, stack 14.1 KB (12.1 KB measured), board 3.1 KB) against 255.75 KB: 9.8 KB over
+(`tools/emu/ram_budget.py`, the end of `make snapshot-check`; MEETINGS.md has the table). A race frame on the M4 ~8.8 M instructions (~68 ms by the model). PC races, the emulated
 M4 and the render tests all run.
 
 **Milestones of 0.0.8** (phase C, Dec 2026; CHANGELOG.md): the snapshot builder (machine
@@ -28,7 +28,9 @@ list entries and most names out, UVs and positions in 16 bits); RAM rules for sh
 spills; switches for oil spills, the state stack and light slots. Since 20 Dec 2026: pedestrians in
 two parts (what only loading sets in flash, -11.2 KB of RAM), groups of at most 128 vertices (the
 renderer's scratch 17.3 -> 8.7 KB and bounded), the face list at 100 entries and 8 pieces of debris
-(-4.8 KB), the car specs' headup slots and parts data out of the specs (-7.0 KB), the C library's
+(-4.8 KB), the car specs' headup slots and parts data out of the specs (-7.0 KB), the opponents'
+table in flash (-5.1 KB), the AI tables sized for 2 opponents and no cops (-4.9 KB), headup texts of
+64 characters (-3.6 KB), groups of 64 vertices (-4.3 KB), the C library's
 unreachable code out of the image (-47 KB of flash, `libreach.py`), the race's stack measured
 (`run.py --stack-mark`: 12.1 KB).
 
@@ -52,12 +54,11 @@ runs on the printer (Kerny, Dec 2026): phase D's display path takes the scale as
 the RAM budget, what was done, what is open, what is his call).
 
 **Next, in order:**
-1. RAM, the last ~13 KB (MEETINGS.md has the list with sizes): groups of 64 vertices (ready:
-   `CARMA_GROUP_VERTICES=64`, -4.3 KB, +12 KB of flash); headup texts of 64 characters (-2.8 KB);
-   the state stack at 5 levels (-1.4 KB, no spare); or Kerny's content cuts (one pedestrian in 5:
-   ~10 KB; one opponent: ~8 KB; USB out: 2 KB). Then the printer's real memory map in the
-   emulator (SRAM 192 KB, CCM 64 KB: the depth buffer and the stack in CCM, which DMA cannot
-   read; the colour buffer, heap and statics in SRAM).
+1. RAM, the last 9.8 KB (MEETINGS.md has the list with sizes): Kerny's content cuts (one
+   pedestrian in 5: ~10 KB; one opponent: ~8 KB; USB out: 2 KB); the printer's allocator without
+   newlib's `malloc` (~1.5 KB, phase D); the state stack at 5 levels (-1.4 KB, no spare). Then the
+   printer's real memory map in the emulator (SRAM 192 KB, CCM 64 KB: the depth buffer and the
+   stack in CCM, which DMA cannot read; the colour buffer, heap and statics in SRAM).
 2. Flash: a compact plane equation (16 -> 12 B a face: int16 normal + float d; softrend culling and
    flat lighting, Dethrace collision read it; ~38 KB). Done since: the game's code at `-Os`
    (`EMU_DR_OPT`, -25 KB), the C library's unreachable code out (-47 KB; the printf family stays,
@@ -98,7 +99,7 @@ them by plausibility, not by equal kill counts.
 |---|---|
 | Game on the PC | **runs the freeware demo** (`data/carmdemo.zip`): menus, a race, driving, pedestrians and blood (`game` lines), no sanitizer error; heap 2.5 MB in the menus, **8.5 MB in a race, 4.5 MB in the game's low memory mode** (DETAILS.md) |
 | Game on an emulated M4 | **runs** (`make emu`, `tools/emu/run.py`, Unicorn): menus and a race; **~9 M instructions a race frame** (~70 ms at 168 MHz by the model), 6.2 M with affine walls and no fog (DETAILS.md, Speed of the game) |
-| Game on the printer | no, but the way is shown in the emulator: a **machine snapshot** of the loaded race (registers, RAM image) with the heap, the static variables and the code split into what the race writes (RAM), what it only reads (flash) and what only loading needs (left out); restored with everything else read-only or gone, two different drives play on with 0 misses (`make snapshot-check`). Cut configuration (`tools/emu/snapshot_check.sh` `CUT`: half textures, 12 skid marks (blood kept longest), one pedestrian in 4, 2 opponents, solid shadow, static non-car objects, 4 oil spills, a 6-deep state stack with 4 lights, groups of at most 128 vertices, a 100-entry face list, 8 pieces of debris; pedestrians in two parts by default): RAM ~36 KB statics + ~138 KB heap (+ ~9.5 KB allocated in the race) + 69 KB 3D buffers + ~14 KB stack (12.1 measured) + ~3 KB board: ~269 KB of 255.75; flash 1.99 MB of data + 592 KB code and constants + 153 KB statics against 1919 KB (The plan, C: the budget table) |
+| Game on the printer | no, but the way is shown in the emulator: a **machine snapshot** of the loaded race (registers, RAM image) with the heap, the static variables and the code split into what the race writes (RAM), what it only reads (flash) and what only loading needs (left out); restored with everything else read-only or gone, two different drives play on with 0 misses (`make snapshot-check`). Cut configuration (`tools/emu/snapshot_check.sh` `CUT`: half textures, 12 skid marks (blood kept longest), one pedestrian in 4, 2 opponents, solid shadow, static non-car objects, 4 oil spills, a 6-deep state stack with 4 lights, groups of at most 64 vertices, a 100-entry face list, 8 pieces of debris, headup texts of 64 characters, AI tables for 2 opponents and 1 cop; pedestrians, car specs and the opponents' table split by default): RAM 42.4 KB statics + 3.1 KB C library + 130 KB heap (+ 5.3 KB allocated in the race) + 67.5 KB 3D buffers + 14.1 KB stack (12.1 measured) + 3.1 KB board: 265.5 KB of 255.75 (`ram_budget.py`); flash 2.01 MB of data + 591 KB code and constants + 153 KB statics against 1919 KB (The plan, C: the budget table) |
 | Render demo firmware | builds (`make bbf`: 4 printers x 2 variants, reproducible; no XL for now, `make bbf-xl`); **not run on a printer yet** |
 | Renderer speed, M4 build (`make m4-count`, rough estimate at 168 MHz; 320x200, ~285 small triangles) | flat 6.6 ms, Gouraud 7.1, 2^n textures 9.2-11.4, odd-sized (AWTM) 18-20, perspective 29-31 ms per frame; 0.0.3: 19-60 ms. **On a printer** (0.0.8, 256x128): 5.1-16 ms, display push 18.8 ms (DETAILS.md) |
 | Whole game on the ARM probe | static RAM 144 KB of 255.75 KB (296 KB at the import; 8.4 KB of it the stored-state cache table since Dec 2026), flash 921 KB of 1919 KB |

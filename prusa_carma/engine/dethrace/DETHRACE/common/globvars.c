@@ -179,6 +179,9 @@ tU32 gTag_start_time;
 
 // GLOBAL: CARM95 0x0054b254
 tOpponent* gOpponents;
+#if defined(PRUSA_CARMA) && CARMA_OPPO_CONST
+tOppo_live* gOppo_live;
+#endif
 
 tU32 gLast_credit_tick;
 
