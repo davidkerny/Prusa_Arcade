@@ -24,6 +24,12 @@ the measurements in DETAILS.md, the changes in CHANGELOG.md.
   Instead, the knob held 4 s opens the game's menu (pause), Kerny 20 Dec 2026: the handbrake
   works while the knob is held, at 4 s it lets go and the menu opens (a handbrake is rarely held
   that long), so no pause button on the touchscreen is needed.
+- The touchscreen (Kerny, 20 Dec 2026): its **left part** drives, the upper half the throttle,
+  the lower half the brake and reverse at a standstill, which is exactly what the PC's up and
+  down arrows do (the car's key slots 48 and 49, accelerate and brake, `controls.c`; the key map
+  puts the arrows or the keypad's 8 and 2 on them); its
+  **right part** holds recovery and repair for now. Both get refined once the game is playable
+  and the ergonomics are tried on the printer.
 - Standing decisions from before (HANDOFF.md, Decisions): pedestrians stay and running them over
   shows blood (fewer at a time is fine, none is not); no XL builds for now; the rear-view mirror
   may go; game data may live in the repository while the game is developed.
@@ -76,19 +82,20 @@ touchscreen, without USB):
 
 | Action | Game key | Printer | |
 |---|---|---|---|
-| accelerate | up | touch, upper half (hold) | needed |
-| brake, then reverse at a standstill | down | touch, lower half (hold) | needed |
+| accelerate | up | touch, left part, upper half (hold): the PC's up arrow | needed (Kerny) |
+| brake, then reverse at a standstill | down | touch, left part, lower half (hold): the PC's down arrow | needed (Kerny) |
 | steer left / right | left / right | knob turn (each detent steers for a moment, faster turning longer) | needed |
 | handbrake (tight turns, slides) | space | knob held (under 4 s) | needed (no bootloader jump on the knob in the game: Kerny, above) |
-| recovery (car back on the track, costs credits) | Ins | touch button | needed: a stuck or upside-down car otherwise ends the race |
-| repair (held, costs credits) | Backspace | touch button (held) | needed |
+| recovery (car back on the track, costs credits) | Ins | touch, right part (for now) | needed: a stuck or upside-down car otherwise ends the race |
+| repair (held, costs credits) | Backspace | touch, right part, held (for now) | needed |
 | pause, quit the race (the game's menu) | Esc | knob held 4 s | needed (Kerny) |
 | camera, look left / right / behind | C, F-keys, Q/W/E | pause menu or none | optional |
 | horn, buying armour, power or offence in the race | H, F5-F7 | pause menu or none | optional |
 | map, mirror, pratcam, screen size, sound, pedestrians on/off, cheats, network | Tab, M, P, ... | none | not needed (map and mirror are out) |
 
-The touch buttons (recovery, repair) go into the margins around the 3D view; the touch controller reads several
-fingers, so a button works while the throttle is held.
+The touchscreen's left part is the pedals, its right part the recovery and repair buttons (for
+now, Kerny); the touch controller reads several fingers, so a button works while the throttle is
+held.
 
 **Found and fixed in 0.0.8**: perspective textures of 128x128 (half-size data turns 256x256 walls
 and roads into 128x128 ones): upstream had no unlit 128x128 perspective rasteriser (`BrAbort()`:

@@ -59,9 +59,10 @@ the RAM budget, what was done, what is open, what is his call).
 4. Phase D: the printer's memory map and firmware that restores the snapshot image; in it the
    display push by DMA overlapping the next frame, the headups pushed only when they change, the
    3D view's scale on the display (1:1, 1.5x, 2x) as a switch, to pick on the printer, and the
-   controls without USB (MEETINGS.md, Controls: touch halves for throttle and brake, the knob
-   for steering and the handbrake, the knob held 4 s for the game's menu, touch buttons for
-   recovery and repair; no knob-held-10-s bootloader jump in the game, Kerny: the reset button
+   controls without USB (MEETINGS.md, Controls: the touchscreen's left part as the PC's up and
+   down arrows, throttle above and brake/reverse below, its right part recovery and repair for
+   now (refined once playable), the knob for steering and the handbrake, the knob held 4 s for
+   the game's menu; no knob-held-10-s bootloader jump in the game, Kerny: the reset button
    by the display is the way out, the bootloader flashes from USB on every start).
 
 **Commands** (a fresh container; the emulator's venv does not survive one):
@@ -511,7 +512,7 @@ stubs; `PRUSA_CARMA_PRIM_STATS`):
 - hot data in CCM (the span loops' `work`/`workspace` structs are in SRAM: no wait states
   either way, but CCM keeps the DMA of the display push off the CPU's bus).
 
-**F. Controls and polish.** Knob = steering, touch zones = throttle/brake (or the knob click),
+**F. Controls and polish.** Knob = steering, the touchscreen's left part = throttle/brake (Kerny; MEETINGS.md),
 USB keyboard and gamepad (`platform/xbuddy/usb.c` boot-protocol keyboard and mouse now;
 ZX_Spectrum_Emulator's gamepad parser later). Beeper for engine/crash sounds.
 
