@@ -367,6 +367,16 @@ and constants 232 -> 229 KB (`make snapshot-check`, 0 misses); a race frame 8 80
   snapshot point). With the board's interrupts ~14 KB.
 - *Board layer.* The render demo's map: `platform/` 1.1 KB of statics (LCD, touch, LEDs, sound,
   knob), TinyUSB's host 2.0 KB, newlib 0.8 KB.
+- *Car specs.* `tCar_spec` is 6 812 B; its biggest parts are the headup slots (`[2][20]`, 1 600 B)
+  and the parts shop data (`power_ups[3]`, 732 B), which `LoadCar` fills for the player's car
+  only and which a race only reads (`displays.c`; `racestrt.c` is the menus); then the damage
+  units (528 B), the pursuit trail (324 B), power-up timers, safe positions and the per-detail
+  actors, all written. With `CARMA_CAR_CONST` the two are pointers to blocks of their own (the
+  same indexing): every spec 2 324 B smaller, the player's blocks in flash: -6 972 B of RAM, the
+  low memory drives' screenshots the same.
+- *Groups of 64 vertices* (tried): the scratch 4 388 B, prepared models 725 916 B (+12 KB over
+  128), one pixel of 64 000 apart in one shot of each drive (a depth tie, the order of faces in a
+  material changed).
 
 **The C library in the image** (20 Dec 2026, `tools/emu/libreach.py`): newlib, libm and libgcc
 put 97 KB of code into the emulated build (the printf and scanf families with `strtod` and

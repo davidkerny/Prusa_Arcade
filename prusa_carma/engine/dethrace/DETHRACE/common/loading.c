@@ -1153,13 +1153,27 @@ void DisposeCar(tCar_spec* pCar_spec, int pOwner) {
             if (pCar_spec->damage_background != NULL) {
                 BrPixelmapFree(pCar_spec->damage_background);
             }
+#if defined(PRUSA_CARMA) && CARMA_CAR_CONST
+            for (i = 0; pCar_spec->power_ups != NULL && i < CARMA_POWER_UP_KINDS; i++) {
+#else
             for (i = 0; i < COUNT_OF(pCar_spec->power_ups); i++) {
+#endif
                 for (j = 0; j < pCar_spec->power_ups[i].number_of_parts; j++) {
                     if (pCar_spec->power_ups[i].info[j].data_ptr != NULL) {
                         BrMemFree(pCar_spec->power_ups[i].info[j].data_ptr);
                     }
                 }
             }
+#if defined(PRUSA_CARMA) && CARMA_CAR_CONST
+            if (pCar_spec->power_ups != NULL) {
+                BrMemFree(pCar_spec->power_ups);
+                pCar_spec->power_ups = NULL;
+            }
+            if (pCar_spec->headup_slots != NULL) {
+                BrMemFree(pCar_spec->headup_slots);
+                pCar_spec->headup_slots = NULL;
+            }
+#endif
             gProgram_state.car_name[0] = '\0';
         }
         if (pCar_spec->screen_material != NULL) {
@@ -2168,6 +2182,11 @@ void LoadCar(char* pCar_name, tDriver pDriver, tCar_spec* pCar_spec, int pOwner,
             FatalError(kFatalError_OpenHeadupsFile);
         }
         PossibleService();
+#if defined(PRUSA_CARMA) && CARMA_CAR_CONST
+        if (pCar_spec->headup_slots == NULL) {
+            pCar_spec->headup_slots = BrMemAllocate(2 * sizeof(*pCar_spec->headup_slots), kMem_misc);
+        }
+#endif
         LoadHeadups(g, 0, pCar_spec);
         LoadHeadups(g, 1, pCar_spec);
         PossibleService();
@@ -2177,7 +2196,14 @@ void LoadCar(char* pCar_name, tDriver pDriver, tCar_spec* pCar_spec, int pOwner,
         if (g == NULL) {
             FatalError(kFatalError_OpenPartsshopFile);
         }
+#if defined(PRUSA_CARMA) && CARMA_CAR_CONST
+        if (pCar_spec->power_ups == NULL) {
+            pCar_spec->power_ups = BrMemAllocate(CARMA_POWER_UP_KINDS * sizeof(*pCar_spec->power_ups), kMem_misc);
+        }
+        for (i = 0; i < CARMA_POWER_UP_KINDS; ++i) {
+#else
         for (i = 0; i < COUNT_OF(pCar_spec->power_ups); ++i) {
+#endif
             GetALineAndDontArgue(g, s);
             str = strtok(s, "\t ,/");
             sscanf(str, "%d", &pCar_spec->power_ups[i].number_of_parts);

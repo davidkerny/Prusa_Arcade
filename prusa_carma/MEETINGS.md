@@ -39,22 +39,25 @@ float render 5.1-16 ms per 256x128 frame, x87double 10.5-21.6 ms, the display pu
 every scene and not overlapped; the emulator's estimates hold to about +-20 %.
 
 **State** (cut configuration, `make snapshot-check`, 0 misses; 20 Dec 2026): the printer image
-would be ~2.74 MB against 1 965 KB of flash (data 1.99 MB, code 363 KB, constants 229 KB, flash
-statics 153 KB): ~760 KB over; RAM ~276 KB against 255.75 KB: ~20 KB over (was ~45-60).
+would be ~2.74 MB against 1 965 KB of flash (data 1.99 MB, code 362 KB, constants 229 KB, flash
+statics 153 KB): ~760 KB over; RAM ~269 KB against 255.75 KB: ~13 KB over (was ~45-60).
 
 **RAM budget** (255.75 KB: 192 KB SRAM + 64 KB CCM):
 
 | Part | KB |
 |---|---|
-| game heap at the race start (blocks the race writes; was 155 before the pedestrians' split) | 142 |
+| game heap at the race start (blocks the race writes; was 155 before the pedestrians' and car specs' splits) | 138 |
 | allocated during the race (the renderer's scratch 8.7 KB at most since groups hold 128 vertices at most, was 17.3; gibs, skid models) | ~9.5 |
-| written static variables of the game (the PC test's own tables left out; the face list at 100 entries) | ~38 |
+| written static variables of the game (the PC test's own tables left out; the face list at 100 entries; the player's car spec 2.3 KB smaller) | ~36 |
 | 3D buffers at 192x120 (8-bit colour 23 KB, 16-bit depth 46 KB) | 69 |
 | stack (measured in the emulator, `run.py --stack-mark`: 12.1 KB at most in both drives; + the board's interrupts) | ~14 |
 | board layer (the render demo's map: display, touch, knob, LEDs, sound 1.1 KB; TinyUSB 2 KB) | ~3 |
-| **sum** | **~276: ~20 KB over** |
+| **sum** | **~269: ~13 KB over** |
 
-**Done for RAM in 0.0.8**: pedestrians in two parts (20 Dec 2026: the 64 of a pedestrian's 228
+**Done for RAM in 0.0.8**: the car specs' headup slots and parts shop data (2.3 KB of every
+`tCar_spec`, loaded for the player's car only, read only by the headups and the menus) as blocks
+of their own, NULL in the opponents' specs (`CARMA_CAR_CONST`: -7.0 KB, the same game; 20 Dec
+2026), pedestrians in two parts (20 Dec 2026: the 64 of a pedestrian's 228
 bytes that only loading sets, its sequences, actions, path, sounds, credit value and kind, in a
 parallel array the snapshot keeps in flash, `CARMA_PED_CONST`: -11.2 KB, the same game), groups of
 at most 128 vertices in prepared models (`CARMA_GROUP_VERTICES`: the renderer's scratch 17.3 ->
@@ -75,9 +78,11 @@ them count for kills).
 | Option | Saves | Cost, risk | Status |
 |---|---|---|---|
 | Renderer scratch: groups split at <= 128 vertices in every model (`PrepareGroups`; 64 B a vertex, sized by the biggest group drawn: the player's car, 255 vertices) | 8.6 KB | +3.9 KB of flash (shared vertices twice) | **done** |
-| Groups of at most 64 vertices instead of 128 | ~4 KB more | more duplicated vertices in flash, more groups to set up | open |
+| Groups of at most 64 vertices instead of 128 (`CARMA_GROUP_VERTICES=64`, tried) | 4.3 KB more (scratch 4.4 KB) | +12 KB of flash, more groups to set up; 1 pixel of 64 000 in one shot of each drive (a depth tie) | ready, open |
+| Car specs' headup slots and parts shop data out of the specs (`CARMA_CAR_CONST`) | 7.0 KB | +2.3 KB of flash | **done** |
+| Headup texts 250 -> 64 characters (`gHeadups`, 15 slots) | ~2.8 KB | a long message cut short (the 192-pixel view shows ~30 characters anyway) | open |
 | Compact pedestrian state (the fields only loading sets in a flash array; found by a probe and the compiler: 64 of the 228 B) | 11.2 KB | +11.2 KB of flash, +1.5 KB of code | **done** |
-| Compact car spec (`tCar_spec`, 6.8 KB a car, 3 cars: what only loading sets in flash, as the pedestrians) | ~8-10 KB (estimate) | `car.c`, `controls.c`, `crush.c`, `opponent.c` read the fields everywhere | open: next |
+| The rest of the car spec (4.5 KB a car now: damage units, trails, positions and the physics are written; what is left read-only is small arrays spread over many files) | ~1-2 KB | many files | low |
 | Collision face list 150 -> 100 entries (`gFace_list__car`, 72 B each) | 3.6 KB | the biggest car box seen holds 33 faces | **done** |
 | Shrapnel 15 -> 8 | 1.2 KB | fewer pieces of debris at once | **done** |
 | Oil spills 4 -> 2 | ~2.2 KB | 4 covers a wreck of every car in the race | kept at 4 |

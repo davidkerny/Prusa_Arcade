@@ -51,6 +51,14 @@
 #define CARMA_FACE_LIST 150
 #endif
 
+/* 1: a car spec's headup slots and parts shop data (dr_types.h tCar_spec: 2.3 KB, loaded for the
+ * player's car only and only read in a race) in blocks of their own, NULL in the opponents' specs:
+ * the snapshot keeps the player's in flash and every car spec in RAM is 2.3 KB smaller. The game
+ * plays the same; 0 keeps upstream's arrays. */
+#ifndef CARMA_CAR_CONST
+#define CARMA_CAR_CONST 1
+#endif
+
 /* At most this many opponents in a race (structur.c SelectOpponents; 0: as upstream, 5). A
  * car's spec alone is 6.8 KB of written state. */
 #ifndef CARMA_MAX_OPPONENTS

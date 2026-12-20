@@ -789,8 +789,17 @@ typedef struct tCar_spec_struct {              // size: 0x1a9c
     tU8 frame_start_damage[12];                // @0x958
     tImpact_location last_impact_location;     // @0x964
     tDamage_program damage_programs[6];        // @0x968
+#if defined(PRUSA_CARMA) && CARMA_CAR_CONST
+    /* prusa_carma (port/carma_tune.h CARMA_CAR_CONST): loaded for the player's car only (loading.c
+     * LoadCar) and only read in a race, so blocks of their own (in flash in the snapshot), NULL in
+     * the opponents' specs: 2.3 KB less in every car spec; the same [2][20] and [3] indexing */
+    tHeadup_slot (*headup_slots)[20];
+    tParts_spec* power_ups;
+#define CARMA_POWER_UP_KINDS 3
+#else
     tHeadup_slot headup_slots[2][20];          // @0x998
     tParts_spec power_ups[3];                  // @0xfd8
+#endif
     int car_actor_pipe_ref;                    // @0x12b4
     tCar_actor car_model_actors[5];            // @0x12b8
     br_material* screen_material;              // @0x13a8

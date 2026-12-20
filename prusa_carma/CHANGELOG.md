@@ -2,6 +2,11 @@
 
 ## 0.0.8 (Dec 2026, work in progress): phase C, the snapshot builder and the flash budget
 
+- RAM: a car spec's headup slots and parts shop data (`tCar_spec`, 2.3 KB, loaded for the
+  player's car only and only read in a race) in blocks of their own, NULL in the opponents' specs
+  (`CARMA_CAR_CONST`, default on; `dr_types.h`, `loading.c`): -7.0 KB of RAM (the opponents' specs
+  13 624 -> 8 976 B, `gProgram_state` 13 528 -> 11 204 B), the player's 2.3 KB in flash; the same
+  screenshots with and without, `make snapshot-check` 0 misses. RAM ~13 KB over now.
 - RAM, 20 Dec 2026 (the RAM set ~45-60 KB -> ~20 KB over; MEETINGS.md has the budget):
   pedestrians in two parts (`dr_types.h` `tPed_const`, `pedestrn.h` `PED_C()`,
   `CARMA_PED_CONST`, default on): the 64 of a pedestrian's 228 bytes that only loading sets move
