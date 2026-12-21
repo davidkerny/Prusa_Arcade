@@ -49,11 +49,6 @@ Each game folder has `README.md` (flash it, controls), `SAFETY.md`, `VERSION` an
 `Makefile` with `make bbf` and PC tests. For further development,
 `prusa_wolf3d` also has `AGENTS.md` (project context) and `HANDOFF.md` (current state).
 
-Open questions:
-- Move the board layer (display, knob, touch, speaker, LEDs, safe state, `.bbf` packaging)
-  to a shared folder? Today each game carries its own copy, so a fix must go to each.
-- Add `AGENTS.md` and `HANDOFF.md` to the other games too?
-
 ## Licence
 
 Each folder has its own (see its README):
