@@ -21,12 +21,21 @@ An unofficial community project, not affiliated with Prusa Research.
 | [ZX_Spectrum_Emulator](ZX_Spectrum_Emulator/) | **ZX Spectrum** 48K/128K emulator: games (.tap, .tzx, .z80, .sna) from a USB drive; knob, touch, USB keyboard, mouse and gamepad. | MK4, MK3.5, CORE One, CORE One L | 0.1.6: runs on xBuddy (USB drive, hub, keyboard, mouse) |
 | [prusa_duke3d](prusa_duke3d/) | **Duke Nukem 3D**: level E1L1 (Hollywood Holocaust) best with a USB mouse and keyboard through a hub, touch and knob work too. | MK4, MK4S, MK3.9, MK3.5, CORE One, CORE One L | 0.2.0: runs on xBuddy, fairly playable frame rates |
 | [prusa_quake](prusa_quake/) | **Quake**: shareware episode 1 in 256 KB of RAM. Game data from a USB stick, slow to load. **Experimental:** the `-xflash` builds write a level cache to the printer's external flash (see below). | MK4, MK4S, MK3.9, MK3.5, CORE One, CORE One L, XL (no `-xflash`) | 0.2.0 alpha: MK4 (`-xflash`) |
+| [prusa_carma](prusa_carma/) | **Carmageddon** *(work in progress)*: the freeware demo's race, pedestrians and blood included, on the Dethrace engine with BRender's original software renderer. **No game on the printer yet**: a render demo firmware to flash. | MK4, MK4S, MK3.9, MK3.5, CORE One, CORE One L (render demo; no XL for now) | 0.0.8 WIP: render demo on an xBuddy printer (5-16 ms a frame); the game runs on a PC and on an emulated printer CPU |
 
 Ready-made `.bbf` files are on the [Releases](../../releases) page. 
 
-In development: [prusa_carma](prusa_carma/), **Carmageddon** (Dethrace engine, BRender
-software renderer). No game yet; a render demo firmware (0.0.7) measures the renderer on the
-printer. State and plan in its HANDOFF.md.
+**Carmageddon, work in progress** ([prusa_carma](prusa_carma/) 0.0.8, Dec 2026). The game runs
+headless on a PC and on an emulated Cortex-M4 (the printer's CPU) from the freeware demo's data.
+A loaded race is saved as a machine snapshot and split into what goes into the printer's RAM, its
+flash and nowhere (`make snapshot-check`: two drives play on from the snapshot without writing to
+flash or touching what the printer will not have). Still to fit: RAM 265.5 KB against 255.75 KB (9.8 KB over) and the flash image ~2.76 MB
+against 1.9 MB (~780 KB over: the external flash or data cuts, still to decide). Decided so far:
+pedestrians and blood stay, a 192x120 3D view, controls without USB (left part of the touchscreen
+throttle and brake, the knob steering and handbrake, the knob held 4 s for the menu). The render
+demo measured on a printer: 5.1-16 ms to render a 256x128 frame, 18.8 ms to push it to the
+display. State and plan: [HANDOFF.md](prusa_carma/HANDOFF.md); decisions and the RAM budget per
+version: [MEETINGS.md](prusa_carma/MEETINGS.md).
 
 ## What they run on
 
@@ -43,7 +52,7 @@ CORE One L) or **XLBuddy** (XL).
 | Sound | the printer's beeper |
 
 For scale: DOOM (1993) asked for a 386 with 4 MB of RAM, Duke Nukem 3D (1996) for a 486 with
-8 MB, Quake (1996) for a Pentium 75 MHz with 8 MB. Quake here runs in 256 KB, 20 KB less than
+8 MB, Quake (1996) for a Pentium 75 MHz with 8 MB, Carmageddon (1997) for a Pentium with 16 MB. Quake here runs in 256 KB, 20 KB less than
 MG24Quake (276 KB), the port it builds on and the smallest Quake we knew of.
 
 ## Before you flash any game
@@ -69,7 +78,9 @@ Each game's `SAFETY.md` shows every rule in its code, with a command to check it
   Still experimental; the other prusa_quake builds keep this rule.
 - **Version below 4.0**, so the bootloader always sees the official firmware as newer.
 - **No licensed game data and no firmware files in this repository** (no `.wad`, no game
-  ROMs, no `.bbf`). Each game builds them from data you provide.
+  ROMs, no `.bbf`). Each game builds them from data you provide. **Exception while it is being
+  developed:** prusa_carma keeps the freeware Carmageddon demo (`prusa_carma/data/carmdemo.zip`);
+  settled before its release.
 - **One folder per game in this repository, self-contained:** its own engine, board code, tools, tests,
   licence and docs. No shared files so far.
 
@@ -82,12 +93,12 @@ Each game's `SAFETY.md` shows every rule in its code, with a command to check it
 | `ZX_Spectrum_Emulator/` | ZX Spectrum: emulator core (z80emu), USB host (TinyUSB + FatFs), board layer for xBuddy, PC tests |
 | `prusa_duke3d/` | Duke Nukem 3D: engine (next-hack 256 KB RAM port), board layer from prusa_wolf3d, USB host from ZX_Spectrum_Emulator, GRP tools, PC and qemu tests |
 | `prusa_quake/` | Quake: engine (MG24Quake by next-hack), board layer from prusa_wolf3d / prusa_doomed, USB host from ZX_Spectrum_Emulator, littlefs for the xFLASH cache, PAK tools, PC tests |
-| `prusa_carma/` | Carmageddon, in development: engine (Dethrace + BRender 1.3.2), headless PC test, ARM size probe, render demo firmware on prusa_duke3d's board layer |
+| `prusa_carma/` | Carmageddon, in development: engine (Dethrace + BRender 1.3.2), headless PC test, the game on an emulated Cortex-M4 (Unicorn) with the snapshot builder (RAM/flash/code split, RAM budget), ARM size probe, render demo firmware on prusa_duke3d's board layer |
 
 Each game folder has `README.md` (flash it, controls), `SAFETY.md`, `VERSION` and a
 `Makefile` with `make bbf` and PC tests. For further development,
 `prusa_wolf3d`, `prusa_duke3d`, `prusa_quake` and `prusa_carma` also have `AGENTS.md` (project context) and `HANDOFF.md`
-(current state).
+(current state); `prusa_carma` also `MEETINGS.md` (decisions and printer results per version).
 
 Open questions:
 - Move the board layer (display, knob, touch, speaker, LEDs, safe state, `.bbf` packaging)

@@ -8,8 +8,11 @@ the screen (see below).
 
 [Dethrace](https://github.com/dethrace-labs/dethrace) (Carmageddon rebuilt in C) with
 BRender's original 8-bit software renderer builds for a PC test and for the printer's CPU.
-The work now is fitting the game into the printer's 256 KB of RAM. State and plan:
-[HANDOFF.md](HANDOFF.md); numbers: [DETAILS.md](DETAILS.md).
+The work now is fitting the game into the printer: a loaded race runs on as a machine snapshot on
+an emulated printer CPU, split into RAM, flash and what only loading needs; RAM 265.5 KB of
+255.75 KB (9.8 KB over), the flash image ~2.76 MB of 1.9 MB (Dec 2026). State and plan:
+[HANDOFF.md](HANDOFF.md); decisions and the RAM budget: [MEETINGS.md](MEETINGS.md); numbers:
+[DETAILS.md](DETAILS.md).
 
 Carmageddon (1997) wanted a Pentium with 16 MB of RAM. The printer's STM32F427 has 256 KB
 and no external RAM, the same squeeze as [prusa_quake](../prusa_quake/) and
