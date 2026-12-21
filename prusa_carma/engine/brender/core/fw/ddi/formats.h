@@ -172,6 +172,97 @@ static inline br_vector2 *carma_group_map(const struct v11group *g, int v, br_ve
 	tmp->v[1] = (br_scalar)m->off[1] + (br_scalar)m->uv[v][1] * (1.0f / CARMA_MAP16_ONE);
 	return tmp;
 }
+
+/*
+ * A compacted group whose positions are on the grid stores no plane equations either
+ * (CARMA_GROUPF_NO_EQN, eqn is NULL): 16 of a face's 23 bytes. Whoever needs a face's plane
+ * works it out of its vertices as BrPlaneEquation() did from the original ones
+ * (carma_face_plane(), prepmesh.c): it then goes exactly through the vertices the face is drawn
+ * and collided with. Readers go through carma_group_eqn() (Dethrace's collision) or rend.h's
+ * CARMA_CONSTANT_EQN (flat lighting); softrend's culling only needs the side of the face the eye
+ * is on (v1model.c carma_cull).
+ */
+#define CARMA_GROUPF_NO_EQN 0x0004
+br_vector4 *carma_face_plane(const struct v11group *g, int f, br_vector4 *out);
+
+/* face f's plane equation: the group's own, or worked out into tmp */
+static inline br_vector4 *carma_group_eqn(const struct v11group *g, int f, br_vector4 *tmp)
+{
+	if (!(g->carma_flags & CARMA_GROUPF_NO_EQN))
+		return &g->eqn[f];
+	return carma_face_plane(g, f, tmp);
+}
+
+/*
+ * A box in model space as limits on a group's 16-bit positions: collision tests a face's
+ * vertices against it first (integers, no plane needed yet), since most faces of a model are
+ * nowhere near a car or a ray. With no 16-bit positions the box is not used
+ * (carma_face_outside() says no: test the face as upstream does).
+ */
+typedef struct carma_grid_box {
+	br_int_32 lo[3], hi[3];
+} carma_grid_box;
+
+/* the box of a ray's points from t_near to t_far, grown by 1/128 of a unit: a point the ray
+ * meets a face in, worked out in floats, can lie beside both by their rounding (~1/5000) */
+static inline void carma_ray_bounds(const br_vector3 *pos, const br_vector3 *dir, br_scalar t_near,
+	br_scalar t_far, br_vector3 *lo, br_vector3 *hi)
+{
+	int k;
+
+	for (k = 0; k < 3; k++) {
+		br_scalar a = pos->v[k] + dir->v[k] * t_near, b = pos->v[k] + dir->v[k] * t_far;
+
+		lo->v[k] = (a < b ? a : b) - BR_SCALAR(1.0 / 128.0);
+		hi->v[k] = (a < b ? b : a) + BR_SCALAR(1.0 / 128.0);
+	}
+}
+
+/* the grid positions p with lo <= p <= hi in model space (exact: a face outside the grid box is
+ * outside the box) */
+static inline void carma_group_box(const struct v11group *g, const br_vector3 *lo, const br_vector3 *hi,
+	carma_grid_box *b)
+{
+	const carma_pos16 *m = (const carma_pos16 *)g->position;
+	int k;
+
+	if (!(g->carma_flags & CARMA_GROUPF_POS16))
+		return;
+	for (k = 0; k < 3; k++) {
+		/* kept in the range of the integers below; a NaN widens the box */
+		br_scalar l = lo->v[k] > BR_SCALAR(-3e6) ? lo->v[k] : BR_SCALAR(-3e6);
+		br_scalar h = hi->v[k] < BR_SCALAR(3e6) ? hi->v[k] : BR_SCALAR(3e6);
+		br_int_32 i;
+
+		l = (l < BR_SCALAR(3e6) ? l : BR_SCALAR(3e6)) * CARMA_POS16_ONE;
+		h = (h > BR_SCALAR(-3e6) ? h : BR_SCALAR(-3e6)) * CARMA_POS16_ONE;
+		i = (br_int_32)l;
+		b->lo[k] = i + (l > (br_scalar)i) - m->off[k];
+		i = (br_int_32)h;
+		b->hi[k] = i - (h < (br_scalar)i) - m->off[k];
+	}
+}
+
+/* whether face f lies outside the box: all its vertices beyond the same side of it */
+static inline int carma_face_outside(const struct v11group *g, int f, const carma_grid_box *b)
+{
+	const br_uint_16 (*p)[3] = ((const carma_pos16 *)g->position)->p;
+	const br_uint_16 *p0, *p1, *p2;
+	int k;
+
+	if (!(g->carma_flags & CARMA_GROUPF_POS16))
+		return 0;
+	p0 = p[g->vertex_numbers[f].v[0]];
+	p1 = p[g->vertex_numbers[f].v[1]];
+	p2 = p[g->vertex_numbers[f].v[2]];
+	for (k = 0; k < 3; k++) {
+		if (p0[k] < b->lo[k] && p1[k] < b->lo[k] && p2[k] < b->lo[k])
+			return 1;
+		if (p0[k] > b->hi[k] && p1[k] > b->hi[k] && p2[k] > b->hi[k])
+			return 1;
+	}
+	return 0;
+}
 #endif
 
 #if 0

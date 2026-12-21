@@ -134,6 +134,9 @@ typedef struct rend_block {
 	 * Current subdivion limit
 	 */
 	br_scalar subdivide_threshold;
+#ifdef PRUSA_CARMA
+	const struct v11group *group; /* the current group; face_eqn is NULL if it stores no planes */
+#endif
 } _rend;
 
 /*
@@ -281,9 +284,29 @@ static inline br_vector3 *carma_vertex_pos(int v)
 	return &p;
 }
 #define CARMA_VP(v) carma_vertex_pos(v)
+
+/* the current face's plane as the constant components' functions get it (faceops.c): the stored
+ * one, or for a group without planes (formats.h CARMA_GROUPF_NO_EQN) worked out into tmp, and only
+ * if the surface reads the normal, that is lit or environment mapped */
+static inline br_vector4 *carma_constant_eqn(br_vector4 *fp_eqn, br_vector4 *tmp)
+{
+	if (rend.face_eqn != NULL)
+		return fp_eqn;
+	if (rend.renderer->state.surface.lighting ||
+		rend.renderer->state.surface.mapping_source == BRT_ENVIRONMENT_INFINITE ||
+		rend.renderer->state.surface.mapping_source == BRT_ENVIRONMENT_LOCAL)
+		return carma_face_plane(rend.group, rend.current_index, tmp);
+	tmp->v[0] = tmp->v[1] = tmp->v[2] = tmp->v[3] = BR_SCALAR(0.0);
+	return tmp;
+}
+#define CARMA_CONSTANT_EQN(fp_eqn, tmp) carma_constant_eqn((fp_eqn), (tmp))
+/* the next face's stored plane (none: stays NULL) */
+#define CARMA_NEXT_EQN(fp_eqn) ((fp_eqn) += rend.face_eqn != NULL)
 #else
 #define CARMA_VM(vp_map, v) (vp_map)
 #define CARMA_VP(v) (&rend.vertex_p[v])
+#define CARMA_CONSTANT_EQN(fp_eqn, tmp) (fp_eqn)
+#define CARMA_NEXT_EQN(fp_eqn) ((fp_eqn)++)
 #endif
 extern _static_cache BR_ASM_DATA scache;
 

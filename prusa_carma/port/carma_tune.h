@@ -37,6 +37,13 @@
 #define CARMA_GROUP_VERTICES 0
 #endif
 
+/* 0: the track's compacted models (BRender prepmesh.c BrModelCompactPrepared) store no plane
+ * equations, 16 of a face's 23 bytes: collision, culling and flat lighting work a face's plane
+ * out of its vertices (formats.h CARMA_GROUPF_NO_EQN). 1 keeps them. */
+#ifndef CARMA_COMPACT_EQN
+#define CARMA_COMPACT_EQN 0
+#endif
+
 /* Pieces of debris a crash throws at once (spark.c gShrapnel; upstream 15): each an actor kept in
  * RAM with its state (~170 B). */
 #ifndef CARMA_SHRAPNEL

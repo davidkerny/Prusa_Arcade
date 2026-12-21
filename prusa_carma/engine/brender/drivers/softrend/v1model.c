@@ -159,6 +159,72 @@ static void GEOMETRY_CALL V1Face_OS_CullNone(struct br_geometry *self, struct br
 }
 #endif
 
+#ifdef PRUSA_CARMA
+/*
+ * The culls below for a group that stores no planes (formats.h CARMA_GROUPF_NO_EQN; its
+ * positions are on the 16-bit grid): the side of a face the eye is on is the sign of
+ * (v1 - v0) x (v2 - v0) . (eye - v0), what the stored plane gives as n . eye - d but for the
+ * length. Worked out on the grid, where the edges are exact.
+ */
+static void carma_cull(br_boolean two_sided, br_boolean perspective)
+{
+	const carma_pos16 *m = rend.vertex_pos16;
+	br_uint_16 (*fp_vertices)[3] = rend.face_vertices;
+	struct temp_face *tfp = rend.temp_faces;
+	br_scalar ex = scache.eye_m.v[0], ey = scache.eye_m.v[1], ez = scache.eye_m.v[2];
+	int f,df;
+
+	if(perspective) {
+		ex = ex * CARMA_POS16_ONE - (br_scalar)m->off[0];
+		ey = ey * CARMA_POS16_ONE - (br_scalar)m->off[1];
+		ez = ez * CARMA_POS16_ONE - (br_scalar)m->off[2];
+	}
+
+	for(f=0; f < rend.nfaces; f++, fp_vertices++, tfp++) {
+		int v0 = (*fp_vertices)[0], v1 = (*fp_vertices)[1], v2 = (*fp_vertices)[2];
+		int x = m->p[v0][0], y = m->p[v0][1], z = m->p[v0][2];
+		br_scalar ax = (br_scalar)(m->p[v1][0] - x), ay = (br_scalar)(m->p[v1][1] - y), az = (br_scalar)(m->p[v1][2] - z);
+		br_scalar bx = (br_scalar)(m->p[v2][0] - x), by = (br_scalar)(m->p[v2][1] - y), bz = (br_scalar)(m->p[v2][2] - z);
+		br_scalar nx = ay * bz - az * by, ny = az * bx - ax * bz, nz = ax * by - ay * bx;
+		br_scalar side;
+
+		if(perspective)
+			side = nx * (ex - (br_scalar)x) + ny * (ey - (br_scalar)y) + nz * (ez - (br_scalar)z);
+		else
+			side = nx * ex + ny * ey + nz * ez;
+
+		tfp->flag = TFF_VISIBLE;
+
+		if(two_sided) {
+			df = TVDIR_FRONT;
+
+			if(side < S0) {
+				tfp->flag |= TFF_REVERSED;
+				df = TVDIR_BACK;
+			}
+
+			rend.temp_vertices[v0].flags |= df;
+			rend.temp_vertices[v1].flags |= df;
+			rend.temp_vertices[v2].flags |= df;
+		} else if(side < S0) {
+			tfp->flag = 0;
+			continue;
+		}
+
+		rend.vertex_counts[v0]++;
+		rend.vertex_counts[v1]++;
+		rend.vertex_counts[v2]++;
+	}
+}
+#define CARMA_CULL(two_sided, perspective) \
+	if(rend.face_eqn == NULL) { \
+		carma_cull((two_sided), (perspective)); \
+		return; \
+	}
+#else
+#define CARMA_CULL(two_sided, perspective)
+#endif
+
 #ifndef V1Face_CullOneSidedPerspective
 static void GEOMETRY_CALL V1Face_CullOneSidedPerspective(struct br_geometry *self, struct br_renderer *renderer)
 {
@@ -166,6 +232,8 @@ static void GEOMETRY_CALL V1Face_CullOneSidedPerspective(struct br_geometry *sel
 	br_uint_16 (*fp_vertices)[3] = rend.face_vertices;
 	br_vector4 *fp_eqn = rend.face_eqn;
 	struct temp_face *tfp = rend.temp_faces;
+
+	CARMA_CULL(BR_FALSE, BR_TRUE)
 
 //        rend.nvisible_faces = 0;
 
@@ -202,6 +270,8 @@ static void GEOMETRY_CALL V1Face_CullOneSidedParallel(struct br_geometry *self, 
 	br_vector4 *fp_eqn = rend.face_eqn;
 	struct temp_face *tfp = rend.temp_faces;
 
+	CARMA_CULL(BR_FALSE, BR_FALSE)
+
 //        rend.nvisible_faces = 0;
 
  	for(f=0,n=0; f < rend.nfaces; f++, fp_vertices++, fp_eqn++, tfp++) {
@@ -236,6 +306,8 @@ static void GEOMETRY_CALL V1Face_CullTwoSidedPerspective(struct br_geometry *sel
 	br_uint_16 (*fp_vertices)[3] = rend.face_vertices;
 	br_vector4 *fp_eqn = rend.face_eqn;
 	struct temp_face *tfp = rend.temp_faces;
+
+	CARMA_CULL(BR_TRUE, BR_TRUE)
 
 	for(f=0; f < rend.nfaces; f++, fp_vertices++, fp_eqn++, tfp++) {
 
@@ -274,6 +346,8 @@ static void GEOMETRY_CALL V1Face_CullTwoSidedParallel(struct br_geometry *self, 
 	br_uint_16 (*fp_vertices)[3] = rend.face_vertices;
 	br_vector4 *fp_eqn = rend.face_eqn;
 	struct temp_face *tfp = rend.temp_faces;
+
+	CARMA_CULL(BR_TRUE, BR_FALSE)
 
 	for(f=0; f < rend.nfaces; f++, fp_vertices++, fp_eqn++, tfp++) {
 
@@ -472,7 +546,7 @@ static void GEOMETRY_CALL V1Face_Render(struct br_geometry *self, struct br_rend
 	/*
 	 * Go through each face in loop
 	 */
-	for(f=0; f < rend.nfaces; f++,fp_vertices++, fp_edges++, fp_eqn++, tfp++) {
+	for(f=0; f < rend.nfaces; f++,fp_vertices++, fp_edges++, CARMA_NEXT_EQN(fp_eqn), tfp++) {
 
 		if(!(tfp->flag & TFF_VISIBLE))
 			continue;
@@ -509,7 +583,7 @@ void GEOMETRY_CALL V1Face_OS_Render(struct br_geometry *self, struct br_renderer
 	/*
 	 * Go through each face in loop
 	 */
-	for(f=0; f < rend.nfaces; f++,fp_vertices++, fp_edges++, fp_eqn++, tfp++) {
+	for(f=0; f < rend.nfaces; f++,fp_vertices++, fp_edges++, CARMA_NEXT_EQN(fp_eqn), tfp++) {
 		if(tfp->flag & TFF_VISIBLE) {
 
 			rend.current_index = f;
@@ -543,7 +617,7 @@ void GEOMETRY_CALL V1Face_OSV_Render(struct br_geometry *self, struct br_rendere
 	/*
 	 * Go through each face in loop
 	 */
-	for(f=0; f < rend.nfaces; f++,fp_vertices++, fp_edges++, fp_eqn++, tfp++) {
+	for(f=0; f < rend.nfaces; f++,fp_vertices++, fp_edges++, CARMA_NEXT_EQN(fp_eqn), tfp++) {
 
 		rend.current_index = f;
 
@@ -880,6 +954,9 @@ static br_error V1Model_Render
 		rend.face_vertices = (br_uint_16 (*)[3])model->groups[g].vertex_numbers;
 		rend.face_edges = (br_uint_16 (*)[3])model->groups[g].edges;
 		rend.face_eqn = model->groups[g].eqn;
+#ifdef PRUSA_CARMA
+		rend.group = &model->groups[g];
+#endif
 #else
 		rend.faces = NULL;//model->groups[g].faces;
 #endif

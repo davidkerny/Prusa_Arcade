@@ -19,7 +19,8 @@
 
 #include "formats.h"
 #ifdef PRUSA_CARMA
-#include "carma_tune.h" /* CARMA_GROUP_VERTICES */
+#include "carma_tune.h" /* CARMA_GROUP_VERTICES, CARMA_COMPACT_EQN */
+#include <math.h> /* sqrtf */
 #endif
 
 #define MODU_FACE_COPY_FLAGS \
@@ -1284,19 +1285,54 @@ static br_size_t carma_pos_bytes(const struct v11group *g, int packed)
 }
 
 /*
+ * The plane of a face whose group stores none (formats.h carma_group_eqn): BrPlaneEquation() on
+ * its vertices, with the square root in single precision (the same result)
+ */
+br_vector4 *carma_face_plane(const struct v11group *g, int f, br_vector4 *out)
+{
+	br_vector3 p[3];
+	const br_vector3 *v0 = carma_group_pos(g, g->vertex_numbers[f].v[0], &p[0]);
+	const br_vector3 *v1 = carma_group_pos(g, g->vertex_numbers[f].v[1], &p[1]);
+	const br_vector3 *v2 = carma_group_pos(g, g->vertex_numbers[f].v[2], &p[2]);
+	float ax = v1->v[0] - v0->v[0], ay = v1->v[1] - v0->v[1], az = v1->v[2] - v0->v[2];
+	float bx = v2->v[0] - v0->v[0], by = v2->v[1] - v0->v[1], bz = v2->v[2] - v0->v[2];
+	float nx = ay * bz - az * by;
+	float ny = az * bx - ax * bz;
+	float nz = ax * by - ay * bx;
+	float l = sqrtf(nx * nx + ny * ny + nz * nz);
+
+	if (l != 0) {
+		l = 1.0F / l;
+		nx *= l;
+		ny *= l;
+		nz *= l;
+	} else {
+		nx = 0.0F;
+		ny = 0.0F;
+		nz = 1.0F;
+	}
+	out->v[0] = nx;
+	out->v[1] = ny;
+	out->v[2] = nz;
+	out->v[3] = nx * v0->v[0] + ny * v0->v[1] + nz * v0->v[2];
+	return out;
+}
+
+/*
  * A prepared model whose original faces and vertices are gone (Dethrace's DodgyModelUpdate does
  * that to the track's models once it has looked up each group's material) is only ever read
  * again: no partial update can reach it, so its user words (prepared vertex and face -> original
  * one) are dead, and nothing writes the colours of a track model. Moved into a block of its own
  * without the user words and with colours that are all zero pointing at shared zeros: 6 bytes a
- * vertex and 6 a face less (flash: HANDOFF.md, phase C). A model that still has its originals is
- * left alone.
+ * vertex and 6 a face less (flash: HANDOFF.md, phase C). Its groups on the 16-bit position grid
+ * keep no plane equations (formats.h CARMA_GROUPF_NO_EQN; CARMA_COMPACT_EQN 1 keeps them). A
+ * model that still has its originals is left alone.
  */
 void BR_PUBLIC_ENTRY BrModelCompactPrepared(br_model *model)
 {
 	struct v11model *om, *nm;
 	struct v11group *og, *ngp;
-	int g, i, nf, nv, ngroups, has_edges, zf, zv;
+	int g, i, nf, nv, ngroups, has_edges, zf, zv, neqn;
 	br_size_t size;
 	char *cp;
 	br_vector3_u16 *vertex_numbers, *edges;
@@ -1362,11 +1398,19 @@ void BR_PUBLIC_ENTRY BrModelCompactPrepared(br_model *model)
 		pos_size += carma_pos_bytes(&og[g], pos_packed[g]);
 	}
 
+	/*
+	 * Plane equations: only in groups that are not on the grid
+	 */
+	neqn = 0;
+	for (g = 0; g < ngroups; g++)
+		if (CARMA_COMPACT_EQN || !pos_packed[g])
+			neqn += og[g].nfaces;
+
 	size = PREP_ALIGN(sizeof(struct v11model)) +
 		PREP_ALIGN(ngroups * sizeof(struct v11group)) +
 		PREP_ALIGN(nf * sizeof(*vertex_numbers)) +
 		(has_edges ? PREP_ALIGN(nf * sizeof(*edges)) : 0) +
-		PREP_ALIGN(nf * sizeof(*eqn)) +
+		PREP_ALIGN(neqn * sizeof(*eqn)) +
 		pos_size +
 		map_size +
 #ifdef CARMA_PACKED_NORMALS
@@ -1393,11 +1437,10 @@ void BR_PUBLIC_ENTRY BrModelCompactPrepared(br_model *model)
 		edges = (void *)cp; cp += PREP_ALIGN(nf * sizeof(*edges));
 		BrMemCpy(edges, og[0].edges, nf * sizeof(*edges));
 	}
-	eqn = (void *)cp; cp += PREP_ALIGN(nf * sizeof(*eqn));
-	BrMemCpy(eqn, og[0].eqn, nf * sizeof(*eqn));
-	position = (void *)cp; cp += pos_size; /* filled group by group below */
+	eqn = (void *)cp; cp += PREP_ALIGN(neqn * sizeof(*eqn)); /* filled group by group below */
+	position = (void *)cp; cp += pos_size; /* likewise */
 	pos_run = position;
-	map = (void *)cp; cp += map_size; /* filled group by group below */
+	map = (void *)cp; cp += map_size; /* likewise */
 #ifdef CARMA_PACKED_NORMALS
 	normal8 = (void *)cp; cp += PREP_ALIGN(nv * sizeof(*normal8));
 	BrMemCpy(normal8, og[0].normal8, nv * sizeof(*normal8));
@@ -1428,7 +1471,14 @@ void BR_PUBLIC_ENTRY BrModelCompactPrepared(br_model *model)
 		ngp[g] = og[g];
 		ngp[g].vertex_numbers = vertex_numbers + fo;
 		ngp[g].edges = has_edges ? edges + fo : NULL;
-		ngp[g].eqn = eqn + fo;
+		if (CARMA_COMPACT_EQN || !pos_packed[g]) {
+			ngp[g].eqn = eqn;
+			BrMemCpy(eqn, og[g].eqn, og[g].nfaces * sizeof(*eqn));
+			eqn += og[g].nfaces;
+		} else {
+			ngp[g].eqn = NULL;
+			ngp[g].carma_flags |= CARMA_GROUPF_NO_EQN;
+		}
 		ngp[g].face_colours = zf ? fcolours : fcolours + fo;
 		ngp[g].face_user = NULL;
 		ngp[g].face_flags = fflags + fo;

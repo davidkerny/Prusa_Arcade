@@ -58,6 +58,7 @@ void BR_ASM_CALL OpTriangleClipConstantSurf(struct brp_block *block,
 	br_vector2 *vp_map;
 	br_colour colour = scache.colour;
 	br_vector3 rev_normal;
+	br_vector4 eqn_tmp;
 
 	/*
      * Face needs to be clipped
@@ -65,6 +66,8 @@ void BR_ASM_CALL OpTriangleClipConstantSurf(struct brp_block *block,
 	clip_in[0] = *v0; clip_in[1] = *v1; clip_in[2] = *v2;
 
 	if((clipped = FaceClip(rend.renderer, clip_in, rend.renderer->state.cache.clip_slots, tfp->codes, 3, &nclipped))) {
+
+		fp_eqn = CARMA_CONSTANT_EQN(fp_eqn, &eqn_tmp);
 
 		vp_p = CARMA_VP(*fp_vertices);
 		vp_map = rend.vertex_map + *fp_vertices;
@@ -105,7 +108,9 @@ void BR_ASM_CALL OpTriangleConstantSurf(struct brp_block *block,
 	br_vector2 *vp_map;
 	br_colour colour = scache.colour;
 	int i;
+	br_vector4 eqn_tmp;
 
+	fp_eqn = CARMA_CONSTANT_EQN(fp_eqn, &eqn_tmp);
 	vp_p = CARMA_VP(fp_vertices[0]);
 	vp_map = rend.vertex_map + fp_vertices[0];
 
@@ -132,7 +137,9 @@ void BR_ASM_CALL OpTriangleTwoSidedConstantSurf(struct brp_block *block,
 	br_colour colour = scache.colour;
 	br_vector3 rev_normal;
 	int i;
+	br_vector4 eqn_tmp;
 
+	fp_eqn = CARMA_CONSTANT_EQN(fp_eqn, &eqn_tmp);
 	vp_p = CARMA_VP(fp_vertices[0]);
 	vp_map = rend.vertex_map + fp_vertices[0];
 
