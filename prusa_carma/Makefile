@@ -67,7 +67,7 @@ DR_SRC  := $(wildcard $(DR)/DETHRACE/common/*.c) $(DR)/DETHRACE/pc-all/allsys.c 
            $(wildcard $(DR)/S3/*.c) \
            $(DR)/harness/harness.c $(DR)/harness/harness_trace.c $(DR)/harness/audio/null.c \
            engine/inih/ini.c
-PORT_SRC := port/mem_track.c port/net_null.c port/smack_null.c port/script.c port/carma_rand.c
+PORT_SRC := port/mem_track.c port/net_null.c port/smack_null.c port/script.c port/carma_rand.c port/printer_view.c
 HOST_PORT_SRC := port/host_main.c port/plat_host.c port/os_host.c port/host_probe.c port/func_trace.c
 
 # --- flags (as upstream's CMake build: compile_commands.json of dethrace 776c14c) -------------

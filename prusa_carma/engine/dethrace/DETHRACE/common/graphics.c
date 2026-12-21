@@ -1,6 +1,9 @@
 #include "graphics.h"
 #ifdef PRUSA_CARMA
 #include "carma_tune.h"
+#ifdef PRUSA_CARMA
+#include "carma_port.h" /* the printer's window and HUD */
+#endif
 #include "formats.h" /* carma_group_map */
 #endif
 
@@ -505,6 +508,11 @@ void RenderLollipops(void) {
 // IDA: void __usercall DRDrawLine(br_pixelmap *pDestn@<EAX>, int pX1@<EDX>, int pY1@<EBX>, int pX2@<ECX>, int pY2, int pColour)
 // FUNCTION: CARM95 0x004b30c6
 void DRDrawLine(br_pixelmap* pDestn, int pX1, int pY1, int pX2, int pY2, int pColour) {
+#if defined(PRUSA_CARMA) && CARMA_PRINTER
+    if (carma_window_active && pDestn == gBack_screen) {
+        return; /* 2D in the race: the platform's (port/printer_view.c) */
+    }
+#endif
     tU8* d_ptr;
     tS32 y_delta;
     tS32 x_delta;
@@ -1039,6 +1047,14 @@ void ClearEntireScreen(void) {
      * the printer image (port/host_probe.c carma_snapshot_rules; HANDOFF.md, phase C) */
     if (gScreen) {
         BrPixelmapFill(gScreen, gGraf_specs[gGraf_spec_index].black_value);
+    }
+#endif
+#if defined(PRUSA_CARMA) && CARMA_PRINTER
+    if (carma_window_active) {
+        /* port/printer_view.c: the back screen is only its 3D window */
+        BrPixelmapFill(gRender_screen, gGraf_specs[gGraf_spec_index].black_value);
+        PDScreenBufferSwap(0);
+        return;
     }
 #endif
     BrPixelmapFill(gBack_screen, gGraf_specs[gGraf_spec_index].black_value);
@@ -2040,7 +2056,11 @@ void RenderAFrame(int pDepth_mask_on) {
     gRender_screen->pixels = (char*)gRender_screen->pixels + x_shift + y_shift * gRender_screen->row_bytes;
     CalculateConcussion(the_time);
     BrPixelmapRectangleFill(gDepth_buffer, 0, 0, gRender_screen->width, gRender_screen->height, 0xFFFFFFFF);
-    if (gRender_indent && !gMap_mode) {
+    if (gRender_indent && !gMap_mode
+#if defined(PRUSA_CARMA) && CARMA_PRINTER
+        && !carma_window_active /* no borders: the window is all there is */
+#endif
+    ) {
         BrPixelmapRectangleFill(
             gBack_screen,
             0,
@@ -2224,6 +2244,15 @@ void RenderAFrame(int pDepth_mask_on) {
             }
         }
 #endif
+#if defined(PRUSA_CARMA) && CARMA_PRINTER
+        if (carma_window_active) {
+            /* the platform draws the HUD (port/printer_view.c); DrawPowerups keeps its icon list */
+            if (!gAction_replay_mode || gAR_fudge_headups) {
+                DrawPowerups(the_time);
+            }
+            carma_hud_update();
+        } else {
+#endif
         DimAFewBits();
         DoDamageScreen(the_time);
         if (!gAction_replay_mode || gAR_fudge_headups) {
@@ -2235,6 +2264,9 @@ void RenderAFrame(int pDepth_mask_on) {
         if (!gAction_replay_mode || gAR_fudge_headups) {
             DrawPowerups(the_time);
         }
+#if defined(PRUSA_CARMA) && CARMA_PRINTER
+        }
+#endif
     } else {
         if (gNet_mode == eNet_mode_none) {
             GetTimerString(the_text, 0);

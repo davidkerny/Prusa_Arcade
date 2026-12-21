@@ -81,6 +81,20 @@
 #define CARMA_AI_COPS 10
 #endif
 
+/* 1: the race is drawn for the printer (port/printer_view.c): from the race start the back screen
+ * is the game's 3D window alone (CARMA_VIEW_W x CARMA_VIEW_H, the game's screen size step 4 is
+ * 192x120), the depth buffer the same size, the race's 2D drawing off; the texts and pictures of
+ * its headups go to the platform as messages and the platform draws its own HUD from
+ * carma_hud_frame(). The menus before the race draw as ever (only the snapshot builder shows
+ * them). 0: upstream's screen. */
+#ifndef CARMA_PRINTER
+#define CARMA_PRINTER 0
+#endif
+#ifndef CARMA_VIEW_W
+#define CARMA_VIEW_W 192
+#define CARMA_VIEW_H 120
+#endif
+
 /* At most this many opponents in a race (structur.c SelectOpponents; 0: as upstream, 5). A
  * car's spec alone is 6.8 KB of written state. */
 #ifndef CARMA_MAX_OPPONENTS
