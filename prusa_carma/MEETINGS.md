@@ -9,8 +9,30 @@ bloke pays, the other one types and neither is allowed to go home.
 ## 0.0.11 (Dec 2026, work in progress): scraping the pot
 
 **State** (22 Dec 2026): `snapshot-check` 0 misses, 0 of 292 pictures differ; four boot tests, three with
-unaligned-access checks and the unit tests pass. **0.0.10 went to Kerny as the first one worth flashing**; no
-report from a real printer yet. Everything below about speed is therefore what the lads at the bar reckon.
+unaligned-access checks and the unit tests pass. **0.0.10 went to Kerny as the first one worth flashing**,
+0.0.11 to his XL, where it became the first one that ran on a real printer (next paragraphs).
+
+**First alpha test on a real printer** (Kerny, on the XL, 0.0.11, 22 Dec 2026). **It runs.** A granny-mincer
+from 1997 on a machine for printing plastic boats. Pour the man a drink, then read what he brought back:
+
+| Kerny reports | What we know |
+|---|---|
+| "cca v druhe minute to vzdy hodi red screen", headed "Carmageddon Fatal Error" | every time, around the second minute **of driving**. Hands off the car, and the race runs to its end and the statistics screen: so it is not the clock, it is something that piles up while driving. **Cause not confirmed.** Suspect: the race's RAM. Our longest test on the emulated board was 420 frames, half a minute; we tested the marriage on the wedding night |
+| the red screen gave a heading and no reason | ours: the text goes into `gFatal_error_string` (`allsys.c`), which the image keeps in flash, where nobody can write. The dying man had a word to say and we had glued his mouth shut |
+| "nestaci drzet - to je dost na hovno": the throttle must be tapped | ours: `XGIO_TOUCH_LOST_MS` lets a finger go after 0.5 s without a report from the touch controller. DOOM and Duke wait 4 s. A thumb held still counts as dead, by which rule half of the council would be buried |
+| the car moves "dost laggy"; the picture may lag, the game should run faster | probably the same throttle: held for good, the emulated car does 0 to 100 km/h in about a second, and at 70 ms a frame the race's clock keeps real time. To be confirmed on the printer |
+| the picture is striped, "jako kdyby interlacovaně" | it is interlaced: every frame sends every second row, to save about 26 ms. Seen on the real display it looks like a blind somebody sat on |
+
+**Speed, measured at last** (fps in the order he read them, XL, 0.0.11):
+- first drive: 14.9, 14.8, 14.1, 14.2, 16.2, 16.9, 17.8, 17.3, 16.8, 15.4, 14.2, 14.5, 14.3, 12.0 (mean 15.2)
+- second drive: 17, 17.6, 17.4, 16.1, 14.2, 14.0, 15.1, 15.8, 14.9, 13.1, 14.1, 15.6 (mean 15.4)
+
+So 12 to 18 fps, inside the 12 to 20 the bar had reckoned. Even a blind hen, and so on.
+
+**Decisions from it** (Kerny): a held finger drives until it is lifted; the game's speed comes before the
+picture's smoothness. Next, in this order: the red screen, the throttle, the reason on the red screen, the
+stripes.
+Not reported yet: colours, steering, recovery, repair, whether anything on the toolheads moved.
 
 **RAM**: 56 marks instead of 40 cost 2 KB. Free for the race 10 360 B, used at most 5 536: **4.8 KB to spare**,
 and there it stops. Whoever wants more puts something back first; the options are in 0.0.10 below (4 KB in
