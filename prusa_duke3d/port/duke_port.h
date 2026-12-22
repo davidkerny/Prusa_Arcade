@@ -41,8 +41,11 @@ uint16_t xb_keys(void);
 // turn: the knob since the last call (65536 = 360 degrees, + = left), taken by the call;
 // move, strafe: engine axis values (0 for now). Read once per game tic.
 void xb_analog(int32_t *turn, int32_t *move, int32_t *strafe);
-// 320 x rows of 8-bit pixels; pal: 256 x R, G, B with 8 bits each (6 used, as the display)
+// 320 x rows of 8-bit pixels; pal: 256 x B, G, R as the display takes them, 8 bits each (6 used)
 void xb_frame(const uint8_t *fb, const uint8_t *pal, int rows);
+// n of the picture's pixels as the printer sends them to the display. The tests' pictures
+// (port/script.c) are made from these bytes, so they show what the display shows.
+void xb_lcd_pixels(uint8_t *d, const uint8_t *s, const uint8_t *pal, int n);
 void xb_sound(int num, int distance);                               // a digitized sound would start
 void xb_error(const char *msg) __attribute__((noreturn));
 void xb_quit(void) __attribute__((noreturn));                        // the menu's Quit

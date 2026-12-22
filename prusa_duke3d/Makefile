@@ -8,7 +8,8 @@
 #                     -> the engine on a PC (ASan/UBSan) scripted through MAP: a walk, the level's
 #                        end, a death, a tour of every sector, quit, knob, weapons, mouse,
 #                        keyboard, double tap; screenshots, contact sheets, logs in build/host
-#   make unit-test    -> knob, touch, fans, LEDs and safe state on a PC (from prusa_wolf3d)
+#   make unit-test    -> on a PC, no GRP needed: knob, touch, fans, LEDs and safe state (from
+#                        prusa_wolf3d), the colours' byte order (B, G, R as the display takes it)
 #   make GRP=... grp-report
 #
 # The version comes from the file VERSION: in the .bbf names and header, on the screen.
@@ -175,9 +176,13 @@ grp-report:
 	@test -n "$(GRP)" || { echo "Set GRP=<path to DUKE3D.GRP>"; exit 1; }
 	$(PYTHON) tools/grp_report.py $(GRP)
 
-# --- PC unit test of the knob, fan, LED and safe state logic (prusa_wolf3d's, unchanged) --
+# --- PC unit tests: knob, fan, LED and safe state logic (prusa_wolf3d's, unchanged); colours --
 UNIT     := $(BUILD)/unit
 UNIT_CC  := $(HOSTCC) -O1 -g -Wall -Wextra -Iport '-DOTP_BASE=((unsigned long)fake_otp)'
+# colour_test: the engine's palette code and the display driver as they are, without a GRP
+# (fake/no_grp.h); --gc-sections leaves out what the test does not call.
+COLOUR_CC := $(HOSTCC) -O1 -g -fwrapv -ffunction-sections -fdata-sections -fno-pie -no-pie -Wl,--gc-sections \
+             -DXBUDDY -DXB_HOST -I$(UNIT)/lcd $(subst -I$(GEN),-I$(UNIT)/no_grp,$(INC)) $(WARN)
 unit-test:
 	@mkdir -p $(UNIT)/src
 	cp tools/unit_test/platform_test.c tools/unit_test/fake/board.h tools/unit_test/fake/touch.h \
@@ -191,6 +196,12 @@ unit-test:
 	$(UNIT_CC) -o $(UNIT)/platform_test $(UNIT)/src/platform_test.c $(UNIT)/src/input.c \
 	    $(UNIT)/src/fans.c $(UNIT)/src/otp.c $(UNIT)/src/leds.c $(UNIT)/safe_xbuddy.o $(UNIT)/safe_xl.o
 	$(UNIT)/platform_test
+	@mkdir -p $(UNIT)/no_grp $(UNIT)/lcd
+	for h in level_defs con_defs tables; do cp tools/unit_test/fake/no_grp.h $(UNIT)/no_grp/$$h.h; done
+	cp platform/xbuddy/lcd.c platform/xbuddy/lcd.h platform/xbuddy/font5x7.h tools/unit_test/fake_lcd/board.h $(UNIT)/lcd/
+	$(COLOUR_CC) -o $(UNIT)/colour_test tools/unit_test/colour_test.c $(UNIT)/lcd/lcd.c port/duke_port.c \
+	    engine/buildengine/engine.c engine/buildengine/display.c -lm
+	$(UNIT)/colour_test
 
 clean:
 	rm -rf $(BUILD)

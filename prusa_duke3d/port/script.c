@@ -2,14 +2,15 @@
 // ARM run under qemu-arm (port/xb_main.c, cache generator): keys per frame, screenshots.
 //
 // Script: one line per step, "FRAME KEYS [shot NAME] [cmd COMMAND] [turn N] [mouse M] [kbd K]
-// [ang A] [weapon W] [ammo N] [air 0|1] [menu 0|1]": from frame FRAME on hold KEYS (names joined
-// by '+', '-' for none: the knob's and touch zones' keys, UP = the touch forward zone, so a
+// [ang A] [weapon W] [ammo N] [air 0|1] [menu 0|1] [rgb C]": from frame FRAME on hold KEYS (names
+// joined by '+', '-' for none: the knob's and touch zones' keys, UP = the touch forward zone, so a
 // double tap jumps) and turn the knob N per frame (65536 = 360 degrees, + = left, as
 // platform/xbuddy/input.c). mouse DX,DY,WHEEL,BUTTONS and kbd MODS[,KEY...] (hex HID codes) send
 // one USB report each (port/controls.c); a mouse's buttons stay down until its next report, a
 // keyboard's keys too. Checks, when the step starts (else the run fails): ang = the player's
 // angle (0-2047), weapon (0 = kick, 1 = pistol, ...), ammo of that weapon, air = in the air
-// (jumping, falling), menu = a menu shown. "FRAME end" stops the run. Commands:
+// (jumping, falling), menu = a menu shown, rgb X,Y,RRGGBB = the picture's pixel X,Y as the
+// display shows it (6 bits per colour count). "FRAME end" stops the run. Commands:
 //   eol   end the level, as its exit button
 //   die   the player's health to 0
 //   give  a shotgun with 10 shells, as its pickup
@@ -34,7 +35,7 @@ int xb_printf(const char *fmt, ...); // port/xb_main.c: the log (stdout under qe
 // in memory from script_mem(): the firmware never runs a script and keeps its RAM
 static struct step {
     unsigned frame;
-    int32_t turn;
+    int32_t turn, rgb, pixel;
     int16_t ang, ammo, mouse[4];
     uint16_t keys;
     uint8_t end, has_mouse, has_kbd, kbd[7];
@@ -67,6 +68,7 @@ void script_load(char *text)
         steps[nsteps].frame = (unsigned)strtoul(s, 0, 10);
         steps[nsteps].ang = steps[nsteps].ammo = -1;
         steps[nsteps].weapon = steps[nsteps].air = steps[nsteps].menu = -1;
+        steps[nsteps].rgb = -1;
         char *k = strtok_r(0, " \t\r", &sw);
         if (!k) xb_error("script: no keys");
         if (!strcmp(k, "end")) steps[nsteps].end = 1;
@@ -93,7 +95,14 @@ void script_load(char *text)
                 steps[nsteps].ammo = (int16_t)strtol(n, 0, 10);
             else if ((!strcmp(w, "air") || !strcmp(w, "menu")) && n && (!strcmp(n, "0") || !strcmp(n, "1")))
                 *(w[0] == 'a' ? &steps[nsteps].air : &steps[nsteps].menu) = (int8_t)(n[0] - '0');
-            else if (!strcmp(w, "mouse") && n) {
+            else if (!strcmp(w, "rgb") && n) {
+                char *e = n;
+                const long x = strtol(e, &e, 10), y = *e == ',' ? strtol(e + 1, &e, 10) : -1;
+                const long c = *e == ',' ? strtol(e + 1, &e, 16) : -1;
+                if (*e || x < 0 || x > 319 || y < 0 || y > 239 || c < 0 || c > 0xFFFFFF) xb_error("script: rgb X,Y,RRGGBB");
+                steps[nsteps].pixel = (int32_t)(320 * y + x);
+                steps[nsteps].rgb = (int32_t)c;
+            } else if (!strcmp(w, "mouse") && n) {
                 char *e = n;
                 for (int i = 0; i < 4; i++) {
                     steps[nsteps].mouse[i] = (int16_t)strtol(e, &e, 10);
@@ -124,11 +133,12 @@ static void shot(const char *name, const uint8_t *fb, const uint8_t *pal)
 {
     int n = snprintf((char *)ppm, 16, "P6\n320 240\n255\n");
     uint8_t *d = ppm + n;
-    for (int i = 0; i < 320 * 240; i++) {
-        const uint8_t *c = pal + 3 * fb[i];
-        *d++ = (uint8_t)(c[0] | c[0] >> 6);
-        *d++ = (uint8_t)(c[1] | c[1] >> 6);
-        *d++ = (uint8_t)(c[2] | c[2] >> 6);
+    xb_lcd_pixels(d, fb, pal, 320 * 240); // the bytes the printer sends: B, G, R
+    for (int i = 0; i < 320 * 240; i++, d += 3) { // the file, as the display shows them: R, G, B
+        const uint8_t b = d[0];
+        d[0] = (uint8_t)(d[2] | d[2] >> 6);
+        d[1] = (uint8_t)(d[1] | d[1] >> 6);
+        d[2] = (uint8_t)(b | b >> 6);
     }
     char file[64];
     snprintf(file, sizeof file, "%05u-%s.ppm", frame_no, name);
@@ -204,6 +214,14 @@ int script_frame(const uint8_t *fb, const uint8_t *pal)
         if (steps[next_step].ammo >= 0) check("ammo", xb_test_ammo(), steps[next_step].ammo);
         if (steps[next_step].air >= 0) check("air", xb_test_air(), steps[next_step].air);
         if (steps[next_step].menu >= 0) check("menu", xb_in_menu() != 0, steps[next_step].menu);
+        if (steps[next_step].rgb >= 0) {
+            const int32_t rgb = steps[next_step].rgb;
+            uint8_t c[3]; // B, G, R
+            xb_lcd_pixels(c, fb + steps[next_step].pixel, pal, 1);
+            check("red", c[2], rgb >> 16 & 0xFC);
+            check("green", c[1], rgb >> 8 & 0xFC);
+            check("blue", c[0], rgb & 0xFC);
+        }
         if (steps[next_step].has_mouse) {
             const int16_t *m = steps[next_step].mouse;
             controls_mouse((uint8_t)m[3], m[0], m[1], m[2]);

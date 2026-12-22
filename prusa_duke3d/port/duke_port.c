@@ -282,21 +282,30 @@ void xb_port_init(const uint8_t *p, uint8_t *flash, uint32_t flash_size, int rec
 // Display, input, time
 // ---------------------------------------------------------------------------
 displayData_t displayData;
-static uint8_t pal_rgb[256 * 3] XB_CCM; // as the display takes it: R, G, B, 6 bits in the top of each byte
+static uint8_t pal_lcd[256 * 3] XB_CCM; // as the display takes it: B, G, R (platform/xbuddy/lcd.c), 6 bits in the top of each byte
 
 void *getDisplayFrameBuffer(int num) { (void)num; return displayData.displayFrameBuffer[0]; }
 void xb_set_palette(const uint8_t *bgra) // the engine's palette: B, G, R, unused, 6 bits each
 {
-    for (int i = 0; i < 256; i++) {
-        pal_rgb[3 * i] = (uint8_t)(bgra[4 * i + 2] << 2);
-        pal_rgb[3 * i + 1] = (uint8_t)(bgra[4 * i + 1] << 2);
-        pal_rgb[3 * i + 2] = (uint8_t)(bgra[4 * i] << 2);
+    for (int i = 0; i < 256; i++) { // the same order: nothing to swap
+        pal_lcd[3 * i] = (uint8_t)(bgra[4 * i] << 2);
+        pal_lcd[3 * i + 1] = (uint8_t)(bgra[4 * i + 1] << 2);
+        pal_lcd[3 * i + 2] = (uint8_t)(bgra[4 * i + 2] << 2);
+    }
+}
+void xb_lcd_pixels(uint8_t *d, const uint8_t *s, const uint8_t *pal, int n)
+{
+    for (; n > 0; n--, d += 3) {
+        const uint8_t *c = pal + 3 * *s++;
+        d[0] = c[0];
+        d[1] = c[1];
+        d[2] = c[2];
     }
 }
 void startDisplayRefresh(uint8_t bufferNumber, unsigned int rowsToUpdate)
 {
     (void)bufferNumber;
-    xb_frame(displayData.displayFrameBuffer[0], pal_rgb, rowsToUpdate > SCREEN_HEIGHT ? SCREEN_HEIGHT : rowsToUpdate);
+    xb_frame(displayData.displayFrameBuffer[0], pal_lcd, rowsToUpdate > SCREEN_HEIGHT ? SCREEN_HEIGHT : rowsToUpdate);
 }
 void displayPrintln(bool update, const char *format, ...)
 {

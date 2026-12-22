@@ -220,8 +220,9 @@ void xb_sound(int num, int distance)
 
 // ---------------------------------------------------------------------------
 // Video: 320 x rows of 8-bit pixels, centred on the 480x320 display, through the palette
-// (RGB666 as the display takes it) into two half-line buffers (next-hack's DMA line buffers
-// in displayData, SRAM: DMA can't read CCM); the CPU converts one while DMA sends the other.
+// (B, G, R as the display takes them, 6 bits each) into two half-line buffers (next-hack's DMA
+// line buffers in displayData, SRAM: DMA can't read CCM); the CPU converts one while DMA sends
+// the other.
 // ---------------------------------------------------------------------------
 #define FB_W 320
 #define FB_H 240
@@ -273,15 +274,8 @@ void xb_frame(const uint8_t *fb, const uint8_t *pal, int rows)
     lcd_set_window(FB_X, FB_Y, FB_W, (uint16_t)rows);
     int buf = 0;
     for (int h = 0; h < rows * 2; h++) { // half lines: 480 B each
-        const uint8_t *s = fb + h * (FB_W / 2);
-        uint8_t *line = (uint8_t *)displayData.displayDmaLineBuffer[buf], *d = line;
-        for (int i = 0; i < FB_W / 2; i++) {
-            const uint8_t *c = pal + 3 * s[i];
-            d[0] = c[0];
-            d[1] = c[1];
-            d[2] = c[2];
-            d += 3;
-        }
+        uint8_t *line = (uint8_t *)displayData.displayDmaLineBuffer[buf];
+        xb_lcd_pixels(line, fb + h * (FB_W / 2), pal, FB_W / 2);
         lcd_write_bytes_dma(line, FB_W / 2 * 3); // waits for the previous one
         buf ^= 1;
     }
