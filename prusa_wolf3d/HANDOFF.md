@@ -3,7 +3,8 @@
 ## State
 
 Version 0.1.0 (`VERSION`). Branch `prusa_wolf3d` of prusa_arcade. Tested on the PC and on
-the MK4, MK3.5 and CORE One (2026-12-08): it works. Not yet run on the XL, MK3.9 or CORE One L.
+the MK4, MK3.5 and CORE One (2026-12-08) and on the XL (Dec 2026, photo
+`../images/wolf3d_xl.jpg`): it works. Not yet run on the MK3.9 or CORE One L.
 
 | Check | Result |
 |---|---|
@@ -19,7 +20,7 @@ coreonel `f65ba7fc…`, xl `d3d05c31…` (full hashes: `sha256sum build/*.bbf`).
 
 ## Open issues
 
-1. **Hardware:** works on the MK4, MK3.5 and CORE One. Not run on the XL, MK3.9 or
+1. **Hardware:** works on the MK4, MK3.5, CORE One and XL. Not run on the MK3.9 or
    CORE One L. The fps was not recorded (logged every 5 s as `fps N.N`, visible on the
    error screen; frames are also counted in `xb_frames`). Estimate: at most ~14 fps from
    SPI time alone.
@@ -39,7 +40,7 @@ coreonel `f65ba7fc…`, xl `d3d05c31…` (full hashes: `sha256sum build/*.bbf`).
 
 ## Next steps
 
-1. Test on the XL; measure the fps on a printer.
+1. Measure the fps on a printer.
 2. If fps is low: send only the 3D view each frame (it already does), try 2 rows per DMA,
    profile `WallRefresh` / `ScaleShape` on the board.
 3. WL6 sizes and, if it fits, a test with real WL6 files.

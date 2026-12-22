@@ -129,6 +129,12 @@ the engine's 127 * 2 per tic on to the next tics. 960 B of SRAM from `lcd.c`'s f
    with a report descriptor parser (ZX_Spectrum_Emulator's `hidpad.c` parses gamepads).
 4. XL: its USB-A port (power PF13, over-current PG8 in Prusa's `hwio_pindef_XL.h`; PF13 and
    PG7 are on the unit test's never-touch list for the safe state), then link TinyUSB there.
+   0.2.0 runs on the XL (Dec 2026, photo `../images/duke3d_xl.jpg`), but **red and blue are
+   swapped**: skin, fire and the red health digits are blue, the yellow windows cyan. Not the
+   camera (the logo on the same photo is orange) nor the display set-up (prusa_wolf3d's and
+   prusa_carma's colours are right on the same XL with the same MADCTL / COLMOD). By reading, the
+   path is right: `setbrightness()` writes B, G, R, `xb_set_palette()` turns it into R, G, B.
+   Check next: PALETTE.DAT's byte order in the pack, the PC test's pictures, another printer.
 5. A larger picture: wanted later; options and costs in DETAILS.md, Resolution.
 6. Beeper effects: `xb_sound()` in `port/xb_main.c` is a stub.
 7. Speed if needed: more raw tiles cost flash; fewer inflates per frame need RAM for slots

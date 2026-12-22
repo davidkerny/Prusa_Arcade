@@ -11,17 +11,23 @@ An unofficial community project, not affiliated with Prusa Research.
   <a href="images/wolf3d.jpg"><img src="images/wolf3d.jpg" width="32%" alt="Wolfenstein 3D title screen on a Prusa printer"></a>
   <a href="images/zx_spectrum.jpg"><img src="images/zx_spectrum.jpg" width="32%" alt="ZX Spectrum emulator running Elite on a Prusa MK4 with a USB keyboard"></a>
 </p>
+<p align="center">
+  <a href="images/wolf3d_xl.jpg"><img src="images/wolf3d_xl.jpg" width="32%" alt="Wolfenstein 3D on a Prusa XL"></a>
+  <a href="images/duke3d_xl.jpg"><img src="images/duke3d_xl.jpg" width="32%" alt="Duke Nukem 3D on a Prusa XL, red and blue swapped"></a>
+  <a href="images/carma_xl_race.jpg"><img src="images/carma_xl_race.jpg" width="32%" alt="Carmageddon (in development) on a Prusa XL"></a>
+</p>
+<p align="center"><sub>Second row: on the Prusa XL, Dec 2026.</sub></p>
 
 ## Games
 
 | Folder | Game | Printers | Version, tested on |
 |---|---|---|---|
 | [prusa_doomed](prusa_doomed/) | **DOOM**: Jo Prusa fights his way to a spool of Prusament that grants immortality. | MK4, MK4S, MK3.9, MK3.5, CORE One, CORE One L, XL | 0.7.0: MK4, CORE One, XL (hi-res: MK4) |
-| [prusa_wolf3d](prusa_wolf3d/) | **Wolfenstein 3D**: episode 1 (10 levels) from the shareware data, 480×256 3D view. | MK4, MK4S, MK3.9, MK3.5, CORE One, CORE One L, XL | 0.1.0: MK4, MK3.5, CORE One |
+| [prusa_wolf3d](prusa_wolf3d/) | **Wolfenstein 3D**: episode 1 (10 levels) from the shareware data, 480×256 3D view. | MK4, MK4S, MK3.9, MK3.5, CORE One, CORE One L, XL | 0.1.0: MK4, MK3.5, CORE One, XL |
 | [ZX_Spectrum_Emulator](ZX_Spectrum_Emulator/) | **ZX Spectrum** 48K/128K emulator: games (.tap, .tzx, .z80, .sna) from a USB drive; knob, touch, USB keyboard, mouse and gamepad. | MK4, MK3.5, CORE One, CORE One L | 0.1.6: runs on xBuddy (USB drive, hub, keyboard, mouse) |
-| [prusa_duke3d](prusa_duke3d/) | **Duke Nukem 3D**: level E1L1 (Hollywood Holocaust) best with a USB mouse and keyboard through a hub, touch and knob work too. | MK4, MK4S, MK3.9, MK3.5, CORE One, CORE One L | 0.2.0: runs on xBuddy, fairly playable frame rates |
+| [prusa_duke3d](prusa_duke3d/) | **Duke Nukem 3D**: level E1L1 (Hollywood Holocaust) best with a USB mouse and keyboard through a hub, touch and knob work too. | MK4, MK4S, MK3.9, MK3.5, CORE One, CORE One L, XL (touch and knob only) | 0.2.0: runs on xBuddy, fairly playable frame rates, and on the XL (red and blue swapped there) |
 | [prusa_quake](prusa_quake/) | **Quake**: shareware episode 1 in 256 KB of RAM. Game data from a USB stick, slow to load. **Experimental:** the `-xflash` builds write a level cache to the printer's external flash (see below). | MK4, MK4S, MK3.9, MK3.5, CORE One, CORE One L, XL (no `-xflash`) | 0.2.0 alpha: MK4 (`-xflash`) |
-| [prusa_carma](prusa_carma/) | **Carmageddon** *(work in progress)*: a race of the freeware demo, pedestrians and blood included, on the Dethrace engine with BRender's original software renderer. **First game firmware built, not yet tried on a real printer.** | MK4, MK4S, MK3.9, MK3.5, CORE One, CORE One L, XL | 0.0.11 WIP: the race boots and plays on an emulated printer board; no sound yet |
+| [prusa_carma](prusa_carma/) | **Carmageddon** *(work in progress)*: a race of the freeware demo, pedestrians and blood included, on the Dethrace engine with BRender's original software renderer. **Runs on a real XL (first alpha test), not yet tried on the others.** | MK4, MK4S, MK3.9, MK3.5, CORE One, CORE One L, XL | 0.0.11: XL, 12 to 18 fps, crashed in the second minute; 0.0.12 WIP fixes that; no sound yet |
 
 Ready-made `.bbf` files are on the [Releases](../../releases) page. 
 

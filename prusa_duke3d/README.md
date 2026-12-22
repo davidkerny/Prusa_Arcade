@@ -3,8 +3,11 @@
 **Status 0.2.0: playable build of E1L1** (Hollywood Holocaust) from your own `DUKE3D.GRP`,
 built into the firmware. **Runs on a printer at fairly playable frame rates. Best played with
 a USB mouse and keyboard through a USB hub** on the USB-A port (MK3.5, MK3.9, MK4, CORE One;
-not the XL yet); the touch screen and the knob work too, less comfortably. On a PC and under
-qemu-arm it plays from the menus to the level's end; limits below.
+no USB on the XL yet); the touch screen and the knob work too, less comfortably. On a PC and under
+qemu-arm it plays from the menus to the level's end; limits below. It also runs on the XL
+(Dec 2026), with red and blue swapped:
+
+<p align="center"><a href="../images/duke3d_xl.jpg"><img src="../images/duke3d_xl.jpg" width="60%" alt="Duke Nukem 3D on a Prusa XL, red and blue swapped"></a></p>
 
 next-hack's Duke Nukem 3D port that runs in 256 KB RAM
 ([MGM240_DukeNukem3D](https://github.com/next-hack/MGM240_DukeNukem3D)) on the xBuddy /
@@ -65,6 +68,8 @@ the official firmware does.
 - Silent: no sound effects, no music.
 - XL: no USB mouse or keyboard yet (its port has other pins); knob and touch only, so no
   crouch or strafe there. The same with the knob alone on the other printers.
+- XL: red and blue are swapped (skin, fire and the health digits are blue in the first photo);
+  cause not found yet, not known whether the other printers do it too (HANDOFF.md).
 - Mice run in the boot protocol (as a PC's BIOS uses them): buttons and movement work on
   every mouse, the wheel and the side buttons on most.
 - Nothing is saved (the firmware never writes flash): SAVE GAME, LOAD GAME and SAVE OPTIONS

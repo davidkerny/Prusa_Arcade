@@ -7,8 +7,10 @@ back. It never touches the printer's settings, calibration or external flash: ch
 the code, and build it yourself from your own game files.
 
 A fan homage, not affiliated with Prusa Research or id Software. Part of
-[prusa_arcade](../README.md). Status: 0.1.0, tested on the MK4, MK3.5 and CORE One; not yet on the XL
+[prusa_arcade](../README.md). Status: 0.1.0, tested on the MK4, MK3.5, CORE One and XL
 ([HANDOFF.md](HANDOFF.md)).
+
+<p align="center"><a href="../images/wolf3d_xl.jpg"><img src="../images/wolf3d_xl.jpg" width="60%" alt="Wolfenstein 3D on a Prusa XL"></a></p>
 
 ## Printers
 
