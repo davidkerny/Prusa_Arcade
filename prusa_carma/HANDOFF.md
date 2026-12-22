@@ -128,8 +128,11 @@ lottery winnings of 0.0.9 went where lottery winnings go in this town: meat, dri
 - Before a firmware goes out: `boot-test` as it is, with `--monkey` seeds, with `--frame-ms 400 --monkey 23`
   (the race ends, a click restarts), `--finish laps`, `peds` and `cars`, `--powerups --frames 800`, `--water`, `--chase`,
   a long one (`--endless --frames 2400`) and `--align` (`BOOT_ARGS`); they can run side by side. And
-  `tools/emu/more_drives.py build/data/carmdemo 200 250`: fifty random drives the image has never heard of, 2 minutes a
-  piece on one core. Take fresh numbers each time; a monkey that has been there before finds nothing new.
+  `tools/emu/more_drives.py build/data/carmdemo 200 250`: fifty random drives the image has never heard of, 15 seconds a
+  piece on one core (`--play chase`, `--play water`: hunts and baths instead). Take fresh numbers each time; a monkey that
+  has been there before finds nothing new.
+- **A test that has never failed is a rumour.** Show it a firmware known to be bad first: the first chase test said "ok" to
+  the very bug it was written for (0.0.13, MEETINGS.md).
 - **Releases are Kerny's to publish.** A cloud session may push, but GitHub's API answers it 403 when it wants to create a
   release (tried with 0.0.13). So hand over the five `.bbf` of `make game-bbf` (four) and `make XL=1 game-bbf` (one), the
   text, and the form filled in: `https://github.com/davidkerny/Prusa_Arcade/releases/new?tag=...&title=...&prerelease=1&body=...`.

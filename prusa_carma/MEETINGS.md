@@ -107,8 +107,19 @@ on both, though the missing code took 7.6.
 
 The barrel was scraped by the last three versions, and what is left on the bottom is the barrel.
 
-**Tested**
-Still running while this is being written; the results go here, and the release waits for them.
+**Tested**, on the PC and on emulated boards of an XL and an MK4, with the very images that sit in the released files:
+
+| What | How much | Result |
+|---|---|---|
+| the image against the drives it is made from (`snapshot-check`), XL and MK4 | 19 drives, 298 materials, 292 pictures | 0 misses, every picture the same |
+| drives it has never met (`more_drives.py`) | 51 random ones, 4 hunts, 4 baths | nothing missing |
+| races of 67 minutes on the PC | 8 | race heap 7 920 B from the first minute to the last, nobody over 147 m/s |
+| the same drive with and without rubbish in the variables nobody set | 38 | not a line of the logs differs |
+| each board, from reset: lose on time, win in all three ways, all 46 power-ups, the river, the hunt, menu, touch and knob, the chip's alignment rules | 14 runs a board | all through; stack at most 12 752 of 19 456 B |
+| one long race on each board, by the printer's clock | XL 12 min 50 s, MK4 5 min 15 s | no DEMO OVER, no leak |
+| the tests themselves, on firmware known to be bad | the time limit, the river, the hunt | all three fail, as they should |
+
+Nine hours at the wheel in the long races alone: no licence, no toilet, no regrets.
 
 **What no emulator can tell**: how fast it runs, how it feels, what the display makes of it. No version after
 0.0.11 has been on a real printer, and nothing of Carmageddon ever on a real MK4, MK3.5 or CORE One.

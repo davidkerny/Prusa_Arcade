@@ -468,7 +468,7 @@ without whatever it was. Two nets under that now:
 | `carmahost --draw-materials` | drawing code: each of the race's 298 materials once across the picture's edges, once small | - | 13 functions no drive had entered |
 | `carmahost --play powerups`, `laps`, `peds`, `cars` | the ends of all 46 power-ups, and the three ways to win | - | 9 functions more |
 | `carmahost --play water`, `chase` | cars dropped into the river, and an opponent that hunts without physics right up to the player | - | the splashes, and the end of the line of sight, where the original calls its debugger |
-| `tools/emu/more_drives.py` | drives the image was *not* made from, against its lists: code, static variables, heap blocks, the race heap | - | 52 first (nos. 100-151): 2 splashes and that debugger call; the count since is in MEETINGS.md |
+| `tools/emu/more_drives.py` | drives the image was *not* made from, against its lists: code, static variables, heap blocks, the race heap | - | 52 first (nos. 100-151): 2 splashes and that debugger call. Since then 51 more (nos. 200-250), 4 hunts and 4 baths (`--play chase`, `water`): nothing |
 
 What a material needs is decided by its flags and its texture: lit or not, by its own colours or a lamp's, both
 sides or one, perspective or not, and for a texture of 16, 32, 64, 128 or 256 pixels a rasteriser of its own; any
