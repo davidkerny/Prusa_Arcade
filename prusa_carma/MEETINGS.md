@@ -6,6 +6,92 @@ tightest budget). Each new version gets its own section on top. The plan stays i
 the measurements in DETAILS.md, the changes in CHANGELOG.md. Picture the minutes of a pub table where one
 bloke pays, the other one types and neither is allowed to go home.
 
+## 0.0.13 (Dec 2026, alpha): last orders abolished
+
+**Kerny, 22 Dec 2026**, on DEMO OVER: "dej do prdele časové limit dema, takové cypoviny v mojí verzi nebudou
+kurde". Translated for the auditors: the demo's 4 minutes are to be inserted where the zoncna does not shine.
+Inserted (`demo_timeout` is 0 in the engine's `harness.c`). The other places where the engine treats the demo
+differently were read one by one: none of them ends a race. And in the same breath: test the whole thing
+properly, put it on GitHub as a release, write everything down. The printer comes later, when he has the time.
+
+**A race ends** when the clock says so, when the lap is done (5 checkpoints), when all 184 pedestrians are dead, or when the
+opponent is. Or in the pause menu, like most relationships.
+
+**Nobody had ever won.** Everything we test with had driven for hours, crashed, burnt and killed; not one of them had finished a
+lap, wasted the opponent for good or got to the end of a power-up on purpose. So this time the test wins, in all three
+ways, and gets all 46 power-ups and loses them again. It had hardly started when the emulated printer reported a call of
+a function the firmware does not have. Under it lay a whole family:
+
+| Missing in 0.0.12 (and before) | What the player saw |
+|---|---|
+| the rasteriser for the oil under a wreck | no oil. The wreck burnt and smoked, only it did not wet itself |
+| the ends of two power-ups that last 2 minutes | whoever could dive once ("Underwater ability!") could dive for the rest of their life; the "Vesuvian corpses" went on erupting |
+| textures of a few sizes, at angles and lights no drive had met | nothing yet, by luck; a hole in some wall one day |
+
+**Why.** The image holds what the test drives ran into and what that calls by name. Code that is only called through a
+pointer and that no drive met is simply not there, and the printer does not complain: it skips the call and drives on,
+as an official from the magistrát skips an unpleasant letter. **The cure** is a list: `tools/printer/pointers.py` finds every
+pointer in the image that leads out of it, and each needs a written excuse in `tools/printer/not_called.txt`,
+or no firmware gets built. 1 231 before, 953 now, none without an excuse.
+
+**Then came the temps.** `tools/emu/more_drives.py` hires random drivers the image has never met, one shift each, and
+compares what they needed with what the image has. 52 of them went out. Two fell into the water and one found the end
+of the world.
+
+**Nos. 103 and 113, wet.** Wherever a car hits the surface, the game hangs splashes into the scene and takes them out again,
+like washing. No profile drive had ever been swimming, so the 32 splash actors lay in flash, where nobody can hang
+anything. The splash did not show, and since the list it hangs in ended right there, neither did whatever was behind it: a
+car, a corner of the crowd. In every firmware so far. They live in RAM now, 12 of them (`CARMA_SPLASHES`; a car makes
+about ten at once), and a drive that does nothing but fall into the water is part of every `snapshot-check`.
+
+**No. 107, the Christmas škopek** (Kerny, 22 Dec 2026: "kurde award the monkey with a škopek too, since it is christmas
+time, i feel generous!"). After some 2 500 frames of driving like a taxi driver with a funeral behind him, no. 107 brought
+home **another genuine bug from 1997**:
+
+- An opponent counts as *seen* up to 45 units away (310 m). Further off, after 3 s, the game cheats: no physics, the car
+  just slides along its way, as nobody is looking. But an opponent who is out for your blood *sees you* up to 50 units
+  (345 m). Between the two, for 35 m, he comes sliding down the straight line between you like a drunk down the banister at
+  Špilas, and at the end of it he asks for the next section. The line has one. He gets section number **-1**, and one
+  frame later the game gives up and calls the debugger.
+- What a PC of 1997 did then nobody here knows. Dethrace calls `abort()`, which on the printer is **the red screen**. In our
+  extra drives it came once in 52, and since 0.0.13 a race may take all night.
+- Fixed in `oppoproc.c`: the line is drawn anew every frame, so its end is not the end of anything. Behind that
+  stands a bouncer (`OpponentsSectionExists()`): whoever turns up with a section that does not exist is sent to do something
+  else. And should the engine ever shout for its debugger again, the printer counts it, shows it in the pause
+  menu and drives on; only our tests still drop dead, because that is what they are paid for.
+- `carmahost --play chase` does it on purpose, 1 500 frames long. The old code dies at frame 930, the new one gets
+  to the end.
+
+| Who | Gets | Why |
+|---|---|---|
+| no. 107 | **one škopek**, on the investor's tab | Kerny is generous, it is Christmas, and the monkey dug up something that has been lying there for 29 years |
+| no. 107 | a **permanent contract**: seed 107 joins the standing crew of `snapshot-check`, next to nos. 6 and 44 | see the tariff in 0.0.10. Three pensioners on the payroll now, and not one of them can hold a glass |
+| nos. 103 and 113 | a towel | they found theirs by falling into it |
+
+The škopek is again to be drunk by the investor on the monkey's behalf. The CEO has checked the books and notes that so far
+the monkeys have earned three beers and Kerny has drunk all of them.
+
+**RAM**: nothing new asks for any. 7 920 B at most, free for the race 10 296 B on the XL and 10 280 on the MK4:
+**2.3 KB to spare**, as before. Flash: the missing code took 7.6 KB of the XL's; 95 KB are free there, 99 KB on the MK4.
+
+**Options for saving RAM**: those of 0.0.12 stand (drug palette 1 024 B, `seen[]` 960 B, a simpler shadow ~1.7 KB). New: none. The
+barrel was scraped by the last three versions, and what is left on the bottom is the barrel.
+
+**Tested**
+Still running while this is being written; the results go here, and the release waits for them.
+
+**What no emulator can tell**: how fast it runs, how it feels, what the display makes of it. No version after
+0.0.11 has been on a real printer, and nothing of Carmageddon ever on a real MK4, MK3.5 or CORE One.
+
+**Test plan**, when Kerny gets to a printer:
+1. Drive until the race ends by itself. Red screen: now it says why; photograph it, all of it, before touching anything.
+2. Hold the throttle and do not lift the thumb. Then lift it: does the car ever go on by itself?
+3. Pause menu: read out the three lines of numbers, once with *Picture: whole*, once with *Picture: striped, faster*, and
+   say which of the two is nicer to look at.
+4. Kill the opponent: is there fire, smoke and a puddle of oil under what is left?
+5. Still unanswered: steering, recovery, repair, anything alive on the XL's toolheads, and the thin bars above
+   LAPS, PEDS and the clock: on the display, or only mirrored in the bezel?
+
 ## 0.0.12 (Dec 2026, work in progress): the second minute
 
 **Kerny, 22 Dec 2026**: test it properly this time, and builds for the **MK4** as well ("nevim zatim, kterou
@@ -44,7 +130,8 @@ What the emulator cannot tell: how long the display takes. The menu's "wait" is 
 **DEMO OVER, found by those long drives**: both MK4 ones ended after 4 minutes with time still on the clock. Not
 our fault for once: the freeware demo throws everybody out after 240 s of racing (`demo_timeout` in the engine's
 `harness.c`), like a landlord who rings last orders while you still hold a full škopek. Dethrace has a switch for
-it (`--demo-timeout=0`: no limit). Lifting it is Kerny's decision; until then no race is longer than that.
+it (`--demo-timeout=0`: no limit). Lifting it is Kerny's decision; until then no race is longer than that. (Lifted
+in 0.0.13, in words that need no interpreter.)
 
 **Test plan**, on whichever printer is at hand:
 1. Drive the whole race, over bumps, into walls, through power-ups, until it ends by itself: out of time, or DEMO

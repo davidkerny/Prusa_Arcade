@@ -99,6 +99,13 @@
 #define CARMA_SHRAPNEL 15
 #endif
 
+/* Splashes a frame (spark.c gSplash; upstream 32, at most 32: a bit each): made anew every frame where
+ * a car's box, its wheels and corners cut the water, each an actor kept in RAM with its state (~120 B). The
+ * last ones of a frame replace the first. */
+#ifndef CARMA_SPLASHES
+#define CARMA_SPLASHES 32
+#endif
+
 /* Entries of the cars' collision face list (car.c gFace_list__car, 72 B each; upstream 150): a
  * ring each car appends the track faces near it to; when it is full it starts again from 0 and
  * the other cars find their faces again (gFace_num__car), so fewer entries cost time, not

@@ -1,2 +1,38 @@
+# functions of the image that no PC drive enters (Makefile printer-elf, tools/printer/callees.py adds what they call)
+
+# the printer's own side
 carma_platform_changed
 carma_screen_wait
+
+# called through tables (tools/printer/pointers.py): power-ups that run out, track objects that turn to
+# the player, sorting
+UnfreezeTimer
+ResetUnderwater
+HidePedestrians
+ResetVesuvianCorpses
+LollipopizeChildren
+swap_chars
+swap_ints
+SurfaceMapGeometryMap
+lightingIndexDirect # the sun on a model whose matrix scales it
+
+# rasterisers by the size of the texture: a flame, a pedestrian or an animated wall changes its texture as
+# it goes, and no drive sees every size
+TriangleRender_ZT_I8_D16_16
+TriangleRender_ZT_I8_D16_32
+TriangleRender_ZT_I8_D16_64
+TriangleRender_ZT_I8_D16_128
+TriangleRender_ZT_I8_D16_256
+TriangleRender_ZTI_I8_D16_16
+TriangleRender_ZTI_I8_D16_32
+TriangleRender_ZTI_I8_D16_64
+TriangleRender_ZTI_I8_D16_128
+TriangleRender_ZTI_I8_D16_256
+TriangleRender_ZPT_I8_D16_32
+TriangleRender_ZPT_I8_D16_64
+TriangleRender_ZPT_I8_D16_128
+TriangleRender_ZPT_I8_D16_256
+TriangleRender_ZPTI_I8_D16_32
+TriangleRender_ZPTI_I8_D16_64
+TriangleRender_ZPTI_I8_D16_128
+TriangleRender_ZPTI_I8_D16_256

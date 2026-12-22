@@ -80,7 +80,11 @@ br_pixelmap* gFlame_map[20];
 tBRender_smoke* gBR_smoke_pointers[30];
 
 // GLOBAL: CARM95 0x00538298
+#ifdef PRUSA_CARMA
+tSplash gSplash[CARMA_SPLASHES]; /* port/carma_tune.h (upstream 32) */
+#else
 tSplash gSplash[32];
+#endif
 
 // GLOBAL: CARM95 0x00538b00
 br_material* gSplash_material[20];

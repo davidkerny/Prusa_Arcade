@@ -5,14 +5,17 @@
  *             [--max-frames N] [--heap-limit BYTES] [--seed N] [--write-track]
  *             [--write-enforce PROFILE] [--write-statics] [--read-track] [--alloc-log]
  *             [--alloc-profile FILE (make emu only)] [--freeze-at-start] [--args FILE]
- *             [game options...]
+ *             [--monkey SEED [--race-frames N] [--endless] [--play WHAT]] [--massacre N]
+ *             [--materials] [--draw-materials] [game options...]
  *
  * GAME_DIR holds DATA/ (the Carmageddon demo, data/carmdemo.zip unpacked, or the full game).
  * Game options pass to Dethrace (e.g. -lomem, -yon 0.5); -nosound -noreplay -nocutscenes are
  * always set: the printer has no sound card, no RAM for the 15 MB action replay and no Smacker
  * player. --write-track: every block on pages of its own, for the script's "freeze" step
  * (port/mem_track.c); --write-enforce: the same with a profile of the blocks that may be
- * written (carma_port.h); --read-track: reads counted too.
+ * written (carma_port.h); --read-track: reads counted too. --monkey: once the script has the race
+ * going, a random driver takes over (port/host_monkey.c, --play and --massacre too). --materials: the
+ * race's materials and lamps, printed; --draw-materials: each of them drawn once (port/host_probe.c).
  */
 #include "brender.h"
 #include "harness/config.h"
@@ -124,9 +127,18 @@ int main(int argc, char* argv[]) {
         } else if (strcmp(argv[i], "--race-frames") == 0 && i + 1 < argc) {
             extern unsigned carma_monkey_frames;
             carma_monkey_frames = (unsigned)atoi(argv[++i]);
+        } else if (strcmp(argv[i], "--play") == 0 && i + 1 < argc) {
+            extern const char* carma_monkey_play;
+            carma_monkey_play = argv[++i];
         } else if (strcmp(argv[i], "--massacre") == 0 && i + 1 < argc) {
             extern unsigned carma_massacre;
             carma_massacre = (unsigned)atoi(argv[++i]);
+        } else if (strcmp(argv[i], "--materials") == 0) {
+            extern int carma_materials; /* host_probe.c */
+            carma_materials = 1;
+        } else if (strcmp(argv[i], "--draw-materials") == 0) {
+            extern int carma_draw_materials; /* host_probe.c */
+            carma_draw_materials = 1;
         } else if (strcmp(argv[i], "--endless") == 0) {
             extern int carma_monkey_endless;
             carma_monkey_endless = 1;

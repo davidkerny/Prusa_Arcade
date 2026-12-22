@@ -27,10 +27,10 @@ money before touching a single line, you animal.
 | `port/arm_probe.c`, `tools/arm_probe.ld`, `tools/static_ram.py` | ARM size probe of the whole game (not a firmware) |
 | `port/xb_demo.c`, `xb_controls.c`, `demo_scene.c`, `br_host_null.c` | the render demo firmware: printer main, USB keyboard state, the scene (also on the PC), BRender host-image stubs |
 | `port/xb_boot.c`, `xb_plat.h`, `xb_dispatch.c`, `xb_heap.c`, `xb_syscalls.c`, `xb_log.c`, `xb_game.c`, `xb_game_io.c`, `printer_view.c` | the game's firmware (HANDOFF.md, Resume here) |
-| `tools/printer/` | its linker script, `build_image.py`, `boot_test.py` (an emulated xBuddy), `play.txt` (the boot test's player), `printer_code.txt` / `printer_ram.txt` (what only the printer's half needs), `callees.py` / `not_in_race.txt` (code the race could call though no drive did) |
-| `port/host_monkey.c` | the PC test's random driver (`carmahost --monkey SEED --race-frames N [--endless]`) |
+| `tools/printer/` | its linker script, `build_image.py`, `boot_test.py` (an emulated xBuddy), `play.txt` (the boot test's player), `printer_code.txt` / `printer_ram.txt` (what only the printer's half needs), `callees.py` / `not_in_race.txt` (code the race could call though no drive did), `pointers.py` / `not_called.txt` (code only a pointer in the image leads to: in it, or excused) |
+| `port/host_monkey.c` | the PC test's random driver (`carmahost --monkey SEED --race-frames N [--endless]`), and the drives with a purpose: `--play powerups`, `laps`, `peds`, `cars`, `water`, `chase` |
 | `tools/render_test/` | synthetic BRender scenes (`render_test.c`, `golden.txt`), the demo on the PC (`demo_host.c`), run comparison (`compare.py`), the M4 build's Linux shim (`m4_linux.c`), instruction counts (`m4_count.py`) |
-| `tools/emu/`, `port/emu_posix.c` | the game on an emulated M4 (`make emu`, Unicorn runner `run.py`, `emu.ld`): instruction counts, machine snapshots, the RAM/flash split by profile (`make_profile.py`), statics and code splits (`flashdata.py`, `racecode.py`), the C library's reachable code (`libreach.py`), the flash data laid out again (`pack_flash.py`, `linkgraph.py`), what no race reaches (`unused.py`), the RAM budget before 0.0.9 (`ram_budget.py`) |
+| `tools/emu/`, `port/emu_posix.c` | the game on an emulated M4 (`make emu`, Unicorn runner `run.py`, `emu.ld`): instruction counts, machine snapshots, the RAM/flash split by profile (`make_profile.py`), statics and code splits (`flashdata.py`, `racecode.py`), the C library's reachable code (`libreach.py`), the flash data laid out again (`pack_flash.py`, `linkgraph.py`), what no race reaches (`unused.py`), random drives the image was not made with (`more_drives.py`), the RAM budget before 0.0.9 (`ram_budget.py`) |
 | `tools/data/` | data steps for the printer's budget: `pixfile.py` (pixelmap files), `halve_textures.py` (`make demo-data-half`) |
 | `tools/gen/` | generators of committed engine tables (`pretok_index.py` -> `engine/brender/core/inc/pretok_index.c`) |
 | `tools/host_test/`, `tools/unit_test/`, `tools/pack_bbf.py` | game test scripts (`boot`, `peds`, `lomem`, `lomem_crash`), contact sheet, write and code reports (`write_report.py`, `code_report.py`), `page_align.py`; unit tests; `.bbf` packer |
@@ -61,7 +61,9 @@ make DATA=<folder> EMU_PYTHON=<venv python with unicorn, capstone> [EMU_COUNT=10
 make DATA=build/data/carmdemo EMU_PYTHON=... snapshot-check   # the snapshot builder's whole path, 0 misses
 make game-bbf                     # the game's firmware from it: build/prusa_carma-<printer>-<version>.bbf
 make XL=1 DATA=... EMU_PYTHON=... snapshot-check game-bbf   # the same for the XL: build/printer-xl, build/snapcheck-xl
-make EMU_PYTHON=... boot-test     # ... on an emulated board; BOOT_ARGS="--monkey 7 --frames 300", "--align 60 --frames 64", "--monkey 52 --endless --frames 1300" (minutes of driving, the race heap printed); XL=1: an XLBuddy
+make EMU_PYTHON=... boot-test     # ... on an emulated board; BOOT_ARGS="--monkey 7 --frames 300", "--align 60 --frames 64", "--monkey 52 --endless --frames 1300" (minutes of driving, the race heap printed),
+                                  # "--finish laps" (peds, cars), "--powerups --frames 800", "--water", "--chase"; XL=1: an XLBuddy
+python3 tools/emu/more_drives.py build/data/carmdemo 200 250   # after snapshot-check: 51 random drives it has never seen; 0 misses
 python3 tools/host_test/race_heap.py BYTES LOG...   # carmahost --alloc-log drives through the printer's race heap (in snapshot-check)
 ```
 
@@ -130,7 +132,7 @@ old ones get a joke where a really peppery one comes to mind; a page of forced o
   the glossary.
 - Brno to draw on: the clock on náměstí Svobody that looks like a dildo and nobody can read, the "dragon" in
   the Old Town Hall that is a stuffed crocodile, Jošt's horse seen from below, the mummies under the
-  Capuchins, the Špilberk dungeons, the railway station they have been moving for a hundred years, the night
+  Capuchins, the dungeons under Špilas (Špilberk, for the cajzli), the railway station they have been moving for a hundred years, the night
   buses that all leave at once, blue-green algae in the Prýgl, the D1, Mendel's peas, the noon bells that
   ring at eleven and fooled the Swedes, Zetor, the Masaryk circuit, Starobrno.
 - Who gets it: the engine, the hardware, 1997, Prague, Brno, printers, ourselves, the pixel pedestrians. Not

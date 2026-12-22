@@ -51,6 +51,15 @@ unsigned carma_seed(void) {
 void carma_screen_wait(void) {
 }
 
+#ifndef CARMA_BUILDER_PLAT /* there: xb_dispatch.c */
+void carma_complaint(const char* what, const void* caller) {
+    (void)caller;
+    printf("*** complaint at frame %u: %s\n", carma_frame_count, what);
+    fflush(stdout);
+    abort();
+}
+#endif
+
 int carma_freeze_at_start; /* host_main.c --freeze-at-start */
 
 extern unsigned carma_monkey_seed; /* host_monkey.c */
@@ -60,10 +69,12 @@ extern void carma_massacre_frame(void);
 static int race_started;
 
 void carma_race_starting(void) {
-    extern void carma_probe_race_start(void); /* host_probe.c */
+    extern void carma_probe_race_start(void); /* host_probe.c, both */
+    extern void carma_probe_materials(void);
     printf("race starting at frame %u\n", carma_frame_count);
     race_started = 1;
     carma_probe_race_start();
+    carma_probe_materials();
 #ifdef CARMA_FUNC_TRACE
     if (carma_freeze_at_start) {
         extern void carma_func_trace_start(void); /* func_trace.c */

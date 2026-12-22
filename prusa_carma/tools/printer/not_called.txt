@@ -1,0 +1,64 @@
+# Pointers in the printer's image to functions which are not in it, and why the printer never calls through
+# them (tools/printer/pointers.py). WHERE : FUNCTION, two regular expressions for whole names: the table,
+# function or variable the pointer stands in, and the function. Add a line only with its reason; a function
+# that a race might call belongs into printer_code.txt.
+
+# --- BRender's objects. A race draws with them; asking about, making, finding and freeing them, and the entries
+# for whole-number coordinates, are for loading and for programs that are not this one
+\w+Dispatch : _M_br_object_(container_\w+|query\w*|soft_\w+|softprim_\w+|virtualfb_\w+)
+\w+Dispatch : _M_br_\w+_(free|isType|isCapable|type|space|identifier|device|templateQuery|queryTemplate|listQuery|query)
+\w+Dispatch : _M_br_\w+(QueryMany|QueryManySize|QueryAll|QueryAllSize|QueryBuffer|QueryCapability|IndexQuery|QueryPerformance|_partQuery|_queryCapability)
+\w+Dispatch : _M_br_\w+(New|Avail|NewFixedToFloat|FixedToFloat|MulX|QueryX|TestX|DistanceX|tokensMatch(Begin|End)?|validSource|validDestination)
+rendererDispatch : _M_br_renderer_soft_(commandMode\w+|coverageTestF|focusLoss\w+|frame(Begin|End)|modelPopPushMulF|stateMask|synchronise|viewDistanceF)
+primitiveLibraryDispatch : _M_br_primitive_library_soft_(mask|synchronise)
+geometryLightingDispatch : _M_br_geometry_lighting_soft_render
+# only a flic (a film as a texture) and the smooth fade of a palette change a texture or table: the track has none,
+# and the printer fades with its own (port/xb_game_io.c)
+bufferStoredDispatch : _M_br_buffer_stored_soft_update
+# the picture's palette and pixels: the printer has a screen of its own (port/printer_view.c)
+deviceClutDispatch : _M_br_device_clut_virtualfb_\w+
+devicePixelmapDispatch : _M_br_device_pixelmap_(gen|mem)_\w+
+virtualfb_callbacks|gHarness_platform : Host_\w+
+# tables handed to drivers which are loaded as files, and BRender's files: none is loaded on the printer
+functionPointers_BR\w+ : \w+
+gFilesystem : (DR|Br)Stdio\w+
+resourceClasses : _Br\w+Free
+# the heap's way back and BRender's complaints: race blocks go to port/xb_heap.c, errors to port/xb_log.c
+gAllocator : DRStdlib(Free|Inquire)
+gBr_diaghandler : BRender(Failure|Warning)Func
+
+# --- Drawing by the kind of a material. Every material of the race is drawn once for this list
+# (tools/emu/snapshot_check.sh, --draw-materials): what is left here needs a kind that none of them has
+# colours of 15 to 24 bits: the picture has 8
+ActiveLightAccumulateColourSet : lightingColour\w+
+GenerateSurfaceFunctions : Surface(Colour|Alpha|LinearDepth)\w*
+# the race has one lamp, a sun (carmahost --materials tells)
+ActiveLightAccumulateIndexSet : lightingIndex(Null|Point|Spot)\w*
+# textures projected from a side, or reflections seen from infinitely far
+GenerateSurfaceFunctions : SurfaceMap(GeometryX|GeometryY|GeometryZ|EnvironmentInfinite)
+# always in front, always behind, pushed forward; the bounds of what was drawn; both sides with colours of their own
+VertexGeometryFns : Vertex_(ForceFront|ForceBack|DepthBias|\w+Bounds(Geom|Surf)?|SurfaceComponentsTwoSidedGeom)
+# lines, points, flat colours, four-sided textures, and faces sorted by distance (see-through ones)
+V1Model_Render : OpHeapAdd\w+|OpLineClip|OpTriangleTo\w+|OpTriangle(MapQuad|ReplicateConstant\w*|TwoSidedConstantSurf)|RenderConvert[123]
+RenderStyleCalls : boundingBoxRender\w+|nullRender|render(Edges|Points)
+primInfo_[lp]8 : (Line|Point)Render\w+
+# without a depth buffer; see-through (B), in fog (F), dithered (D), flat (most of these are empty in Dethrace too)
+primInfo_t8 : TriangleRender(PIZ2TPD\d+|_(P?TI?D?_)?I8\w*|_I_I8|_Z\w*(B|F|D)_I8_D16\w*|_\w+_FLAT|_ZI?_I8_D16_ShadeTable)
+# textures of 1024 x 1024: the biggest is 256
+primInfo_t8 : TriangleRender_\w+_1024
+
+# --- The game. Keys which the printer does not have (port/xb_game.c presses seven): cheats, the editor, the
+# menus and views of the PC's screen, buying parts, messages to other players
+gEdit_funcs|gKev_keys : \w+
+gToggle_array : AbortRace|Buy\w+|DrawSomeText|F\d+Key|NumberKey\d|PrintScreen|Screen(Larger|Smaller)|Toggle\w+|UserSendMessage
+interface_spec2 : MainMenuDone2
+mouse_areas : ClickDamage
+# driving is number 4 of five trials (gControl__car, changed by a key)
+ControlCar : ControlCar[1235]
+# the film camera of the action replay
+GetNextIncident : CheckIncident
+ScanCarsPositions : CarTimeout|CheckCar
+# cars that keep their dents: the printer's bodies are rigid, their shape is in flash (CARMA_STATIC models)
+SetModelForUpdate : JitModelUpdate
+# only for models with creases or unwelded corners, made anew: loading and the editor
+BrModelUpdate : SmoothingCreased|TVCompare_MVN

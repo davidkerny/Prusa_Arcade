@@ -29,6 +29,7 @@
 #include "powerup.h"
 #endif
 
+#include <stddef.h>
 #include <stdio.h>
 #include <stdlib.h>
 #include <string.h>
@@ -50,12 +51,14 @@ static void box_faces(const tCar_spec* c) {
 }
 
 static void ped_fields_frame(void);
+static void draw_materials_frame(void);
 
 void carma_probe_frame(void) {
     const tCar_spec* car = &gProgram_state.current_car;
     unsigned gibs = 0, skids = 0, i;
 
     ped_fields_frame();
+    draw_materials_frame();
     probe_frames++;
     box_faces(car);
     for (i = 0; i < (unsigned)gCurrent_race.number_of_racers && i < 6; i++) {
@@ -247,6 +250,114 @@ void carma_probe_models(const char* tag) {
         t.models, t.groups, t.faces, t.vertices, t.edges, t.bytes);
 }
 
+/* --materials: every material of the loaded race, what decides how it is drawn. What a race can draw
+ * must have its code in the printer's image, seen in a test drive or not. */
+int carma_materials;
+
+static br_uint_32 BR_CALLBACK material_cb(br_material* m, void* arg) {
+    const br_pixelmap* t = m->colour_map;
+    (void)arg;
+    printf("material %s: flags 0x%x, texture %dx%d row %d type %d, shade %d blend %d fog %d, index %d+%d, light %.3g %.3g %.3g, "
+           "matrix %.3g %.3g %.3g %.3g\n",
+        m->identifier != NULL ? m->identifier : "?", (unsigned)m->flags, t != NULL ? t->width : 0, t != NULL ? t->height : 0,
+        t != NULL ? t->row_bytes : 0, t != NULL ? t->type : -1, m->index_shade != NULL, m->index_blend != NULL,
+        m->index_fog != NULL, m->index_base, m->index_range, (double)m->ka, (double)m->kd, (double)m->ks, (double)m->map_transform.m[0][0],
+        (double)m->map_transform.m[0][1], (double)m->map_transform.m[1][0], (double)m->map_transform.m[1][1]);
+    return 0;
+}
+
+/* --draw-materials: draws them too, each for two frames in front of the camera: across the picture's
+ * edges and small in its middle. No drive sees every wall of the town from everywhere; this way the code
+ * each kind of material needs (rasterisers, lighting, culling, called through pointers) is found all the
+ * same, for the list of functions of the printer's image (tools/emu/snapshot_check.sh). */
+int carma_draw_materials;
+extern br_pixelmap* gOil_pixies[1]; /* oil.c */
+static br_material* drawn[1024];
+static int drawn_count, drawn_frame;
+static br_actor* sheet[2];
+
+static br_uint_32 BR_CALLBACK collect_cb(br_material* m, void* arg) {
+    (void)arg;
+    if (drawn_count < (int)BR_ASIZE(drawn)) {
+        drawn[drawn_count++] = m;
+    }
+    return 0;
+}
+
+static br_actor* new_sheet(float half) {
+    static const unsigned char corners[4][3] = { { 0, 1, 2 }, { 0, 2, 3 }, { 2, 1, 0 }, { 3, 2, 0 } };
+    br_actor* a = BrActorAllocate(BR_ACTOR_MODEL, NULL);
+    br_model* m = BrModelAllocate("a sheet of a material", 4, 4);
+    int i, k;
+    for (i = 0; i < 4; i++) {
+        const float u = i == 1 || i == 2 ? 1.f : 0.f, v = i >= 2 ? 1.f : 0.f;
+        BrVector3Set(&m->vertices[i].p, (2.f * u - 1.f) * half, (2.f * v - 1.f) * half, 0.f);
+        BrVector2Set(&m->vertices[i].map, 2.f * u, 2.f * (1.f - v));
+        m->vertices[i].index = (br_uint_8)(16 * i); /* light, for the prelit */
+        for (k = 0; k < 3; k++) {
+            m->faces[i].vertices[k] = corners[i][k]; /* both sides */
+        }
+        m->faces[i].smoothing = i < 2 ? 1 : 2;
+    }
+    BrModelAdd(m);
+    a->model = m;
+    a->render_style = BR_RSTYLE_NONE;
+    BrActorAdd(gNon_track_actor, a);
+    return a;
+}
+
+void carma_probe_materials(void) {
+    if (carma_materials) {
+        extern br_actor* gLight_array[]; /* graphics.c, these two */
+        extern int gNumber_of_lights;
+        int i;
+        for (i = 0; i < gNumber_of_lights; i++) {
+            const br_light* l = gLight_array[i]->type_data;
+            printf("lamp %d: type %d (0 point, 1 direct, 2 spot)\n", i, l->type);
+        }
+        BrMaterialEnum(NULL, material_cb, NULL);
+    }
+    if (carma_draw_materials) {
+        drawn_count = drawn_frame = 0;
+        BrMaterialEnum(NULL, collect_cb, NULL);
+        sheet[0] = new_sheet(3.f);
+        sheet[1] = new_sheet(0.05f);
+        printf("materials: %d to draw\n", drawn_count);
+    }
+}
+
+static void draw_materials_frame(void) {
+    br_actor* a;
+    if (sheet[0] == NULL) {
+        return;
+    }
+    sheet[0]->render_style = sheet[1]->render_style = BR_RSTYLE_NONE;
+    if (drawn_frame >= 2 * drawn_count) {
+        if (drawn_frame++ == 2 * drawn_count) {
+            printf("materials: all %d drawn\n", drawn_count);
+        }
+        return;
+    }
+    a = sheet[drawn_frame & 1];
+    a->material = drawn[drawn_frame++ >> 1];
+    if ((drawn_frame & 1) != 0) {
+        br_material* m = a->material;
+        if (carma_materials) {
+            printf("drawing material %d %s\n", drawn_frame >> 1, m->identifier != NULL ? m->identifier : "?");
+            fflush(stdout);
+        }
+        if (m->colour_map == NULL && m->index_range == 0) {
+            m->colour_map = gOil_pixies[0]; /* oil: gets its texture when it is spilt */
+        }
+        BrMaterialUpdate(m, BR_MATU_ALL); /* some are doubles which nothing uses, their old texture freed */
+    }
+    a->render_style = BR_RSTYLE_DEFAULT;
+    BrMatrix34Copy(&a->t.t.mat, &gCamera_to_world); /* facing the camera, half a unit before it */
+    a->t.type = BR_TRANSFORM_MATRIX34;
+    BrVector3Set((br_vector3*)a->t.t.mat.m[3], gCamera_to_world.m[3][0] - 0.5f * gCamera_to_world.m[2][0],
+        gCamera_to_world.m[3][1] - 0.5f * gCamera_to_world.m[2][1], gCamera_to_world.m[3][2] - 0.5f * gCamera_to_world.m[2][2]);
+}
+
 #ifdef CARMA_WRITE_TRACK
 /* ---- the snapshot builder's rules by kind (HANDOFF.md, phase C) -----------------------------
  * At the script's freeze step: every block that belongs to something the race moves or swaps
@@ -259,6 +370,7 @@ void carma_probe_models(const char* tag) {
 
 extern br_model* gShadow_model;               /* graphics.c */
 extern tShrapnel gShrapnel[CARMA_SHRAPNEL];   /* spark.c */
+extern tSplash gSplash[CARMA_SPLASHES];       /* spark.c */
 extern tOil_spill_info gOily_spills[CARMA_OIL_SPILLS]; /* oil.c */
 extern br_material* gShadow_material;         /* graphics.c */
 
@@ -475,6 +587,11 @@ void carma_snapshot_rules(void) {
         mark_actor(gOily_spills[i].actor, 0, 0);
         mark_material(gOily_spills[i].actor->material); /* its texture changes */
     }
+    /* splashes (spark.c: hung in and out of the scene every frame a car is in water). A random drive found
+     * them in flash (tools/emu/more_drives.py): the lists they are put in would have ended there. */
+    for (i = 0; i < (int)(sizeof(gSplash) / sizeof(gSplash[0])); i++) {
+        mark_actor(gSplash[i].actor, 0, 0);
+    }
     if (gNon_track_actor != NULL) {
         br_actor* c;
         carma_mark_ram(gNon_track_actor);
@@ -492,4 +609,24 @@ void carma_snapshot_rules(void) {
         }
     }
 }
+#endif
+
+#ifdef CARMA_BUILDER_PLAT
+/* Where the game's records keep what tools/printer/boot_test.py changes and reads (--water, --chase): it takes the
+ * numbers from the ELF (kept there by tools/printer/printer.ld), in its order. Not in the image. */
+const uint32_t carma_test_layout[] = {
+    0x3159414C, /* "LAY1" */
+    offsetof(tProgram_state, current_car),
+    offsetof(tProgram_state, AI_vehicles.opponents),
+    offsetof(tOpponent_spec, car_spec),
+    offsetof(tOpponent_spec, player_to_oppo_d),
+    offsetof(tOpponent_spec, next_sections) + sizeof(((tOpponent_spec*)0)->next_sections), /* its flags */
+    offsetof(tCar_spec, car_master_actor),
+    offsetof(tCar_spec, old_frame_mat),
+    offsetof(tCar_spec, oldmat),
+    offsetof(tCar_spec, box_face_ref),
+    offsetof(tCar_spec, v),
+    offsetof(tCar_spec, omega),
+    offsetof(br_actor, t.t.mat),
+};
 #endif

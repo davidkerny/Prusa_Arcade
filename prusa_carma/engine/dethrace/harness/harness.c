@@ -293,7 +293,11 @@ int Harness_Init(int* argc, char* argv[]) {
     // do not freeze timer
     harness_game_config.freeze_timer = 0;
     // default demo time out is 240s
+#ifdef PRUSA_CARMA
+    harness_game_config.demo_timeout = 0; // none: a race ends by its own clock, not by the demo's
+#else
     harness_game_config.demo_timeout = 240000;
+#endif
     // disable developer diagnostics by default
     harness_game_config.enable_diagnostics = 0;
     // no volume multiplier

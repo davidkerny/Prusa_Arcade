@@ -22,6 +22,7 @@
  */
 ENTRY(carma_builder_start)
 EXTERN(xb_fault xgio_dma_irq) /* tools/printer/build_image.py points vectors at them */
+EXTERN(carma_test_layout) /* port/host_probe.c: tools/printer/boot_test.py reads it */
 
 MEMORY
 {

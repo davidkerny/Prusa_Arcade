@@ -238,6 +238,14 @@ tFollow_path_result ProcessFollowPath(tOpponent_spec* pOpponent_spec, tProcess_o
         }
         return eFPR_OK;
     case ePOC_run:
+#ifdef PRUSA_CARMA
+        if (!OpponentsSectionExists(pOpponent_spec, data->section_no)) {
+            // Whoever ignored the end of its path (ProcessRunAway) comes back with section -1, and the
+            // original goes to the debugger over it. Here the opponent finds something else to do.
+            ObjectiveComplete(pOpponent_spec);
+            return eFPR_end_of_path;
+        }
+#endif
         if (data->cheating || pOpponent_spec->cheating != data->cheating) {
             return FollowCheatyPath(pOpponent_spec);
         }
@@ -596,6 +604,14 @@ tFollow_path_result FollowCheatyPath(tOpponent_spec* pOpponent_spec) {
                 BrVector3Accumulate(&pOpponent_spec->car_spec->car_master_actor->t.t.translate.t, &car_to_end);
                 distance_left -= distance_to_end;
                 dr_dprintf("%s: ProcessFollowPath() - current section %d(#%d) (cheating)", pOpponent_spec->car_spec->driver_name, data->section_no, GetOpponentsRealSection(pOpponent_spec, data->section_no));
+#ifdef PRUSA_CARMA
+                if (data->section_no == 10000) {
+                    // The line of sight is drawn anew every frame, and its end is not the end of the pursuit. The
+                    // original takes the next section, -1, and is in the debugger one frame later: an opponent at
+                    // 45 to 50 BRU, too far to count as seen, near enough to see the player.
+                    return eFPR_end_of_path;
+                }
+#endif
                 data->section_no = GetOpponentsNextSection(pOpponent_spec, data->section_no);
                 if (data->section_no == -1) {
                     pOpponent_spec->car_spec->acc_force = 0.0f;

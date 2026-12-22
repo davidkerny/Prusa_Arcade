@@ -31,7 +31,7 @@ def main():
     if len(sys.argv) != 4:
         print(__doc__)
         return 2
-    names = {n.strip() for n in open(sys.argv[2]) if n.strip()}
+    names = {n.split("#")[0].strip() for n in open(sys.argv[2])} - {""}
     lines = (n.split("#")[0].strip() for n in open(sys.argv[3]))
     out = re.compile("|".join("(?:%s)" % n for n in lines if n) or "(?!)")
     calls = collections.defaultdict(set)

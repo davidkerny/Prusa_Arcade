@@ -26,6 +26,17 @@ loop that never ends is a failure, with the callers' names.
 --endless: the race's clock never runs out, and every 100 frames the race's heap use is printed. A real
 player drives for minutes: what only builds up slowly shows in a few thousand frames, not in 400.
 
+--finish laps|peds|cars: the race is won: from frame 60 on the engine's own functions are called as the game
+calls them: a checkpoint every 30 frames until the laps are done, or the opponent's engine is beaten to
+death, or there is one pedestrian in the whole town and he dies. Then the bonuses and the result must come.
+
+--powerups: every power-up of the game's list in turn, 16 frames each: got as from a barrel, and lost again.
+
+--water: from frame 60 on both cars fall into the demo track's water every 40 frames; it must splash.
+
+--chase: the opponent never counts as seen and pursues the player: it drives without physics, as those far
+away do, right up to the player, to the end of its line of sight, where upstream's game ends (oppoproc.c).
+
 --xl BOM: the board is an XLBuddy (XL) of that revision (its BOM id, e.g. 9, or 5 for an old one with
 the buzzer elsewhere; the buzzer's interrupt of those is not run). Its own safe levels, no ADC, and no
 pin but the listed ones may become an output (toolheads, bed, USB power, external flash, ESP).
@@ -38,7 +49,8 @@ outputs never on, stepper drivers never enabled; no write to flash, I2C1-3, SPI5
 GT911 configuration. A write to the flash's addresses (a variable the placement profile took for
 read-only) is reported with the variable's name, undone at the next frame, as the chip ignores it,
 and fails the test. A call of code the image does not hold goes through port/xb_log.c's fault
-handler, as on the printer, and is reported. Exit code 1 when a check fails or the firmware crashes.
+handler, as on the printer, is reported, and fails the test too: something did not happen that should
+have. Exit code 1 when a check fails or the firmware crashes.
 
 Needs the unicorn package.
 """
@@ -58,6 +70,12 @@ from unicorn.arm_const import UC_ARM_REG_R0, UC_ARM_REG_R1, UC_ARM_REG_R2, UC_AR
 
 sys.path.insert(0, os.path.dirname(os.path.abspath(__file__)))
 from build_image import Elf  # noqa: E402
+
+# port/host_probe.c carma_test_layout: where the game's records keep things, in the ELF's emulator-only part
+LAYOUT = ("magic", "current_car", "opponents", "car_spec", "player_to_oppo_d", "flags", "car_master_actor",
+          "old_frame_mat", "oldmat", "box_face_ref", "v", "omega", "mat")
+WATER = (-70.74, -10.18, 229.46)  # found by carmahost --play water
+FINISHED, CHEATING = 0x2, 0x20  # tOpponent_spec's flags
 
 IMAGE = 0x08020200
 FLASH_END = 0x08200000
@@ -94,6 +112,16 @@ def safe_xl(bom):
     safe = {**SAFE_XL, **(SAFE_XL_ALT if alt else SAFE_XL_OLD)}
     safe[("E", 9) if mux else ("E", 6)] = 0
     return safe, OUT_XL | set(safe) | {("A", 0) if alt else ("D", 5)}
+
+
+def layout(elf):
+    at = elf.symbols["carma_test_layout"]
+    for start, data in elf.segments:
+        if start <= at < start + len(data):
+            place = dict(zip(LAYOUT, struct.unpack_from("<%dI" % len(LAYOUT), data, at - start)))
+            if place["magic"] == 0x3159414C:  # LAY1
+                return place
+    raise SystemExit("carma_test_layout: not the one this test knows")
 
 
 def png(path, w, h, rgb):
@@ -372,6 +400,10 @@ class Board:
             self.irq = True
 
 
+# engine: tRace_over_reason
+RACE_OVER = ("all laps done", "every pedestrian dead", "all opponents wasted", "abandoned", "out of time", "demo over")
+
+
 def main():
     args = sys.argv[1:]
 
@@ -395,6 +427,14 @@ def main():
     endless = "--endless" in args
     if endless:
         args.remove("--endless")
+    powerups = "--powerups" in args
+    if powerups:
+        args.remove("--powerups")
+    water, chase = "--water" in args, "--chase" in args
+    args = [a for a in args if a not in ("--water", "--chase")]
+    finish = opt("--finish")
+    if finish not in (None, "laps", "peds", "cars"):
+        raise SystemExit("--finish: laps, peds or cars")
     if len(args) != 2:
         print(__doc__)
         return 2
@@ -611,6 +651,101 @@ def main():
         state["in_tick"] = False
         run_irqs(8 * n)
 
+    def call(name, *values):
+        """Runs a function of the firmware in between, as if the game had called it here; its result"""
+        ctx = uc.context_save()
+        state["in_tick"] = True
+        for r, v in zip((UC_ARM_REG_R0, UC_ARM_REG_R1, UC_ARM_REG_R2, UC_ARM_REG_R3), values):
+            uc.reg_write(r, v)
+        uc.reg_write(UC_ARM_REG_LR, RETURN | 1)
+        try:
+            uc.emu_start(sym[name] | 1, RETURN, timeout=HANG_S * 1000000)
+        except UcError as e:
+            raise SystemExit("boot test: failed: %s: %s" % (name, state["why"] or "%s at 0x%08x (%s), from %s" % (
+                e, uc.reg_read(UC_ARM_REG_PC), where(uc.reg_read(UC_ARM_REG_PC)), callers())))
+        returned(name)
+        result = uc.reg_read(UC_ARM_REG_R0)
+        uc.context_restore(ctx)
+        state["in_tick"] = False
+        return result
+
+    def word(a):
+        return struct.unpack("<I", uc.mem_read(a, 4))[0]
+
+    def reason():
+        """tRace_over_reason, -1 while the race goes on"""
+        return struct.unpack("<b", uc.mem_read(sym["gRace_over_reason"], 1))[0]
+
+    def win(frame):
+        """--finish: brings the race to its end the way a good player does"""
+        if frame < 60 or reason() >= 0:
+            return
+        if finish == "laps" and frame % 30 == 0:
+            call("IncrementCheckpoint")
+        elif finish == "cars" and frame == 60:
+            call("DamageUnit2", call("GetCarSpec", 2, 0), 0, 99)  # eVehicle_opponent, eDamage_engine
+        elif finish == "peds" and frame == 60:
+            uc.mem_write(sym["gTotal_peds"], struct.pack("<I", 1))
+            first = word(sym["gPedestrian_array"])
+            size = next(n for n in range(4, 512, 4) if word(first + n) == word(first))  # its magic number
+            for i in range(word(sym["gPed_count"])):  # power-ups are in the list as well
+                if reason() < 0:
+                    call("KillPedestrian", first + i * size)
+                    call("CheckLastPed")
+        if reason() >= 0:
+            print("frame %d: %s" % (frame, RACE_OVER[reason()]), flush=True)
+
+    def next_powerup(frame):
+        """--powerups"""
+        turn, step = divmod(frame - 20, 16)
+        if turn < 0:
+            return
+        if turn == word(sym["gNumber_of_powerups"]) and step == 0:
+            print("power-ups: all %d got and lost" % turn, flush=True)
+            state["powerups"] = True
+        elif turn < word(sym["gNumber_of_powerups"]):
+            if step == 0:
+                state["got"] = call("GotPowerup", call("GetCarSpec", 0, 0), turn)  # eVehicle_self
+            elif step == 12 and state["got"] < 1000:  # not -1: tPowerup_live: got_time, lose_time, current_value
+                live = word(sym["gPowerup_live"]) + 16 * state["got"]
+                if word(live):
+                    uc.mem_write(live + 4, struct.pack("<II", 0, 0))  # the time is up, none left
+            elif step == 15 and state["got"] < 1000 and word(word(sym["gPowerup_live"]) + 16 * state["got"]):
+                board.problem("power-up %d is not lost" % state["got"])
+
+    place = layout(elf) if water or chase else None
+    dice = random.Random(1)
+
+    def put_car(car, at, v):
+        """A car to a place, at a speed (port/host_monkey.c put_this_car())"""
+        mat = word(car + place["car_master_actor"]) + place["mat"]
+        uc.mem_write(mat + 36, struct.pack("<3f", *at))
+        m = bytes(uc.mem_read(mat, 48))
+        uc.mem_write(car + place["old_frame_mat"], m)
+        uc.mem_write(car + place["oldmat"], m[:36] + struct.pack("<3f", *(6.9 * x for x in at)))
+        uc.mem_write(car + place["box_face_ref"], struct.pack("<I", word(sym["gFace_num__car"]) - 2 & 0xFFFFFFFF))
+        uc.mem_write(car + place["v"], struct.pack("<3f", *v))
+        uc.mem_write(car + place["omega"], bytes(12))
+
+    def into_the_water(frame):
+        """--water"""
+        if frame >= 60 and frame % 40 == 20:
+            for i in 0, 1:
+                put_car(call("GetCarSpec", 2 * i, 0), (WATER[0] + 0.5 * i, WATER[1] + 0.1, WATER[2]),
+                        (dice.uniform(-9, 9), -8, dice.uniform(-9, 9)))
+        state["wet"] = state.get("wet", 0) + (word(sym["gSplash_flags"]) != 0)
+
+    def out_of_sight(frame):
+        """--chase"""
+        oppo = sym["gProgram_state"] + place["opponents"]
+        flags = word(oppo + place["flags"])
+        uc.mem_write(sym["gIn_view_distance"], bytes(4))
+        uc.mem_write(oppo + place["flags"], struct.pack("<I", flags & ~FINISHED))
+        if frame % 100 == 60:
+            call("NewObjective", oppo, 2, sym["gProgram_state"] + place["current_car"])  # eOOT_pursue_and_twat
+        near = struct.unpack("<f", uc.mem_read(oppo + place["player_to_oppo_d"], 4))[0] < 5
+        state["near"] = state.get("near", 0) + (near and flags & CHEATING != 0)
+
     loader = sym["__loader_start"], sym["__loader_end"]
     missed = {}
 
@@ -698,6 +833,14 @@ def main():
             if monkey:
                 random_player(monkey)
             state["frames"] += 1
+            if finish:
+                win(state["frames"])
+            if powerups:
+                next_powerup(state["frames"])
+            if water:
+                into_the_water(state["frames"])
+            if chase:
+                out_of_sight(state["frames"])
             if endless:
                 if struct.unpack("<i", uc.mem_read(sym["gTimer"], 4))[0] < 60000:
                     uc.mem_write(sym["gTimer"], struct.pack("<i", 60000))
@@ -743,8 +886,26 @@ def main():
         if off:
             board.problems.append("not driven to its safe level: " + " ".join("P%s%d" % k for k in off))
     print("registers written: " + ", ".join("%s %d" % e for e in sorted(board.written.items())))
+    # how the race ended; the demo's own limit of 4 minutes must stay off (harness.c demo_timeout)
+    over = reason()
+    if finish and RACE_OVER.index({"laps": "all laps done", "peds": "every pedestrian dead",
+                                   "cars": "all opponents wasted"}[finish]) != over:
+        board.problems.append("--finish %s: the race did not end so" % finish)
+    if 0 <= over < len(RACE_OVER):
+        print("the race ended: " + RACE_OVER[over])
+        if RACE_OVER[over] == "demo over":
+            board.problems.append("the race ended by the demo's time limit")
+    if powerups and not state.get("powerups"):
+        board.problems.append("--powerups: not all of them came (more --frames)")
+    for on, what, n in (water, "splashes in the water", state.get("wet", 0)), (
+            chase, "an opponent without physics near the player", state.get("near", 0)):
+        if on:
+            print("%s: %d frames" % (what, n))
+            if not n:
+                board.problems.append("no " + what)
     if missed:
-        print("functions the image does not hold: " + ", ".join("%s (%d times)" % e for e in sorted(missed.items())))
+        board.problems.append("functions the image does not hold: " + ", ".join(
+            "%s (%d times)" % e for e in sorted(missed.items())))
     if align is not None:
         print("alignment checked at %d instructions" % sum(1 for e in checked.values() if e))
     if board.touch.config_writes:

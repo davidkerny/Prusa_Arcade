@@ -2951,6 +2951,22 @@ int GetOpponentsNextSection(tOpponent_spec* pOpponent_spec, tS16 pCurrent_sectio
     return -1;
 }
 
+#ifdef PRUSA_CARMA
+// Whether the opponent has such a section: of its route (20000 + n), of the pursuee's trail (15000 + n), or the line of
+// sight (10000). For any other number the functions below call the debugger or read past the end of the trail.
+int OpponentsSectionExists(tOpponent_spec* pOpponent_spec, tS16 pSection) {
+
+    if (pSection >= 20000) {
+        return pSection - 20000 < pOpponent_spec->nnext_sections;
+    }
+    if (pSection >= 15000) {
+        return pOpponent_spec->pursue_car_data.pursuee != NULL
+            && pSection - 15000 < pOpponent_spec->pursue_car_data.pursuee->my_trail.number_of_nodes - 1;
+    }
+    return pSection == 10000;
+}
+#endif
+
 // IDA: tS16 __usercall GetOpponentsSectionStartNode@<AX>(tOpponent_spec *pOpponent_spec@<EAX>, tS16 pSection@<EDX>)
 // FUNCTION: CARM95 0x0040b91f
 tS16 GetOpponentsSectionStartNode(tOpponent_spec* pOpponent_spec, tS16 pSection) {

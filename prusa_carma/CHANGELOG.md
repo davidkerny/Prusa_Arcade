@@ -1,5 +1,44 @@
 # Changelog
 
+## 0.0.13 (Dec 2026, alpha): nobody rings last orders
+
+- **No time limit of the demo.** The freeware demo threw everybody out after 4 minutes with DEMO OVER, whatever
+  the clock said. Kerny's verdict: no such cypoviny in his version (`harness_game_config.demo_timeout` is 0 in
+  the engine's `harness.c`). A race now ends the way it did in 1997: out of time, laps done, everybody dead, or
+  the opponent in bits.
+- **Things that silently did not happen, now do.** The image holds only the code that some test drive ran into, and
+  what it calls by name. Code called through a pointer that no drive had met was simply not there; the printer
+  shrugged and drove on. Found by winning the race on purpose, which nobody had tried before:
+  - the **oil puddle under a wreck** was invisible (its rasteriser was missing). A wreck without a puddle is
+    like a pub toilet without one: suspicious;
+  - **two power-ups never wore off**: "Underwater ability!" and "Vesuvian corpses!" are good for 2 minutes and lasted till
+    the race was over. Dead pedestrians went on erupting like the toilets behind Zelňák on a Saturday;
+  - textures of a size no drive had looked at would have stayed holes: all the sizes of all the kinds the race
+    uses are in now, 7.6 KB more flash.
+- **It splashes.** Where a car hits the water the game hangs up to 32 splashes into the scene, and in every firmware so far
+  they lay in flash, where nobody can hang anything. No splash, and whatever came after them in the same list was gone
+  from the picture too: a car, a pedestrian. Now 12 of them live in RAM (`CARMA_SPLASHES`, port/carma_tune.h, 0.5 KB;
+  a car makes about ten).
+- **One red screen less, vintage 1997.** An opponent who hunts you from 45 to 50 units away, too far to be seen and near enough to
+  see you, drove to the end of his line of sight, asked for the section behind it, got number -1, and the game called its debugger:
+  on the printer a red screen. Found by random driver no. 107 (its škopek: MEETINGS.md). Fixed in `oppoproc.c`, with a guard for
+  every other section that does not exist, and the debugger call no longer kills a race on the printer: it is counted and shown in
+  the pause menu, like missing code.
+- **The check for the next ones**: `tools/printer/pointers.py`, in every `snapshot-check`: each pointer in the
+  image that leads to code outside it needs a reason in `tools/printer/not_called.txt`, or the build fails. There
+  were 1 231; 953 are left, every one with its excuse in writing, which is more than the magistrát manages.
+- **New drives for the profile** (`carmahost --play`): one that gets, uses and loses every one of the 46 power-ups,
+  three that win the race (laps, pedestrians, opponent), one that keeps falling into the water, and one with an opponent that
+  hunts without ever being seen. And a run that draws each of the race's 298 materials once (`--draw-materials`). Random
+  driver 107 joined the standing crew.
+- **`tools/emu/more_drives.py`**: random drivers the image was not made with, and what they needed that it does not have: code,
+  variables, heap blocks, memory. Every random drive also stops now when a car's place, speed or spin is no longer a number.
+- `boot_test.py`: `--finish laps|peds|cars` wins the race on the emulated printer, `--powerups` goes through the whole
+  list there, `--water` throws the cars in, `--chase` sends the unseen opponent after you; a race that ends with DEMO OVER
+  fails, and so does any call of code that is not in the image.
+- `snapshot_check.sh` no longer calls a finished step a failed one when Linux runs out of process numbers and
+  starts again from the bottom.
+
 ## 0.0.12 (Dec 2026, work in progress): what Kerny's thumb found out
 
 Everything here comes from the first drive on a real printer (MEETINGS.md, 0.0.11).

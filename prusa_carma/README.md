@@ -150,16 +150,15 @@ For cajzli, who need subtitles in their own country. Dry definition first, the h
 
 | Word | What |
 |---|---|
-
-|cajzl| a Praguer; that's you, or close enough
-|šalina| tram; a sweaty tin can full of other people's armpits, on rails
-|štatl| Brno city centre; everywhere else is a clerical error
-|Prýgl|the Brno reservoir; green soup you fall into and climb out of with a new skin disease
-|hokna|work; the thing that happens between two beers if you are careless
-|škopek|beer, glass included; the unit of time, truth and bladder damage
-|love|money; this project makes none, in either sense
-|betálné|great, excellent; said of goulash, a firmware build, or clean results from the clap clinic
-|čurina|fun; the only wages paid here
+| cajzl | a Praguer; that's you, or close enough |
+| šalina | tram; a sweaty tin can full of other people's armpits, on rails |
+| štatl | Brno city centre; everywhere else is a clerical error |
+| Prýgl | the Brno reservoir; green soup you fall into and climb out of with a new skin disease |
+| hokna | work; the thing that happens between two beers if you are careless |
+| škopek | beer, glass included; the unit of time, truth and bladder damage |
+| love | money; this project makes none, in either sense |
+| betálné | great, excellent; said of goulash, a firmware build, or clean results from the clap clinic |
+| čurina | fun; the only wages paid here |
 | gómat | to get it, understand; if you don't, read it again, you muppet |
 | rožnout | to switch on: a light, a printer, never your partner after this many hours of firmware |
 | zoncna | the sun; a thing developers have heard rumours about |

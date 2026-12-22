@@ -23,7 +23,11 @@ extern br_pixelmap* gIt_shade_table;
 extern br_pixelmap** gDust_table;
 extern br_pixelmap* gFlame_map[20];
 extern tBRender_smoke* gBR_smoke_pointers[30];
+#ifdef PRUSA_CARMA
+extern tSplash gSplash[CARMA_SPLASHES]; /* port/carma_tune.h */
+#else
 extern tSplash gSplash[32];
+#endif
 extern br_material* gSplash_material[20];
 extern tBRender_smoke gBR_smoke_structs[30];
 #ifdef PRUSA_CARMA

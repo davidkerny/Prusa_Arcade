@@ -5,6 +5,8 @@
  */
 #include "xb_plat.h"
 
+#include <stdlib.h>
+
 const carma_plat_t* carma_plat = &carma_builder_plat;
 void (*carma_key_handler)(void);
 uint32_t carma_snapshot_ticks;
@@ -31,6 +33,17 @@ void carma_race_over(int reason) {
 
 void carma_screen_wait(void) {
     carma_plat->screen_wait();
+}
+
+void carma_complaint(const char* what, const void* caller) {
+    extern unsigned xb_missing; /* xb_log.c, both */
+    extern uint32_t xb_missing_pc;
+    (void)what;
+    if (carma_builder_flag != 0) {
+        abort();
+    }
+    xb_missing++;
+    xb_missing_pc = (uint32_t)caller & ~1u;
 }
 
 unsigned carma_seed(void) {

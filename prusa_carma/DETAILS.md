@@ -456,6 +456,23 @@ group, ~28 KB.
 Instruction counts do not lie, which is more than can be said for the clock on náměstí Svobody, a black
 granite marital aid that has yet to tell a living soul the time.
 
+**Which code is in the image, and how we know that none is missing** (0.0.13). A function gets in when a PC drive
+entered it, when such a function calls it by name (`tools/printer/callees.py`), or when
+`tools/printer/printer_code.txt` says so. One that is only called through a pointer and that no drive met fell through
+all three; on the printer the call is a bus fault which `port/xb_log.c` answers with 0, and the game drives on
+without whatever it was. Two nets under that now:
+
+| Net | What it catches | 0.0.12 | 0.0.13 |
+|---|---|---|---|
+| `tools/printer/pointers.py` | pointers in the image's code, tables, flash data and RAM to a function outside it | 1 231, nobody had counted | 953, each with a reason in `not_called.txt` |
+| `carmahost --draw-materials` | drawing code: each of the race's 298 materials once across the picture's edges, once small | - | 13 functions no drive had entered |
+| `carmahost --play powerups`, `laps`, `peds`, `cars` | the ends of all 46 power-ups, and the three ways to win | - | 9 functions more |
+
+What a material needs is decided by its flags and its texture: lit or not, by its own colours or a lamp's, both
+sides or one, perspective or not, and for a texture of 16, 32, 64, 128 or 256 pixels a rasteriser of its own; any
+other size takes the general one. The race has one lamp (a sun), no fog, no see-through materials, and 2 of 256x256 (the
+bonnet of the Eagle, which only the driver could admire if we had not sawn off the cockpit).
+
 ## Blood (0.0.10)
 
 All of it under `CARMA_BLOOD` and friends (`port/carma_tune.h`; the printer's values in the Makefile,

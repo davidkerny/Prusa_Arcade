@@ -8,9 +8,13 @@
 #
 # 1. the PC test profiles the race from its start (--freeze-at-start) over the drives in $SCRIPTS
 #    and the random ones in $MONKEYS (port/host_monkey.c, $MONKEY_FRAMES each; from an odd seed
-#    the clock never runs out, an even one's race ends when it does): written heap blocks and the rules by kind (make_profile.py; the classes in $TEMP_CLASSES
-#    left out of the image), static variables never written (make host-pages, write_report.py
-#    --statics-list) and functions entered (make host-cov, code_report.py --list);
+#    the clock never runs out, an even one's race ends when it does) and those in $PLAYS, which make
+#    sure of every power-up, of every way to win, of the water and of an opponent far out of sight:
+#    written heap blocks and the rules by kind
+#    (make_profile.py; the classes in $TEMP_CLASSES left out of the image), static variables never
+#    written (make host-pages, write_report.py --statics-list) and functions entered (make host-cov,
+#    code_report.py --list), the last two also in a run that draws every material of the race once
+#    (--draw-materials);
 # 2. the printer's ELF (make printer-elf) with those lists: the race's code and the library it
 #    reaches in the image, the variables a race never writes in the flash data; linked twice, as a
 #    first race's snapshot shows which variables and constants nothing in a race reaches
@@ -23,7 +27,8 @@
 #    (run.py --protect) and plays the drive on: every "protect" line is a miss, and so is every
 #    picture that is not the one of the run the snapshot was taken in; and no library member a
 #    race can reach (from its code, the image's data or the snapshot's RAM) may be outside the
-#    image ("libmiss" lines).
+#    image ("libmiss" lines), nor may a function which a table in the image points to, but for those in
+#    tools/printer/not_called.txt.
 # Ends with the sizes of the printer's image, its RAM and the misses. $OUT/DRIVE.packed.snap and
 # the ELF are what tools/printer/build_image.py makes the firmware of.
 # Needs unicorn and capstone in EMU_PYTHON's packages. JOBS: how many programs at once (4).
@@ -34,8 +39,9 @@ DATA=${1:?DATA dir holding DATA/}
 PY=${2:?python with unicorn}
 CUT=${3:-$(make -s --no-print-directory print-printer-defs)}
 SCRIPTS=${SCRIPTS:-"lomem lomem_crash"}
-MONKEYS=${MONKEYS-"1 2 3 4 5 6 7 8 9 44"}
+MONKEYS=${MONKEYS-"1 2 3 4 5 6 7 8 9 44 107"}
 MONKEY_FRAMES=${MONKEY_FRAMES:-4000}
+PLAYS=${PLAYS-"powerups laps peds cars water chase"}
 # classes a race does not use at all: out of the printer image (the emulator-only arena). BRender's
 # registry (name lookups: the game does them while loading, and in a race only for the detail
 # keys, which the printer has not), object containers' list entries (walked when an object is
@@ -56,18 +62,17 @@ T=$(pwd)/tools/host_test
 export ASAN_OPTIONS=detect_leaks=0:allow_user_segv_handler=1
 MK="make --no-print-directory -s XL=$XL"
 
-# bg COMMAND...: in the background, at most $JOBS at once; join: wait for all, stop if one failed
-pids=()
+# bg COMMAND...: in the background, at most $JOBS at once; join: wait for all, stop if one failed. A
+# failure is a file: the shell forgets how a job ended when its process number comes round again, which
+# happens within minutes where there are only 32768 of them.
+rm -f "$OUT/failed"
 bg() {
     while [ "$(jobs -rp | wc -l)" -ge "$JOBS" ]; do sleep 0.1; done
-    "$@" &
-    pids+=($!)
+    { "$@" || echo "$*" >> "$OUT/failed"; } &
 }
 join() {
-    local p bad=0
-    for p in "${pids[@]}"; do wait "$p" || bad=1; done
-    pids=()
-    [ $bad = 0 ] || { echo "snapshot check: a step failed (logs in $OUT)"; exit 1; }
+    wait
+    [ ! -e "$OUT/failed" ] || { echo "snapshot check: a step failed (logs in $OUT):"; cut -c1-200 "$OUT/failed"; exit 1; }
 }
 step() { printf '== %s (at %d s)\n' "$1" $SECONDS; }
 
@@ -95,7 +100,30 @@ for m in $MONKEYS; do
     profiles monkey$m ${SCRIPTS%% *} --monkey $m --race-frames $MONKEY_FRAMES $endless
     drives="$drives monkey$m"
 done
+for w in $PLAYS; do # to the race's end; the power-ups 20 frames each, twice
+    case $w in
+    powerups) o="--race-frames 2300 --endless" ;;
+    water) o="--race-frames 600 --endless" ;;
+    chase) o="--race-frames 1500 --endless --frame-ms 70" ;;
+    *) o="--race-frames 900" ;;
+    esac
+    profiles play-$w ${SCRIPTS%% *} --monkey 3 --play $w $o
+    drives="$drives play-$w"
+done
+# every material of the race drawn once, for the functions and variables its kind needs (port/host_probe.c);
+# not for the heap's profile: the drawing's own changes to the materials are not the game's
+d=$OUT/pc-materials; rm -rf "${d:?}"; mkdir -p $d
+set -- --dir "$DATA" --script $T/${SCRIPTS%% *}.txt --shots $(pwd)/$d --freeze-at-start --draw-materials \
+    --monkey 1 --race-frames 900 --endless
+bg build/host-cov/carmahost "$@" > $d/cov.log 2>&1
+bg build/host-pages/carmahost-pages --write-track --write-statics "$@" > $d/statics.log 2>&1
 join
+for f in "$d/cov.log materials:.all" "$d/statics.log materials:.all" \
+    ${PLAYS:+"$OUT/pc-play-powerups/run.log powerups:.all" "$OUT/pc-play-laps/run.log race.over.*reason.0$" \
+    "$OUT/pc-play-peds/run.log race.over.*reason.1$" "$OUT/pc-play-cars/run.log race.over.*reason.2$" \
+    "$OUT/pc-play-water/run.log water:.splashes.in.[1-9]" "$OUT/pc-play-chase/run.log chase:.[1-9]"}; do
+    grep -q "^${f#* }" ${f%% *} || { echo "snapshot check: ${f%% *} did not do what it is for"; exit 1; }
+done
 # a prepared model drawn with something its compact form left out (world.c), a sanitizer's find
 if grep -l "^\*\*\*\|runtime error\|AddressSanitizer" $OUT/pc-*/run.log; then
     echo "snapshot check: the PC test complains (logs above)"; exit 1
@@ -103,7 +131,7 @@ fi
 first=$OUT/pc-${SCRIPTS%% *}
 logs=""; for s in $drives; do logs="$logs $OUT/pc-$s/run.log"; done
 bg python3 tools/emu/make_profile.py $logs $OUT/alloc.profile ${TEMP_CLASSES:+--temp $TEMP_CLASSES}
-for s in $drives; do
+for s in $drives materials; do
     d=$OUT/pc-$s
     bg python3 tools/host_test/write_report.py $d/statics.log build/host-pages/carmahost-pages \
         --arm $SIZES --statics-list $d/statics_ro.txt > $d/statics_report.txt
@@ -113,7 +141,7 @@ done
 join
 # statics never written in any drive; functions entered in any drive
 n=0; ro=""; race=""
-for s in $drives; do
+for s in $drives materials; do
     n=$((n + 1)); ro="$ro $OUT/pc-$s/statics_ro.txt"; race="$race $OUT/pc-$s/race.txt"
 done
 cat $ro | sort | uniq -c | awk -v n=$n '$1 == n {print $2, $3}' > $OUT/statics_ro.new
@@ -203,6 +231,10 @@ python3 tools/emu/libreach.py $ELF ${ELF%.elf}.map $PR/racecode.txt $OUT/libcode
 m=$(grep -c "^libmiss" $OUT/libreach_check.txt || true)
 misses=$((misses + m))
 grep -h "^libreach check\|^libmiss" $OUT/libreach_check.txt | head -5
+
+# functions a table in the image points to but which are not in it: each has its reason in the list
+python3 tools/printer/pointers.py $ELF tools/printer/not_called.txt $snaps > $OUT/pointers.txt || misses=$((misses + 1))
+cut -c1-200 $OUT/pointers.txt
 
 step "sizes"
 grep "^pack_flash: [0-9]" $OUT/emu-${SCRIPTS%% *}/pack.log || true

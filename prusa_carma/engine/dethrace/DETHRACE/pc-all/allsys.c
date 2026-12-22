@@ -943,7 +943,11 @@ int OurGetChar(void) {
 void PDEnterDebugger(char* pStr) {
     static unsigned char* save_it;
 
+#ifdef PRUSA_CARMA
+    carma_complaint(pStr, __builtin_return_address(0));
+#else
     abort();
+#endif
 }
 
 // IDA: void __cdecl PDEndItAllAndReRunTheBastard()

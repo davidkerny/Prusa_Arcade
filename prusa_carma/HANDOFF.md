@@ -1,8 +1,10 @@
 # HANDOFF: prusa_carma
 
-Version 0.0.12 (`VERSION`), Dec 2026. Carmageddon (Dethrace engine, BRender software renderer) as a
-standalone firmware for the xBuddy printers and the XL. **It runs on a real printer**: one race of the
-freeware demo, 0.0.11 on Kerny's XL at 12 to 18 fps, with faults that 0.0.12 fixes (MEETINGS.md). Brno has been
+Version 0.0.13 (`VERSION`), Dec 2026, an alpha on [Releases](https://github.com/davidkerny/Prusa_Arcade/releases).
+Carmageddon (Dethrace engine, BRender software renderer) as a standalone firmware for the xBuddy printers and the
+XL. **It runs on a real printer**: one race of the freeware demo, 0.0.11 on Kerny's XL at 12 to 18 fps, with faults
+that 0.0.12 fixes and a time limit that 0.0.13 throws out (MEETINGS.md). What came after 0.0.11 has only been driven on
+emulated boards. Brno has been
 waiting for its new main station for a hundred years; we needed two weeks and a Christmas. Read AGENTS.md (rules, layout, commands) and SAFETY.md (claims) too;
 DETAILS.md for a number, MEETINGS.md for a decision, HISTORY.md only when a step of 0.0.1-0.0.8 gets reopened.
 Digging in there for fun is grave robbing, and the bodies are not even pretty.
@@ -21,14 +23,17 @@ Digging in there for fun is grave robbing, and the bodies are not even pretty.
    restart is a reset. No menus, no foreplay: trousers down, straight into the race. Reincarnation, only the
    second flat is a lot smaller and has one knob.
 
-What goes where comes from profiles of the PC test (`carmahost`): two scripted drives and nine random
+What goes where comes from profiles of the PC test (`carmahost`): two scripted drives, eleven random
 ones (`--monkey`, `port/host_monkey.c`, which also throws the car at pedestrians and opponents and hands
-it power-ups), a union of what any of them wrote, entered or freed. Code: what they entered plus what
-that could call (`tools/printer/callees.py`, but for `not_in_race.txt`: network, sound, menus). A jump to
+it power-ups) and six with a purpose (`--play`: every power-up got and lost, the race won in all three ways, the water, an
+opponent hunting out of sight), a union of what any of them wrote, entered or freed; and a run that draws every
+material once, for the rasterisers. Code: what they entered plus what
+that could call (`tools/printer/callees.py`, but for `not_in_race.txt`: network, sound, menus). What only a pointer
+leads to must be there as well or have an excuse in `not_called.txt` (`tools/printer/pointers.py`). A jump to
 code left out is a bus fault that `port/xb_log.c` turns into "returned 0" (the pause menu shows "no code
 N: address"); the printer shits itself, wipes, says "nothing happened, boss" and carries on, which is also how
 the štatl runs its roadworks. A write to
-a variable wrongly taken for read-only is ignored by the flash. Like telling your mate at closing time to go
+a variable or a heap block wrongly taken for read-only is ignored by the flash. Like telling your mate at closing time to go
 home: he nods warmly and absolutely nothing changes.
 
 **The whole path** (a fresh container; the check takes 3-5 min on 4 cores, long enough to have a
@@ -68,11 +73,9 @@ go in this town: meat, drink and a red carpet.
 
 ## Next steps
 
-1. **Kerny flashes 0.0.12** (XL or MK4, whichever he has at hand; test plan: MEETINGS.md, 0.0.12): does it live
-   past the second minute, does the throttle hold, whole or striped picture, and the pause menu's three lines
+1. **Kerny flashes 0.0.13** (XL or MK4, whichever he has at hand; test plan: MEETINGS.md, 0.0.13): does a race live
+   to its own end, does the throttle hold, whole or striped picture, and the pause menu's three lines
    of numbers. (The investor has got his hands dirty and found he likes it. There is no way back to boats.)
-   **To decide (Kerny):** the demo ends every race after 4 minutes (`harness_game_config.demo_timeout`, 240 s, as
-   the original); Dethrace's `--demo-timeout=0` lifts it.
 2. After that, by what he finds: controls and layout (the scale and interlacing are switches:
    `XGIO_SCALE`, `XGIO_INTERLACE`), speed: the menu's "game, wait, draw" says which of the three to work on.
 3. The room is spent (MEETINGS.md, 0.0.10: what it bought and what is left). A second opponent needs ~9 KB
@@ -123,10 +126,14 @@ go in this town: meat, drink and a red carpet.
 - One change at a time against the same pictures: a change to what a race reads in collision changes
   the scripted races (judge those by plausibility, not by equal kill counts).
 - Before a firmware goes out: `boot-test` as it is, with `--monkey` seeds, with `--frame-ms 400 --monkey 23`
-  (the race ends, a click restarts) and `--align` (`BOOT_ARGS`); they can run side by side.
+  (the race ends, a click restarts), `--finish laps`, `peds` and `cars`, `--powerups --frames 800`, `--water`, `--chase`,
+  a long one (`--endless --frames 2400`) and `--align` (`BOOT_ARGS`); they can run side by side. And
+  `tools/emu/more_drives.py build/data/carmdemo 200 250`: fifty random drives the image has never heard of, 2 minutes a
+  piece on one core. Take fresh numbers each time; a monkey that has been there before finds nothing new.
 - A miss in the check or the boot test names the variable or function; the cure is mostly another
   random drive (`MONKEYS="1 2 ... 12"`), that is, more drunk monkeys at the wheel, the proven D1 method; an
-  entry in `tools/printer/printer_code.txt` or `printer_ram.txt`.
+  entry in `tools/printer/printer_code.txt` or `printer_ram.txt`; for heap blocks a rule by kind
+  (`carma_snapshot_rules()`, `port/host_probe.c`).
 - Measuring aids: `-DCARMA_PREP_STATS` (prepared models), `-DCARMA_PIX_STATS` (pixelmaps),
   `-DCARMA_SCRATCH_STATS`, `carma_mem_seq()` (a pointer's block), `libreach.py --check`, the `pedfields`
   lines (which bytes of an array a race changes), `EMU_COUNT=1001-1010 ... emu-test` (instructions a frame).

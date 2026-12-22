@@ -219,6 +219,10 @@ int GetOpponentsFirstSection(tOpponent_spec* pOpponent_spec);
 
 int GetOpponentsNextSection(tOpponent_spec* pOpponent_spec, tS16 pCurrent_section);
 
+#ifdef PRUSA_CARMA
+int OpponentsSectionExists(tOpponent_spec* pOpponent_spec, tS16 pSection);
+#endif
+
 tS16 GetOpponentsSectionStartNode(tOpponent_spec* pOpponent_spec, tS16 pSection);
 
 tS16 GetOpponentsSectionFinishNode(tOpponent_spec* pOpponent_spec, tS16 pSection);
