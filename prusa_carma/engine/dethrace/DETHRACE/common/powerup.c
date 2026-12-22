@@ -890,6 +890,16 @@ int TrashBodywork(tPowerup* pPowerup, tCar_spec* pCar) {
     return GET_POWERUP_INDEX(pPowerup);
 }
 
+#ifdef PRUSA_CARMA
+/* TakeDrugs()'s palette, before the race (port/printer_view.c carma_race_reserve()) */
+void carma_drugs_reserve(void) {
+    if (gReal_render_palette == NULL) {
+        gReal_render_palette = BrMemAllocate(sizeof(tU32) * 256, kMem_drugs_palette);
+        memcpy(gReal_render_palette, gRender_palette->pixels, sizeof(tU32) * 256);
+    }
+}
+#endif
+
 // IDA: int __usercall TakeDrugs@<EAX>(tPowerup *pPowerup@<EAX>, tCar_spec *pCar@<EDX>)
 // FUNCTION: CARM95 0x0042e26c
 int TakeDrugs(tPowerup* pPowerup, tCar_spec* pCar) {

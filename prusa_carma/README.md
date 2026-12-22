@@ -1,11 +1,20 @@
 # prusa_carma: Carmageddon for Prusa printers (in development)
 
-**Status 0.0.11 (work in progress): the game firmware, now with a shitload of blood.** One race of the
+**Status 0.0.12 (work in progress): it runs on a real printer, with a shitload of blood.** One race of the
 freeware demo, with an opponent, pedestrians, puddles, spurts and a commentator without manners, in a
-192x120 view shown at double size. It boots and plays on an emulated printer board; **nobody has run it on a
-real printer yet**, so treat that like a bloke on his sixth škopek telling you he once satisfied two women in
-Líšeň: nice story, no witnesses. Silent so far. You flatten a granny and she goes without a peep, as if
+192x120 view shown at double size. **0.0.11 ran on a real Prusa XL** at 12 to 18 fps and dropped dead in the
+second minute, which around here still counts as a decent performance; 0.0.12 fixes that and has only been
+driven on emulated boards so far. No MK4 or CORE One has tried it yet. Silent so far. You flatten a granny and she goes without a peep, as if
 somebody had already held a pillow over her.
+
+<p align="center">
+  <a href="../images/carma_xl_start.jpg"><img src="../images/carma_xl_start.jpg" width="32%" alt="The countdown, seen from above, on a Prusa XL"></a>
+  <a href="../images/carma_xl_race.jpg"><img src="../images/carma_xl_race.jpg" width="32%" alt="The start of the race on a Prusa XL"></a>
+  <a href="../images/carma_xl_over.jpg"><img src="../images/carma_xl_over.jpg" width="32%" alt="Race over, out of time, 0 of 184 pedestrians"></a>
+</p>
+
+*0.0.11 on Kerny's XL. Right: out of time, 0 of 184 pedestrians. The most peaceful drive Carmageddon has seen
+since 1997, and it was the driver's day off.*
 
 [Dethrace](https://github.com/dethrace-labs/dethrace) (Carmageddon rebuilt in C) with
 BRender's original 8-bit software renderer. The printer never loads the game's files: a PC loads the
@@ -31,11 +40,11 @@ Part of [prusa_arcade](../README.md).
 
 | Printer | File |
 |---|---|
-| MK4, MK4S, MK3.9, MK3.9S | `prusa_carma-mk4-0.0.11.bbf` |
-| MK3.5, MK3.5S | `prusa_carma-mk3.5-0.0.11.bbf` |
-| CORE One | `prusa_carma-coreone-0.0.11.bbf` |
-| CORE One L | `prusa_carma-coreonel-0.0.11.bbf` |
-| XL (any number of toolheads) | `prusa_carma-xl-0.0.11.bbf` |
+| MK4, MK4S, MK3.9, MK3.9S | `prusa_carma-mk4-0.0.12.bbf` |
+| MK3.5, MK3.5S | `prusa_carma-mk3.5-0.0.12.bbf` |
+| CORE One | `prusa_carma-coreone-0.0.12.bbf` |
+| CORE One L | `prusa_carma-coreonel-0.0.12.bbf` |
+| XL (any number of toolheads) | `prusa_carma-xl-0.0.12.bbf` |
 
 The XL has a different board and a program of its own. Its file goes into an XL and nowhere else, the others
 never into an XL. Sticking it in the wrong hole is how half the paternity suits at the Brno court begin.
@@ -52,7 +61,7 @@ ambulance, you broke off the wrong one.)
 | touchscreen, right part, lower half (hold) | repair, costs credits |
 | knob turn | steering |
 | knob held (under 4 s) | handbrake |
-| knob held 4 s | pause menu: continue, restart the race |
+| knob held 4 s | pause menu: continue, restart the race, whole or striped (faster) picture |
 
 The race ends when the time runs out, every opponent is wasted, every pedestrian is dead or the laps are
 done; a click starts it again. Finishing the laps like a decent citizen is technically possible, the way it is
@@ -63,10 +72,10 @@ time. Every corpse buys you extra life, a pension scheme the štatl has been eye
 
 | Printer | File |
 |---|---|
-| MK4, MK4S, MK3.9, MK3.9S | `prusa_carma-mk4-0.0.11-renderdemo.bbf` |
-| MK3.5, MK3.5S | `prusa_carma-mk3.5-0.0.11-renderdemo.bbf` |
-| CORE One | `prusa_carma-coreone-0.0.11-renderdemo.bbf` |
-| CORE One L | `prusa_carma-coreonel-0.0.11-renderdemo.bbf` |
+| MK4, MK4S, MK3.9, MK3.9S | `prusa_carma-mk4-0.0.12-renderdemo.bbf` |
+| MK3.5, MK3.5S | `prusa_carma-mk3.5-0.0.12-renderdemo.bbf` |
+| CORE One | `prusa_carma-coreone-0.0.12-renderdemo.bbf` |
+| CORE One L | `prusa_carma-coreonel-0.0.12-renderdemo.bbf` |
 
 Each also comes as `...-renderdemo-x87double.bbf`: the same demo with BRender's original
 triangle setup arithmetic (emulated x87 in double precision, which the printer's CPU can only

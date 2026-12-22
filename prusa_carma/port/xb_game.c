@@ -59,7 +59,7 @@ static uint32_t fps_t0, fps_frames, fps10;
 static char message[XGIO_MESSAGE_MAX + 1];
 static uint32_t message_until;
 static xgio_hud_t hud; /* the last one shown */
-static uint8_t race_running;
+static uint8_t race_running, menu_shown;
 
 static void press(int slot) {
     int key = gKey_mapping[slot];
@@ -77,6 +77,24 @@ static uint32_t now_ms(void) {
     return g_ms - paused_ms;
 }
 
+/* Where a frame's time goes, over the frames of fps10: [0] from the picture's hand-over to the first pixel
+ * of the next one (physics, opponents, pedestrians), [1] waiting there for the display, [2] drawing */
+static uint32_t stage_ms[3], stage_t0;
+static uint16_t spent[3];
+
+static void stage_done(int stage) {
+    const uint32_t now = g_ms;
+    stage_ms[stage] += now - stage_t0;
+    stage_t0 = now;
+}
+
+/* The game is about to draw: the last picture must be out (carma_screen_wait()) */
+static void screen_wait(void) {
+    stage_done(0);
+    xgio_wait();
+    stage_done(1);
+}
+
 /* The back screen is the game's 192x120 window (port/printer_view.c). Returns while the display
  * still gets it: the game waits before it draws the next one (carma_screen_wait()). */
 static void present(void) {
@@ -85,11 +103,13 @@ static void present(void) {
 }
 
 /* ---- the printer's menu: the knob held 4 s -------------------------------------------- */
+enum { MENU_CONTINUE, MENU_RESTART, MENU_PICTURE, MENU_CHOICES };
+
 static void menu(void) {
-    char info[40];
-    const char* const items[] = { "Continue", "Restart the race", info };
-    uint32_t t0 = g_ms;
-    int selected = 0;
+    char info[40], times[40], touch[40];
+    const char* items[] = { "Continue", "Restart the race", NULL, info, times, touch };
+    uint32_t t0 = g_ms, silent, errors;
+    int selected = MENU_CONTINUE;
     xgio_input_t in;
 
     if (xb_missing != 0) { /* xb_log.c: for the bug report */
@@ -98,21 +118,28 @@ static void menu(void) {
     } else {
         snprintf(info, sizeof(info), "%u.%u fps, " XB_VERSION, (unsigned)(fps10 / 10), (unsigned)(fps10 % 10));
     }
+    /* a frame's milliseconds: the game's sums, the wait for the display, drawing */
+    snprintf(times, sizeof(times), "game %u wait %u draw %u ms", spent[0], spent[1], spent[2]);
+    xgio_touch_stats(&silent, &errors);
+    snprintf(touch, sizeof(touch), "touch quiet %u ms, err %u", (unsigned)silent, (unsigned)errors);
     xgio_wait();
     leds_off();
-    present(); /* both halves of the interlaced picture from one frame */
+    present(); /* both halves of an interlaced picture from one frame */
     for (;;) {
-        xgio_message_box("PAUSED", items, 3, selected);
+        items[MENU_PICTURE] = xgio_interlaced() ? "Picture: striped, faster" : "Picture: whole";
+        xgio_message_box("PAUSED", items, 6, selected);
         board_kick_watchdog();
         xgio_input(&in, g_ms);
-        if (in.detents != 0) {
-            selected = in.detents > 0 ? 1 : 0;
-        }
+        selected += in.detents;
+        selected = selected < 0 ? 0 : selected >= MENU_CHOICES ? MENU_CHOICES - 1 : selected;
         if (in.click) {
-            break;
+            if (selected != MENU_PICTURE) {
+                break;
+            }
+            xgio_interlace(!xgio_interlaced());
         }
     }
-    if (selected == 1) {
+    if (selected == MENU_RESTART) {
         lcd_fill(0, 0, LCD_W, LCD_H, 0x000000);
         board_reboot(); /* the snapshot is unpacked again: a new race */
     }
@@ -132,6 +159,7 @@ static void poll_keys(void) {
     xgio_input(&in, g_ms);
     if (in.menu) {
         menu();
+        menu_shown = 1;
         if (carma_key_handler != NULL) {
             carma_key_handler(); /* nothing held any more, the handbrake least of all */
         }
@@ -197,7 +225,9 @@ static void P_Sleep(br_uint_32 ms) {
 
 /* ---- the picture ------------------------------------------------------------------------ */
 static void P_Swap(br_pixelmap* back_buffer) {
+    int i;
     (void)back_buffer;
+    stage_done(2);
     xgio_wait();
     leds_update(g_ms, race_running, 0, false); /* on the display's bus */
     present();
@@ -205,10 +235,21 @@ static void P_Swap(br_pixelmap* back_buffer) {
     if (++fps_frames >= 32) {
         fps10 = fps_frames * 10000u / (g_ms - fps_t0 + 1);
         fps_t0 = g_ms;
+        for (i = 0; i < 3; i++) {
+            spent[i] = (uint16_t)(stage_ms[i] / fps_frames);
+            stage_ms[i] = 0;
+        }
         fps_frames = 0;
-        xb_printf("%u.%u fps\n", (unsigned)(fps10 / 10), (unsigned)(fps10 % 10));
+        xb_printf("%u.%u fps, game %u wait %u draw %u ms, heap %u\n", (unsigned)(fps10 / 10), (unsigned)(fps10 % 10),
+            spent[0], spent[1], spent[2], (unsigned)carma_heap_race_used());
     }
     poll_keys();
+    if (menu_shown) { /* its time is nobody's */
+        menu_shown = 0;
+        fps_t0 = stage_t0 = g_ms;
+        fps_frames = 0;
+        memset(stage_ms, 0, sizeof(stage_ms));
+    }
 }
 
 static void P_PaletteChanged(br_colour entries[256]) {
@@ -272,7 +313,7 @@ static void race_starting(void) {
     RNG->CR = 0;
     srand(r);
     race_running = 1;
-    fps_t0 = g_ms;
+    fps_t0 = stage_t0 = g_ms;
     xb_printf("race: random seed %08x\n", (unsigned)r);
 }
 
@@ -350,7 +391,7 @@ const carma_plat_t carma_printer_plat = {
     hud_message,
     race_over,
     seed,
-    xgio_wait,
+    screen_wait,
 };
 
 static bool has_touch;

@@ -6,6 +6,51 @@ tightest budget). Each new version gets its own section on top. The plan stays i
 the measurements in DETAILS.md, the changes in CHANGELOG.md. Picture the minutes of a pub table where one
 bloke pays, the other one types and neither is allowed to go home.
 
+## 0.0.12 (Dec 2026, work in progress): the second minute
+
+**Kerny, 22 Dec 2026**: test it properly this time, and builds for the **MK4** as well ("nevim zatim, kterou
+tiskárnu budu mít u sebe"). So from now on every version comes as an XL file and an MK4 file. Two printers, two
+files, one arse to kick when they get swapped.
+
+**The red screen, solved.** The suspect was guilty, only not the way we thought: the race's RAM was not full,
+it was in crumbs. Two blocks grow while driving, BRender's scratch buffer (4 356 to 4 468 B, by the most complex
+model in view) and the car's shadow (320 to 1 552 B seen, 2 092 at most, by how bumpy the ground is). Free the
+old one, ask for a slightly bigger one, and if the shadow has meanwhile sat down next door, the hole is 100 B
+short. 120 random drives of 2 500 frames on the PC, their allocations put through a model of the printer's heap:
+**6 died, all of the scratch buffer**, between 1 and 2 minutes in at the printer's speed. A parked car never
+moves over bumps, which is why the hands-off race made it to the statistics. The cure is what every landlady in
+Žabovřesky knows: take the whole deposit on the first day. The biggest sizes are reserved at the start
+(`carma_race_reserve()`), and the race asks for nothing more.
+
+**RAM**: the race now takes 7 920 B for good, where the short tests had seen 5 536 at most and the long ones
+7.4 KB. What the display shows costs 1 KB of statics; the cut fades give 1 KB back (their palette stays in
+flash). Free for the race: 10 304 B on the XL, 10 288 on the MK4, so **2.3 KB to spare**, all of it honest this
+time. Flash: 103 KB free.
+
+**Options for saving RAM**, new in this version:
+- the drug palette (1 024 B) is reserved for one power-up. Without that power-up it is free again.
+- what the display shows (960 B, `seen[]` in `xb_game_io.c`) goes if Kerny prefers the stripes.
+- the shadow's 16 faces (2 092 B): a shadow of one flat box would do with about 400 B.
+
+**Tested** before it left the house: the same 120 random drives again, 0 allocations refused and none of the six
+dead ones died; `snapshot-check` 0 misses and 0 of 292 pictures different, for the XL and for the MK4; six short
+boot tests on each emulated board; three long drives of 3 minutes each on the
+emulated boards (one XL, two MK4), the race's heap at 7 920 B from the first second to the last; the picture
+switch in the menu, there and back. And the red screen, provoked on purpose: 0.0.11 shows the heading and
+nothing under it, exactly what Kerny saw; 0.0.12 says "Sorry, but Carmageddon has run out of memory" and names
+the block. Last words at last, like a decent funeral.
+What the emulator cannot tell: how long the display takes. The menu's "wait" is a made-up number there.
+
+**Test plan**, on whichever printer is at hand:
+1. Drive for the whole race, at least five minutes, over bumps, into walls, through power-ups. Red screen: now it
+   says why; photograph all of it before touching anything.
+2. Hold the throttle and do not lift the thumb. And the reverse: after lifting it, does the car ever go on by
+   itself? (The controller's "lifted" may get lost once in a blue moon; the next tap puts it right.)
+3. Pause menu: read back the three lines of numbers, once with *Picture: whole*, once with *Picture: striped,
+   faster*, and say which of the two is nicer to look at.
+4. Still unanswered from last time: steering, recovery, repair, anything alive on the XL's toolheads, and the thin
+   bars above LAPS, PEDS and the clock: on the display, or only mirrored in the bezel?
+
 ## 0.0.11 (Dec 2026, work in progress): scraping the pot
 
 **State** (22 Dec 2026): `snapshot-check` 0 misses, 0 of 292 pictures differ; four boot tests, three with
@@ -26,6 +71,11 @@ from 1997 on a machine for printing plastic boats. Pour the man a drink, then re
 **Speed, measured at last** (fps in the order he read them, XL, 0.0.11):
 - first drive: 14.9, 14.8, 14.1, 14.2, 16.2, 16.9, 17.8, 17.3, 16.8, 15.4, 14.2, 14.5, 14.3, 12.0 (mean 15.2)
 - second drive: 17, 17.6, 17.4, 16.1, 14.2, 14.0, 15.1, 15.8, 14.9, 13.1, 14.1, 15.6 (mean 15.4)
+
+**Photos** (`../images/carma_xl_*.jpg`): the picture, the HUD and the colours are right (red car, green rival,
+yellow clock). Above LAPS, PEDS and the clock there are thin bars at the display's very edge that the emulated
+display does not have: most likely the text mirrored in the bezel. Kerny to say. Next to it the investor's
+souvenir shot: time out, 0 dead of 184. Even the nuns in Řečkovice drive worse than that.
 
 So 12 to 18 fps, inside the 12 to 20 the bar had reckoned. Even a blind hen, and so on.
 

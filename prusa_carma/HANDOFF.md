@@ -1,10 +1,9 @@
 # HANDOFF: prusa_carma
 
-Version 0.0.11 (`VERSION`), Dec 2026. Carmageddon (Dethrace engine, BRender software renderer) as a
-standalone firmware for the xBuddy printers. **The first game firmware exists**: one race of the
-freeware demo, booted and played on an emulated printer board; it waits for its first run on a real
-printer. It waits the way Brno waits for its new main station: with great confidence, detailed drawings and
-not one thing to show your mother. Read AGENTS.md (rules, layout, commands) and SAFETY.md (claims) too;
+Version 0.0.12 (`VERSION`), Dec 2026. Carmageddon (Dethrace engine, BRender software renderer) as a
+standalone firmware for the xBuddy printers and the XL. **It runs on a real printer**: one race of the
+freeware demo, 0.0.11 on Kerny's XL at 12 to 18 fps, with faults that 0.0.12 fixes (MEETINGS.md). Brno has been
+waiting for its new main station for a hundred years; we needed two weeks and a Christmas. Read AGENTS.md (rules, layout, commands) and SAFETY.md (claims) too;
 DETAILS.md for a number, MEETINGS.md for a decision, HISTORY.md only when a step of 0.0.1-0.0.8 gets reopened.
 Digging in there for fun is grave robbing, and the bodies are not even pretty.
 
@@ -49,31 +48,31 @@ make EMU_PYTHON=/tmp/venv/bin/python boot-test # pictures of the display in buil
 |---|---|
 | `xb_boot.c`, `xb_plat.h`, `xb_dispatch.c` | the two lives, unpacking, the jump into the race; the game's calls to its platform |
 | `xb_game.c` | the printer's platform: clock, keys, picture, HUD, pause menu, race over |
-| `xb_game_io.c` | display (2x, interlaced, sent by the DMA's interrupt while the game computes), HUD, touch, knob |
+| `xb_game_io.c` | display (2x, what changed, sent by the DMA's interrupt while the game computes), HUD, touch, knob |
 | `xb_heap.c`, `xb_syscalls.c`, `xb_log.c` | the race's allocator; newlib without files; log, error screen, faults |
 | `printer_view.c`, `comments.c` | the 192x120 window, what the HUD shows; the commentator's remarks |
 
 **The budgets** (`make snapshot-check` and `build_image.py` print them):
 
-| Flash (0.0.11) | bytes | RAM | bytes |
+| Flash (0.0.12, MK4) | bytes | RAM | bytes |
 |---|---|---|---|
-| code | 426 772 | the board | 4 856 |
-| constants | 138 584 | the game's static variables | 46 576 |
-| static variables a race only reads | 31 904 | the 3D window, 192x120 | 23 040 |
-| the race's data (textures, track, cars) | 1 237 508 | blocks made while loading that a race writes | 111 512 |
-| the race's RAM, packed | 28 232 | **free for the race's own blocks** (5 536 used at most) | **10 360** |
-| **image** (**101 280 free** of 1 965 056) | **1 863 776** | CCM: depth buffer 46 080, stack 19 456 (12 400 used at most) | 65 536 |
+| code | 420 764 | the board | 5 864 |
+| constants | 141 840 | the game's static variables | 46 664 |
+| static variables a race only reads | 33 144 | the 3D window, 192x120 | 23 040 |
+| the race's data (textures, track, cars) | 1 238 532 | blocks made while loading that a race writes | 110 488 |
+| the race's RAM, packed | 27 224 | **free for the race's own blocks** (7 920 used, all from the start) | **10 288** |
+| **image** (**102 776 free** of 1 965 056) | **1 862 280** | CCM: depth buffer 46 080, stack 19 456 (12 400 used at most) | 65 536 |
 
-So ~5 KB of RAM and ~100 KB of flash are left. The lottery winnings of 0.0.9 went where lottery winnings
+So ~2.3 KB of RAM and ~100 KB of flash are left. The lottery winnings of 0.0.9 went where lottery winnings
 go in this town: meat, drink and a red carpet.
 
 ## Next steps
 
-1. **Kerny flashes 0.0.11** (or 0.0.10, not 0.0.9: MEETINGS.md, "Why only now"; test plan: MEETINGS.md, 0.0.9): does
-   it boot, frame rate, colours, touch zones, knob; photos of any error screen. (The investor finally gets
-   his hands dirty. If the screen stays black, that is the firmware silently judging his investment.)
+1. **Kerny flashes 0.0.12** (XL or MK4, whichever he has at hand; test plan: MEETINGS.md, 0.0.12): does it live
+   past the second minute, does the throttle hold, whole or striped picture, and the pause menu's three lines
+   of numbers. (The investor has got his hands dirty and found he likes it. There is no way back to boats.)
 2. After that, by what he finds: controls and layout (the scale and interlacing are switches:
-   `XGIO_SCALE`, `XGIO_INTERLACE`), speed.
+   `XGIO_SCALE`, `XGIO_INTERLACE`), speed: the menu's "game, wait, draw" says which of the three to work on.
 3. The room is spent (MEETINGS.md, 0.0.10: what it bought and what is left). A second opponent needs ~9 KB
    of RAM more; wait for the frame rate first, no point inviting more guests to a party with one toilet.
 4. Sound: the firmware is silent (`S3/` runs without a driver); the other games' speaker code is in

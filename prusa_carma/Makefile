@@ -495,7 +495,7 @@ game-io-test:
 
 # The same module for the printer: the firmware's flags, with the game's include path in front (its
 # input.h must not get in), warnings as errors. No engine header may be used, and static RAM stays
-# within 2.5 KB. Compiled only: the game's platform layer will link it, the render demo does not.
+# within 3.5 KB (1 KB of it: what the display shows, so that only changes are sent). Compiled only: the game's platform layer will link it, the render demo does not.
 GIO_ARM := $(CROSS)gcc $(INC) $(filter-out -w,$(FW_CFLAGS)) -Wall -Wextra -Werror
 game-io-arm:
 	@mkdir -p $(UNIT)
@@ -503,7 +503,7 @@ game-io-arm:
 	    $(GIO_ARM) -DXGIO_SCALE=$$scale -MMD -MF $$o.d -c port/xb_game_io.c -o $$o; \
 	    if grep "engine/" $$o.d; then echo "port/xb_game_io.c uses an engine header"; exit 1; fi; done
 	$(CROSS)size $(UNIT)/xb_game_io-[123].o
-	@$(CROSS)size $(UNIT)/xb_game_io-[123].o | awk 'NR > 1 && $$2 + $$3 > 2560 { print $$6 ": more than 2.5 KB of static RAM"; bad = 1 } END { exit bad }'
+	@$(CROSS)size $(UNIT)/xb_game_io-[123].o | awk 'NR > 1 && $$2 + $$3 > 3584 { print $$6 ": more than 3.5 KB of static RAM"; bad = 1 } END { exit bad }'
 
 # BRender's const predefined tokens (core/fw/token.c, PRUSA_CARMA) against upstream's list:
 # the same test linked with each token.c must print the same dump.

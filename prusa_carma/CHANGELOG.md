@@ -1,5 +1,28 @@
 # Changelog
 
+## 0.0.12 (Dec 2026, work in progress): what Kerny's thumb found out
+
+Everything here comes from the first drive on a real printer (MEETINGS.md, 0.0.11).
+
+- **The red screen after a minute or two is fixed.** Two blocks of the race's 10 KB heap grew now and then
+  while driving: BRender's scratch buffer (4 356, later up to 4 468 B) and the car's shadow (320, up to
+  2 092 B). Whenever the shadow got fat first, the hole left by the old scratch buffer was 100 B too short for
+  the new one, and the game lay down and died with half of its RAM free. Like the parking in Veveří: plenty of
+  room in total, none of it where your arse is. Both, and the drug palette, now get their biggest size right
+  at the start (`carma_race_reserve()`, `port/printer_view.c`); after that a race allocates nothing.
+- **The throttle holds as long as the thumb does.** The touch controller may stay silent about a finger that
+  keeps still, and we took 0.5 s of silence for a lifted one. Now a finger is down until the controller says
+  it is up, as in the official firmware.
+- **Whole pictures instead of the stripes.** Of each row only the part between its first and its last changed
+  piece of 48 pixels goes out. *Picture: striped, faster* in the pause menu brings the old way back to compare.
+- **A recovery no longer freezes the race for a second** (the fades of the palette are gone in a race).
+- **The red screen says why.** The reason used to go into a variable that lives in flash on the printer.
+- **The pause menu** shows where a frame's time goes (game, waiting for the display, drawing) and what the
+  touch controller was up to: photograph it, it is worth more than any compliment.
+- `tools/host_test/race_heap.py`, in every `snapshot-check`: all the PC's drives through a model of the printer's
+  race heap. Refuses a drive that would run out, or that still allocates after its first seconds.
+- `boot_test.py --endless`: the clock never runs out, with the race's heap printed on the way.
+
 ## 0.0.11 (Dec 2026, work in progress): more marks on the road
 
 - **The XL** (`make XL=1 ...`, `prusa_carma-xl-0.0.11.bbf`): the game for the XLBuddy board, because an XL is

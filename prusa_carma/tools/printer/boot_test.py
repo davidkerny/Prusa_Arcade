@@ -23,6 +23,9 @@ an address that is not a multiple of 4 in the instructions that move several wor
 comes for a while (menu, race over: waits.png) it clicks, and the restart that follows ends the test. A
 loop that never ends is a failure, with the callers' names.
 
+--endless: the race's clock never runs out, and every 100 frames the race's heap use is printed. A real
+player drives for minutes: what only builds up slowly shows in a few thousand frames, not in 400.
+
 --xl BOM: the board is an XLBuddy (XL) of that revision (its BOM id, e.g. 9, or 5 for an old one with
 the buzzer elsewhere; the buzzer's interrupt of those is not run). Its own safe levels, no ADC, and no
 pin but the listed ones may become an output (toolheads, bed, USB power, external flash, ESP).
@@ -389,6 +392,9 @@ def main():
     monkey = opt("--monkey")
     monkey = random.Random(int(monkey)) if monkey else None
     xl = opt("--xl")
+    endless = "--endless" in args
+    if endless:
+        args.remove("--endless")
     if len(args) != 2:
         print(__doc__)
         return 2
@@ -692,6 +698,14 @@ def main():
             if monkey:
                 random_player(monkey)
             state["frames"] += 1
+            if endless:
+                if struct.unpack("<i", uc.mem_read(sym["gTimer"], 4))[0] < 60000:
+                    uc.mem_write(sym["gTimer"], struct.pack("<i", 60000))
+                if state["frames"] % 100 == 0:
+                    use, peak, bad = (struct.unpack("<I", uc.mem_read(sym[n], 4))[0]
+                                      for n in ("race_use", "race_peak", "carma_alloc_failures"))
+                    print("frame %d, %d s: race heap %d B, at most %d, refused %d" % (
+                        state["frames"], board.ms // 1000, use, peak, bad), flush=True)
             state["frame_ms"], state["frame_t"], state["asked"] = board.ms, time.time(), 0
             if align is not None and state["frames"] == int(align):
                 check_alignment()

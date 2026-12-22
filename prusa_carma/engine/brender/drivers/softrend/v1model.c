@@ -24,6 +24,16 @@
 BR_RCS_ID("$Id: v1model.c 1.8 1998/07/21 11:35:57 jon Exp $");
 
 
+#ifdef PRUSA_CARMA
+/* What V1Faces_ScratchAllocate() asks for, for a group of this size drawn as faces */
+br_size_t carma_scratch_need(int nvertices, int nfaces)
+{
+	return SCRATCH_ALIGN(nvertices * sizeof(*rend.vertex_counts)) +
+		SCRATCH_ALIGN(nfaces * sizeof(*rend.temp_faces)) +
+		SCRATCH_ALIGN(nvertices * sizeof(*rend.temp_vertices)) + SCRATCH_BOUNDARY;
+}
+#endif
+
 static void GEOMETRY_CALL V1Faces_ScratchAllocate(struct br_geometry *self, struct br_renderer *renderer)
 {
 	char *sp;

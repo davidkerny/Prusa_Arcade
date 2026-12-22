@@ -61,7 +61,8 @@ make DATA=<folder> EMU_PYTHON=<venv python with unicorn, capstone> [EMU_COUNT=10
 make DATA=build/data/carmdemo EMU_PYTHON=... snapshot-check   # the snapshot builder's whole path, 0 misses
 make game-bbf                     # the game's firmware from it: build/prusa_carma-<printer>-<version>.bbf
 make XL=1 DATA=... EMU_PYTHON=... snapshot-check game-bbf   # the same for the XL: build/printer-xl, build/snapcheck-xl
-make EMU_PYTHON=... boot-test     # ... on an emulated board; BOOT_ARGS="--monkey 7 --frames 300", "--align 60 --frames 64"; XL=1: an XLBuddy
+make EMU_PYTHON=... boot-test     # ... on an emulated board; BOOT_ARGS="--monkey 7 --frames 300", "--align 60 --frames 64", "--monkey 52 --endless --frames 1300" (minutes of driving, the race heap printed); XL=1: an XLBuddy
+python3 tools/host_test/race_heap.py BYTES LOG...   # carmahost --alloc-log drives through the printer's race heap (in snapshot-check)
 ```
 
 Needs gcc with 32-bit support (gcc-multilib), arm-none-eabi-gcc + newlib; for

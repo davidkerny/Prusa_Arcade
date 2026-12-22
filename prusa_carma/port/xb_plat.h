@@ -48,6 +48,7 @@ extern const carma_plat_t carma_printer_plat;  /* xb_game.c */
 void carma_snapshot_point(void);
 /* xb_heap.c: from now on the race's own allocations (first fit above the race's blocks). */
 void carma_heap_race_start(void);
+uint32_t carma_heap_race_used(void);
 /* The game's clock (GetTicks) at the snapshot, in ms: the printer's clock goes on from it. */
 extern uint32_t carma_snapshot_ticks;
 

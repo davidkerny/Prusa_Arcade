@@ -91,6 +91,9 @@ void carma_race_starting(void) {
             (unsigned)ro, (unsigned)temp, (unsigned)carma_mem_current());
     }
 #endif
+#if CARMA_PRINTER && !defined(CARMA_BUILDER_PLAT)
+    carma_race_reserve(); /* as xb_dispatch.c does in the printer's image */
+#endif
 }
 
 unsigned carma_frame_count;

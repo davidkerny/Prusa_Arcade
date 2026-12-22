@@ -37,12 +37,11 @@
 #define XGIO_SCALE 2
 #endif
 
-/* 1: a call pushes every other display row, the even ones, the next call the odd ones: half the
- * time on the SPI. At 2x each call still shows the whole new picture (a source row makes two
- * display rows); at the other scales some of its rows come a frame later, so there it is off
- * unless asked for. */
+/* What xgio_interlace() starts with. 1: a call pushes every other display row, the even ones, the
+ * next call the odd ones: half the time on the SPI, and whatever moves looks combed (Kerny on the XL:
+ * "proužkovaně"). 0: whole pictures; at 2x and 192x120 only what changed of each row is sent. */
 #ifndef XGIO_INTERLACE
-#define XGIO_INTERLACE (XGIO_SCALE == 2)
+#define XGIO_INTERLACE 0
 #endif
 
 /* 1: the DMA's interrupt sends a picture piece by piece (xgio_push() returns at once): needs
@@ -88,9 +87,9 @@
 #define XGIO_MENU_MS 4000
 #endif
 
-/* No report from the touch controller for this long with a finger down: its "lifted" report was
- * lost (touch.c acknowledges whatever came since it read the status), let the pedal go. A finger
- * at rest is reported in every scan (5-20 ms). */
+/* A finger is down until the touch controller reports it lifted, as in the official firmware: one that
+ * keeps still may go unreported for longer than 0.5 s (0.0.11 on the XL let the throttle go). Only
+ * when the controller does not answer at all for this long are the pedals let go. */
 #ifndef XGIO_TOUCH_LOST_MS
 #define XGIO_TOUCH_LOST_MS 500
 #endif
@@ -107,13 +106,17 @@ void xgio_init(void);
 void xgio_set_palette(const uint32_t rgb[256]);
 
 /* Pushes the picture (pitch bytes from row to row) scaled and centred; one too big for the display
- * loses its edges. Returns when the last byte is out: ~27 ms at 2x interlaced. A menu box goes: the
- * first picture after it is pushed whole. */
+ * loses its edges. Returns when the last byte is out: at 2x up to ~54 ms, less where the picture stays
+ * the same, ~27 ms interlaced. A menu box goes: the first picture after it is pushed whole. */
 void xgio_present(const uint8_t* pixels, int width, int height, int pitch);
 
 /* The same without waiting: the pixels must stay as they are until xgio_wait(). Every function here
  * that draws waits first; anything else that uses the display (leds.c) must call xgio_wait(). */
 void xgio_push(const uint8_t* pixels, int width, int height, int pitch);
+
+/* Every other row a push from now on, or whole pictures (XGIO_INTERLACE above) */
+void xgio_interlace(bool on);
+bool xgio_interlaced(void);
 void xgio_wait(void);
 #if XGIO_IRQ
 void xgio_dma_irq(void);
@@ -170,5 +173,9 @@ typedef struct {
  * them too, so call only one of the two.
  * Reading the touch controller blocks for ~0.5 ms, ~2 ms with a finger down (its I2C is bit-banged). */
 void xgio_input(xgio_input_t* in, uint32_t now_ms);
+
+/* For the pause menu, since the start: the longest time a finger was down without a report, and how
+ * often the touch controller did not answer. */
+void xgio_touch_stats(uint32_t* silent_ms, uint32_t* errors);
 
 #endif

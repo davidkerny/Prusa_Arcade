@@ -520,6 +520,87 @@ static void CopyFace(struct v11group *group, int f, br_face *src, br_model *mode
 /*
  * Convert user's face+vertex meshes into internal face & vertex meshes
  */
+#ifdef PRUSA_CARMA
+/*
+ * The bytes of a prepared model (PrepareGroups()). Edges are only for drawing faces as lines
+ * (softrend OpTriangleToLines); the game does that with its one-face line model (init.c
+ * InitLineStuff) and nothing bigger: a model of more than 4 faces goes without, 6 bytes a face
+ * less (flash: HANDOFF.md, phase C)
+ */
+#define CARMA_NO_EDGES(nf) ((nf) > 4)
+
+static br_size_t carma_prepared_size(int ng, int nf, int nv)
+{
+	struct v11group *v11g;
+
+	return PREP_ALIGN(sizeof(struct v11model)) +
+		PREP_ALIGN(ng * sizeof(struct v11group)) +
+		PREP_ALIGN(nf * sizeof(*v11g->vertex_numbers)) +
+		(CARMA_NO_EDGES(nf) ? 0 : PREP_ALIGN(nf * sizeof(*v11g->edges))) +
+		PREP_ALIGN(nf * sizeof(*v11g->eqn)) +
+		PREP_ALIGN(nv * sizeof(*v11g->position)) +
+		PREP_ALIGN(nv * sizeof(*v11g->map)) +
+#ifdef CARMA_PACKED_NORMALS
+		PREP_ALIGN(nv * sizeof(*v11g->normal8)) +
+#else
+		PREP_ALIGN(nv * sizeof(*v11g->normal)) +
+#endif
+		PREP_ALIGN(nf * sizeof(br_colour)) +
+		PREP_ALIGN(nv * sizeof(br_colour)) +
+		PREP_ALIGN(nf * sizeof(br_uint_8)) +
+		nv * sizeof(br_int_16) + nf * sizeof(br_int_16);
+}
+
+/*
+ * Room for the model's biggest prepared form, before a race: one that changes in every frame (the
+ * car's shadow) must not grow in the race's heap (port/printer_view.c carma_race_reserve())
+ */
+void carma_model_reserve(br_model *model, int ng, int nf, int nv)
+{
+	const br_size_t size = carma_prepared_size(ng, nf, nv);
+
+	if(model->prepared && ((struct v11model *)(model->prepared))->size < size) {
+		BrResFree(model->prepared);
+		model->prepared = NULL;
+	}
+	if(model->prepared == NULL) {
+		model->prepared = BrResAllocate(model, size, BR_MEMORY_PREPARED_MODEL);
+		memset(model->prepared, 0, sizeof(struct v11model));
+		((struct v11model *)(model->prepared))->size = size;
+	}
+}
+
+/*
+ * The most vertices and faces that a group of the registered models has (loading only: the
+ * printer's image has no registry)
+ */
+static br_uint_32 BR_CALLBACK carma_group_count(br_model *model, void *arg)
+{
+	const struct v11model *m = model->prepared;
+	int *most = arg;
+	int g;
+
+	for(g = 0; m != NULL && g < m->ngroups; g++) {
+		const struct v11group *vg = carma_group(m, g);
+
+		if(vg->nvertices > most[0])
+			most[0] = vg->nvertices;
+		if(vg->nfaces > most[1])
+			most[1] = vg->nfaces;
+	}
+	return 0;
+}
+
+void carma_biggest_group(int *nvertices, int *nfaces)
+{
+	int most[2] = {0, 0};
+
+	BrModelEnum(NULL, carma_group_count, most);
+	*nvertices = most[0];
+	*nfaces = most[1];
+}
+#endif
+
 static void PrepareGroups(br_model *model)
 {
 	br_qsort_cbfn *vertex_compare_smoothing;
@@ -743,36 +824,27 @@ static void PrepareGroups(br_model *model)
 	 * Allocate prepared data area
 	 */
 #ifdef PRUSA_CARMA
-	/*
-	 * Edges are only for drawing faces as lines (softrend OpTriangleToLines); the game does
-	 * that with its one-face line model (init.c InitLineStuff) and nothing bigger: a model of
-	 * more than 4 faces goes without, 6 bytes a face less (flash: HANDOFF.md, phase C)
-	 */
-	no_edges = model->nfaces > 4;
+	no_edges = CARMA_NO_EDGES(model->nfaces);
 #endif
+#ifdef PRUSA_CARMA
+	block_size = carma_prepared_size(ng, nf, nv);
+#else
 	block_size= PREP_ALIGN(sizeof(struct v11model)) +
 				PREP_ALIGN(ng * sizeof(struct v11group)) +
 
 				PREP_ALIGN(nf * sizeof(*v11g->vertex_numbers)) +
-#ifdef PRUSA_CARMA
-				(no_edges ? 0 : PREP_ALIGN(nf * sizeof(*v11g->edges))) +
-#else
 				PREP_ALIGN(nf * sizeof(*v11g->edges)) +
-#endif
 				PREP_ALIGN(nf * sizeof(*v11g->eqn)) +
 
 				PREP_ALIGN(nv * sizeof(*v11g->position))+
 				PREP_ALIGN(nv * sizeof(*v11g->map))+
-#ifdef CARMA_PACKED_NORMALS
-				PREP_ALIGN(nv * sizeof(*v11g->normal8))+
-#else
 				PREP_ALIGN(nv * sizeof(*v11g->normal))+
-#endif
 
 				PREP_ALIGN(nf * sizeof(br_colour)) +
                 PREP_ALIGN(nv * sizeof(br_colour)) +
                 PREP_ALIGN(nf * sizeof(br_uint_8)) +
 				nv * sizeof(br_int_16) + nf * sizeof(br_int_16);
+#endif
 
 	if(model->prepared && block_size > ((struct v11model *)(model->prepared))->size) {
 		BrResFree(model->prepared);

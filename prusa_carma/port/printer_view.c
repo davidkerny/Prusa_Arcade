@@ -68,6 +68,12 @@ static void window_pixelmap(br_pixelmap* pm, void* pixels, int row_bytes, int le
 }
 
 /* Called right before the snapshot point, with the race loaded and nothing of it drawn yet. */
+extern void carma_biggest_group(int* nvertices, int* nfaces);          /* brender prepmesh.c */
+extern br_size_t carma_scratch_need(int nvertices, int nfaces);        /* softrend v1model.c */
+extern void carma_shadow_reserve(void);                                /* graphics.c */
+extern void carma_drugs_reserve(void);                                 /* powerup.c */
+static int biggest_vertices, biggest_faces;
+
 void carma_race_prepare(void) {
     uint8_t* colour = carma_window_colour;
     uint16_t* depth = carma_window_depth;
@@ -106,6 +112,14 @@ void carma_race_prepare(void) {
     memset(colour, 0, sizeof(carma_window_colour));
     memset(depth, 0xff, sizeof(carma_window_depth));
     carma_window_active = 1;
+    carma_biggest_group(&biggest_vertices, &biggest_faces); /* the registry stays with the builder */
+}
+
+void carma_race_reserve(void) {
+    const br_size_t scratch = carma_scratch_need(biggest_vertices, biggest_faces);
+    BrScratchFree(BrScratchAllocate(scratch));
+    carma_shadow_reserve();
+    carma_drugs_reserve();
 }
 
 /* The game's fancy headups are pictures (DATA/PIXELMAP/ *.PIX, LoadHeadupImages): their texts, by

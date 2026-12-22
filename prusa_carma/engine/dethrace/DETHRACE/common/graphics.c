@@ -1475,6 +1475,16 @@ void EnableLights(void) {
     }
 }
 
+#ifdef PRUSA_CARMA
+#define SHADOW_FACES 16 /* ProcessShadow()'s faces[] */
+
+/* The shadow's model at its biggest (port/printer_view.c carma_race_reserve()) */
+void carma_shadow_reserve(void) {
+    extern void carma_model_reserve(br_model * model, int ng, int nf, int nv);
+    carma_model_reserve(gShadow_model, gFancy_shadow ? SHADOW_FACES : 1, SHADOW_FACES, 3 * SHADOW_FACES);
+}
+#endif
+
 // IDA: void __usercall ProcessShadow(tCar_spec *pCar@<EAX>, br_actor *pWorld@<EDX>, tTrack_spec *pTrack_spec@<EBX>, br_actor *pCamera@<ECX>, br_matrix34 *pCamera_to_world_transform, br_scalar pDistance_factor)
 // FUNCTION: CARM95 0x004b405c
 void ProcessShadow(tCar_spec* pCar, br_actor* pWorld, tTrack_spec* pTrack_spec, br_actor* pCamera, br_matrix34* pCamera_to_world_transform, br_scalar pDistance_factor) {
@@ -2470,6 +2480,11 @@ void FadePaletteDown(void) {
     int start_time;
     int the_time;
 
+#if defined(PRUSA_CARMA) && CARMA_PRINTER
+    if (carma_race_on) {
+        return; /* the printer shows a palette only with the next picture: a fade is a second of nothing */
+    }
+#endif
     if (gFaded_palette) {
         return;
     }

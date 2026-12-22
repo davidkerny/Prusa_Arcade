@@ -13,6 +13,7 @@ void carma_race_starting(void) {
     carma_heap_race_start();
     carma_race_on = 1; /* BRender's loaded resources have no headers from now on (resource.c) */
     carma_snapshot_point();
+    carma_race_reserve();
     carma_plat->race_starting();
 }
 

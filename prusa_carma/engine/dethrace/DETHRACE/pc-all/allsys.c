@@ -283,6 +283,11 @@ int PDGetASCIIFromKey(int pKey) {
 
 // FUNCTION: CARM95 0x004a636c
 void Win32FatalError(char* pStr_1, char* pStr_2) {
+#if defined(PRUSA_CARMA) && CARMA_PRINTER
+    if (carma_race_on) { /* gFatal_error_string is in the printer's flash by then: no reason would be shown */
+        gHarness_platform.ShowErrorMessage("Carmageddon Fatal Error", pStr_1);
+    }
+#endif
     gShow_fatal_error = 1;
     sprintf(gFatal_error_string, "%s\n%s", pStr_1, pStr_2);
     gExit_code = 15;

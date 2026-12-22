@@ -44,16 +44,36 @@
 /* 0x00RRGGBB is B, G, R in memory: the bytes the display takes, of which it uses the top 6 bits */
 static uint32_t palette[256];
 static uint8_t piece[2][XGIO_PIECE * 3 + 4]; /* the DMA's: SRAM, not CCM; + 4: put_pixel() */
+static bool interlace = XGIO_INTERLACE;
 static bool odd_rows;                        /* interlaced: the next picture's rows */
+
+/* What the display shows, by pieces of the picture: a hash of each piece's pixels, 0: not known. A
+ * whole push sends of each row only what is between its first and its last changed piece. */
+#define SEEN_PIECE 48
+#if XGIO_SCALE == 2
+#define SEEN_ROWS 120
+#define SEEN_COLUMNS (192 / SEEN_PIECE)
+static uint16_t seen[SEEN_ROWS][SEEN_COLUMNS];
+static uint8_t seen_refresh; /* a row a push is sent whatever its hashes say: two may be alike */
+#endif
+
+static void forget_picture(void) {
+#if XGIO_SCALE == 2
+    memset(seen, 0, sizeof seen);
+#endif
+}
 
 /* The push going on (xgio_push()): one piece is sent while the next one waits converted */
 static struct {
     const uint8_t* pixels;
     int pitch;
     int16_t left, top, w, h; /* on the display */
+    int16_t from, to;        /* the part of the row that is sent, in source pixels */
     int16_t x, y;            /* the piece waiting: x in source pixels, y in display rows */
     int16_t n;               /* its source pixels; 0: nothing left to send */
     uint8_t step, buf;
+    uint8_t window; /* the piece waiting begins a window of so many display rows; 0: no new one */
+    bool changes;   /* only what changed */
     volatile bool active;
 } push;
 
@@ -69,7 +89,11 @@ void xgio_set_palette(const uint32_t rgb[256]) {
     int i;
     xgio_wait();
     for (i = 0; i < 256; i++) {
-        palette[i] = rgb[i] & 0xFCFCFC;
+        const uint32_t c = rgb[i] & 0xFCFCFC;
+        if (palette[i] != c) {
+            palette[i] = c;
+            forget_picture(); /* the same pixels in other colours */
+        }
     }
 }
 
@@ -115,10 +139,48 @@ static void zoom_pixels(uint8_t* d, const uint8_t* pixels, int pitch, int x, int
 #endif
 }
 
+/* From display row push.y on, the next one with something to send */
+static void push_row(void) {
+#if XGIO_SCALE == 2
+    if (push.changes && !(push.y & 1)) { /* a source row's two display rows are one window */
+        for (; push.y < push.h; push.y += 2) {
+            const int row = push.y / 2;
+            const uint8_t* s = push.pixels + row * push.pitch;
+            int i, first = -1, last = 0;
+            for (i = 0; i * SEEN_PIECE < push.w / 2; i++) {
+                uint32_t h = 0;
+                int k;
+                for (k = 0; k < SEEN_PIECE; k += 4, s += 4) {
+                    uint32_t four;
+                    memcpy(&four, s, 4);
+                    h = ((h << 7 | h >> 25) ^ four) * 0x9E3779B1u;
+                }
+                h = h >> 16 != 0 ? h >> 16 : 1;
+                if (h != seen[row][i]) {
+                    seen[row][i] = (uint16_t)h;
+                    first = first < 0 ? i : first;
+                    last = i;
+                }
+            }
+            if (first >= 0) {
+                push.from = (int16_t)(first * SEEN_PIECE);
+                push.to = (int16_t)((last + 1) * SEEN_PIECE);
+                push.window = 2;
+                break;
+            }
+        }
+    }
+#endif
+    push.x = push.from;
+    if (push.step == 2) {
+        push.window = 1;
+    }
+}
+
 static void push_convert(void) {
     push.n = 0;
     if (push.y < push.h) {
-        push.n = (int16_t)(UNZOOMED(push.w) - push.x);
+        push.n = (int16_t)(push.to - push.x);
         if (push.n > UNZOOMED(XGIO_PIECE)) {
             push.n = UNZOOMED(XGIO_PIECE);
         }
@@ -133,15 +195,16 @@ static void push_next(void) {
         push.active = false;
         return;
     }
-    if (push.step == 2 && push.x == 0) {
-        lcd_set_window(push.left, push.top + push.y, push.w, 1);
+    if (push.window != 0) {
+        lcd_set_window(push.left + ZOOMED(push.x), push.top + push.y, ZOOMED(push.to - push.x), push.window);
+        push.window = 0;
     }
     lcd_write_bytes_dma(piece[push.buf], ZOOMED(push.n) * 3);
     push.buf ^= 1;
     push.x += push.n;
-    if (push.x >= UNZOOMED(push.w)) {
-        push.x = 0;
+    if (push.x >= push.to) {
         push.y += push.step;
+        push_row();
     }
     push_convert();
 }
@@ -189,7 +252,7 @@ void xgio_push(const uint8_t* pixels, int width, int height, int pitch) {
     int w, h;
 
     xgio_wait();
-    interlaced = XGIO_INTERLACE && !box.shown;
+    interlaced = interlace && !box.shown;
     if (width > UNZOOMED(LCD_W)) {
         pixels += (width - UNZOOMED(LCD_W)) / 2;
         width = UNZOOMED(LCD_W);
@@ -210,18 +273,32 @@ void xgio_push(const uint8_t* pixels, int width, int height, int pitch) {
             lcd_fill((LCD_W - box.w) / 2, (LCD_H - box.h) / 2, box.w, box.h, BLACK);
         }
         box.shown = false;
+        forget_picture();
     }
     push.pixels = pixels;
     push.pitch = pitch;
     push.w = (int16_t)w;
     push.h = (int16_t)h;
-    push.x = 0;
+    push.from = 0;
+    push.to = (int16_t)UNZOOMED(w);
     push.y = interlaced && odd_rows;
     push.step = interlaced ? 2 : 1;
+    push.window = 0;
+    push.changes = false;
     odd_rows = !odd_rows;
-    if (!interlaced) {
+#if XGIO_SCALE == 2
+    if (!interlaced && width == SEEN_COLUMNS * SEEN_PIECE && height == SEEN_ROWS) {
+        push.changes = true;
+        seen_refresh = (uint8_t)((seen_refresh + 1) % SEEN_ROWS);
+        memset(seen[seen_refresh], 0, sizeof seen[0]);
+    } else {
+        forget_picture();
+    }
+#endif
+    if (!interlaced && !push.changes) {
         lcd_set_window(push.left, push.top, w, h);
     }
+    push_row();
     push_convert();
 #if XGIO_IRQ
     NVIC_DisableIRQ(DMA2_Stream5_IRQn); /* a piece sent before the next one is converted */
@@ -233,6 +310,16 @@ void xgio_push(const uint8_t* pixels, int width, int height, int pitch) {
     push.active = true;
     push_next();
 #endif
+}
+
+void xgio_interlace(bool on) {
+    xgio_wait();
+    interlace = on;
+    forget_picture();
+}
+
+bool xgio_interlaced(void) {
+    return interlace;
 }
 
 void xgio_present(const uint8_t* pixels, int width, int height, int pitch) {
@@ -546,7 +633,10 @@ typedef struct {
 
 static finger_t fingers[2];
 static uint8_t finger_count;
-static uint32_t touch_ms; /* the last report */
+static uint32_t touch_ms; /* the last answer of the touch controller */
+static uint32_t report_ms; /* the last report */
+static uint32_t silent_ms; /* the longest a finger was down without a report */
+static uint32_t touch_errors;
 
 static bool knob_down, knob_done; /* done: this press does nothing more */
 static uint32_t knob_ms;          /* since when it is up or down */
@@ -583,10 +673,18 @@ static void read_touch(xgio_input_t* in, uint32_t now_ms) {
             }
         }
         memcpy(fingers, down, (size_t)n * sizeof down[0]);
+        if (finger_count > 0 && now_ms - report_ms > silent_ms) {
+            silent_ms = now_ms - report_ms;
+        }
         finger_count = (uint8_t)n;
+        report_ms = touch_ms = now_ms;
+    } else if (n == -2) { /* nothing new: what is held stays held */
         touch_ms = now_ms;
-    } else if (now_ms - touch_ms >= XGIO_TOUCH_LOST_MS) {
-        finger_count = 0;
+    } else {
+        touch_errors++;
+        if (now_ms - touch_ms >= XGIO_TOUCH_LOST_MS) {
+            finger_count = 0;
+        }
     }
     for (i = 0; i < finger_count; i++) {
         if (fingers[i].job == PEDALS) {
@@ -599,6 +697,11 @@ static void read_touch(xgio_input_t* in, uint32_t now_ms) {
             in->repair = true;
         }
     }
+}
+
+void xgio_touch_stats(uint32_t* silent, uint32_t* errors) {
+    *silent = silent_ms;
+    *errors = touch_errors;
 }
 
 static void read_knob(xgio_input_t* in, uint32_t now_ms) {
@@ -651,6 +754,7 @@ void xgio_init(void) {
     xgio_wait();
     lcd_fill(0, 0, LCD_W, LCD_H, BLACK);
     memset(&shown, 0, sizeof shown);
+    forget_picture();
     bled = 0; /* a clean frame */
     box.shown = false;
     finger_count = 0;

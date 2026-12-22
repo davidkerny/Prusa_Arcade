@@ -192,6 +192,9 @@ static uint8_t *gradient(int w, int h, int pitch, int seed) {
 
 enum { EVEN = 1, ODD = 2 };
 
+// whole pushes that send only what changed
+#define CHANGES (XGIO_SCALE == 2 && !XGIO_INTERLACE)
+
 // The display rows `rows` of the picture's place show p, the others `other`
 static void check_picture(const char *what, const uint8_t *p, int w, int h, int pitch, int rows, const uint8_t *other) {
     const int zw = zoomed(w), zh = zoomed(h), x0 = (LCD_W - zw) / 2, y0 = (LCD_H - zh) / 2;
@@ -211,6 +214,61 @@ static void check_picture(const char *what, const uint8_t *p, int w, int h, int 
     CHECK(!bad, "%s: %d pixels around the picture touched", what, bad);
 }
 
+static unsigned rnd(unsigned n) {
+    static unsigned r = 4711;
+    r = r * 1103515245u + 12345u;
+    return (r >> 8) % n;
+}
+
+// Pictures that change here and there, in any order with palettes, boxes and interlaced pushes: after a
+// whole push the display is always right, and it was not sent more than the changed pieces' rows
+static void test_changes(void) {
+    enum { W = 192, H = 120 };
+    static uint8_t p[W * H];
+    const bool was = xgio_interlaced();
+    long sent = 0, all = 0;
+    for (int i = 0; i < W * H; i++) p[i] = (uint8_t)(i * 7);
+    screen_fill(UNTOUCHED);
+    xgio_init();
+    screen_fill(UNTOUCHED);
+    xgio_interlace(false);
+    for (int turn = 0; turn < 600; turn++) {
+        char what[32];
+        for (int n = rnd(4); n > 0; n--) { // a block of new pixels, down to one pixel
+            const int x = rnd(W), y = rnd(H), w = 1 + rnd(rnd(2) ? 4 : W), h = 1 + rnd(rnd(2) ? 2 : 60), v = rnd(256);
+            for (int yy = y; yy < y + h && yy < H; yy++)
+                for (int xx = x; xx < x + w && xx < W; xx++) p[yy * W + xx] = (uint8_t)(v + xx * (v & 1));
+        }
+        switch (rnd(40)) {
+        case 0: set_palette((int)rnd(256)); break;
+        case 1: {
+            const char *const line[] = { "a box" };
+            xgio_message_box("BOX", line, 1, 0);
+            break;
+        }
+        case 2:
+            xgio_interlace(true);
+            p[rnd(W * H)] ^= 1;
+            xgio_present(p, W, H, W);
+            p[rnd(W * H)] ^= 1;
+            xgio_interlace(false);
+            break;
+        }
+        pushed = 0;
+        xgio_present(p, W, H, W);
+        sent += pushed;
+        all += zoomed(W) * zoomed(H);
+        snprintf(what, sizeof what, "changes, picture %d", turn);
+        check_picture(what, p, W, H, W, EVEN | ODD, NULL);
+        if (failures > 5) break;
+    }
+    CHECK(!CHANGES || sent < all / 2, "%ld of %ld pixels sent", sent, all);
+    if (CHANGES) printf("game_io changes: %ld %% of the pixels sent\n", sent * 100 / all);
+    xgio_interlace(was);
+    xgio_init();
+    screen_fill(UNTOUCHED);
+}
+
 static void test_picture(void) {
     const int w = 192, h = 120, pitch = 192 + 13, area = zoomed(w) * zoomed(h);
     uint8_t *a = gradient(w, h, pitch, 0), *b = gradient(w, h, pitch, 100);
@@ -225,7 +283,8 @@ static void test_picture(void) {
     CHECK(px1 == (XGIO_INTERLACE ? area / 2 : area), "a push is %ld pixels of %d", px1, area);
     CHECK(!dma_data, "the last transfer is still going when xgio_present() returns");
     xgio_present(a, w, h, pitch);
-    CHECK(pushed == px1 * 2, "two pushes are %ld pixels", pushed);
+    if (CHANGES) CHECK(pushed == px1 + zoomed(w) * 2, "the same picture again: %ld pixels", pushed - px1);
+    else CHECK(pushed == px1 * 2, "two pushes are %ld pixels", pushed);
     check_picture("push 2", a, w, h, pitch, EVEN | ODD, NULL);
     // the next picture: the rows alternate on
     xgio_present(b, w, h, pitch);
@@ -486,7 +545,8 @@ static void test_box(void) {
     CHECK(!left, "%d pixels of the box left after a picture", left);
     pushed = 0;
     xgio_present(p, 192, 120, 192);
-    CHECK(pushed == zoomed(192) * zoomed(120) / (XGIO_INTERLACE ? 2 : 1), "the picture after it: %ld pixels", pushed);
+    CHECK(pushed == (CHANGES ? zoomed(192) * 2 : zoomed(192) * zoomed(120) / (XGIO_INTERLACE ? 2 : 1)),
+          "the picture after it: %ld pixels", pushed);
 
     // the biggest: 9 lines, long ones cut, off the HUD; then a small one: nothing left of the big one
     static const char longest[] = "A line that is much too long for this box to hold it";
@@ -678,18 +738,26 @@ static void test_touch(void) {
     run(50, 50);
     CHECK(HELD(false, false, false) && recovers == 1, "another finger: repair %d, %d recoveries", in.repair, recovers);
 
-    // no news: what is held stays; the "lifted" report lost: let go after a while; the same on bus errors
+    // no news: what is held stays until it is reported lifted, however long; bus errors let it go
     idle();
     touch(0, 100, 80);
     run(100, 50);
     touch_mute = true;
-    run(XGIO_TOUCH_LOST_MS - 50, 50);
-    CHECK(HELD(true, false, false), "throttle lost after a short pause in the reports");
-    run(50, 50);
-    CHECK(HELD(false, false, false), "throttle stuck after a lost report");
+    run(60000, 70);
+    CHECK(HELD(true, false, false), "a finger that keeps still lets the throttle go");
     touch_mute = false;
     run(50, 50);
     CHECK(HELD(true, false, false), "the finger is reported again: no throttle");
+    {
+        uint32_t silent, errors;
+        xgio_touch_stats(&silent, &errors);
+        CHECK(silent >= 60000 && silent < 60200, "the longest silence: %u ms", (unsigned)silent);
+    }
+    lift(0);
+    run(50, 50);
+    CHECK(HELD(false, false, false), "throttle stuck after the finger was lifted");
+    touch(0, 100, 80);
+    run(100, 50);
     touch_dead = true;
     run(XGIO_TOUCH_LOST_MS, 50);
     CHECK(HELD(false, false, false), "throttle stuck on bus errors");
@@ -867,6 +935,7 @@ int main(int argc, char **argv) {
     static const uint32_t starts[] = { 0, 0xFFFFFFFFu - 40000u }; // and across the clock's wrap (49 days)
     press(false);
     test_picture();
+    test_changes();
     test_hud();
     test_box();
     for (int i = 0; i < 2; i++) {

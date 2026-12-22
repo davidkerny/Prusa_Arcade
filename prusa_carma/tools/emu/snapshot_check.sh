@@ -189,6 +189,12 @@ for s in $SCRIPTS; do
     fi
 done
 
+# every PC drive's allocations through the printer's race heap: nothing refused, nothing that grows
+size=$(sed -n 's/^mem end:.* the race.s own .*) of \([0-9]*\);.*/\1/p' $OUT/emu-${SCRIPTS%% *}-restored/run.log | tail -1)
+python3 tools/host_test/race_heap.py ${size:-0} $logs > $OUT/race_heap.txt || misses=$((misses + 1))
+echo "race heap of ${size:-0} B: $(grep -c "refused 0, late 0" $OUT/race_heap.txt || true) of $(echo $logs | wc -w) drives fit"
+grep -v "refused 0, late 0" $OUT/race_heap.txt | cut -c1-200 || true
+
 # library members reachable through the snapshots' RAM (function pointers set while loading)
 snaps=""
 for s in $SCRIPTS; do snaps="$snaps $OUT/$s.packed.snap"; done

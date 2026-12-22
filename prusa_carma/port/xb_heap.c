@@ -208,6 +208,10 @@ void carma_alloc_arenas(uint32_t* ro_used, uint32_t* temp_used) {
     *temp_used = (uint32_t)(temp_next - TEMP_BASE);
 }
 
+uint32_t carma_heap_race_used(void) {
+    return race_use;
+}
+
 /* the race's blocks end here: tools/printer/build_image.py saves the RAM up to it */
 uint32_t carma_heap_ram_used(void) {
     return (uint32_t)(ram_next - (uintptr_t)__heap_start);

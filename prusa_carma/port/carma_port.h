@@ -113,6 +113,10 @@ void carma_race_starting(void);
  * snapshot point): the back screen becomes the 192x120 window. */
 void carma_race_prepare(void);
 extern int carma_window_active;
+/* Called right after the snapshot point: the race's own blocks that would grow while it runs, at
+ * their biggest at once. The printer's heap for them is 10 KB: the renderer's scratch buffer and the
+ * car's shadow outgrowing each other's holes ended 0.0.11's race after a minute or two. */
+void carma_race_reserve(void);
 /* What the platform's HUD shows, once a frame. */
 typedef struct carma_hud_t {
     int32_t timer_ms;       /* race time left */
