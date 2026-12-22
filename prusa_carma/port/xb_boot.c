@@ -17,6 +17,7 @@
 #include "board.h"
 
 #include <stdint.h>
+#include <stdio.h>
 #include <string.h>
 
 const volatile uint32_t carma_builder_flag __attribute__((used)) = 0;
@@ -61,6 +62,7 @@ static int semihost(int op, void* arg) {
 __attribute__((used, noreturn)) void carma_builder_c(void) {
     static char line[4096] CARMA_EMU_DATA;
     static char* argv[128] CARMA_EMU_DATA;
+    static char out[128]; /* the board's variables (printer.ld): there on the printer, too */
     struct {
         char* text;
         int length;
@@ -69,6 +71,8 @@ __attribute__((used, noreturn)) void carma_builder_c(void) {
     char* p;
 
     __libc_init_array();
+    /* the race prints to the same stdout on the printer (xb_log.c): no buffer of the builder's heap */
+    setvbuf(stdout, out, _IOLBF, sizeof(out));
     semihost(0x15 /* SYS_GET_CMDLINE */, &cmd);
     line[sizeof(line) - 1] = '\0';
     for (p = line; /* the program's name first */ *p != '\0' && argc < 127;) {
@@ -160,23 +164,11 @@ static uint32_t crc32(const uint8_t* p, uint32_t n) {
     return ~c;
 }
 
-static uint32_t vectors[16 + 91] __attribute__((aligned(512)));
-
-/* The faults through xb_log.c's screen with registers instead of board.c's plain one */
-static void fault_vectors(void) {
-    extern const uint32_t g_vectors[];
-    unsigned i;
-    for (i = 0; i < sizeof(vectors) / sizeof(vectors[0]); i++) {
-        vectors[i] = g_vectors[i];
-    }
-    for (i = 3; i <= 6; i++) {
-        vectors[i] = (uint32_t)xb_fault;
-    }
-    __disable_irq();
-    SCB->VTOR = (uint32_t)vectors;
+/* The faults one by one instead of all as a HardFault; build_image.py points their vectors at
+ * xb_log.c's screen with registers instead of board.c's plain one */
+static void fault_enable(void) {
     SCB->SHCSR |= SCB_SHCSR_MEMFAULTENA_Msk | SCB_SHCSR_BUSFAULTENA_Msk | SCB_SHCSR_USGFAULTENA_Msk;
     __DSB();
-    __enable_irq();
 }
 
 /* The registers of the snapshot and into it: r4-r11, sp, lr, s16-s31, fpscr, then pc */
@@ -203,8 +195,7 @@ int main(void) {
     const uint8_t* p;
     uint32_t i;
 
-    fault_vectors();
-    /* by hand: memcpy could be one of the restored functions' ... no: it is plain code */
+    fault_enable();
     for (i = 0; i < sizeof(h) / 4; i++) {
         ((uint32_t*)&h)[i] = ((const volatile uint32_t*)&carma_image_hdr)[i];
     }

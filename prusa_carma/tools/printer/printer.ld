@@ -70,6 +70,9 @@ SECTIONS
         . = ALIGN(4);
     } > FLASH
     .rodata : { *(.rodata .rodata.*) } > FLASH
+    /* the C library's rest is the builder platform's as well, which plays a restored race in the
+     * emulator; that no race code reaches it is tools/emu/libreach.py's check */
+    .emu_libtext : { *lib?.a:*(.text .text.*) *libgcc.a:*(.text .text.*) } > LOADER
     /* pages of its own: run.py --protect makes them inaccessible after a restore */
     .loadertext : { . = ALIGN(4096); __loadertext_start__ = .; *(.text .text.*) . = ALIGN(4096); __loadertext_end__ = .; } > LOADER
     .ARM.extab : { *(.ARM.extab* .gnu.linkonce.armextab.*) } > FLASH

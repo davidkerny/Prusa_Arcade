@@ -75,6 +75,12 @@ static uint32_t now_ms(void) {
     return g_ms - paused_ms;
 }
 
+/* The back screen is the game's 192x120 window (port/printer_view.c) */
+static void present(void) {
+    extern uint8_t carma_window_colour[];
+    xgio_present(carma_window_colour, CARMA_VIEW_W, CARMA_VIEW_H, CARMA_VIEW_W);
+}
+
 /* ---- the printer's menu: the knob held 4 s -------------------------------------------- */
 static void menu(void) {
     static const char* const items[] = { "Continue", "Restart the race" };
@@ -83,6 +89,7 @@ static void menu(void) {
     xgio_input_t in;
 
     leds_off();
+    present(); /* both halves of the interlaced picture from one frame */
     for (;;) {
         xgio_message_box("PAUSED", items, 2, selected);
         board_kick_watchdog();
@@ -114,6 +121,9 @@ static void poll_keys(void) {
     xgio_input(&in, g_ms);
     if (in.menu) {
         menu();
+        if (carma_key_handler != NULL) {
+            carma_key_handler(); /* nothing held any more, the handbrake least of all */
+        }
         return;
     }
     if (in.accelerate) {
@@ -176,10 +186,8 @@ static void P_Sleep(br_uint_32 ms) {
 
 /* ---- the picture ------------------------------------------------------------------------ */
 static void P_Swap(br_pixelmap* back_buffer) {
-    /* the back screen is the game's 192x120 window (port/printer_view.c) */
-    extern uint8_t carma_window_colour[];
     (void)back_buffer;
-    xgio_present(carma_window_colour, CARMA_VIEW_W, CARMA_VIEW_H, CARMA_VIEW_W);
+    present();
     board_kick_watchdog();
     if (++fps_frames >= 32) {
         fps10 = fps_frames * 10000u / (g_ms - fps_t0 + 1);
@@ -341,7 +349,6 @@ void xb_game_start(uint32_t image_end) {
     pin_setup(GPIOG, 3, PIN_IN_PU, 0);
     audio_init();
     lcd_init();
-    lcd_fill(0, 0, LCD_W, LCD_H, 0x000000);
     leds_init();
     has_touch = touch_init();
     xb_printf("prusa_carma %s, %s, touch: %s, fans: %s, image %u KB\n", XB_VERSION, board_describe(),
