@@ -272,7 +272,7 @@ EMU_COUNT  ?=
 # PC profiles, the printer's ELF, snapshots, packed, and protected restores; 0 misses to pass
 snapshot-check:
 	@test -n "$(DATA)" || { echo "Set DATA=<folder that holds DATA/> (build/data/carmdemo)"; exit 1; }
-	tools/emu/snapshot_check.sh "$(DATA)" "$(EMU_PYTHON)"
+	XL=$(XL) tools/emu/snapshot_check.sh "$(DATA)" "$(EMU_PYTHON)"
 
 emu-test: $(EMU)/carma.elf
 	@test -n "$(DATA)" || { echo "Set DATA=<folder that holds DATA/>"; exit 1; }
@@ -298,12 +298,16 @@ PRINTER_DEFS := -DCARMA_SKIDS=56 -DCARMA_BLOOD=1 -DCARMA_GIBS=40 -DCARMA_GIBS_EA
 print-printer-defs:
 	@echo "$(PRINTER_DEFS)"
 
-PR           := $(BUILD)/printer
-PRINTER_SNAP ?= build/snapcheck
+# XL=1: the same for the XLBuddy board (snapshot-check, game-bbf, boot-test), in folders of its own:
+# only platform/xbuddy differs (safe state, fans, buzzer), but every address moves with it
+XL           ?=
+PR           := $(BUILD)/printer$(if $(XL),-xl)
+PRINTER_SNAP ?= build/snapcheck$(if $(XL),-xl)
+GAME_BOARDS  := $(if $(XL),xl,mk4 mk3.5 coreone coreonel)
 PR_GAME_CFLAGS := -mcpu=cortex-m4 -mthumb -mfpu=fpv4-sp-d16 -mfloat-abi=hard $(FP) -O2 -g -std=gnu99 $(WARN) \
                 $(DEFS) $(PRINTER_DEFS) -DCARMA_PRINTER_IMAGE $(INC) -fno-strict-aliasing -fno-common \
                 -ffunction-sections -fdata-sections
-PR_BOARD_CFLAGS := $(FW_CPU) -DXBUDDY -DSTM32F427xx -DXB_VERSION=\"$(VERSION)\" $(DEFS) $(PRINTER_DEFS) \
+PR_BOARD_CFLAGS := $(FW_CPU) $(if $(XL),-DXB_XL=1) -DXBUDDY -DSTM32F427xx -DXB_VERSION=\"$(VERSION)\" $(DEFS) $(PRINTER_DEFS) \
                 -DCARMA_PRINTER_IMAGE -Iport -Iplatform/xbuddy -Ithird_party/cmsis $(INC) $(WARN) -std=gnu11 $(FP) \
                 -O2 -g -ffunction-sections -fdata-sections -fno-common -fno-strict-aliasing
 PR_GAME_SRC  := $(BR_SRC) $(DR_SRC) $(filter-out port/mem_track.c,$(PORT_SRC)) port/br_host_null.c \
@@ -392,11 +396,10 @@ $(PR)/game.bin: $(PR)/carma.elf $(GAME_SNAP) tools/printer/build_image.py
 # ... booted and played on an emulated board (EMU_PYTHON as emu-test); the display in $(PR)/boot
 BOOT_ARGS ?= --play tools/printer/play.txt --frames 420 --every 60
 boot-test: $(PR)/game.bin
-	$(EMU_PYTHON) tools/printer/boot_test.py $< $(PR)/carma.elf --shots $(PR)/boot $(BOOT_ARGS)
-# No XL for now, as bbf
+	$(EMU_PYTHON) tools/printer/boot_test.py $< $(PR)/carma.elf $(if $(XL),--xl 9) --shots $(PR)/boot $(BOOT_ARGS)
 game-bbf: $(PR)/game.bin tools/pack_bbf.py
-	$(PYTHON) tools/pack_bbf.py $< $(BUILD) $(VERSION) - mk4 mk3.5 coreone coreonel
-	@sha256sum $(BUILD)/prusa_carma-*-$(VERSION).bbf
+	$(PYTHON) tools/pack_bbf.py $< $(BUILD) $(VERSION) - $(GAME_BOARDS)
+	@cd $(BUILD) && sha256sum $(GAME_BOARDS:%=prusa_carma-%-$(VERSION).bbf)
 
 # BRender + port/demo_scene.c + port/xb_demo.c on platform/xbuddy (prusa_duke3d's board code,
 # unchanged but the linker script) -> build/prusa_carma-<printer>-<version>-renderdemo.bbf.
@@ -442,7 +445,7 @@ $(FW)/demo-xl.elf: $(FW_DEMO) $(FW_XL) platform/xbuddy/xbuddy.ld
 # default) and -renderdemo-x87double (upstream's long double emulation: software doubles on the
 # M4F), to measure the difference on a printer.
 DEMO_SUFFIX ?= -renderdemo
-# No XL for now (Kerny, Dec 2026): `make bbf-xl` still builds and packs it.
+# The XL's: `make bbf-xl`.
 bbf-variant: $(FW)/demo-xbuddy.bin tools/pack_bbf.py
 	$(PYTHON) tools/pack_bbf.py $(FW)/demo-xbuddy.bin $(BUILD) $(VERSION) $(DEMO_SUFFIX) mk4 mk3.5 coreone coreonel
 bbf-xl: $(FW)/demo-xl.bin tools/pack_bbf.py

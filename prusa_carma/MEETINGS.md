@@ -17,6 +17,21 @@ and there it stops. Whoever wants more puts something back first; the options ar
 the CCM). Flash: 101 KB free. The investor called the CEO a miserable worm for not pushing fast enough. The worm
 pushed. It is minuted.
 
+**Kerny, 22 Dec 2026, later**: "currently i have only the XL printer on hand", so the first alpha test happens
+on the **XL**, right now. That buries "no XL builds for now" below. The biggest and dearest printer of the
+family, room for five toolheads, a bed you could sleep on, and its first job is to run over a granny.
+
+**To do after the test**: a recovery blacks the palette out and back in loops of 0.5 s each, but the picture
+is only sent once a frame, so on the printer that is a plain freeze (`FadePaletteDown()`, `FadePaletteUp()`,
+`graphics.c`). Cut both if it annoys.
+
+**Test plan for the XL**: the one of 0.0.9 below, plus:
+1. Only `prusa_carma-xl-<version>.bbf`. The files for the other printers drive the wrong pins there.
+2. The toolheads and the bed get no orders while the game runs; they stay cold and silent. If any fan, light
+   or motor on a toolhead does something in the race: photograph or film it, that is a finding.
+3. After going back to the official firmware the printer wakes its toolheads itself. If it wants to update
+   them, let it.
+
 ## 0.0.10 (Dec 2026, work in progress): blood, and a shitload of it
 
 **Kerny, 22 Dec 2026**: 360 KB of flash and 10 KB of RAM lying idle is "to je škody kurde"; spend them on

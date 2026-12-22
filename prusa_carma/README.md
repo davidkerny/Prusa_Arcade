@@ -35,6 +35,10 @@ Part of [prusa_arcade](../README.md).
 | MK3.5, MK3.5S | `prusa_carma-mk3.5-0.0.11.bbf` |
 | CORE One | `prusa_carma-coreone-0.0.11.bbf` |
 | CORE One L | `prusa_carma-coreonel-0.0.11.bbf` |
+| XL (any number of toolheads) | `prusa_carma-xl-0.0.11.bbf` |
+
+The XL has a different board and a program of its own. Its file goes into an XL and nowhere else, the others
+never into an XL. Sticking it in the wrong hole is how half the paternity suits at the Brno court begin.
 
 Flashing and the way back as the other games: appendix broken off, the `.bbf` on a USB stick, reset
 button; the official `.bbf` the same way to go back. (The printer's appendix. If there is blood and an
@@ -72,8 +76,8 @@ precision); the two together show how much that saves on a real printer. 0.0.5's
 needs about a third of 0.0.3's instructions per frame for flat, shaded and textured scenes,
 half for odd-sized textures and perspective (DETAILS.md, Speed).
 
-`make bbf` builds all of them (no game data needed). No XL for now (Kerny's decision, Dec 2026);
-`make bbf-xl` still builds its image. Flashing and the way back as the other games:
+`make bbf` builds all of them (no game data needed). The XL's demo is a separate
+`make bbf-xl`. Flashing and the way back as the other games:
 appendix broken off, the official `.bbf` on a USB stick to go back. Safety: [SAFETY.md](SAFETY.md).
 
 On the screen: a 256x128 picture, the scene's name, the time BRender took for the frame

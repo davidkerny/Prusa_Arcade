@@ -45,14 +45,16 @@ MONKEY_FRAMES=${MONKEY_FRAMES:-4000}
 TEMP_CLASSES=${TEMP_CLASSES-BR_MEMORY_REGISTRY,BR_MEMORY_OBJECT_LIST_ENTRY,BR_MEMORY_STRING,CARMA_RES_HEADER}
 JOBS=${JOBS:-4}
 DATA=$(cd "$DATA" && pwd)
-OUT=${OUT:-build/snapcheck}
-HOST=$OUT/host
-ELF=build/printer/carma.elf
-SIZES=build/printer/sizes/carma.elf
+XL=${XL:-} # 1: for the XLBuddy board (Makefile), the PC builds shared with the xBuddy's
+OUT=${OUT:-build/snapcheck${XL:+-xl}}
+HOST=build/snapcheck/host
+PR=build/printer${XL:+-xl}
+ELF=$PR/carma.elf
+SIZES=$PR/sizes/carma.elf
 mkdir -p "$OUT"
 T=$(pwd)/tools/host_test
 export ASAN_OPTIONS=detect_leaks=0:allow_user_segv_handler=1
-MK="make --no-print-directory -s"
+MK="make --no-print-directory -s XL=$XL"
 
 # bg COMMAND...: in the background, at most $JOBS at once; join: wait for all, stop if one failed
 pids=()
@@ -130,7 +132,7 @@ builder() { # ELF DRIVE SNAPSHOT LOG [run.py options]: load the race (and play t
         --shots $(pwd)/$d --alloc-profile $(pwd)/$OUT/alloc.profile > $log.log 2> $log.err
 }
 : > $OUT/printer-elf.log
-SPLIT=build/printer/split/carma.elf
+SPLIT=$PR/split/carma.elf
 link $SPLIT
 d=$OUT/split; mkdir -p $d
 bg builder $SPLIT ${SCRIPTS%% *} $d/race.snap $d/run --stop-at-snapshot
@@ -190,7 +192,7 @@ done
 # library members reachable through the snapshots' RAM (function pointers set while loading)
 snaps=""
 for s in $SCRIPTS; do snaps="$snaps $OUT/$s.packed.snap"; done
-python3 tools/emu/libreach.py $ELF ${ELF%.elf}.map build/printer/racecode.txt $OUT/libcode_check.txt \
+python3 tools/emu/libreach.py $ELF ${ELF%.elf}.map $PR/racecode.txt $OUT/libcode_check.txt \
     --whole '(^|/)(platform/xbuddy/|port/xb_)' --check $snaps > $OUT/libreach_check.txt || true
 m=$(grep -c "^libmiss" $OUT/libreach_check.txt || true)
 misses=$((misses + m))

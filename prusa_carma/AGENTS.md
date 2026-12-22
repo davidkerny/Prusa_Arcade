@@ -42,7 +42,7 @@ you pisshead.
 
 ```bash
 make bbf                          # render demo firmware: build/prusa_carma-<printer>-<version>-renderdemo[-x87double].bbf
-make bbf-xl                       # ... the XL's (not released for now)
+make bbf-xl                       # ... the XL's
 make unit-test                    # script parser, token table, board logic
 make render-test demo-test        # BRender scenes against golden.txt; the demo with the printer's heap
 make qemu-render-test             # the scenes as ARM code under qemu-arm
@@ -60,7 +60,8 @@ make emu                          # build/emu/carma.elf: the game for the M4F wi
 make DATA=<folder> EMU_PYTHON=<venv python with unicorn, capstone> [EMU_COUNT=1001-1010] emu-test
 make DATA=build/data/carmdemo EMU_PYTHON=... snapshot-check   # the snapshot builder's whole path, 0 misses
 make game-bbf                     # the game's firmware from it: build/prusa_carma-<printer>-<version>.bbf
-make EMU_PYTHON=... boot-test     # ... on an emulated board; BOOT_ARGS="--monkey 7 --frames 300", "--align 60 --frames 64"
+make XL=1 DATA=... EMU_PYTHON=... snapshot-check game-bbf   # the same for the XL: build/printer-xl, build/snapcheck-xl
+make EMU_PYTHON=... boot-test     # ... on an emulated board; BOOT_ARGS="--monkey 7 --frames 300", "--align 60 --frames 64"; XL=1: an XLBuddy
 ```
 
 Needs gcc with 32-bit support (gcc-multilib), arm-none-eabi-gcc + newlib; for

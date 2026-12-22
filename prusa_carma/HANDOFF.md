@@ -42,6 +42,7 @@ make demo-data
 make DATA=build/data/carmdemo EMU_PYTHON=/tmp/venv/bin/python snapshot-check   # "misses in all drives: 0"
 make game-bbf                                  # build/prusa_carma-<printer>-<version>.bbf
 make EMU_PYTHON=/tmp/venv/bin/python boot-test # pictures of the display in build/printer/boot
+# the XL: XL=1 on each of the last three
 ```
 
 | `port/` file | What |
@@ -100,9 +101,12 @@ go in this town: meat, drink and a red carpet.
   would refuse to clean that up); `lomem.txt` (the low memory mode, phase C) 1 kill, gibs in 78 frames, blood
   trails in its last 100 (`build/host/<script>-sheet.png` for the pictures; numbers since the
   shared `rand()`, `port/carma_rand.c`: before it, 10 and 5 kills).
-- **No XL builds at the start** (Dec 2026): `make bbf` packs MK4, MK3.5, CORE One and CORE One
-  L only; `make bbf-xl` still builds the XLBuddy image, the board code keeps it
-  (`platform/xbuddy`, unchanged) and `make unit-test` its safe state.
+- **The XL is in after all** (22 Dec 2026; before that: no XL builds at the start). It is the only printer
+  Kerny has at hand, so it gets the first alpha test. `make XL=1 ... snapshot-check game-bbf` builds
+  `prusa_carma-xl-<version>.bbf` in folders of its own (`build/printer-xl`, `build/snapcheck-xl`): only
+  `platform/xbuddy` differs (safe state, fans, buzzer), but every address moves with it, so it needs its own
+  snapshot. `make bbf` still leaves the render demo's XL image to `make bbf-xl`. Up to five toolheads,
+  and not one of them gets any: the game talks to none.
 - **The rear-view mirror can go** (Dec 2026): no second render, no mirror buffers
   (`graphics.c`, `gMirror_on__graphics`). Nobody needs to look back: whatever is behind you is jam.
 - **Game data may be kept in the repository while the game is developed** (Dec 2026):

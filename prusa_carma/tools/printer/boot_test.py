@@ -23,6 +23,10 @@ an address that is not a multiple of 4 in the instructions that move several wor
 comes for a while (menu, race over: waits.png) it clicks, and the restart that follows ends the test. A
 loop that never ends is a failure, with the callers' names.
 
+--xl BOM: the board is an XLBuddy (XL) of that revision (its BOM id, e.g. 9, or 5 for an old one with
+the buzzer elsewhere; the buzzer's interrupt of those is not run). Its own safe levels, no ADC, and no
+pin but the listed ones may become an output (toolheads, bed, USB power, external flash, ESP).
+
 --shots DIR: the display as PNG, for "shot" lines and every --every N race frames. --frames N: stop
 after so many (default 300).
 
@@ -57,6 +61,7 @@ FLASH_END = 0x08200000
 SRAM, SRAM_SIZE = 0x20000000, 192 << 10
 CCM, CCM_SIZE = 0x10000000, 64 << 10
 HANG_S = 20  # seconds here without a frame: a loop that never ends
+ASKED = 500  # so often a frame may ask for the time before every question takes 1 ms: a waiting loop
 RETURN = 0x1FFFF000  # the system ROM's page: where an emulated interrupt handler "returns" to
 LCD_W, LCD_H = 480, 320
 
@@ -71,6 +76,21 @@ ALLOWED = {"TIM2", "IWDG", "PWR", "ADC", "SPI6", "RCC", "FLASH", "DMA2", "RNG"} 
     "GPIO" + c for c in "ABCDEFG"}
 # (port, pin): the level it must keep once it is an output (platform/xbuddy/safe_state.c)
 SAFE = {("B", 1): 0, ("B", 0): 0, ("G", 10): 0, ("B", 9): 1, ("B", 8): 1, ("D", 10): 1, ("G", 2): 0}
+# ... on the XLBuddy (--xl BOM): steppers off, chip selects inactive, STEP lines and the CPU fan low
+SAFE_XL = {("B", 9): 1, ("B", 8): 1, ("G", 15): 1, ("B", 5): 1, ("G", 10): 1, ("D", 3): 0, ("D", 1): 0, ("D", 14): 0}
+SAFE_XL_ALT = {("D", 7): 0, ("D", 5): 0}  # BOM 4 and from 9: X, Y STEP; the buzzer is on PA0
+SAFE_XL_OLD = {("A", 0): 0, ("A", 3): 0}  # the others: X, Y STEP; the buzzer is on PD5
+# ... and the only other pins that may become outputs there: display and its LEDs, touch, and by the
+# board's revision the buzzer (PA0 or PD5), the LED mux (PE9 low: not the side strip) or the strip's data
+OUT_XL = {("D", 11), ("D", 15), ("G", 4), ("G", 12), ("G", 13), ("G", 14), ("A", 8), ("C", 9)}
+
+
+def safe_xl(bom):
+    """(levels to keep, pins that may be outputs) of an XLBuddy, platform/xbuddy/otp.h's rules"""
+    alt, mux = bom >= 9 or bom == 4, bom >= 9
+    safe = {**SAFE_XL, **(SAFE_XL_ALT if alt else SAFE_XL_OLD)}
+    safe[("E", 9) if mux else ("E", 6)] = 0
+    return safe, OUT_XL | set(safe) | {("A", 0) if alt else ("D", 5)}
 
 
 def png(path, w, h, rgb):
@@ -227,6 +247,8 @@ class Board:
         self.turns = []  # quarter steps still to come
         self.written = {}
         self.problems = []
+        self.safe, self.outputs = SAFE, None
+        self.allowed = ALLOWED
         self.random = 0x12345678
         self.ms = 0
         self.irq = False  # the display's DMA has finished: its interrupt waits
@@ -257,7 +279,12 @@ class Board:
         return v
 
     def pins_changed(self, port):
-        for (p, pin), want in SAFE.items():
+        if self.outputs is not None:
+            mode = self.regs.get(self.gpio(port), 0)
+            for pin in range(16):
+                if mode >> (2 * pin) & 3 and (port, pin) not in self.outputs:
+                    self.problem("P%s%d is no input any more" % (port, pin))
+        for (p, pin), want in self.safe.items():
             if p == port and self.level(p, pin) == 1 - want:
                 self.problem("P%s%d driven %d" % (p, pin, 1 - want))
         if port in "AC":
@@ -296,7 +323,7 @@ class Board:
         w = a & ~3
         block = BLOCKS.get(a & ~0x3FF, "0x%08x" % (a & ~0x3FF))
         self.written[block] = self.written.get(block, 0) + 1
-        if block not in ALLOWED:
+        if block not in self.allowed:
             self.problem("a write to %s (0x%08x)" % (block, a))
         if block == "FLASH" and w != 0x40023C00:
             self.problem("a write to the flash controller (0x%08x)" % a)
@@ -361,6 +388,7 @@ def main():
     align = opt("--align")
     monkey = opt("--monkey")
     monkey = random.Random(int(monkey)) if monkey else None
+    xl = opt("--xl")
     if len(args) != 2:
         print(__doc__)
         return 2
@@ -397,10 +425,13 @@ def main():
     uc.mem_map(CCM, CCM_SIZE)
     uc.mem_write(CCM, b"\xa5\x5a\xc3\x3c" * (CCM_SIZE // 4))
     uc.mem_map(0x1FFF7000, 0x1000, UC_PROT_READ)
-    uc.mem_write(0x1FFF7800, bytes([4, 0, 0, 37]) + b"\xff" * 0x20C)  # OTP: board BOM 37
+    uc.mem_write(0x1FFF7800, bytes([4, 0, 0, int(xl or 37)]) + b"\xff" * 0x20C)  # OTP: the board's BOM
     uc.mem_map(RETURN, 0x1000, UC_PROT_READ | UC_PROT_EXEC)
     uc.mem_map(0xE0000000, 0x100000)  # the core's own registers: plain memory
     board = Board(uc, uc)
+    if xl:
+        board.safe, board.outputs = safe_xl(int(xl))
+        board.allowed = ALLOWED - {"ADC"}
     for base, size in ((0x40000000, 0x80000), (0x50000000, 0x61000)):
         uc.mmio_map(base, size, lambda uc, off, sz, b: board.read(b + off, sz), base,
                     lambda uc, off, sz, v, b: board.write(b + off, sz, v), base)
@@ -469,7 +500,11 @@ def main():
     fatal = {sym[n] & ~1: n for n in ("xb_error_screen", "board_reboot", "board_reboot_to_bootloader") if n in sym}
 
     def on_stop(uc, address, size, user):
-        if state["in_tick"] or address in during and not board.irq:
+        if state["in_tick"]:
+            return
+        if address == clock:
+            state["asked"] += 1
+        if address in during and not board.irq and not (address == clock and state["asked"] > ASKED):
             return
         if state["skip"] == address:
             state["skip"] = None
@@ -477,7 +512,8 @@ def main():
         state["at"] = address
         uc.emu_stop()
 
-    state["in_tick"] = False
+    clock = sym["P_GetTicks"] & ~1
+    state["in_tick"], state["asked"] = False, 0
     state["frame_ms"], state["frame_t"] = 0, time.time()
 
     def callers():
@@ -639,6 +675,8 @@ def main():
             break
         if a in during:
             run_irqs(1)
+            if state["asked"] > ASKED:  # a loop that only watches the clock (FadePaletteDown())
+                run_ticks(1)
             state["skip"] = a
             pc = a | 1
             continue
@@ -654,7 +692,7 @@ def main():
             if monkey:
                 random_player(monkey)
             state["frames"] += 1
-            state["frame_ms"], state["frame_t"] = board.ms, time.time()
+            state["frame_ms"], state["frame_t"], state["asked"] = board.ms, time.time(), 0
             if align is not None and state["frames"] == int(align):
                 check_alignment()
             if every and state["frames"] % every == 1:
@@ -683,6 +721,13 @@ def main():
         state["frames"], board.ms, time.time() - t0, board.leds))
     print("the display's interrupts: %d" % state.get("irqs", 0))
     print("stack: at most %d B of %d" % (len(ccm) - k, len(ccm)))
+    if xl:
+        out = ["P%s%d" % (p, i) for p in "ABCDEFGHI" for i in range(16)
+               if board.regs.get(board.gpio(p), 0) >> (2 * i) & 3]
+        off = [k for k, want in board.safe.items() if board.level(*k) != want]
+        print("XLBuddy BOM %s: outputs %s" % (xl, " ".join(out)))
+        if off:
+            board.problems.append("not driven to its safe level: " + " ".join("P%s%d" % k for k in off))
     print("registers written: " + ", ".join("%s %d" % e for e in sorted(board.written.items())))
     if missed:
         print("functions the image does not hold: " + ", ".join("%s (%d times)" % e for e in sorted(missed.items())))

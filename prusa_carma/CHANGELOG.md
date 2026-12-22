@@ -2,6 +2,13 @@
 
 ## 0.0.11 (Dec 2026, work in progress): more marks on the road
 
+- **The XL** (`make XL=1 ...`, `prusa_carma-xl-0.0.11.bbf`): the game for the XLBuddy board, because an XL is
+  what stands in Kerny's room. Same race, same blood, a program of its own. New in `boot_test.py`: `--xl BOM`,
+  an emulated XLBuddy of any revision that fails when any pin outside a short list is switched, so the
+  toolheads and the bed sleep through it all like a husband in Bohunice.
+- `boot_test.py`: the emulated clock now runs in a loop that does nothing but look at it. The game's fade
+  during a recovery is one, and without this the test reported a hang the printer does not have. Whoever
+  has waited for the last 1 to Bystrc knows the feeling.
 - **56 marks on the road** instead of 40 (128 B each): the random drivers had up to 39 of the 40 bloody at
   once, now up to 45. Brno's road maintenance has never laid so much red in one go.
 - Random driver 44 is in the standing crew of `snapshot-check` (its bonus, MEETINGS.md 0.0.10).
