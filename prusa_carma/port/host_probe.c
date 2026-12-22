@@ -187,9 +187,9 @@ static br_uint_32 BR_CALLBACK sum_model(br_model* model, void* arg) {
     t->groups += m->ngroups;
     t->bytes += (unsigned)m->size;
     for (g = 0; g < m->ngroups; g++) {
-        t->faces += m->groups[g].nfaces;
-        t->vertices += m->groups[g].nvertices;
-        t->edges += m->groups[g].nedges;
+        t->faces += carma_group(m, g)->nfaces;
+        t->vertices += carma_group(m, g)->nvertices;
+        t->edges += carma_group(m, g)->nedges;
     }
     return 0;
 }
@@ -206,8 +206,8 @@ static br_uint_32 BR_CALLBACK scratch_model_cb(br_model* model, void* arg) {
         const struct v11model* m = model->prepared;
         int g, vmax = 0;
         for (g = 0; g < m->ngroups; g++) {
-            if (m->groups[g].nvertices > vmax) {
-                vmax = m->groups[g].nvertices;
+            if (carma_group(m, g)->nvertices > vmax) {
+                vmax = carma_group(m, g)->nvertices;
             }
         }
         printf(" model %s (%d groups, the biggest %d vertices, %d vertices in all)",
@@ -379,7 +379,7 @@ static void keep_actor_names(br_actor* a, int depth) {
         const struct v11model* m = a->model->prepared;
         int g;
         for (g = 0; g < m->ngroups; g++) {
-            keep_material_name(m->groups[g].user); /* Dethrace's face material (world.c) */
+            keep_material_name(carma_group(m, g)->user); /* Dethrace's face material (world.c) */
         }
     }
     for (c = a->children; c != NULL; c = c->next) {

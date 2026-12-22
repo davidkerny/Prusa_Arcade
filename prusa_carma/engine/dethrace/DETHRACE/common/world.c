@@ -692,6 +692,9 @@ int LoadNModels(tBrender_storage* pStorage_space, FILE* pF, int pCount) {
 }
 
 #ifdef PRUSA_CARMA
+/* a prepared model's group (a compacted model stores less of them: formats.h carma_group) */
+#define MODEL_GROUP(m, g) carma_group((m), (g))
+
 // What a race never reads of a track model's groups, for BrModelCompactPrepared (formats.h
 // CARMA_GROUPF_*): vertex normals unless the material is lit smoothly or mirrors (depth cueing goes
 // by z; a flat lit face by its plane), UVs where a group has no material of its own: it is drawn
@@ -713,6 +716,8 @@ static void MarkUnreadGroupData(br_model* pM) {
         }
     }
 }
+#else
+#define MODEL_GROUP(m, g) (&(m)->groups[g])
 #endif
 
 // IDA: void __usercall DodgyModelUpdate(br_model *pM@<EAX>)
@@ -844,9 +849,9 @@ void ProcessModelFaceMaterials2(br_model* pModel, tPMFM2CB pCallback) {
             return;
         }
         for (group = 0; group < V11MODEL(pModel)->ngroups; group++) {
-            for (f = 0; f < V11MODEL(pModel)->groups[group].nfaces; f++) {
+            for (f = 0; f < MODEL_GROUP(V11MODEL(pModel), group)->nfaces; f++) {
                 // old_mat = V11MODEL(pModel)->groups[group].face_colours[f];
-                old_mat = V11MODEL(pModel)->groups[group].user;
+                old_mat = MODEL_GROUP(V11MODEL(pModel), group)->user;
                 if (old_mat) {
                     pCallback(old_mat);
                 }

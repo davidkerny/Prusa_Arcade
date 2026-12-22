@@ -10,6 +10,9 @@
  */
 #ifndef _FORMATS_H_
 #define _FORMATS_H_
+#ifdef PRUSA_CARMA
+#include <stddef.h> /* offsetof */
+#endif
 
 // This was for restricting our evaluation version.
 #if EVAL
@@ -88,6 +91,29 @@ typedef struct carma_normal8 {
 // This groups together all the faces with the same material.
 struct v11group {
 	void *stored;					/* Group material (or NULL) 			*/
+#ifdef PRUSA_CARMA
+	/* first the fields a compacted model stores of a group (CARMA_SHORT_GROUP below) */
+	void *user;						/* Dethrace: the group's br_material*	*/
+	br_vector3_u16 *vertex_numbers;
+	br_vector3 *position;
+	br_vector2 *map;
+	br_uint_16 nfaces;				/* Number of faces in this group		*/
+	br_uint_16 nvertices;			/* Number of vertices in this group		*/
+	br_uint_16 nedges;				/* Number of edges in this group		*/
+	br_uint_16 carma_flags;			/* CARMA_GROUPF_*						*/
+
+	br_vector3_u16 *edges;			/* the first field a compacted model may leave out */
+	br_vector4 *eqn;
+	br_colour *face_colours;		/* Colour for geometry				    */
+	br_uint_16 *face_user;			/* Per face user data                   */
+	br_uint_8 *face_flags;			/* Per face flags                       */
+	br_vector3 *normal;
+	br_colour *vertex_colours;		/* Colour for geometry				    */
+	br_uint_16 *vertex_user;		/* Per vertex user data                 */
+#ifdef CARMA_PACKED_NORMALS
+	carma_normal8 *normal8;			/* the normals packed (normal is NULL) */
+#endif
+#else
 
 //	struct v11face *faces;  	 	/* faces in group						*/
 	br_vector3_u16 *vertex_numbers;
@@ -107,15 +133,10 @@ struct v11group {
 	br_uint_16 nfaces;				/* Number of faces in this group		*/
 	br_uint_16 nvertices;			/* Number of vertices in this group		*/
 	br_uint_16 nedges;				/* Number of edges in this group		*/
-#ifdef PRUSA_CARMA
-	br_uint_16 carma_flags;			/* CARMA_GROUPF_* (in what was padding)	*/
-#endif
 
 	// jeff: Added to avoid 64 bit issues in Carmageddon packing a br_material*
 	// into the br_colour `face_colours`. eek ;)
 	void* user;
-#ifdef CARMA_PACKED_NORMALS
-	carma_normal8 *normal8;			/* the normals packed (normal is NULL) */
 #endif
 };
 
@@ -342,6 +363,27 @@ struct v11model {
         br_vector3 centre;
         br_scalar centred_radius;
 };
+
+#ifdef PRUSA_CARMA
+/*
+ * A compacted model of which no group has planes, normals, colours or face flags stores only the
+ * first CARMA_SHORT_GROUP bytes of each group, right behind the struct v11model (28 of 64: most of
+ * the track's groups are of a handful of faces). Its groups pointer is NULL, so whoever reads
+ * groups[g] of such a model faults at once: a race reads the groups through carma_group(), and of a
+ * short one only the fields before edges (the accessors above need no more).
+ */
+#define CARMA_SHORT_GROUP offsetof(struct v11group, edges)
+
+static inline const struct v11group *carma_group(const struct v11model *m, int g)
+{
+	if (m->groups != NULL)
+		return &m->groups[g];
+	return (const struct v11group *)((const char *)(m + 1) + g * CARMA_SHORT_GROUP);
+}
+
+/* zeros for the colours and face flags of compacted groups (prepmesh.c) */
+extern const br_colour carma_zero_colours[];
+#endif
 
 #if 0
 struct v11model_x {
