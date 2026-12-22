@@ -2,10 +2,11 @@
 
 Carmageddon (Dethrace + BRender 1.3.2 software renderer) for Prusa printers with an xBuddy
 board (STM32F427, 192 KB SRAM + 64 KB CCM, 1919 KB flash for the firmware, ILI9488 on SPI6,
-knob, GT911, beeper, USB-A host). **No game yet**: the game on a PC test, the game's size on
-the ARM probe, and a render demo firmware (BRender alone on the printer). Start with
+knob, GT911, beeper, USB-A host). The game's firmware (one race, unpacked from a snapshot that an
+emulated CPU made on a PC), the PC test it is profiled with, and a render demo firmware (BRender
+alone). Start with
 HANDOFF.md (state, plan), DETAILS.md (numbers), MEETINGS.md (decisions and RAM options per
-version), SAFETY.md (claims of the firmware). A new
+version), SAFETY.md (claims of the firmware); HISTORY.md holds the plan up to 0.0.8. A new
 session: HANDOFF.md's "Resume here" first (one page: state, next steps, commands, how to keep a
 session cheap); the rest only where the task needs it.
 
@@ -24,8 +25,11 @@ session cheap); the rest only where the task needs it.
 | `port/net_null.c`, `smack_null.c` | no network play, no Smacker videos (all game builds) |
 | `port/arm_probe.c`, `tools/arm_probe.ld`, `tools/static_ram.py` | ARM size probe of the whole game (not a firmware) |
 | `port/xb_demo.c`, `xb_controls.c`, `demo_scene.c`, `br_host_null.c` | the render demo firmware: printer main, USB keyboard state, the scene (also on the PC), BRender host-image stubs |
+| `port/xb_boot.c`, `xb_plat.h`, `xb_dispatch.c`, `xb_heap.c`, `xb_syscalls.c`, `xb_log.c`, `xb_game.c`, `xb_game_io.c`, `printer_view.c` | the game's firmware (HANDOFF.md, Resume here) |
+| `tools/printer/` | its linker script, `build_image.py`, `boot_test.py` (an emulated xBuddy), `play.txt` (the boot test's player), `printer_code.txt` / `printer_ram.txt` (what only the printer's half needs) |
+| `port/host_monkey.c` | the PC test's random driver (`carmahost --monkey SEED --race-frames N [--endless]`) |
 | `tools/render_test/` | synthetic BRender scenes (`render_test.c`, `golden.txt`), the demo on the PC (`demo_host.c`), run comparison (`compare.py`), the M4 build's Linux shim (`m4_linux.c`), instruction counts (`m4_count.py`) |
-| `tools/emu/`, `port/emu_posix.c` | the game on an emulated M4 (`make emu`, Unicorn runner `run.py`, `emu.ld`): instruction counts, machine snapshots, the RAM/flash split by profile (`make_profile.py`), statics and code splits (`flashdata.py`, `racecode.py`), the C library's reachable code (`libreach.py`), the printer's RAM budget (`ram_budget.py`) |
+| `tools/emu/`, `port/emu_posix.c` | the game on an emulated M4 (`make emu`, Unicorn runner `run.py`, `emu.ld`): instruction counts, machine snapshots, the RAM/flash split by profile (`make_profile.py`), statics and code splits (`flashdata.py`, `racecode.py`), the C library's reachable code (`libreach.py`), the flash data laid out again (`pack_flash.py`, `linkgraph.py`), what no race reaches (`unused.py`), the RAM budget before 0.0.9 (`ram_budget.py`) |
 | `tools/data/` | data steps for the printer's budget: `pixfile.py` (pixelmap files), `halve_textures.py` (`make demo-data-half`) |
 | `tools/gen/` | generators of committed engine tables (`pretok_index.py` -> `engine/brender/core/inc/pretok_index.c`) |
 | `tools/host_test/`, `tools/unit_test/`, `tools/pack_bbf.py` | game test scripts (`boot`, `peds`, `lomem`, `lomem_crash`), contact sheet, write and code reports (`write_report.py`, `code_report.py`), `page_align.py`; unit tests; `.bbf` packer |
@@ -51,6 +55,8 @@ make arm-probe                    # build/arm/report.txt: flash, static RAM, big
 make emu                          # build/emu/carma.elf: the game for the M4F with semihosting
 make DATA=<folder> EMU_PYTHON=<venv python with unicorn, capstone> [EMU_COUNT=1001-1010] emu-test
 make DATA=build/data/carmdemo-half EMU_PYTHON=... snapshot-check   # the snapshot builder's whole path, 0 misses
+make game-bbf                     # the game's firmware from it: build/prusa_carma-<printer>-<version>.bbf
+make EMU_PYTHON=... boot-test     # ... on an emulated board; BOOT_ARGS="--monkey 7 --frames 300", "--align 60 --frames 64"
 ```
 
 Needs gcc with 32-bit support (gcc-multilib), arm-none-eabi-gcc + newlib; for

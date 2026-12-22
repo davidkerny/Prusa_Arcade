@@ -1,6 +1,30 @@
 # Changelog
 
-## 0.0.8 (Dec 2026, work in progress): phase C, the snapshot builder and the flash budget
+## 0.0.9 (Dec 2026, work in progress): the first game firmware
+
+- **The game's firmware** (`make snapshot-check game-bbf`): one ELF is both the snapshot builder (on an
+  emulated M4) and the printer's program (`port/xb_boot.c`, `xb_plat.h`, `xb_dispatch.c`, `xb_heap.c`,
+  `xb_syscalls.c`, `xb_log.c`, `xb_game.c`; `tools/printer/printer.ld`); `tools/printer/build_image.py` packs
+  code, flash data and the race's RAM (LZ4 blocks with checksums); the printer unpacks and jumps into
+  the race.
+- `make boot-test` (`tools/printer/boot_test.py`): the finished image on an emulated xBuddy (display,
+  touch, knob, interrupts): pictures, scripted and random players, forbidden registers and pins, stack,
+  writes to flash, missing code, `--align` for unaligned accesses that fault only on the chip.
+- Display (`port/xb_game_io.c`): 192x120 at 2x, every other row a frame, sent by the DMA's interrupt
+  while the game computes; own HUD, message lines, pause menu, race-over screen, touch pedals, knob.
+- RAM: BRender's 24-byte resource headers exist only while a race loads (`CARMA_RES_APART`) and the
+  gibs share a model (`CARMA_ONE_GIB_MODEL`): -33 KB of RAM, -100 KB of flash.
+- Flash: the track's compacted models without planes (worked out when needed), without normals and UVs
+  nobody reads, vertices welded again, byte indices, short group records (`CARMA_COMPACT_*`):
+  716 -> 342 KB of prepared models; the flash data laid out again with only what the race reaches and
+  equal blocks once (`tools/emu/pack_flash.py`): -276 KB; variables, constants and strings no race
+  reaches out of the image (`tools/emu/unused.py`): -141 KB.
+- `carmahost --monkey SEED`: a random driver; the profiles are the union of two scripted and nine random
+  drives. Code no drive entered returns 0 on the printer instead of a crash.
+- One opponent, no cockpit, no sky, the easiest skill level (the most time) in the printer's race.
+- The render demo sent red and blue swapped.
+
+## 0.0.8 (Dec 2026): phase C, the snapshot builder and the flash budget
 
 - RAM, last cuts of 20 Dec 2026 (265.5 KB, 9.8 KB over; `tools/emu/ram_budget.py` computes the
   budget from a `make snapshot-check` run and the run now ends with it; the earlier statics figure

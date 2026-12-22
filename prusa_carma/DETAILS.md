@@ -416,6 +416,33 @@ skid and blood smears). Not registered (273 KB): the headup messages (`RACEOVER`
 `2XCOMBO`..., 4-7 KB each), fonts (`MEDIUMHD` 18 KB, the coloured heads, `NEWHITE`, `NEWRED`),
 `BLUEGIT.TAB` 16 KB, `DEPTHCUE`/`FOG`/`ACIDFOG.TAB`, two cockpit hands (`HANDS05R`/`06R`).
 
+## The printer's image (0.0.9)
+
+**Compacted track models** (`BrModelCompactPrepared`, `core/fw/ddi/formats.h`; the printer
+configuration's low memory race: 124 models, 1 165 groups, 10 967 faces, 18 018 vertices):
+
+| Step | Prepared models, bytes |
+|---|---|
+| 0.0.8 (16-bit positions and UVs, normals in bytes) | 672 742 |
+| no plane equations, normals or UVs nobody reads, vertices welded again | 420 782 |
+| vertex numbers in bytes, no edges, no all-zero face flags | 381 330 |
+| 28-byte group records | **342 054** |
+
+A face costs 3 B (was 23), a vertex 10 B (6 position, 4 UV; was 14), a group 28 B and 16 B of offsets
+(was 64 and 16). Switches (`port/carma_tune.h`): `CARMA_COMPACT_EQN` 1 keeps the planes,
+`CARMA_COMPACT_UNREAD` 1 the normals and UVs, `CARMA_COMPACT_FACE8` 0 the 16-bit vertex numbers,
+`CARMA_COMPACT_RECORD` 0 whole groups. Drawing is exact (0 of 292 pictures differ with the planes kept
+for collision). Collision works a face's plane out of its gridded vertices, so the cars settle ~1/1000
+of a unit differently and the scripted drives go elsewhere: of 2 000 faces near a car 0 were decided
+differently, the worst normal's dot product was 0.9999955; two sliver faces (areas 0.002 and 0.00017)
+flip. Cost: +1.1 % instructions for the same scene (6 211 383 -> 6 280 632). Such a model has
+`groups == NULL`: race code reads it through `carma_group()` only. Left: 8-bit or constant axes per
+group, ~28 KB.
+
+**Instructions a frame** in the printer configuration (192x120, no cockpit, no sky): 3.9 million at frames
+1001-1003 of the boot script, 6.3 million at frames 760-762 (a busy scene): ~30-50 ms by the model of
+"Speed of the game on the M4", and a picture takes ~27 ms to send, part of it while the game computes.
+
 ## Render demo (0.0.2-0.0.7)
 
 | | xBuddy image | XLBuddy image (`make bbf-xl`, not released for now) |

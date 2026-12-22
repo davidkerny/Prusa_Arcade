@@ -42,6 +42,18 @@ working game first; all of it can be changed after the first test on the printer
 - a restart of the race is a restart of the printer: the snapshot is unpacked again (< 1 s after the
   bootloader).
 
+**Test plan for the first run on a printer** (Kerny; a photo of the screen says most):
+1. Flash `prusa_carma-<printer>-0.0.9.bbf` as the other games. Within about a second after the
+   bootloader the race should be there. An error screen (red): photograph it, a click restarts.
+2. Colours right (red car, yellow HUD)? Do the interlaced rows (every other one a frame) bother?
+3. Drive: left part of the touchscreen, upper half = throttle, lower half = brake/reverse; knob = steering.
+   Does it steer too much, too little, too late? Is the thumb in the way of the picture?
+4. Run over a pedestrian: blood, pieces, trail? Hit the opponent.
+5. Knob held for a moment = handbrake; 4 s = menu. **The menu's last line shows the frames per second**:
+   please report it at the start, in the open and among buildings, and any "no code" line.
+6. Let the time run out: "RACE OVER", a click starts again.
+7. Five minutes of play: does it hang, restart or slow down?
+
 ## 0.0.8 (Dec 2026)
 
 **Decided (Kerny)**

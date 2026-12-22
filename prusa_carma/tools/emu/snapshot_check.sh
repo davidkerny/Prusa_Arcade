@@ -94,6 +94,10 @@ for m in $MONKEYS; do
     drives="$drives monkey$m"
 done
 join
+# a prepared model drawn with something its compact form left out (world.c), a sanitizer's find
+if grep -l "^\*\*\*\|runtime error\|AddressSanitizer" $OUT/pc-*/run.log; then
+    echo "snapshot check: the PC test complains (logs above)"; exit 1
+fi
 first=$OUT/pc-${SCRIPTS%% *}
 logs=""; for s in $drives; do logs="$logs $OUT/pc-$s/run.log"; done
 bg python3 tools/emu/make_profile.py $logs $OUT/alloc.profile ${TEMP_CLASSES:+--temp $TEMP_CLASSES}

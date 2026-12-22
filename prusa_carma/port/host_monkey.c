@@ -6,13 +6,19 @@
  * race writes, which functions it enters: HANDOFF.md, phase C) are only as good as the drives they
  * come from; a few of these take a race where no written script goes.
  *
- * Every 400 frames or so the car is put down at another node of the opponents' path network, so
- * that a drive sees all of the track. --endless: the clock never runs out.
+ * Keys alone meet few of a race's events, so that a drive helps them along: every now and then the
+ * car is put down at another node of the opponents' path network (all of the track gets seen), thrown
+ * at a pedestrian, at an opponent or through a checkpoint, gets a power-up of the game's list as from
+ * a barrel, or credits for repairs and recoveries. --endless: the clock never runs out and the last
+ * checkpoint of the last lap is left alone.
  */
 #include "brender.h"
 #include "constants.h"
 #include "dr_types.h"
 #include "globvars.h"
+#include "opponent.h"
+#include "pedestrn.h"
+#include "powerup.h"
 
 #include "carma_port.h"
 
@@ -21,6 +27,11 @@
 
 extern tU8 gScan_code[123][2]; /* pc-all/allsys.c */
 extern int gKey_mapping[67];   /* input.c */
+
+extern int gNumber_of_powerups;             /* powerup.c */
+extern tPedestrian_data* gPedestrian_array; /* pedestrn.c */
+extern int gPed_count;
+extern int gCheckpoint, gCheckpoint_count, gLap, gTotal_laps; /* globvars.c */
 
 unsigned carma_monkey_seed;    /* 0: off */
 unsigned carma_monkey_frames = 3000;
@@ -46,18 +57,103 @@ static void press(uint32_t keys[8], int slot) {
     keys[scan >> 5] |= 1u << (scan & 31);
 }
 
-static void move_car(void) {
+/* The player's car to a place, moving at speed (m/s) along dir (any length, or NULL) */
+static void put_car(const br_vector3* place, float up, const br_vector3* dir, float speed) {
     tCar_spec* car = &gProgram_state.current_car;
-    int n = gProgram_state.AI_vehicles.number_of_path_nodes;
-    br_vector3* v;
-    if (n <= 0 || car->car_master_actor == NULL) {
-        return;
-    }
-    v = (br_vector3*)&car->car_master_actor->t.t.mat.m[3][0];
-    BrVector3Copy(v, &gProgram_state.AI_vehicles.path_nodes[rnd((unsigned)n)].p);
-    v->v[1] += BR_SCALAR(0.3);
+    br_vector3* v = (br_vector3*)&car->car_master_actor->t.t.mat.m[3][0];
+    BrVector3Copy(v, place);
+    v->v[1] += up;
     BrVector3Set(&car->v, 0.f, 0.f, 0.f);
     BrVector3Set(&car->omega, 0.f, 0.f, 0.f);
+    if (dir != NULL) {
+        BrVector3Normalise(&car->v, dir);
+        BrVector3Scale(&car->v, &car->v, speed);
+    }
+}
+
+static void move_car(void) {
+    int n = gProgram_state.AI_vehicles.number_of_path_nodes;
+    if (n > 0) {
+        put_car(&gProgram_state.AI_vehicles.path_nodes[rnd((unsigned)n)].p, 0.3f, NULL, 0.f);
+    }
+}
+
+/* ... a little way off a target, thrown at it */
+static void throw_at(const br_vector3* target) {
+    br_vector3 from = *target, dir;
+    unsigned side = rnd(4);
+    from.v[side & 1 ? 0 : 2] += side & 2 ? 0.7f : -0.7f;
+    BrVector3Sub(&dir, target, &from);
+    put_car(&from, 0.05f, &dir, 5.f + (float)rnd(35));
+}
+
+static void throw_at_pedestrian(void) {
+    int i;
+    for (i = 0; i < 20 && gPed_count > 0; i++) {
+        const tPedestrian_data* ped = &gPedestrian_array[rnd((unsigned)gPed_count)];
+        if (ped->actor != NULL && ped->hit_points > 0) {
+            throw_at(&ped->pos);
+            return;
+        }
+    }
+}
+
+static void throw_at_opponent(void) {
+    int n = gProgram_state.AI_vehicles.number_of_opponents;
+    if (n > 0) {
+        throw_at(&GetCarSpec(eVehicle_opponent, (int)rnd((unsigned)n))->car_master_actor->t.t.translate.t);
+    }
+}
+
+static void through_checkpoint(void) {
+    tCar_spec* car = &gProgram_state.current_car;
+    const tCheckpoint* c;
+    br_vector3 middle, n;
+    int i = rnd(4) == 0 ? (int)rnd((unsigned)gCurrent_race.check_point_count) : gCheckpoint - 1;
+    int k;
+    if (i < 0 || i >= gCurrent_race.check_point_count || gCurrent_race.checkpoints[i].quad_count < 1
+        || (carma_monkey_endless && i + 1 == gCheckpoint_count && gLap >= gTotal_laps)) {
+        return;
+    }
+    c = &gCurrent_race.checkpoints[i];
+    for (k = 0; k < 3; k++) {
+        middle.v[k] = (c->vertices[0][0].v[k] + c->vertices[0][2].v[k]) * 0.5f;
+    }
+    BrVector3Copy(&n, &c->normal[0]);
+    put_car(&middle, 0.f, &n, 15.f);
+    /* the way of the last frame, which CheckCheckpoints() looks at, goes through it */
+    for (k = 0; k < 3; k++) {
+        car->old_frame_mat.m[3][k] = middle.v[k] - 0.2f * n.v[k];
+        car->car_master_actor->t.t.mat.m[3][k] = middle.v[k] + 0.2f * n.v[k];
+    }
+}
+
+static void event(void) {
+    if (gProgram_state.current_car.car_master_actor == NULL) {
+        return;
+    }
+    switch (rnd(12)) {
+    case 0:
+    case 1:
+        move_car();
+        break;
+    case 2:
+    case 3:
+        throw_at_pedestrian();
+        break;
+    case 4:
+        throw_at_opponent();
+        break;
+    case 5:
+        through_checkpoint();
+        break;
+    case 6:
+        gProgram_state.credits_earned += 3000;
+        break;
+    default:
+        GotPowerup(&gProgram_state.current_car, (int)rnd((unsigned)gNumber_of_powerups));
+        break;
+    }
 }
 
 /* The keys of the next frame; 1 when the drive is over */
@@ -73,8 +169,8 @@ int carma_monkey_keys(uint32_t keys[8]) {
     if (carma_monkey_endless && gTimer < 20000) {
         gTimer = 20000;
     }
-    if (frame > 100 && rnd(400) == 0) {
-        move_car();
+    if (frame > 100 && rnd(30) == 0) {
+        event();
     }
     if (--pedal_left <= 0) {
         unsigned r = rnd(100);
