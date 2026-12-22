@@ -38,6 +38,8 @@ int xb_printf(const char* fmt, ...);
 void xb_fatal(const char* what) __attribute__((noreturn));
 void xb_error_screen(const char* title, const char* msg, const uint32_t* frame) __attribute__((noreturn));
 
+extern unsigned xb_missing; /* xb_log.c */
+extern uint32_t xb_missing_pc;
 extern tU8 gScan_code[123][2];      /* pc-all/allsys.c: the game's key index -> scancodes */
 extern int gKey_mapping[67];        /* input.c: action slot -> the game's key index */
 extern br_pixelmap* gCurrent_palette; /* graphics.c */
@@ -75,16 +77,30 @@ static uint32_t now_ms(void) {
     return g_ms - paused_ms;
 }
 
+/* The back screen is the game's 192x120 window (port/printer_view.c) */
+static void present(void) {
+    extern uint8_t carma_window_colour[];
+    xgio_present(carma_window_colour, CARMA_VIEW_W, CARMA_VIEW_H, CARMA_VIEW_W);
+}
+
 /* ---- the printer's menu: the knob held 4 s -------------------------------------------- */
 static void menu(void) {
-    static const char* const items[] = { "Continue", "Restart the race" };
+    char info[40];
+    const char* const items[] = { "Continue", "Restart the race", info };
     uint32_t t0 = g_ms;
     int selected = 0;
     xgio_input_t in;
 
+    if (xb_missing != 0) { /* xb_log.c: for the bug report */
+        snprintf(info, sizeof(info), "%u.%u fps, no code %u: %08x", (unsigned)(fps10 / 10), (unsigned)(fps10 % 10),
+            xb_missing, (unsigned)xb_missing_pc);
+    } else {
+        snprintf(info, sizeof(info), "%u.%u fps, " XB_VERSION, (unsigned)(fps10 / 10), (unsigned)(fps10 % 10));
+    }
     leds_off();
+    present(); /* both halves of the interlaced picture from one frame */
     for (;;) {
-        xgio_message_box("PAUSED", items, 2, selected);
+        xgio_message_box("PAUSED", items, 3, selected);
         board_kick_watchdog();
         xgio_input(&in, g_ms);
         if (in.detents != 0) {
@@ -114,6 +130,9 @@ static void poll_keys(void) {
     xgio_input(&in, g_ms);
     if (in.menu) {
         menu();
+        if (carma_key_handler != NULL) {
+            carma_key_handler(); /* nothing held any more, the handbrake least of all */
+        }
         return;
     }
     if (in.accelerate) {
@@ -176,10 +195,8 @@ static void P_Sleep(br_uint_32 ms) {
 
 /* ---- the picture ------------------------------------------------------------------------ */
 static void P_Swap(br_pixelmap* back_buffer) {
-    /* the back screen is the game's 192x120 window (port/printer_view.c) */
-    extern uint8_t carma_window_colour[];
     (void)back_buffer;
-    xgio_present(carma_window_colour, CARMA_VIEW_W, CARMA_VIEW_H, CARMA_VIEW_W);
+    present();
     board_kick_watchdog();
     if (++fps_frames >= 32) {
         fps10 = fps_frames * 10000u / (g_ms - fps_t0 + 1);
@@ -331,25 +348,29 @@ const carma_plat_t carma_printer_plat = {
     seed,
 };
 
-/* Called with the game's RAM restored (xb_boot.c), before the jump into the race. */
-void xb_game_start(uint32_t image_end) {
-    tHarness_platform* p = &gHarness_platform;
-    bool has_touch;
+static bool has_touch;
 
+/* First thing in main() (xb_boot.c); only the board's variables exist yet */
+void xb_game_board(void) {
     pin_setup(GPIOD, 13, PIN_IN_PU, 0); /* knob pull-ups before anything reads them */
     pin_setup(GPIOD, 12, PIN_IN_PU, 0);
     pin_setup(GPIOG, 3, PIN_IN_PU, 0);
     audio_init();
     lcd_init();
-    lcd_fill(0, 0, LCD_W, LCD_H, 0x000000);
     leds_init();
     has_touch = touch_init();
+    xgio_init();
+}
+
+/* Called with the game's RAM restored (xb_boot.c), before the jump into the race. */
+void xb_game_start(uint32_t image_end) {
+    tHarness_platform* p = &gHarness_platform;
+
     xb_printf("prusa_carma %s, %s, touch: %s, fans: %s, image %u KB\n", XB_VERSION, board_describe(),
         has_touch ? "GT911" : "none", fans_describe(), (unsigned)((image_end - 0x08020000u) / 1024));
     if (!has_touch) {
         xb_printf("no touchscreen: throttle and brake cannot be used\n");
     }
-    xgio_init();
 
     p->Renderer_Present = NULL;
     p->Renderer_SetPalette = NULL;

@@ -20,6 +20,7 @@
  * The first matching rule takes an input section: the emulator-only sections come first.
  */
 ENTRY(carma_builder_start)
+EXTERN(xb_fault) /* tools/printer/build_image.py points the fault vectors at it */
 
 MEMORY
 {
@@ -34,6 +35,9 @@ MEMORY
 _estack = ORIGIN(SRAM) + LENGTH(SRAM);
 /* the game's stack: the top of CCM, above the depth window */
 __stack_top = ORIGIN(CCM) + LENGTH(CCM);
+/* code addresses outside the image (port/xb_log.c missing_function()) */
+__loader_start = ORIGIN(LOADER);
+__loader_end = ORIGIN(LOADER) + LENGTH(LOADER);
 
 SECTIONS
 {
@@ -70,6 +74,9 @@ SECTIONS
         . = ALIGN(4);
     } > FLASH
     .rodata : { *(.rodata .rodata.*) } > FLASH
+    /* the C library's rest is the builder platform's as well, which plays a restored race in the
+     * emulator; that no race code reaches it is tools/emu/libreach.py's check */
+    .emu_libtext : { *lib?.a:*(.text .text.*) *libgcc.a:*(.text .text.*) } > LOADER
     /* pages of its own: run.py --protect makes them inaccessible after a restore */
     .loadertext : { . = ALIGN(4096); __loadertext_start__ = .; *(.text .text.*) . = ALIGN(4096); __loadertext_end__ = .; } > LOADER
     .ARM.extab : { *(.ARM.extab* .gnu.linkonce.armextab.*) } > FLASH

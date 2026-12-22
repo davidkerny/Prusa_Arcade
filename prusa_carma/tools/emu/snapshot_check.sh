@@ -159,7 +159,7 @@ done
 # library members reachable through the snapshots' RAM (function pointers set while loading)
 snaps=""
 for s in $SCRIPTS; do snaps="$snaps $OUT/$s.packed.snap"; done
-python3 tools/emu/libreach.py $ELF ${ELF%.elf}.map $OUT/racecode.txt $OUT/libcode_check.txt \
+python3 tools/emu/libreach.py $ELF ${ELF%.elf}.map build/printer/racecode.txt $OUT/libcode_check.txt \
     --whole '(^|/)(platform/xbuddy/|port/xb_)' --check $snaps > $OUT/libreach_check.txt || true
 m=$(grep -c "^libmiss" $OUT/libreach_check.txt || true)
 misses=$((misses + m))
