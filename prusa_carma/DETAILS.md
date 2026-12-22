@@ -473,7 +473,7 @@ All of it under `CARMA_BLOOD` and friends (`port/carma_tune.h`; the printer's va
 and ends along it. So one prepared model does for all of them, its actor's matrix says where and how
 long, and a custom drawing callback (`DrawSkid()`) writes the two texture coordinates into the prepared
 vertices right before each mark is drawn. A mark is an actor (92 B) and a `tSkid` (36 B) now, not a model of
-its own as well. One mattress, forty customers, sheets changed in between: any hotel by the station.
+its own as well. One mattress, fifty-six customers, sheets changed in between: any hotel by the station.
 
 ## Render demo (0.0.2-0.0.7)
 

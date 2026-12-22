@@ -1,6 +1,6 @@
 # prusa_carma: Carmageddon for Prusa printers (in development)
 
-**Status 0.0.10 (work in progress): the game firmware, now with a shitload of blood.** One race of the
+**Status 0.0.11 (work in progress): the game firmware, now with a shitload of blood.** One race of the
 freeware demo, with an opponent, pedestrians, puddles, spurts and a commentator without manners, in a
 192x120 view shown at double size. It boots and plays on an emulated printer board; **nobody has run it on a
 real printer yet**, so treat that like a bloke on his sixth škopek telling you he once satisfied two women in
@@ -31,10 +31,10 @@ Part of [prusa_arcade](../README.md).
 
 | Printer | File |
 |---|---|
-| MK4, MK4S, MK3.9, MK3.9S | `prusa_carma-mk4-0.0.10.bbf` |
-| MK3.5, MK3.5S | `prusa_carma-mk3.5-0.0.10.bbf` |
-| CORE One | `prusa_carma-coreone-0.0.10.bbf` |
-| CORE One L | `prusa_carma-coreonel-0.0.10.bbf` |
+| MK4, MK4S, MK3.9, MK3.9S | `prusa_carma-mk4-0.0.11.bbf` |
+| MK3.5, MK3.5S | `prusa_carma-mk3.5-0.0.11.bbf` |
+| CORE One | `prusa_carma-coreone-0.0.11.bbf` |
+| CORE One L | `prusa_carma-coreonel-0.0.11.bbf` |
 
 Flashing and the way back as the other games: appendix broken off, the `.bbf` on a USB stick, reset
 button; the official `.bbf` the same way to go back. (The printer's appendix. If there is blood and an
@@ -59,10 +59,10 @@ time. Every corpse buys you extra life, a pension scheme the štatl has been eye
 
 | Printer | File |
 |---|---|
-| MK4, MK4S, MK3.9, MK3.9S | `prusa_carma-mk4-0.0.10-renderdemo.bbf` |
-| MK3.5, MK3.5S | `prusa_carma-mk3.5-0.0.10-renderdemo.bbf` |
-| CORE One | `prusa_carma-coreone-0.0.10-renderdemo.bbf` |
-| CORE One L | `prusa_carma-coreonel-0.0.10-renderdemo.bbf` |
+| MK4, MK4S, MK3.9, MK3.9S | `prusa_carma-mk4-0.0.11-renderdemo.bbf` |
+| MK3.5, MK3.5S | `prusa_carma-mk3.5-0.0.11-renderdemo.bbf` |
+| CORE One | `prusa_carma-coreone-0.0.11-renderdemo.bbf` |
+| CORE One L | `prusa_carma-coreonel-0.0.11-renderdemo.bbf` |
 
 Each also comes as `...-renderdemo-x87double.bbf`: the same demo with BRender's original
 triangle setup arithmetic (emulated x87 in double precision, which the printer's CPU can only

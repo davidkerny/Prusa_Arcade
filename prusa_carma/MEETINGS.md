@@ -6,6 +6,17 @@ tightest budget). Each new version gets its own section on top. The plan stays i
 the measurements in DETAILS.md, the changes in CHANGELOG.md. Picture the minutes of a pub table where one
 bloke pays, the other one types and neither is allowed to go home.
 
+## 0.0.11 (Dec 2026, work in progress): scraping the pot
+
+**State** (22 Dec 2026): `snapshot-check` 0 misses, 0 of 292 pictures differ; four boot tests, three with
+unaligned-access checks and the unit tests pass. **0.0.10 went to Kerny as the first one worth flashing**; no
+report from a real printer yet. Everything below about speed is therefore what the lads at the bar reckon.
+
+**RAM**: 56 marks instead of 40 cost 2 KB. Free for the race 10 360 B, used at most 5 536: **4.8 KB to spare**,
+and there it stops. Whoever wants more puts something back first; the options are in 0.0.10 below (4 KB in
+the CCM). Flash: 101 KB free. The investor called the CEO a miserable worm for not pushing fast enough. The worm
+pushed. It is minuted.
+
 ## 0.0.10 (Dec 2026, work in progress): blood, and a shitload of it
 
 **Kerny, 22 Dec 2026**: 360 KB of flash and 10 KB of RAM lying idle is "to je škody kurde"; spend them on
@@ -32,7 +43,7 @@ Both fixed under `PRUSA_CARMA`.
 | Who | Gets | Why that and not something nicer |
 |---|---|---|
 | no. 6 | a **permanent contract**: seed 6 stays in every `snapshot-check` for as long as this project breathes, and its name stays in these minutes | the only pension a random number generator can draw |
-| no. 44 | **promoted from casual labour**: seed 44 joins the standing crew from the next version on (`MONKEYS` in `tools/emu/snapshot_check.sh`) | it earned its place by ramming someone, the way most of Brno's middle management did |
+| no. 44 | **promoted from casual labour**: seed 44 joins the standing crew from 0.0.11 on (`MONKEYS` in `tools/emu/snapshot_check.sh`) | it earned its place by ramming someone, the way most of Brno's middle management did |
 | both | one škopek and one utopenec each, consumed on their behalf by the investor | they have no mouth. Kerny has |
 | both | no better model | the monkey is not a model, it is 300 lines of C and a seed; giving it a bigger brain is like buying a pigeon a Tatra |
 | both | no holiday | they do not get tired, they get called. Switched off between runs they already work fewer hours than the town hall |
@@ -125,7 +136,7 @@ working game first; all of it can be changed after the first test on the printer
   bootloader). "Have you tried turning it off and on again", promoted from IT helpdesk excuse to game design.
 
 **Test plan for the first run on a printer** (Kerny; a photo of the screen says most):
-1. Flash `prusa_carma-<printer>-0.0.10.bbf` as the other games. Within about a second after the
+1. Flash `prusa_carma-<printer>-0.0.11.bbf` as the other games. Within about a second after the
    bootloader the race should be there. An error screen (red): photograph it, a click restarts. Photograph
    first, swear second; the other way round the screen is gone and all you have left is the swearing. (Yes,
    you have to rožnout the printer first, we

@@ -1,5 +1,14 @@
 # Changelog
 
+## 0.0.11 (Dec 2026, work in progress): more marks on the road
+
+- **56 marks on the road** instead of 40 (128 B each): the random drivers had up to 39 of the 40 bloody at
+  once, now up to 45. Brno's road maintenance has never laid so much red in one go.
+- Random driver 44 is in the standing crew of `snapshot-check` (its bonus, MEETINGS.md 0.0.10).
+- `snapshot-check`: the intermediate ELF, which still drags along 11 KB of variables no race reaches, no longer
+  fitted the chip's RAM while loading. It never goes near a printer, so it gets 32 KB more in the emulator
+  (`__spare_ram`: `tools/printer/printer.ld`, `tools/emu/run.py`). The printer's own ELF has 0 of that.
+
 ## 0.0.10 (Dec 2026, work in progress): blood, and a shitload of it
 
 - **Blood** (`CARMA_BLOOD`): a run-over pedestrian now sprays (`BloodSpurt()` in `spark.c`: drops are the

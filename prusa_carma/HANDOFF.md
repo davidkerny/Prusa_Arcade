@@ -1,6 +1,6 @@
 # HANDOFF: prusa_carma
 
-Version 0.0.10 (`VERSION`), Dec 2026. Carmageddon (Dethrace engine, BRender software renderer) as a
+Version 0.0.11 (`VERSION`), Dec 2026. Carmageddon (Dethrace engine, BRender software renderer) as a
 standalone firmware for the xBuddy printers. **The first game firmware exists**: one race of the
 freeware demo, booted and played on an emulated printer board; it waits for its first run on a real
 printer. It waits the way Brno waits for its new main station: with great confidence, detailed drawings and
@@ -54,21 +54,21 @@ make EMU_PYTHON=/tmp/venv/bin/python boot-test # pictures of the display in buil
 
 **The budgets** (`make snapshot-check` and `build_image.py` print them):
 
-| Flash (0.0.10) | bytes | RAM | bytes |
+| Flash (0.0.11) | bytes | RAM | bytes |
 |---|---|---|---|
 | code | 426 772 | the board | 4 856 |
-| constants | 138 416 | the game's static variables | 46 000 |
+| constants | 138 584 | the game's static variables | 46 576 |
 | static variables a race only reads | 31 904 | the 3D window, 192x120 | 23 040 |
-| the race's data (textures, track, cars) | 1 237 508 | blocks made while loading that a race writes | 110 040 |
-| the race's RAM, packed | 27 944 | **free for the race's own blocks** (5 536 used at most) | **12 408** |
-| **image** (**101 736 free** of 1 965 056) | **1 863 320** | CCM: depth buffer 46 080, stack 19 456 (12 400 used at most) | 65 536 |
+| the race's data (textures, track, cars) | 1 237 508 | blocks made while loading that a race writes | 111 512 |
+| the race's RAM, packed | 28 232 | **free for the race's own blocks** (5 536 used at most) | **10 360** |
+| **image** (**101 280 free** of 1 965 056) | **1 863 776** | CCM: depth buffer 46 080, stack 19 456 (12 400 used at most) | 65 536 |
 
-So ~7 KB of RAM and ~100 KB of flash are left. The lottery winnings of 0.0.9 went where lottery winnings
+So ~5 KB of RAM and ~100 KB of flash are left. The lottery winnings of 0.0.9 went where lottery winnings
 go in this town: meat, drink and a red carpet.
 
 ## Next steps
 
-1. **Kerny flashes 0.0.10** (not 0.0.9: MEETINGS.md, "Why only now"; test plan: MEETINGS.md, 0.0.9): does
+1. **Kerny flashes 0.0.11** (or 0.0.10, not 0.0.9: MEETINGS.md, "Why only now"; test plan: MEETINGS.md, 0.0.9): does
    it boot, frame rate, colours, touch zones, knob; photos of any error screen. (The investor finally gets
    his hands dirty. If the screen stays black, that is the firmware silently judging his investment.)
 2. After that, by what he finds: controls and layout (the scale and interlacing are switches:
