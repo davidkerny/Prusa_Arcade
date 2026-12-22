@@ -19,9 +19,11 @@ MEETINGS.md for a decision, HISTORY.md only when a step of 0.0.1-0.0.8 gets reop
    restart is a reset.
 
 What goes where comes from profiles of the PC test (`carmahost`): two scripted drives and nine random
-ones (`--monkey`, `port/host_monkey.c`), a union of what any of them wrote, entered or freed. A function no
-drive entered is not in the image: a jump there is a bus fault that `port/xb_log.c` turns into "returned
-0" (the pause menu shows "no code N: address").
+ones (`--monkey`, `port/host_monkey.c`, which also throws the car at pedestrians and opponents and hands
+it power-ups), a union of what any of them wrote, entered or freed. Code: what they entered plus what
+that could call (`tools/printer/callees.py`, but for `not_in_race.txt`: network, sound, menus). A jump to
+code left out is a bus fault that `port/xb_log.c` turns into "returned 0" (the pause menu shows "no code
+N: address"); a write to a variable wrongly taken for read-only is ignored by the flash.
 
 **The whole path** (a fresh container; ~11 min, most of it building and the PC drives):
 

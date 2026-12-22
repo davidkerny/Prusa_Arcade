@@ -87,7 +87,12 @@ br_material* gSplash_material[20];
 tBRender_smoke gBR_smoke_structs[30];
 
 // GLOBAL: CARM95 0x00538de8
+#ifdef PRUSA_CARMA
+// All the code just checks the first 5 (MAX_SMOKE_COLUMNS)
+tSmoke_column gSmoke_column[5];
+#else
 tSmoke_column gSmoke_column[25];
+#endif
 
 // GLOBAL: CARM95 0x00538668
 br_matrix4 gCameraToScreen;
@@ -1028,9 +1033,15 @@ void SmokeLine(int l, int x, br_scalar zbuff, int r_squared, tU8* scr_ptr, tU16*
 
     z = (1.f - zbuff) * 32768.0f;
     scr_ptr += gOffset;
+#ifdef PRUSA_CARMA
+    // The depth of the pixels drawn, as in the cockpit: SmokeCircle() clips those, and the line
+    // without gOffset can start before the depth buffer or end behind it
+    depth_ptr += gOffset;
+#else
     if (gProgram_state.cockpit_on) {
         depth_ptr += gOffset;
     }
+#endif
     r_multiplier_int = r_multiplier * 65536.0f;
     shade_offset_int = shade_offset * 65536.0f;
 
@@ -1371,7 +1382,11 @@ void ReplaySmoke(br_pixelmap* pRender_screen, br_pixelmap* pDepth_buffer, br_act
     }
 #endif
 
+#ifdef PRUSA_CARMA
+    for (i = 0; i < COUNT_OF(gSmoke); i++) { // as many as gSmoke_column's 25, of which there are 5 now
+#else
     for (i = 0; i < COUNT_OF(gSmoke_column); i++) {
+#endif
         if (TEST_BIT(gSmoke_flags, i)) {
             aspect = 1.0 + (gSmoke[i].radius - .05f) / .25f * .5;
             if (gSmoke[i].type & 0x10) {

@@ -1,0 +1,18 @@
+# tools/printer/callees.py: functions that race code could call but does not on the printer
+
+# network play (port/net_null.c), sound (no driver), action replays, flics
+Net.*|.*NetPlayer.*|.*NetGame.*|SendCarData|SendGameplay.*|SendPedestrian|SendPlayerScores|SendAllPedestrianPositions
+ReceivedMessage|ReceiveMessage.*|DisplayUserMessage|EnterUserMessage|DoNetworkHeadups|DoNextJoinPoll|IsNetCarActive|StealCar
+CalcPlayerScores|BroadcastStatus|CheckForDisappearees|CheckForPendingStartRace|ResendGuaranteedMessages|CarInContactWithItOrFox|StopCarBeingIt
+S3.*|DRS3.*|SoundService|InitSoundSources
+Pipe.*|.*PipingSession.*|.*Replay.*|LengthOfSession|SynchronizeActionReplay|RenderRecordedSmokeCircles|RecordSmokeCircle
+.*Flic.*|PlayFlicsFromMemory
+
+# menus, loading and saving, the snapshot builder
+DoLoadGame|DoSaveGame|DoMainMenuScreen|DoVerifyQuit|QuitGame|GoingToInterfaceFromRace|GoingBackToRaceFromInterface|Load.*|Dispose.*|Free.*
+WaitForNoKeys|AnyKeyDown|PDAnyKeyDown|PDGetASCIIFromKey|WriteOutOppoPaths|RebuildOppoPathModel|PDEnterDebugger|carma_builder.*|builder_.*
+
+# the PC's screen: the printer draws its own HUD, no cockpit, sky, map or mirror
+DoHeadups|DoInstruments|DoPratcam|DoDamageScreen|DoSteeringWheel|DrawMap.*|DimAFewBits|DimRectangle|FlashyMapCheckpoint
+ExternalSky|DoHorizon|CopyStripImage|TransDRPixelmapText|DRPixelmap.*|Double8BitTo16BitPixelmap|GetTimerString|ToggleMap|ToggleCockpit
+Switch.*Res.*|SwitchToLoresMode|SwitchToRealResolution|AdjustRenderScreenSize|SetIntegerMapRenders|ReallyCopyBackScreen

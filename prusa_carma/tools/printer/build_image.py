@@ -15,10 +15,13 @@ OUT.bin, for 0x08020200 (after the bootloader's part and the .bbf header), is
   race heap's first header), the 3D window, the .ccm variables, the stack from the saved SP up;
 - carma_image_hdr (port/xb_boot.c) filled in: where those are, their CRC-32, the registers.
 
-Prints what takes the flash and the RAM; exit 1 when the image does not fit.
+Prints what takes the flash and the RAM; exit 1 when the image does not fit, or when its code uses a
+variable or constant that tools/emu/unused.py left out (a list older than the code: the linker map
+beside the ELF tells).
 """
 import json
 import os
+import re
 import struct
 import sys
 import zlib
@@ -159,6 +162,23 @@ class Elf:
                         self.symbols[s] = value
 
 
+def check_left_out(map_path):
+    """No function of the race names data that is not in the image. (The functions the snapshot is taken
+    in, DoGame and its callers, do: what they use of it is behind them.)"""
+    sys.path.insert(0, os.path.join(os.path.dirname(os.path.abspath(__file__)), "..", "emu"))
+    import linkgraph
+    graph = linkgraph.Graph(map_path)
+    before = re.compile(r"\.text\.(DoGame|DoProgram|GameMain|original_main|main|carma_builder\w*)$")
+    bad = []
+    for u in graph.units:
+        if u.out == ".text" and not before.match(u.name):
+            # port/xb_*.c choose between the builder's data and the printer's as they run
+            gone = (".loaderdata",) if re.search(r"(^|/)port/", u.obj) else (".loaderdata", ".emu_data")
+            bad += ["%s uses %s" % (u.name, t.name) for t in graph.refs(u) if t.out in gone]
+    if bad:
+        fail("left out of the image, but its code uses it (run make snapshot-check again):\n  " + "\n  ".join(bad))
+
+
 class Snapshot:
     def __init__(self, path):
         with open(path, "rb") as f:
@@ -193,6 +213,7 @@ def main():
     core, fpu = snap.head["core"], snap.head["fpu"]
     if snap.head.get("elf") != zlib.crc32(elf.data):
         fail("the snapshot comes from another build of the ELF")
+    check_left_out(os.path.splitext(sys.argv[1])[0] + ".map")
 
     image = bytearray(b"\xff" * (arena - start))
     for a, d in elf.segments:

@@ -1,2 +1,8 @@
 gHarness_platform
 virtualfb_callbacks
+gActive_non_car_list
+gOily_spills
+gQueued_headups
+gSmoke_column
+gSplash
+gViewable_car_list

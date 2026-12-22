@@ -26,7 +26,11 @@ extern tBRender_smoke* gBR_smoke_pointers[30];
 extern tSplash gSplash[32];
 extern br_material* gSplash_material[20];
 extern tBRender_smoke gBR_smoke_structs[30];
+#ifdef PRUSA_CARMA
+extern tSmoke_column gSmoke_column[5];
+#else
 extern tSmoke_column gSmoke_column[25];
+#endif
 extern br_matrix4 gCameraToScreen;
 extern tSpark gSparks[32];
 extern br_pixelmap* gShade_list[16];

@@ -176,6 +176,7 @@ static void fault_enable(void) {
 /* The registers of the snapshot and into it: r4-r11, sp, lr, s16-s31, fpscr, then pc */
 __attribute__((naked, noreturn)) static void resume(const carma_image_hdr_t* h) {
     __asm volatile(
+        "cpsid i               \n" /* an interrupt's stack could reach *h below the new sp */
         "mov r12, r0           \n"
         "ldr r1, [r12, #52]    \n" /* sp */
         "msr msp, r1           \n"
@@ -189,6 +190,7 @@ __attribute__((naked, noreturn)) static void resume(const carma_image_hdr_t* h) 
         "add r3, r12, #20      \n"
         "ldmia r3, {r4-r11}    \n"
         "orr r2, r2, #1        \n"
+        "cpsie i               \n"
         "bx r2                 \n");
 }
 
@@ -203,7 +205,7 @@ int main(void) {
         ((uint32_t*)&h)[i] = ((const volatile uint32_t*)&carma_image_hdr)[i];
     }
     if (h.magic != 0x474d4943u || h.packed == 0) {
-        xb_fatal("this image holds no race: build it with make printer (tools/printer/build_image.py)");
+        xb_fatal("this image holds no race: build it with make game-bbf");
     }
     if (crc32((const uint8_t*)h.packed, h.packed_len) != h.packed_crc) {
         xb_fatal("the image is damaged: flash it again");

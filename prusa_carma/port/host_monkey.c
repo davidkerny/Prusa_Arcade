@@ -9,16 +9,19 @@
  * Keys alone meet few of a race's events, so that a drive helps them along: every now and then the
  * car is put down at another node of the opponents' path network (all of the track gets seen), thrown
  * at a pedestrian, at an opponent or through a checkpoint, gets a power-up of the game's list as from
- * a barrel, or credits for repairs and recoveries. --endless: the clock never runs out and the last
+ * a barrel, or credits for repairs and recoveries, a part of it or of an opponent's breaks (smoke, fire,
+ * oil, a wreck), or it falls into a special volume (water). --endless: the clock never runs out and the last
  * checkpoint of the last lap is left alone.
  */
 #include "brender.h"
 #include "constants.h"
+#include "crush.h"
 #include "dr_types.h"
 #include "globvars.h"
 #include "opponent.h"
 #include "pedestrn.h"
 #include "powerup.h"
+#include "spark.h"
 
 #include "carma_port.h"
 
@@ -128,11 +131,33 @@ static void through_checkpoint(void) {
     }
 }
 
+/* A part of the player's or an opponent's car breaks: from smoke to an oil spill and a wreck */
+static void break_part(void) {
+    int n = gProgram_state.AI_vehicles.number_of_opponents;
+    tCar_spec* car = &gProgram_state.current_car;
+    if (n > 0 && rnd(2) == 0) {
+        car = GetCarSpec(eVehicle_opponent, (int)rnd((unsigned)n));
+    }
+    DamageUnit2(car, (int)rnd(eDamage_type_count), 10 + (int)rnd(90));
+    if (rnd(2) == 0) {
+        ConditionalSmokeColumn(car, (int)rnd(eDamage_type_count), (int)rnd(3));
+    }
+}
+
+/* The car into the middle of a special volume: water, acid, a bad bit of road */
+static void into_volume(void) {
+    int n = gProgram_state.special_volume_count;
+    if (n > 0) {
+        const tSpecial_volume* v = &gProgram_state.special_volumes[rnd((unsigned)n)];
+        put_car((const br_vector3*)&v->mat.m[3][0], 0.f, NULL, 0.f);
+    }
+}
+
 static void event(void) {
     if (gProgram_state.current_car.car_master_actor == NULL) {
         return;
     }
-    switch (rnd(12)) {
+    switch (rnd(16)) {
     case 0:
     case 1:
         move_car();
@@ -149,6 +174,16 @@ static void event(void) {
         break;
     case 6:
         gProgram_state.credits_earned += 3000;
+        break;
+    case 7:
+    case 8:
+        break_part();
+        break;
+    case 9:
+        into_volume();
+        break;
+    case 10:
+        TotallyRepairCar();
         break;
     default:
         GotPowerup(&gProgram_state.current_car, (int)rnd((unsigned)gNumber_of_powerups));

@@ -290,7 +290,7 @@ FW_CPU     := -mcpu=cortex-m4 -mthumb -mfpu=fpv4-sp-d16 -mfloat-abi=hard
 # configuration (PRINTER_DEFS, also snapshot_check.sh's), the builder's platform (the PC test
 # layer, emulator-only regions), the board layer and port/xb_*.c. The race's code and the
 # never-written variables come from a snapshot-check run in the same configuration
-# (PRINTER_SNAP): make printer-elf, then make printer (the builder's snapshot, build_image.py, .bbf).
+# (PRINTER_SNAP): make printer-elf, then make game-bbf (build_image.py, pack_bbf.py).
 PRINTER_DEFS := -DCARMA_SKIDS=12 -DCARMA_PED_DIVISOR=4 -DCARMA_MAX_OPPONENTS=1 -DCARMA_SCRATCH_FLUSH=1 \
                 -DCARMA_SOLID_SHADOW=1 -DCARMA_STATIC_NON_CARS=1 -DCARMA_OIL_SPILLS=4 -DCARMA_STATE_STACK=6 \
                 -DCARMA_STATE_LIGHTS=4 -DCARMA_GROUP_VERTICES=64 -DCARMA_FACE_LIST=100 -DCARMA_SHRAPNEL=8 \
@@ -337,9 +337,16 @@ $(PR)/flashdata.ld: $(PRINTER_SNAP)/statics_ro.txt tools/emu/flashdata.py tools/
 	@$(PYTHON) tools/emu/flashdata.py $(PR)/statics_ro.txt $@ --min 129
 # Two links: with the C library whole in the image, to find what the race and the board layer
 # (every function of platform/xbuddy and port/xb_*.c) can reach of it, then with only that.
-$(PR)/racecode.txt: $(PRINTER_SNAP)/racecode.txt tools/printer/printer_code.txt
+# The race's code: what the drives entered, what only the printer's half calls, and what those could
+# call in a situation no drive met.
+$(PR)/racecode.txt: $(PRINTER_SNAP)/racecode.txt tools/printer/printer_code.txt $(PR)/sizes/carma.elf \
+                    tools/printer/callees.py tools/printer/not_in_race.txt
 	@mkdir -p $(PR)/plain
-	@sort -u $^ > $@
+	@sort -u $(PRINTER_SNAP)/racecode.txt tools/printer/printer_code.txt > $(PR)/entered.txt
+	@$(PYTHON) tools/printer/callees.py $(PR)/sizes/carma.elf $(PR)/entered.txt tools/printer/not_in_race.txt \
+	    > $@.new 2> $(PR)/callees.txt
+	@mv $@.new $@
+	@head -1 $(PR)/callees.txt
 $(PR)/plain/racecode.ld: $(PR)/racecode.txt tools/emu/racecode.py
 	@mkdir -p $(PR)/plain
 	@$(PYTHON) tools/emu/racecode.py $(PR)/racecode.txt $@ > /dev/null
