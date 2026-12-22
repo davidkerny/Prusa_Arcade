@@ -1,0 +1,25 @@
+# What the boot test's player does (tools/printer/boot_test.py --play): full throttle, steering, a
+# brake, the handbrake into the pause menu and out of it again
+2500 shot a_start
+3000 touch 100 60
+9000 turn 3
+9600 turn -3
+12000 shot b_drive
+14000 turn 6
+15000 turn -4
+18000 shot c_drive
+20000 lift
+20200 touch 100 280
+23000 lift
+23500 press
+23900 release
+24500 press
+28800 shot d_menu
+29000 release
+29300 turn 1
+29600 shot e_menu2
+29900 turn -1
+30200 press
+30300 release
+30600 shot f_after
+31000 touch 100 60

@@ -5,26 +5,31 @@ printer's settings. This page lists what could go wrong, what this firmware does
 **where in the code that happens**, and how to check it yourself. Paths are relative to this
 folder.
 
-**State 0.0.7: the only firmware is the render demo** (`make bbf` ->
-`build/prusa_carma-<printer>-0.0.7-renderdemo.bbf` and `...-renderdemo-x87double.bbf`, the same
-code but BRender's x87 emulation, `-DCARMA_X87_DOUBLE`): BRender draws synthetic scenes, no
-game, no game data, no files. `make bbf` packs the xBuddy image only (MK4, MK3.5, CORE One,
-CORE One L); the XLBuddy image is not released for now (`make bbf-xl` builds it, the claims
-below cover it too). The board code (`platform/xbuddy/`) is prusa_duke3d's (prusa_wolf3d's,
-prusa_doomed's), copied unchanged except the linker script (no data header; this demo's
-memory split), so the claims are theirs, checked again here.
+**State 0.0.9: two firmwares.** The **game** (`make game-bbf` ->
+`build/prusa_carma-<printer>-<version>.bbf`): one race of the freeware demo, unpacked from a snapshot
+in the image. And the **render demo** (`make bbf` -> `...-renderdemo.bbf`, `...-x87double.bbf`):
+BRender's synthetic scenes, no game. Both for the xBuddy boards only (MK4, MK3.5, CORE One, CORE
+One L); no XL for now (`make bbf-xl` builds the render demo's image, the claims below cover it
+too). The board code (`platform/xbuddy/`) is prusa_duke3d's (prusa_wolf3d's, prusa_doomed's), copied
+unchanged except the linker script, so the claims are theirs, checked again here.
 
-**What the firmware compiles:** `platform/xbuddy/*.c` (board), `port/xb_demo.c`,
-`port/xb_controls.c`, `port/demo_scene.c`, `port/mem_track.c`, `port/br_host_null.c`, BRender
-(`engine/brender/`, the files `BR_SRC` in the Makefile lists), `third_party/tinyusb/src` (USB
-host, xBuddy image only). Not in the firmware yet: Dethrace (`engine/dethrace/`), the PC test
-(`port/host_main.c`, `plat_host.c`, `os_host.c`, `script.c`), the ARM probe
-(`port/arm_probe.c`). The greps below cover all of `platform`, `port`, `engine/brender` and
-TinyUSB:
+**What the firmwares compile:** `platform/xbuddy/*.c` (board; the game without `usb.c`), BRender
+(`engine/brender/`); the render demo `port/xb_demo.c`, `xb_controls.c`, `demo_scene.c`, `mem_track.c`,
+`br_host_null.c` and TinyUSB (`third_party/tinyusb/src`); the game Dethrace (`engine/dethrace/`),
+`port/xb_boot.c`, `xb_game.c`, `xb_game_io.c`, `xb_log.c`, `xb_dispatch.c`, `xb_heap.c`,
+`xb_syscalls.c`, `printer_view.c` and the rest of `PORT_SRC` in the Makefile. The game's ELF also holds
+the code that loads the race on a PC's emulator (`plat_host.c`, `emu_posix.c`, ...): its addresses lie
+outside the chip's flash, `tools/printer/build_image.py` leaves it out, and a jump there is a bus
+fault. The greps below cover all of `platform`, `port`, `engine` and TinyUSB:
 
 ```bash
-D="platform port engine/brender third_party/tinyusb/src"
+D="platform port engine third_party/tinyusb/src"
 ```
+
+"Boot test": `make boot-test` boots the finished image on an emulated board (`tools/printer/boot_test.py`)
+and plays; it stops with an error at any write to a peripheral that is not on its list (`ALLOWED`),
+to the flash controller but for its wait states, to the heater and stepper pins against
+`board_safe_state()`, and to the touch controller's configuration.
 
 ## What has to survive
 
@@ -46,25 +51,28 @@ D="platform port engine/brender third_party/tinyusb/src"
 |---|---|---|---|
 | 1 | **I2C2 (EEPROM) is never used.** | (no code) | `grep -rnE "I2C2\|0x40005800" $D` finds only comments |
 | 2 | **SPI5 (external flash) is never used.** | (no code) | `grep -rnE "SPI5\|0x40015000" $D` finds only a comment |
-| 3 | **Internal flash is never erased or programmed.** The only flash register written is `FLASH->ACR` (wait states); without `FLASH->KEYR` the flash controller stays locked. | `platform/xbuddy/board.c` `clock_init()` | `grep -rnE "FLASH->" $D` finds only `FLASH->ACR` |
+| 3 | **Internal flash is never erased or programmed.** The only flash register written is `FLASH->ACR` (wait states); without `FLASH->KEYR` the flash controller stays locked. The game keeps variables it takes for read-only in the flash: should it write one after all, the locked controller ignores the write. | `platform/xbuddy/board.c` `clock_init()` | `grep -rnE "FLASH->" $D` finds only `FLASH->ACR`; boot test |
 | 4 | **OTP is only read** (the board's BOM id). | `platform/xbuddy/otp.c` | read the function: `const volatile` reads only |
 | 5 | **GT911 configuration is never written.** The only register written is the status register 0x814E (acknowledges a touch report). | `platform/xbuddy/touch.c` `touch_write_reg()` | `grep -n "touch_write_reg\|GT911_REG_STATUS" platform/xbuddy/touch.c` |
 | 6 | **Backup SRAM is never touched.** | `platform/xbuddy/xbuddy.ld`, `board.c` | `grep -rnE "BKPSRAM\|BDRST\|0x40024000" $D` finds only a comment |
 | 7 | **The bootloader's shared RAM (DXRAM, 0x20000000-0x200000FF) is not used for data.** The linker's RAM starts at 0x20000100. The one write is the "update" flag when you quit, as the official firmware's `M997`. | `platform/xbuddy/xbuddy.ld` `MEMORY`, `board.c` `board_reboot_to_bootloader()` | `grep -rn "DX_FW_UPDATE_FLAG" $D` |
-| 8 | **No files are written (or read).** The firmware has no file system. BRender's file functions go through newlib's `fopen()`, whose `_open()` (`port/xb_demo.c`) refuses every name; the demo opens none. | `port/xb_demo.c` `_open()` | `grep -rn "_open\|fopen" port/xb_demo.c port/demo_scene.c port/xb_controls.c` |
-| 9 | **Heaters stay off and stepper drivers stay disabled** for the whole session, set as the very first thing after reset, before the clocks (pins: prusa_doomed's SAFETY.md claim 9). The error screen runs `board_safe_state()` again. | `platform/xbuddy/safe_state.c` `board_safe_state()`, `port/xb_demo.c` `error_screen()` | `grep -rnE "TIM3\|GPIOB, (0\|1)\b" $D` finds only the two lines of `board_safe_state()`; `make unit-test` checks exactly these pins, each at its level, and no other (xBuddy, XLBuddy for seven BOM ids) |
+| 8 | **No files are written (or read).** The firmwares have no file system. Every file function ends in newlib's `_open()`, which refuses every name: `port/xb_demo.c`, and in the game `port/xb_syscalls.c` (the files there are the emulator's, for loading the race on a PC: only with `carma_builder_flag`, which `tools/emu/run.py` sets and the image has at 0). Network play is a stub (`port/net_null.c`). | `port/xb_demo.c` `_open()`, `port/xb_syscalls.c` | `grep -n "carma_builder_flag" port/xb_syscalls.c`: the first thing in every function; `grep -rn "carma_builder_flag *=" port` finds no assignment but its definition |
+| 9 | **Heaters stay off and stepper drivers stay disabled** for the whole session, set as the very first thing after reset, before the clocks (pins: prusa_doomed's SAFETY.md claim 9). The error screen runs `board_safe_state()` again. | `platform/xbuddy/safe_state.c` `board_safe_state()`, `port/xb_demo.c` `error_screen()`, `port/xb_log.c` `xb_error_screen()` | `grep -rnE "TIM3\|GPIOB, (0\|1)\b" $D` finds only the two lines of `board_safe_state()`; `make unit-test` checks exactly these pins, each at its level, and no other (xBuddy, XLBuddy for seven BOM ids); boot test |
 | 10 | **Fans (xBuddy): print fan off, hotend fan on while the nozzle is hot**, like the official firmware at idle. On a crash: hotend fan on. | `platform/xbuddy/fans.c` | `make unit-test` |
-| 11 | **Nothing else is driven.** Used: SPI6 + DMA2 (display and LED chain), bit-banged I2C3 (touch, read only), TIM2 (speaker, silent in this demo), ADC1 (nozzle thermistor, read only), OTG_HS (xBuddy's USB-A port, claim 13), GPIO for the knob and the pins above. BRender and the demo touch no peripheral; the demo reads SysTick for the time and sets the knob's pull-ups as prusa_duke3d does. | `board.c` `board_init()`, `lcd.c`, `touch.c`, `audio.c`, `usb.c` | `grep -rn "RCC->A[HP]B[12]ENR" $D` lists every clock that gets turned on; `grep -rnE "\b(GPIO[A-K]\|RCC\|FLASH\|SPI[0-9]\|I2C[0-9]\|TIM[0-9]+\|DMA[0-9]\w*\|USART[0-9]\|UART[0-9]\|ADC[0-9]?\|PWR\|SCB\|NVIC\|SysTick\|IWDG\|RTC)\s*->" port engine/brender` finds only two SysTick reads in `port/xb_demo.c`; `grep -rnE "pin_(setup\|set\|clr\|write)\(" port` finds only the three knob pull-ups |
+| 11 | **Nothing else is driven.** Used: SPI6 + DMA2 (display and LED chain), bit-banged I2C3 (touch, read only), TIM2 (speaker, silent so far), ADC1 (nozzle thermistor, read only), OTG_HS (xBuddy's USB-A port, claim 13; the render demo only), the random number generator (the game: a seed), GPIO for the knob and the pins above. BRender and Dethrace touch no peripheral; the port reads SysTick for the time, sets the knob's pull-ups as prusa_duke3d does, and takes the display DMA's interrupt (DMA2 stream 5) to send the next piece of a picture through `lcd.c`'s functions. | `board.c` `board_init()`, `lcd.c`, `touch.c`, `audio.c`, `usb.c` | `grep -rn "RCC->A[HP]B[12]ENR" $D` lists every clock that gets turned on; `grep -rnE "\b(GPIO[A-K]\|RCC\|FLASH\|SPI[0-9]\|I2C[0-9]\|TIM[0-9]+\|DMA[0-9]\w*\|USART[0-9]\|UART[0-9]\|ADC[0-9]?\|PWR\|SCB\|NVIC\|SysTick\|IWDG\|RTC)\s*->" port engine` finds only two SysTick reads in `port/xb_demo.c`, a DMA2 read in `xb_game_io.c`, the fault registers in `xb_log.c` and `xb_boot.c` and the random numbers in `xb_game.c`; `grep -rnE "pin_(setup\|set\|clr\|write)\(" port` finds only the three knob pull-ups, once in each firmware; the boot test lists the peripherals written |
 | 12 | **The status LEDs only get colours**, written between frames with the backlight at 100 %. | `platform/xbuddy/leds.c`, `lcd.c` `lcd_write_leds()` | `grep -n "pin_set(SEL_PORT" platform/xbuddy/lcd.c` finds one line; `make unit-test` decodes the bits |
 | 13 | **The USB-A port (xBuddy) only powers and reads a mouse or a keyboard.** Host on OTG_HS with its internal PHY (PB14/PB15, AF12); port power PD8 (off at start, on 200 ms after the host is up), its over-current flag PD9 read only: low twice in a row switches the port off for good and stops on the error screen. Only HID boot-protocol mice and keyboards are used (the one write is a keyboard's Num Lock LED); no mass storage driver is built, so a USB stick is never read or written. The XLBuddy image has no USB code. | `platform/xbuddy/usb.c`, `tusb_config.h`, `Makefile` (`USB_SRC`) | `grep -rnE "GPIO(B, 1[45]\|D, [89])\b" $D` finds only `usb.c`; `grep -n "CFG_TUH_MSC\|CFG_TUH_CDC\|CFG_TUH_VENDOR" platform/xbuddy/tusb_config.h` (all 0); `arm-none-eabi-nm build/fw/demo-xl.elf \| grep -c "tuh_\|tusb_"` gives 0 |
 | 14 | **XL: the toolheads and the modular bed are never addressed.** No UART is set up. | (no code) | `grep -rnE "USART\|UART" $D` finds nothing |
-| 15 | **Running out of memory or stack stops on the error screen**, never runs on with bad data: BRender's failures (an allocation that fails included) go to `error_screen()` through its diagnostic handler; the free stack is checked every frame (painted CCM) and the demo stops below 512 B. The error screen puts the safe state again and reboots into the bootloader on a click. | `port/xb_demo.c` `br_failure()`, `stack_free()` | read the functions |
+| 15 | **Running out of memory or stack stops on the error screen** (the render demo), never runs on with bad data: BRender's failures (an allocation that fails included) go to `error_screen()` through its diagnostic handler; the free stack is checked every frame (painted CCM) and the demo stops below 512 B. The error screen puts the safe state again and reboots into the bootloader on a click. | `port/xb_demo.c` `br_failure()`, `stack_free()` | read the functions |
+| 16 | **The game stops on an error screen too**: a damaged image (each block unpacked into RAM has a checksum), no memory, the engine's own fatal errors and every processor fault end in `xb_error_screen()`: safe state, speaker off, hotend fan on, then only watchdog and knob; a click restarts the printer. One fault is survived: a jump to a function that the image leaves out returns 0 instead (`missing_function()`: only for addresses of the emulator's code, outside the chip's flash). | `port/xb_boot.c`, `port/xb_log.c` | read the functions; `make boot-test` |
+| 17 | **The bootloader is always one reset away.** The game needs no way into it: the reset button by the display restarts the printer, and the bootloader, which runs at every start, offers any `.bbf` on the USB stick. The watchdog restarts a firmware that hangs. | `platform/xbuddy/board.c` | - |
 
 ## Getting back to the official firmware
 
 Nothing above changes the bootloader, so the normal Prusa procedure always works: put the
-official `.bbf` on a USB stick and flash it. Holding the knob for 10 s reboots straight into
-the bootloader's update mode.
+official `.bbf` on a USB stick, press the reset button by the display and flash it. (The render
+demo also reboots straight into the bootloader's update mode when the knob is held for 10 s; in the
+game the held knob is the handbrake and, after 4 s, the menu.)
 
 The one permanent change is not made by this firmware: the bootloader only accepts
 unsigned firmware after the "appendix" on the board has been broken off, which voids the
@@ -72,9 +80,10 @@ warranty.
 
 ## Not trusting the binary
 
-Build it yourself: `make bbf`. Two builds from the same commit and toolchain
+Build it yourself: `make bbf` (the render demo), `make snapshot-check game-bbf` (the game). Two builds from the same commit and toolchain
 (arm-none-eabi-gcc 13.2.1 from Ubuntu 24.04, Python 3) give byte-identical `.bbf` files
-(checked for 0.0.2 to 0.0.7, both variants). No game data goes in.
+(checked for 0.0.2 to 0.0.7, both variants). No game data goes into the render
+demo; the game's image holds the race's data from the freeware demo.
 
 ## Tests
 
@@ -83,16 +92,8 @@ Build it yourself: `make bbf`. Two builds from the same commit and toolchain
 | `make unit-test` | the board logic and the safe state of both boards on a PC (unchanged sources); the script parser; BRender's token table against upstream |
 | `make render-test`, `make qemu-render-test`, `make m4-render-test` | BRender's scenes on the PC, as 32-bit ARM code and built as the firmware under qemu-arm: the same pictures, CRC for CRC (`tools/render_test/golden.txt`) |
 | `make demo-test` | the render demo's scene on the PC with the printer's heap |
+| `make snapshot-check` | the game's race on an emulated CPU with everything read-only that the printer keeps in flash: no write there, the same pictures |
+| `make boot-test` | the game's finished image on an emulated board: boots, drives, brakes, pause menu; the checks above |
 
 What a PC cannot test: the display, touch, speaker, LED and USB hardware, the bootloader
 hand-over and the frame rate (the demo's purpose).
-
-## When the game comes
-
-Before the first game `.bbf`, this page gets the game's own claims: the engine's file
-writes (Dethrace writes through `DRfopen()` -> `OS_fopen()`: options, `KEYMAP_X.TXT` (a failed
-open is a FatalError there), save games, replays, numbered dumps in `utility.c`; and with plain
-`fopen()` in three places: `errors.c` DIAGNOST.TXT with diagnostics on, `opponent.c` path
-editing, `racestrt.c` a cheat writing `PROG.ACT`) must all end in nothing; network play
-stays out (`port/net_null.c`); the greps then cover `engine/dethrace` too. The PC test's
-`OS_fopen()` (`port/os_host.c`) already refuses and logs writes.

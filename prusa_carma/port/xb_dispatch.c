@@ -28,6 +28,10 @@ void carma_race_over(int reason) {
     carma_plat->race_over(reason);
 }
 
+void carma_screen_wait(void) {
+    carma_plat->screen_wait();
+}
+
 unsigned carma_seed(void) {
     return carma_plat->seed();
 }

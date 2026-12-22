@@ -2102,6 +2102,9 @@ void RenderAFrame(int pDepth_mask_on) {
     }
     gRendering_mirror = 0;
     DoSpecialCameraEffect(gCamera, &gCamera_to_world);
+#if defined(PRUSA_CARMA) && CARMA_PRINTER
+    carma_screen_wait();
+#endif
 
 #ifdef DETHRACE_3DFX_PATCH
     if (!ConditionallyFillWithSky(gRender_screen->width == gBack_screen->width ? gBack_screen : gRender_screen)

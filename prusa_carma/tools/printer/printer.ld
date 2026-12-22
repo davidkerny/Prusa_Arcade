@@ -21,7 +21,7 @@
  * The first matching rule takes an input section: the emulator-only sections come first.
  */
 ENTRY(carma_builder_start)
-EXTERN(xb_fault) /* tools/printer/build_image.py points the fault vectors at it */
+EXTERN(xb_fault xgio_dma_irq) /* tools/printer/build_image.py points vectors at them */
 
 MEMORY
 {

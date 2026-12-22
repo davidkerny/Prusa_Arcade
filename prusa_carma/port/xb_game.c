@@ -77,10 +77,11 @@ static uint32_t now_ms(void) {
     return g_ms - paused_ms;
 }
 
-/* The back screen is the game's 192x120 window (port/printer_view.c) */
+/* The back screen is the game's 192x120 window (port/printer_view.c). Returns while the display
+ * still gets it: the game waits before it draws the next one (carma_screen_wait()). */
 static void present(void) {
     extern uint8_t carma_window_colour[];
-    xgio_present(carma_window_colour, CARMA_VIEW_W, CARMA_VIEW_H, CARMA_VIEW_W);
+    xgio_push(carma_window_colour, CARMA_VIEW_W, CARMA_VIEW_H, CARMA_VIEW_W);
 }
 
 /* ---- the printer's menu: the knob held 4 s -------------------------------------------- */
@@ -97,6 +98,7 @@ static void menu(void) {
     } else {
         snprintf(info, sizeof(info), "%u.%u fps, " XB_VERSION, (unsigned)(fps10 / 10), (unsigned)(fps10 % 10));
     }
+    xgio_wait();
     leds_off();
     present(); /* both halves of the interlaced picture from one frame */
     for (;;) {
@@ -196,6 +198,8 @@ static void P_Sleep(br_uint_32 ms) {
 /* ---- the picture ------------------------------------------------------------------------ */
 static void P_Swap(br_pixelmap* back_buffer) {
     (void)back_buffer;
+    xgio_wait();
+    leds_update(g_ms, race_running, 0, false); /* on the display's bus */
     present();
     board_kick_watchdog();
     if (++fps_frames >= 32) {
@@ -205,7 +209,6 @@ static void P_Swap(br_pixelmap* back_buffer) {
         xb_printf("%u.%u fps\n", (unsigned)(fps10 / 10), (unsigned)(fps10 % 10));
     }
     poll_keys();
-    leds_update(g_ms, race_running, 0, false);
 }
 
 static void P_PaletteChanged(br_colour entries[256]) {
@@ -312,6 +315,7 @@ static void race_over(int reason) {
     xgio_input_t in;
 
     race_running = 0;
+    xgio_wait();
     leds_off();
     audio_silence();
     snprintf(kills, sizeof(kills), "Pedestrians %u/%u", hud.peds, hud.peds_total);
@@ -346,6 +350,7 @@ const carma_plat_t carma_printer_plat = {
     hud_message,
     race_over,
     seed,
+    xgio_wait,
 };
 
 static bool has_touch;

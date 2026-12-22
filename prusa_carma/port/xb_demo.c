@@ -221,9 +221,9 @@ static void push_frame(const uint8_t* pal) {
         uint8_t* d = line_buf[buf];
         for (x = 0; x < DEMO_W; x++) {
             const uint8_t* c = pal + 3 * s[x];
-            d[0] = c[0];
+            d[0] = c[2]; /* the display takes B, G, R (platform/xbuddy/lcd.c) */
             d[1] = c[1];
-            d[2] = c[2];
+            d[2] = c[0];
             d += 3;
         }
         lcd_write_bytes_dma(line_buf[buf], DEMO_W * 3); /* waits for the previous line */

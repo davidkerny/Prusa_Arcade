@@ -131,6 +131,9 @@ void carma_hud_frame(const carma_hud_t* hud);
 void carma_hud_message(const char* text, int lifetime_ms);
 /* The race has ended (reason: eRace_over_*, dr_types.h); on the printer it does not return. */
 void carma_race_over(int reason);
+/* graphics.c, right before a frame's first pixel is drawn: the picture before it may still be on
+ * its way to the display (what the game computes until here overlaps with that). */
+void carma_screen_wait(void);
 /* displays.c: a picture headup's text (index as in loading.c gHeadup_image_info). */
 void carma_headup_image(int index, int lifetime_ms);
 void carma_hud_update(void);

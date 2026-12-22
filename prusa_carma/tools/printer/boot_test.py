@@ -15,16 +15,23 @@ handler runs for each. --play FILE: what the player does, one "MS ACTION..." a l
 
   touch X Y | lift | turn N (detents, + = right) | press | release | shot NAME | end
 
+--monkey SEED: a player at random instead (pedals, recovery, repair, knob, handbrake; no menu).
+
 --shots DIR: the display as PNG, for "shot" lines and every --every N race frames. --frames N: stop
-after so many (default 300). --faults: where the image reads the emulator-only addresses.
+after so many (default 300).
 
 Checks for SAFETY.md, reported at the end: every peripheral register block written; heater and fan
 outputs never on, stepper drivers never enabled; no write to flash, I2C1-3, SPI5, the backup SRAM or
-GT911 configuration. Exit code 1 when a check fails or the firmware crashes.
+GT911 configuration. A write to the flash's addresses (a variable the placement profile took for
+read-only) is reported with the variable's name, undone at the next frame, as the chip ignores it,
+and fails the test. A call of code the image does not hold goes through port/xb_log.c's fault
+handler, as on the printer, and is reported. Exit code 1 when a check fails or the firmware crashes.
 
 Needs the unicorn package.
 """
+import bisect
 import os
+import random
 import struct
 import sys
 import time
@@ -32,6 +39,7 @@ import zlib
 
 from unicorn import Uc, UcError, UC_ARCH_ARM, UC_MODE_THUMB, UC_MODE_MCLASS, UC_HOOK_CODE
 from unicorn import UC_HOOK_MEM_UNMAPPED, UC_HOOK_MEM_WRITE_PROT, UC_PROT_READ, UC_PROT_EXEC
+from unicorn import UC_MEM_WRITE_PROT, UC_PROT_ALL
 from unicorn.arm_const import UC_ARM_REG_LR, UC_ARM_REG_PC, UC_ARM_REG_SP, UC_CPU_ARM_CORTEX_M4
 from unicorn.arm_const import UC_ARM_REG_R0, UC_ARM_REG_R1, UC_ARM_REG_R2, UC_ARM_REG_R3, UC_ARM_REG_R12
 
@@ -214,6 +222,7 @@ class Board:
         self.problems = []
         self.random = 0x12345678
         self.ms = 0
+        self.irq = False  # the display's DMA has finished: its interrupt waits
 
     # -- pins
     def gpio(self, port):
@@ -323,6 +332,7 @@ class Board:
                 self.leds += 1
             self.regs[w] = v & ~1
             self.regs[0x40026404] = self.regs.get(0x40026404, 0) | 1 << 11
+            self.irq = True
 
 
 def main():
@@ -341,6 +351,8 @@ def main():
     every = int(opt("--every", "0"))
     shots = opt("--shots")
     play = opt("--play")
+    monkey = opt("--monkey")
+    monkey = random.Random(int(monkey)) if monkey else None
     if len(args) != 2:
         print(__doc__)
         return 2
@@ -350,7 +362,6 @@ def main():
     names = sorted((a & ~1, n) for n, a in sym.items() if 0x08000000 <= a < 0x09000000 and not n.startswith("$"))
 
     def where(a):
-        import bisect
         i = bisect.bisect_right(names, (a & ~1, "\x7f")) - 1
         return "%s+0x%x" % (names[i][1], (a & ~1) - names[i][0]) if i >= 0 else "?"
 
@@ -388,7 +399,20 @@ def main():
 
     state = {"why": None, "frames": 0, "skip": None, "ticks": 0, "end": False}
 
+    lost = []  # writes to flash to undo
+    data_names = sorted((a, n) for n, a in sym.items() if 0x08000000 <= a < 0x08A00000 and not n.startswith("$"))
+
     def on_bad(uc, access, address, size, value, user):
+        if access == UC_MEM_WRITE_PROT and address >= IMAGE:
+            i = bisect.bisect_right(data_names, (address, "\x7f")) - 1
+            name = "%s+0x%x" % (data_names[i][1], address - data_names[i][0])
+            if address >= sym["__fd_arena_start"]:
+                name = "a block at 0x%08x" % address
+            board.problem("a write to flash: %s from %s" % (name, where(uc.reg_read(UC_ARM_REG_PC))))
+            page = address & ~0xFFF
+            lost.append((page, bytes(uc.mem_read(page, 0x2000))))
+            uc.mem_protect(page, 0x2000, UC_PROT_ALL)
+            return True
         pc, lr, sp = (uc.reg_read(r) for r in (UC_ARM_REG_PC, UC_ARM_REG_LR, UC_ARM_REG_SP))
         state["why"] = "%s 0x%08x at pc 0x%08x (%s), lr 0x%08x (%s), sp 0x%08x" % (
             {16: "read of", 17: "write to", 20: "write to", 19: "read of", 21: "jump to"}.get(access, "access %d to" % access),
@@ -410,7 +434,9 @@ def main():
         uc.emu_stop()
 
     state["in_tick"] = False
-    for a in [swap, delay, kick] + list(fatal):  # every waiting loop kicks the watchdog
+    # what runs while the display gets the picture: the interrupt comes there too
+    during = [sym[n] & ~1 for n in ("xgio_input", "P_GetTicks", "BrMatrix34Mul", "BrVector3Normalise") if n in sym]
+    for a in [swap, delay, kick] + during + list(fatal):  # every waiting loop kicks the watchdog
         uc.hook_add(UC_HOOK_CODE, on_stop, begin=a, end=a)
 
     tick = sym["SysTick_Handler"] | 1
@@ -440,6 +466,31 @@ def main():
         else:
             raise SystemExit("unknown action: " + " ".join(action))
 
+    def random_player(r):
+        if r.random() < 0.04:
+            board.touch.point = r.choice([(100, 60)] * 7 + [(100, 260)] * 2 + [None])
+        elif r.random() < 0.004:
+            board.touch.point = (380, r.choice([60, 260]))
+        if r.random() < 0.15:
+            board.turns += [r.choice([1, -1])] * (2 * r.randrange(1, 5))
+        board.button = 1 if r.random() < (0.8 if board.button else 0.02) else 0
+
+    # The end of a DMA transfer interrupts the firmware where it stops for this test: a piece of
+    # the picture lasts a tenth of a millisecond on the printer.
+    irq = struct.unpack_from("<I", image, (16 + 68) * 4)[0]
+
+    def run_irqs(n):
+        ctx = uc.context_save()
+        state["in_tick"] = True
+        while n and board.irq:
+            n -= 1
+            board.irq = False
+            uc.reg_write(UC_ARM_REG_LR, RETURN | 1)
+            uc.emu_start(irq, RETURN)
+            uc.context_restore(ctx)
+            state["irqs"] = state.get("irqs", 0) + 1
+        state["in_tick"] = False
+
     def run_ticks(n):
         ctx = uc.context_save()
         state["in_tick"] = True
@@ -455,6 +506,7 @@ def main():
             uc.emu_start(tick, RETURN)
             uc.context_restore(ctx)
         state["in_tick"] = False
+        run_irqs(8 * n)
 
     loader = sym["__loader_start"], sym["__loader_end"]
     missed = {}
@@ -521,11 +573,22 @@ def main():
             else:
                 crashed = fatal[a]
             break
+        if a in during:
+            run_irqs(1)
+            state["skip"] = a
+            pc = a | 1
+            continue
         if a == delay:
             run_ticks(uc.reg_read(UC_ARM_REG_R0))
             pc = uc.reg_read(UC_ARM_REG_LR) | 1
             continue
         if a == swap:
+            while lost:
+                page, old = lost.pop()
+                uc.mem_write(page, old)
+                uc.mem_protect(page, len(old), UC_PROT_READ | UC_PROT_EXEC)
+            if monkey:
+                random_player(monkey)
             state["frames"] += 1
             if every and state["frames"] % every == 1:
                 save("f%05d" % (state["frames"] - 1))
@@ -542,6 +605,7 @@ def main():
     print("log:\n  " + log.replace("\n", "\n  "))
     print("%d race frames, %d ms on the printer's clock, %.0f s here; the LEDs written %d times" % (
         state["frames"], board.ms, time.time() - t0, board.leds))
+    print("the display's interrupts: %d" % state.get("irqs", 0))
     print("stack: at most %d B of %d" % (len(ccm) - k, len(ccm)))
     print("registers written: " + ", ".join("%s %d" % e for e in sorted(board.written.items())))
     if missed:

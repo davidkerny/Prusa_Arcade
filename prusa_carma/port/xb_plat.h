@@ -36,6 +36,7 @@ typedef struct carma_plat_t {
     void (*hud_message)(const char* text, int lifetime_ms);
     void (*race_over)(int reason);
     unsigned (*seed)(void);
+    void (*screen_wait)(void);
 } carma_plat_t;
 
 extern const carma_plat_t* carma_plat;         /* xb_dispatch.c, in the game's RAM */

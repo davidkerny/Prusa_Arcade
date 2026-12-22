@@ -24,6 +24,7 @@
 #define carma_hud_message builder_hud_message
 #define carma_race_over builder_race_over
 #define carma_seed builder_seed
+#define carma_screen_wait builder_screen_wait
 #endif
 #include "script.h"
 
@@ -45,6 +46,9 @@ unsigned carma_host_seed = 1; /* host_main.c --seed */
 
 unsigned carma_seed(void) {
     return carma_host_seed;
+}
+
+void carma_screen_wait(void) {
 }
 
 int carma_freeze_at_start; /* host_main.c --freeze-at-start */
@@ -440,11 +444,13 @@ const tPlatform_bootstrap CARMA_bootstrap = {
 #undef carma_hud_message
 #undef carma_race_over
 #undef carma_seed
+#undef carma_screen_wait
 const carma_plat_t carma_builder_plat = {
     builder_race_starting,
     builder_hud_frame,
     builder_hud_message,
     builder_race_over,
     builder_seed,
+    builder_screen_wait,
 };
 #endif

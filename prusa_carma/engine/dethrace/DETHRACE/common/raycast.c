@@ -11,10 +11,16 @@ static br_vector2 carma_uv_tmp;
 static br_vector3 carma_pos_tmp;
 #define FACE_POS(grp, idx, tmp) carma_group_pos((grp), (idx), (tmp))
 #define GRP_POS(grp, idx) (*carma_group_pos((grp), (idx), &carma_pos_tmp))
+/* a face's plane: a compacted group stores none, worked out of its vertices (carma_group_eqn) */
+#define GRP_EQN(grp, f, tmp) carma_group_eqn((grp), (f), (tmp))
+/* the number of a face's vertex: in bytes in a compacted group */
+#define FACE_VERTEX(grp, f, k) carma_face_vertex((grp), (f), (k))
 #else
 #define GRP_MAP(grp, idx) (&(grp)->map[idx])
 #define FACE_POS(grp, idx, tmp) (&(grp)->position[idx])
 #define GRP_POS(grp, idx) ((grp)->position[idx])
+#define GRP_EQN(grp, f, tmp) (&(grp)->eqn[f])
+#define FACE_VERTEX(grp, f, k) ((grp)->vertex_numbers[f].v[k])
 #endif
 #include "globvars.h"
 #include "harness/trace.h"
@@ -336,13 +342,30 @@ int DRModelPick2D__raycast(br_model* model, br_material* material, br_vector3* r
 
     struct v11group* grp_ptr;
     br_vector4* eqn;
+    br_vector4 eqn_tmp;
+#ifdef PRUSA_CARMA
+    br_vector3 ray_min;
+    br_vector3 ray_max;
+    carma_grid_box ray_box;
+#endif
 
     t_near -= 0.001f;
     t_far += 0.001f;
+#ifdef PRUSA_CARMA
+    carma_ray_bounds(ray_pos, ray_dir, t_near, t_far, &ray_min, &ray_max);
+#endif
     for (group = 0; group < V11MODEL(model)->ngroups; group++) {
         grp_ptr = &V11MODEL(model)->groups[group];
+#ifdef PRUSA_CARMA
+        carma_group_box(grp_ptr, &ray_min, &ray_max, &ray_box);
+#endif
         for (f = 0; f < V11MODEL(model)->groups[group].nfaces; f++) {
-            eqn = &V11MODEL(model)->groups[group].eqn[f];
+#ifdef PRUSA_CARMA
+            if (carma_face_outside(grp_ptr, f, &ray_box)) {
+                continue;
+            }
+#endif
+            eqn = GRP_EQN(grp_ptr, f, &eqn_tmp);
             if (V11MODEL(model)->groups[group].user != NULL) {
                 this_material = V11MODEL(model)->groups[group].user;
             } else {
@@ -372,13 +395,13 @@ int DRModelPick2D__raycast(br_model* model, br_material* material, br_vector3* r
                             axis_1 = 1;
                         }
 
-                        v0 = GRP_POS(grp_ptr, grp_ptr->vertex_numbers[f].v[0]).v[axis_0];
-                        u0 = GRP_POS(grp_ptr, grp_ptr->vertex_numbers[f].v[0]).v[axis_1];
+                        v0 = GRP_POS(grp_ptr, FACE_VERTEX(grp_ptr, f, 0)).v[axis_0];
+                        u0 = GRP_POS(grp_ptr, FACE_VERTEX(grp_ptr, f, 0)).v[axis_1];
 
-                        v1 = GRP_POS(grp_ptr, grp_ptr->vertex_numbers[f].v[1]).v[axis_0] - v0;
-                        u1 = GRP_POS(grp_ptr, grp_ptr->vertex_numbers[f].v[1]).v[axis_1] - u0;
-                        v2 = GRP_POS(grp_ptr, grp_ptr->vertex_numbers[f].v[2]).v[axis_0] - v0;
-                        u2 = GRP_POS(grp_ptr, grp_ptr->vertex_numbers[f].v[2]).v[axis_1] - u0;
+                        v1 = GRP_POS(grp_ptr, FACE_VERTEX(grp_ptr, f, 1)).v[axis_0] - v0;
+                        u1 = GRP_POS(grp_ptr, FACE_VERTEX(grp_ptr, f, 1)).v[axis_1] - u0;
+                        v2 = GRP_POS(grp_ptr, FACE_VERTEX(grp_ptr, f, 2)).v[axis_0] - v0;
+                        u2 = GRP_POS(grp_ptr, FACE_VERTEX(grp_ptr, f, 2)).v[axis_1] - u0;
 
                         v0i1 = p.v[axis_0] - v0;
                         v0i2 = p.v[axis_1] - u0;
@@ -398,14 +421,14 @@ int DRModelPick2D__raycast(br_model* model, br_material* material, br_vector3* r
                         if (alpha >= 0.0 && beta >= 0.0 && beta + alpha <= 1.0) {
                             s_alpha = alpha;
                             s_beta = beta;
-                            BrVector2Scale(&map, GRP_MAP(grp_ptr, grp_ptr->vertex_numbers[f].v[1]), s_alpha);
+                            BrVector2Scale(&map, GRP_MAP(grp_ptr, FACE_VERTEX(grp_ptr, f, 1)), s_alpha);
                             DRVector2AccumulateScale__raycast(
                                 &map,
-                                GRP_MAP(grp_ptr, grp_ptr->vertex_numbers[f].v[2]),
+                                GRP_MAP(grp_ptr, FACE_VERTEX(grp_ptr, f, 2)),
                                 s_beta);
                             DRVector2AccumulateScale__raycast(
                                 &map,
-                                GRP_MAP(grp_ptr, grp_ptr->vertex_numbers[f].v[0]),
+                                GRP_MAP(grp_ptr, FACE_VERTEX(grp_ptr, f, 0)),
                                 1.0f - (s_alpha + s_beta));
                             v = 0;
                             e = 1;

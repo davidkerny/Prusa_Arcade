@@ -4,7 +4,8 @@
  *
  * The display's SPI sets the pace: 3 bytes a pixel at 42 MHz, 0.57 us (platform/xbuddy/lcd.c). The
  * CPU needs ~6 % of that to convert a picture's pixels, into one buffer while the DMA sends the
- * other.
+ * other; the end of each transfer interrupts the game for that (xgio_dma_irq()), which computes on
+ * meanwhile.
  */
 #include "xb_game_io.h"
 
@@ -45,6 +46,17 @@ static uint32_t palette[256];
 static uint8_t piece[2][XGIO_PIECE * 3 + 4]; /* the DMA's: SRAM, not CCM; + 4: put_pixel() */
 static bool odd_rows;                        /* interlaced: the next picture's rows */
 
+/* The push going on (xgio_push()): one piece is sent while the next one waits converted */
+static struct {
+    const uint8_t* pixels;
+    int pitch;
+    int16_t left, top, w, h; /* on the display */
+    int16_t x, y;            /* the piece waiting: x in source pixels, y in display rows */
+    int16_t n;               /* its source pixels; 0: nothing left to send */
+    uint8_t step, buf;
+    volatile bool active;
+} push;
+
 /* The menu box on the display (xgio_message_box()) */
 static struct {
     uint32_t text; /* hash of its texts */
@@ -55,6 +67,7 @@ static struct {
 
 void xgio_set_palette(const uint32_t rgb[256]) {
     int i;
+    xgio_wait();
     for (i = 0; i < 256; i++) {
         palette[i] = rgb[i] & 0xFCFCFC;
     }
@@ -102,10 +115,81 @@ static void zoom_pixels(uint8_t* d, const uint8_t* pixels, int pitch, int x, int
 #endif
 }
 
-void xgio_present(const uint8_t* pixels, int width, int height, int pitch) {
-    const bool interlaced = XGIO_INTERLACE && !box.shown;
-    int w, h, left, top, x, y, n, buf = 0;
+static void push_convert(void) {
+    push.n = 0;
+    if (push.y < push.h) {
+        push.n = (int16_t)(UNZOOMED(push.w) - push.x);
+        if (push.n > UNZOOMED(XGIO_PIECE)) {
+            push.n = UNZOOMED(XGIO_PIECE);
+        }
+        zoom_pixels(piece[push.buf], push.pixels, push.pitch, push.x, push.y, push.n);
+    }
+}
 
+/* The display is free: sends the piece waiting and converts the one after it meanwhile. */
+static void push_next(void) {
+    if (push.n == 0) {
+        lcd_end_write();
+        push.active = false;
+        return;
+    }
+    if (push.step == 2 && push.x == 0) {
+        lcd_set_window(push.left, push.top + push.y, push.w, 1);
+    }
+    lcd_write_bytes_dma(piece[push.buf], ZOOMED(push.n) * 3);
+    push.buf ^= 1;
+    push.x += push.n;
+    if (push.x >= UNZOOMED(push.w)) {
+        push.x = 0;
+        push.y += push.step;
+    }
+    push_convert();
+}
+
+#if XGIO_IRQ
+void DMA2_Stream5_IRQHandler(void); /* platform/xbuddy/lcd.c */
+
+void xgio_dma_irq(void) {
+    DMA2_Stream5_IRQHandler();
+    /* not for a transfer that lcd_wait_dma() has already seen the end of: the next one runs */
+    if (push.active && !(DMA2_Stream5->CR & DMA_SxCR_EN)) {
+        push_next();
+    }
+}
+
+void xgio_wait(void) {
+    const uint32_t t0 = g_ms;
+    while (push.active && g_ms - t0 < 200) {
+        board_kick_watchdog();
+    }
+    if (push.active) { /* no interrupt came: without it */
+        NVIC_DisableIRQ(DMA2_Stream5_IRQn);
+        while (push.active) {
+            push_next();
+        }
+        NVIC_EnableIRQ(DMA2_Stream5_IRQn);
+    }
+}
+
+void xgio_stop(void) {
+    NVIC_DisableIRQ(DMA2_Stream5_IRQn);
+    push.active = false;
+    lcd_wait_dma();
+}
+#else
+void xgio_wait(void) {
+    while (push.active) {
+        push_next();
+    }
+}
+#endif
+
+void xgio_push(const uint8_t* pixels, int width, int height, int pitch) {
+    bool interlaced;
+    int w, h;
+
+    xgio_wait();
+    interlaced = XGIO_INTERLACE && !box.shown;
     if (width > UNZOOMED(LCD_W)) {
         pixels += (width - UNZOOMED(LCD_W)) / 2;
         width = UNZOOMED(LCD_W);
@@ -119,35 +203,41 @@ void xgio_present(const uint8_t* pixels, int width, int height, int pitch) {
     if (w <= 0 || h <= 0) {
         return;
     }
-    left = (LCD_W - w) / 2;
-    top = (LCD_H - h) / 2;
+    push.left = (int16_t)((LCD_W - w) / 2);
+    push.top = (int16_t)((LCD_H - h) / 2);
     if (box.shown) {
         if (box.w > w || box.h > h) {
             lcd_fill((LCD_W - box.w) / 2, (LCD_H - box.h) / 2, box.w, box.h, BLACK);
         }
         box.shown = false;
     }
-
-    if (!interlaced) {
-        lcd_set_window(left, top, w, h);
-    }
-    for (y = interlaced && odd_rows; y < h; y += interlaced ? 2 : 1) {
-        for (x = 0; x < UNZOOMED(w); x += n) {
-            n = UNZOOMED(w) - x;
-            if (n > UNZOOMED(XGIO_PIECE)) {
-                n = UNZOOMED(XGIO_PIECE);
-            }
-            zoom_pixels(piece[buf], pixels, pitch, x, y, n);
-            /* these wait until the piece before is out: it was sent during the line above */
-            if (interlaced && x == 0) {
-                lcd_set_window(left, top + y, w, 1);
-            }
-            lcd_write_bytes_dma(piece[buf], ZOOMED(n) * 3);
-            buf ^= 1;
-        }
-    }
-    lcd_end_write();
+    push.pixels = pixels;
+    push.pitch = pitch;
+    push.w = (int16_t)w;
+    push.h = (int16_t)h;
+    push.x = 0;
+    push.y = interlaced && odd_rows;
+    push.step = interlaced ? 2 : 1;
     odd_rows = !odd_rows;
+    if (!interlaced) {
+        lcd_set_window(push.left, push.top, w, h);
+    }
+    push_convert();
+#if XGIO_IRQ
+    NVIC_DisableIRQ(DMA2_Stream5_IRQn); /* a piece sent before the next one is converted */
+    NVIC_ClearPendingIRQ(DMA2_Stream5_IRQn);
+    push.active = true;
+    push_next();
+    NVIC_EnableIRQ(DMA2_Stream5_IRQn);
+#else
+    push.active = true;
+    push_next();
+#endif
+}
+
+void xgio_present(const uint8_t* pixels, int width, int height, int pitch) {
+    xgio_push(pixels, width, height, pitch);
+    xgio_wait();
 }
 
 /* --------------------------------------------------------------------------------------- */
@@ -350,6 +440,7 @@ void xgio_message_box(const char* title, const char* const* lines, int n, int se
     int i, columns = text_length(title);
     bool all;
 
+    xgio_wait();
     if (n > BOX_LINES) {
         n = BOX_LINES;
     }
@@ -503,6 +594,7 @@ void xgio_input(xgio_input_t* in, uint32_t now_ms) {
 /* --------------------------------------------------------------------------------------- */
 
 void xgio_init(void) {
+    xgio_wait();
     lcd_fill(0, 0, LCD_W, LCD_H, BLACK);
     memset(&shown, 0, sizeof shown);
     box.shown = false;

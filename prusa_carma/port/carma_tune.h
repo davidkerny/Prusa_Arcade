@@ -37,6 +37,26 @@
 #define CARMA_GROUP_VERTICES 0
 #endif
 
+/* 0: the track's compacted models (BRender prepmesh.c BrModelCompactPrepared) store no plane
+ * equations, 16 of a face's 23 bytes: collision, culling and flat lighting work a face's plane
+ * out of its vertices (formats.h CARMA_GROUPF_NO_EQN). 1 keeps them. */
+#ifndef CARMA_COMPACT_EQN
+#define CARMA_COMPACT_EQN 0
+#endif
+
+/* 0: they store no vertex normals where the material is not lit smoothly and no UVs where it has
+ * no texture, and a vertex that differed in nothing else only once (world.c MarkUnreadGroupData,
+ * formats.h CARMA_GROUPF_NO_NORMALS, CARMA_GROUPF_NO_MAP). 1 keeps them. */
+#ifndef CARMA_COMPACT_UNREAD
+#define CARMA_COMPACT_UNREAD 0
+#endif
+
+/* 1: their vertex numbers are bytes where a group has at most 256 vertices (formats.h
+ * CARMA_GROUPF_FACE8). 0: 16 bits. */
+#ifndef CARMA_COMPACT_FACE8
+#define CARMA_COMPACT_FACE8 1
+#endif
+
 /* 1: the 30 pieces a pedestrian bursts into (pedestrn.c gPed_gibs) share one small model that
  * stays as loaded, their sizes go into their actors' matrices; upstream gives each a model of
  * its own (~900 B with its prepared form) and rewrites its corners. The picture is the same but

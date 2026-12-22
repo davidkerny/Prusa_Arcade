@@ -45,6 +45,17 @@
 #define XGIO_INTERLACE (XGIO_SCALE == 2)
 #endif
 
+/* 1: the DMA's interrupt sends a picture piece by piece (xgio_push() returns at once): needs
+ * xgio_dma_irq() in the vector table instead of lcd.c's handler (tools/printer/build_image.py).
+ * 0: whoever waits for it does (tests). */
+#ifndef XGIO_IRQ
+#ifdef CARMA_PRINTER_IMAGE
+#define XGIO_IRQ 1
+#else
+#define XGIO_IRQ 0
+#endif
+#endif
+
 /* Display pixels a DMA transfer (a multiple of 6), two buffers of them (3 bytes a pixel) in RAM the
  * DMA can read: SRAM, not CCM. A transfer more costs ~1 us: 96 pixels against a whole row of 384
  * save 1.7 KB for 0.4 ms a frame (2x, interlaced). */
@@ -99,6 +110,15 @@ void xgio_set_palette(const uint32_t rgb[256]);
  * loses its edges. Returns when the last byte is out: ~27 ms at 2x interlaced. A menu box goes: the
  * first picture after it is pushed whole. */
 void xgio_present(const uint8_t* pixels, int width, int height, int pitch);
+
+/* The same without waiting: the pixels must stay as they are until xgio_wait(). Every function here
+ * that draws waits first; anything else that uses the display (leds.c) must call xgio_wait(). */
+void xgio_push(const uint8_t* pixels, int width, int height, int pitch);
+void xgio_wait(void);
+#if XGIO_IRQ
+void xgio_dma_irq(void);
+void xgio_stop(void); /* for the error screen: the push going on is dropped */
+#endif
 
 #define XGIO_MESSAGE_MAX 64 /* characters */
 
