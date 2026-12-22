@@ -71,6 +71,8 @@ go in this town: meat, drink and a red carpet.
 1. **Kerny flashes 0.0.12** (XL or MK4, whichever he has at hand; test plan: MEETINGS.md, 0.0.12): does it live
    past the second minute, does the throttle hold, whole or striped picture, and the pause menu's three lines
    of numbers. (The investor has got his hands dirty and found he likes it. There is no way back to boats.)
+   **To decide (Kerny):** the demo ends every race after 4 minutes (`harness_game_config.demo_timeout`, 240 s, as
+   the original); Dethrace's `--demo-timeout=0` lifts it.
 2. After that, by what he finds: controls and layout (the scale and interlacing are switches:
    `XGIO_SCALE`, `XGIO_INTERLACE`), speed: the menu's "game, wait, draw" says which of the three to work on.
 3. The room is spent (MEETINGS.md, 0.0.10: what it bought and what is left). A second opponent needs ~9 KB

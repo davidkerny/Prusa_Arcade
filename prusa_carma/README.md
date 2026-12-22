@@ -64,7 +64,7 @@ ambulance, you broke off the wrong one.)
 | knob held 4 s | pause menu: continue, restart the race, whole or striped (faster) picture |
 
 The race ends when the time runs out, every opponent is wasted, every pedestrian is dead or the laps are
-done; a click starts it again. Finishing the laps like a decent citizen is technically possible, the way it is
+done, and after 4 minutes in any case (DEMO OVER, the freeware demo's own limit); a click starts it again. Finishing the laps like a decent citizen is technically possible, the way it is
 technically possible to leave a Brno pub after one beer. Killing pedestrians and passing checkpoints adds
 time. Every corpse buys you extra life, a pension scheme the štatl has been eyeing with real interest.
 

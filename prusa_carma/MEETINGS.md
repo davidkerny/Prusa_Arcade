@@ -34,16 +34,21 @@ time. Flash: 103 KB free.
 
 **Tested** before it left the house: the same 120 random drives again, 0 allocations refused and none of the six
 dead ones died; `snapshot-check` 0 misses and 0 of 292 pictures different, for the XL and for the MK4; six short
-boot tests on each emulated board; three long drives of 3 minutes each on the
-emulated boards (one XL, two MK4), the race's heap at 7 920 B from the first second to the last; the picture
-switch in the menu, there and back. And the red screen, provoked on purpose: 0.0.11 shows the heading and
+boot tests on each emulated board; long drives there too, two on the MK4 over the whole race (4 minutes, about
+1 800 frames each) and one on the XL over 3 minutes, the race's heap at 7 920 B from the first second to the
+last; the picture switch in the menu, there and back. And the red screen, provoked on purpose: 0.0.11 shows the heading and
 nothing under it, exactly what Kerny saw; 0.0.12 says "Sorry, but Carmageddon has run out of memory" and names
 the block. Last words at last, like a decent funeral.
 What the emulator cannot tell: how long the display takes. The menu's "wait" is a made-up number there.
 
+**DEMO OVER, found by those long drives**: both MK4 ones ended after 4 minutes with time still on the clock. Not
+our fault for once: the freeware demo throws everybody out after 240 s of racing (`demo_timeout` in the engine's
+`harness.c`), like a landlord who rings last orders while you still hold a full škopek. Dethrace has a switch for
+it (`--demo-timeout=0`: no limit). Lifting it is Kerny's decision; until then no race is longer than that.
+
 **Test plan**, on whichever printer is at hand:
-1. Drive for the whole race, at least five minutes, over bumps, into walls, through power-ups. Red screen: now it
-   says why; photograph all of it before touching anything.
+1. Drive the whole race, over bumps, into walls, through power-ups, until it ends by itself: out of time, or DEMO
+   OVER after 4 minutes. Red screen: now it says why; photograph all of it before touching anything.
 2. Hold the throttle and do not lift the thumb. And the reverse: after lifting it, does the car ever go on by
    itself? (The controller's "lifted" may get lost once in a blue moon; the next tap puts it right.)
 3. Pause menu: read back the three lines of numbers, once with *Picture: whole*, once with *Picture: striped,
