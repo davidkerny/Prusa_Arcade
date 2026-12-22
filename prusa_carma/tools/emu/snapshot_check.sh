@@ -12,7 +12,9 @@
 #    left out of the image), static variables never written (make host-pages, write_report.py
 #    --statics-list) and functions entered (make host-cov, code_report.py --list);
 # 2. the printer's ELF (make printer-elf) with those lists: the race's code and the library it
-#    reaches in the image, the variables a race never writes in the flash data;
+#    reaches in the image, the variables a race never writes in the flash data; linked twice, as a
+#    first race's snapshot shows which variables and constants nothing in a race reaches
+#    (pack_flash.py --unused): they stay out of the image;
 # 3. for each drive: the ELF's builder half loads the race on the emulated M4 with the placement
 #    profile and saves a snapshot at the race start; it loads it again with the arenas shifted,
 #    which shows where the pointers into them are, and tools/emu/pack_flash.py lays the flash data
@@ -115,15 +117,29 @@ for l in statics_ro racecode; do # the same list as before: no new link
 done
 
 step "2. the printer's ELF"
-$MK PRINTER_DEFS="$CUT" PRINTER_SNAP=$OUT printer-elf > $OUT/printer-elf.log || { cat $OUT/printer-elf.log; exit 1; }
-grep "library code" $OUT/printer-elf.log || true
-
-step "3. snapshot and protected restore per drive"
-builder() { # DRIVE SNAPSHOT LOG [run.py options]: load the race (and play the drive)
-    local s=$1 d=$OUT/emu-$1 snap=$2 log=$3; shift 3
-    $PY tools/emu/run.py $ELF --snapshot-at-start $snap "$@" -- --dir "$DATA" --script $T/$s.txt \
+link() { # TARGET
+    $MK PRINTER_DEFS="$CUT" PRINTER_SNAP=$OUT $1 >> $OUT/printer-elf.log || { cat $OUT/printer-elf.log; exit 1; }
+}
+builder() { # ELF DRIVE SNAPSHOT LOG [run.py options]: load the race (and play the drive)
+    local elf=$1 s=$2 d=$OUT/emu-$2 snap=$3 log=$4; shift 4
+    $PY tools/emu/run.py $elf --snapshot-at-start $snap "$@" -- --dir "$DATA" --script $T/$s.txt \
         --shots $(pwd)/$d --alloc-profile $(pwd)/$OUT/alloc.profile > $log.log 2> $log.err
 }
+: > $OUT/printer-elf.log
+SPLIT=build/printer/split/carma.elf
+link $SPLIT
+d=$OUT/split; mkdir -p $d
+bg builder $SPLIT ${SCRIPTS%% *} $d/race.snap $d/run --stop-at-snapshot
+bg builder $SPLIT ${SCRIPTS%% *} $d/shifted.snap $d/shifted --arena-shift 65536 --stop-at-snapshot
+join
+python3 tools/emu/pack_flash.py $SPLIT $OUT/alloc.profile $first/run.log $d/race.snap $d/shifted.snap \
+    $d/packed.snap --unused $OUT/unused.new > $d/pack.log || { cat $d/pack.log; exit 1; }
+cmp -s $OUT/unused.new $OUT/unused.txt || cp $OUT/unused.new $OUT/unused.txt
+link printer-elf
+grep "library code" $OUT/printer-elf.log || true
+grep "does not reach" $d/pack.log
+
+step "3. snapshot and protected restore per drive"
 restored() { # DRIVE: its two snapshots packed, restored and played on, while the first run goes on
     local s=$1 d=$OUT/emu-$1
     local log
@@ -142,8 +158,8 @@ per_drive=$JOBS; JOBS=1000 # the three programs of a drive wait for one another:
 for s in $SCRIPTS; do
     d=$OUT/emu-$s; rm -rf "${d:?}" "${d:?}-restored"; mkdir -p $d $d-restored
     : > $d/run.err; : > $d/shifted.err
-    bg builder $s $OUT/$s.snap $d/run
-    bg builder $s $OUT/$s.shifted.snap $d/shifted --arena-shift 65536 --stop-at-snapshot
+    bg builder $ELF $s $OUT/$s.snap $d/run
+    bg builder $ELF $s $OUT/$s.shifted.snap $d/shifted --arena-shift 65536 --stop-at-snapshot
     bg restored $s
 done
 join

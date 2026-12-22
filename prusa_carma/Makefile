@@ -343,10 +343,17 @@ $(PR)/racecode.ld: $(PR)/racecode.txt $(PR)/plain/carma.elf tools/emu/racecode.p
 	    $(PR)/libcode.txt --whole '(^|/)(platform/xbuddy/|port/xb_)' > $(PR)/libreach.txt
 	@head -1 $(PR)/libreach.txt
 	@$(PYTHON) tools/emu/racecode.py $(PR)/racecode.txt $@ $(PR)/libcode.txt
+# A third one (split) with that code and every variable and constant, whose snapshot tells which of
+# them the race reaches (snapshot_check.sh: $(PRINTER_SNAP)/unused.txt); the image leaves the rest out.
+$(PR)/emudata.ld: $(PRINTER_SNAP)/unused.txt tools/emu/unused.py
+	@$(PYTHON) tools/emu/unused.py $< $(PR)/emudata.ld $(PR)/loaderdata.ld
 $(PR)/plain/carma.elf: $(PR)/plain/racecode.ld
-$(PR)/carma.elf: $(PR)/racecode.ld
-$(PR)/plain/carma.elf $(PR)/carma.elf: $(PR_GAME) $(PR_BUILDER) $(PR_BOARD) tools/printer/printer.ld $(PR)/flashdata.ld
+$(PR)/split/carma.elf: $(PR)/racecode.ld
+$(PR)/carma.elf: $(PR)/racecode.ld $(PR)/emudata.ld
+$(PR)/plain/carma.elf $(PR)/split/carma.elf $(PR)/carma.elf: $(PR_GAME) $(PR_BUILDER) $(PR_BOARD) tools/printer/printer.ld $(PR)/flashdata.ld
 	@echo "  LD    $@"
+	@mkdir -p $(dir $@)
+	@$(if $(filter $(PR)/carma.elf,$@),,touch $(dir $@)emudata.ld $(dir $@)loaderdata.ld)
 	@$(CROSS)gcc $(FW_CPU) -nostartfiles -T tools/printer/printer.ld -Wl,-L,$(dir $@) -Wl,-L,$(PR) \
 	    -Wl,--gc-sections -Wl,-Map=$(basename $@).map -o $@ $(PR_GAME) $(PR_BUILDER) $(PR_BOARD) -lm -lc -lgcc
 # Everything in the image, for snapshot_check.sh's lists: which functions and variables the
@@ -354,6 +361,7 @@ $(PR)/plain/carma.elf $(PR)/carma.elf: $(PR_GAME) $(PR_BUILDER) $(PR_BOARD) tool
 $(PR)/sizes/carma.elf: $(PR_GAME) $(PR_BUILDER) $(PR_BOARD) tools/printer/printer.ld
 	@echo "  LD    $@"
 	@mkdir -p $(PR)/sizes
+	@touch $(PR)/sizes/emudata.ld $(PR)/sizes/loaderdata.ld
 	@echo "*(.text .text.*)" > $(PR)/sizes/racecode.ld
 	@echo "*(.data .data.*) *(.bss .bss.*) *(COMMON)" > $(PR)/sizes/flashdata.ld
 	@$(CROSS)gcc $(FW_CPU) -nostartfiles -T tools/printer/printer.ld -Wl,-L,$(PR)/sizes -Wl,--gc-sections \
