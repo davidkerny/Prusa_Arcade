@@ -685,12 +685,14 @@ menu showed the 32 frames before it opened, and it takes 4 s of the held knob to
 | 0.0.11, XL, second drive | striped | 17 17.6 17.4 16.1 14.2 14.0 15.1 15.8 14.9 13.1 14.1 15.6 (mean 15.4) | not shown yet | not shown yet | not shown yet |
 | 0.0.13, CORE One | whole | 19.7 | 5 / 0 / 45 | 1 550 ms | 0 |
 
-- 5 + 0 + 45 ms = 50 ms = 19.9 fps, so nothing of the frame hides from the three stages.
+- 5 + 0 + 45 ms = 50 ms, that would be 20.0 fps; the menu said 19.7. The rest is rounding: nothing of the frame hides from
+  the three stages.
 - `wait` 0: the display had the last picture before the next one was begun. The push costs time only where the
   game's own work of a frame is shorter than what is left of the push.
 - "touch quiet" is the longest silence of the touch controller with a finger on it. 0.0.11 took 500 ms of it for a lifted
   finger, here it was three times as long.
-- From 0.0.14 on the menu has the whole race's average and its slowest 32 frames too. A table with those in it will be worth
+- From 0.0.14 on the menu has the whole race's average and its slowest 32 frames too (both since the picture was last
+  switched). A table with those in it will be worth
   more than this one, and it will be shorter only if somebody crashes.
 
 ## Double precision

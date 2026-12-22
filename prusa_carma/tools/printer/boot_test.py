@@ -94,7 +94,7 @@ IMAGE = 0x08020200
 FLASH_END = 0x08200000
 SRAM, SRAM_SIZE = 0x20000000, 192 << 10
 CCM, CCM_SIZE = 0x10000000, 64 << 10
-HANG_S = 20  # seconds here without a frame: a loop that never ends
+HANG_S = 20  # seconds of this process without a frame: a loop that never ends
 ASKED = 500  # so often a frame may ask for the time before every question takes 1 ms: a waiting loop
 RETURN = 0x1FFFF000  # the system ROM's page: where an emulated interrupt handler "returns" to
 LCD_W, LCD_H = 480, 320
@@ -575,7 +575,7 @@ def main():
 
     clock = sym["P_GetTicks"] & ~1
     state["in_tick"], state["asked"] = False, 0
-    state["frame_ms"], state["frame_t"] = 0, time.time()
+    state["frame_ms"], state["frame_t"] = 0, time.process_time()
 
     def callers():
         """What look like return addresses on the stack"""
@@ -819,7 +819,7 @@ def main():
         uc.mem_write(0xE0000000, bytes(0x100000))
         uc.reg_write(UC_ARM_REG_PRIMASK, 0)
         uc.reg_write(UC_ARM_REG_SP, struct.unpack_from("<I", image, 0)[0])
-        state["frame_ms"], state["frame_t"], state["asked"] = board.ms, time.time(), 0
+        state["frame_ms"], state["frame_t"], state["asked"] = board.ms, time.process_time(), 0
         return struct.unpack_from("<I", image, 4)[0] | 1
 
     ends = []  # how the races before the last one ended
@@ -846,7 +846,7 @@ def main():
                 uc.reg_read(UC_ARM_REG_LR), where(uc.reg_read(UC_ARM_REG_LR)))
             break
         a = state["at"]
-        if a is None or board.ms - state["frame_ms"] > 10000 + frame_ms or time.time() - state["frame_t"] > HANG_S:
+        if a is None or board.ms - state["frame_ms"] > 10000 + frame_ms or time.process_time() - state["frame_t"] > HANG_S:
             crashed = "hangs at 0x%08x (%s), called from %s" % (
                 uc.reg_read(UC_ARM_REG_PC), where(uc.reg_read(UC_ARM_REG_PC)), callers())
             break
@@ -910,7 +910,7 @@ def main():
                                       for n in ("race_use", "race_peak", "carma_alloc_failures"))
                     print("frame %d, %d s: race heap %d B, at most %d, refused %d" % (
                         state["frames"], board.ms // 1000, use, peak, bad), flush=True)
-            state["frame_ms"], state["frame_t"], state["asked"] = board.ms, time.time(), 0
+            state["frame_ms"], state["frame_t"], state["asked"] = board.ms, time.process_time(), 0
             if align is not None and state["frames"] == int(align):
                 check_alignment()
             if every and state["frames"] % every == 1:

@@ -17,11 +17,11 @@ And then: "Kazdopadne casovy limit na zavod je hrozne kratky. Hraje se to blbe, 
 dele." For the auditors: it is over much too soon, that spoils the fun, and he would like to be able to go on for longer.
 Which of us would not.
 
-**What the clock was.** The game's own rules, read out of the running race at the easiest skill, which is ours: 45 s to start
-with, 20 more for a dead pedestrian, up to 90 for ramming the opponent. Checkpoints pay credits and no time at all; the README
-had been claiming otherwise since the day it was written. On a PC of 1997, with a keyboard, that is a living. With a
-thumb for a throttle and a knob for a wheel, the 45 seconds are gone before you have found out which end of the car is
-the front.
+**What the clock was.** The game's own rules, read out of the running race at the easiest skill, which is ours: 45 s
+to start with, 20 more for a dead pedestrian, up to 90 for ramming the opponent. Checkpoints pay credits and no time
+at all; the README had been claiming otherwise since 0.0.9. On a PC of 1997, with a keyboard, that is a living. With
+a thumb for a throttle and a knob for a wheel, the 45 seconds are gone before you have found out which end of the
+car is the front.
 
 **Decided**: the printer races **without a limit**.
 - The clock counts up and shows how long you have been at it, countdown and pauses left out. After 100 minutes it drops the
@@ -53,11 +53,12 @@ What follows from it:
 - **The thumb was innocent.** 0.0.11 let go of the throttle after half a second of silence from the controller. Here is a real
   controller that kept silent three times as long, with the finger on it all the time. So 0.0.12's cure, that a finger is
   down until the controller says it is up, was the right one, and this is its first real witness.
-- **These numbers are of a parked car.** All of them so far, the XL's too: whoever opens the menu has held the knob for 4 s, the
-  knob is the handbrake, and the menu showed the last 32 frames. We have been timing a runner on the
+- **These numbers are of a parked car.** All of them so far, the XL's too: whoever opens the menu has held the knob
+  for 4 s, the knob is the handbrake, and the menu showed the last 32 frames. We have been timing a runner on the
   toilet. What the thing does at full speed in the middle of the štatl nobody knows yet. So the menu now shows three
-  speeds: `fps` as before, `race` for the whole race and `low` for its slowest 32 frames; `game`, `wait` and `draw` are of the
-  whole race as well, and the box at its end says how long it took and at how many fps.
+  speeds: `fps` as before, `race` for the whole race and `low` for its slowest 32 frames; `game`, `wait` and `draw`
+  are of the whole race as well, and the box at its end says how long it took and at how many fps. Switching the
+  picture starts the averages again, so that whole and striped can be weighed one against the other.
 - **Speed is won in drawing** or nowhere. For that parked car the stripes would have gained nothing: the display was ready before
   the next picture was. Whether that holds while driving, `wait` will say.
 - **The thin bars** above LAPS, PEDS and the clock, a question since 0.0.11: the CORE One has them too. In the photo they sit
@@ -86,6 +87,34 @@ underpants, is out.
 Left as it is: there is a barrel that raises the dead ("Pedestrian respawn!"), and the counter does not take them off
 again. It counts killings, not corpses, so the race can be won while a good part of them is out for a second walk. That is how
 it was in 1997, and the registry office has seen stranger lists.
+
+**RAM**: the menu's new lines and the whole race's averages cost 16 B of the board's, the clock 8 of the game's. The
+race still takes 7 920 B from the first second to the last, and that is where a race without an end could have
+bitten us: what leaks a little in four minutes drowns you in forty. It does not leak. Free for it are 9 720 B on the
+XL (0.0.13: 9 744) and 9 736 on the MK4 (9 728).
+
+**Options for saving RAM**: those of 0.0.13 stand (drug palette 1 024 B, `seen[]` 960 B, a simpler shadow ~1.7 KB, 8
+splashes instead of 12: 480 B), and so does the old one with the stack: it has never been deeper than 12.8 of its
+19.5 KB, so 4 KB of the CCM could go to variables that only the CPU touches. New:
+- the pause menu shows at 45 ms of drawing per frame that `seen[]` buys nothing as long as `wait` is 0: it is there
+  to save the display work, and the display is not who we are waiting for. If `wait` stays 0 while driving, its 960
+  B are free without anybody noticing.
+
+@TESTED@
+
+**Test plan**, when Kerny next gets to a printer, whichever:
+1. Drive for a few minutes, no limit, right through the middle. Then hold the knob and photograph the menu: `fps ...
+   race ... low` and `game wait draw`. The first numbers ever of a car that moves.
+2. The same with *Picture: striped, faster*; switching it starts the averages again, so drive for a few minutes more
+   before the photo. Which of the two would you rather look at?
+3. *Time limit: original*, then *Restart the race*. If the clock starts at 45 s, the printer remembers. If it counts
+   up from zero, the bootloader tore the posters down: not your fault, say so and we look for another wall. Then the
+   reset button: now it has to count up, whatever you chose.
+4. **What else plays badly?** The knob too slow, too fast, the wrong way round? Is the throttle where the thumb is?
+   Can you find the brake without looking? One sentence each is plenty, and swearing counts as a sentence.
+5. Recovery and repair: do they do anything when you need them?
+6. Kill the opponent: fire, smoke, and a puddle of oil under what is left?
+7. A red screen: photograph all of it before touching anything.
 
 ## 0.0.13 (Dec 2026, alpha): last orders abolished
 
@@ -188,7 +217,8 @@ on both, though the missing code took 7.6.
 
 The barrel was scraped by the last three versions, and what is left on the bottom is the barrel.
 
-**Tested**, on the PC and on emulated boards of an XL and an MK4, with the very images that sit in the released files:
+**Tested**, on the PC and on emulated boards of an XL and an MK4, with the very images that sit in the files meant
+for the release (which never came: 0.0.14 overtook it):
 
 | What | How much | Result |
 |---|---|---|
@@ -199,7 +229,7 @@ The barrel was scraped by the last three versions, and what is left on the botto
 | each board, from reset: lose on time, win in all three ways, all 46 power-ups, the river, the hunt, menu, touch and knob, the chip's alignment rules | 14 runs a board | all through; stack at most 12 752 of 19 456 B |
 | one long race on each board, by the printer's clock | XL 12 min 50 s, MK4 5 min 15 s | no DEMO OVER, no leak |
 | the tests themselves, on firmware known to be bad | the time limit, the river, the hunt | all three fail, as they should |
-| the five released files, built again from a clean copy of the repository | XL and MK4 family | the same to the byte |
+| the five files, built again from a clean copy of the repository | XL and MK4 family | the same to the byte |
 
 Nine hours at the wheel in the long races alone: no licence, no toilet, no regrets.
 

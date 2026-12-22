@@ -66,16 +66,16 @@ firmware. Hence the `#ifndef __arm__` in `play_chase()`; keeping the plays out o
 
 **The budgets** (`make snapshot-check` and `build_image.py` print them):
 
-| Flash (0.0.13, MK4) | bytes | RAM | bytes |
+| Flash (0.0.14, MK4) | bytes | RAM | bytes |
 |---|---|---|---|
-| code | 434 412 | the board | 5 864 |
-| constants | 138 160 | the game's static variables | 46 120 |
-| static variables a race only reads | 28 088 | the 3D window, 192x120 | 23 040 |
+| code | 435 284 | the board | 5 880 |
+| constants | 139 248 | the game's static variables | 46 096 |
+| static variables a race only reads | 27 656 | the 3D window, 192x120 | 23 040 |
 | the race's data (textures, track, cars) | 1 235 588 | blocks made while loading that a race writes | 111 592 |
-| the race's RAM, packed | 27 092 | **free for the race's own blocks** (7 920 used, all from the start) | **9 728** |
-| **image** (**100 940 free** of 1 965 056) | **1 864 116** | CCM: depth buffer 46 080, stack 19 456 (12 752 used at most) | 65 536 |
+| the race's RAM, packed | 27 064 | **free for the race's own blocks** (7 920 used, all from the start) | **9 736** |
+| **image** (**99 440 free** of 1 965 056) | **1 865 616** | CCM: depth buffer 46 080, stack 19 456 (@STACK@ used at most) | 65 536 |
 
-The XL has 101 264 B of flash free and 9 744 B for the race. So ~1.8 KB of RAM and ~100 KB of flash are left. The
+The XL has 100 256 B of flash free and 9 720 B for the race. So ~1.8 KB of RAM and ~100 KB of flash are left. The
 lottery winnings of 0.0.9 went where lottery winnings go in this town: meat, drink and a red carpet.
 
 ## Next steps
@@ -113,8 +113,8 @@ lottery winnings of 0.0.9 went where lottery winnings go in this town: meat, dri
   would refuse to clean that up); `lomem.txt` (the low memory mode, phase C) 1 kill, gibs in 78 frames, blood
   trails in its last 100 (`build/host/<script>-sheet.png` for the pictures; numbers since the
   shared `rand()`, `port/carma_rand.c`: before it, 10 and 5 kills).
-- **The XL is in after all** (22 Dec 2026; before that: no XL builds at the start). It is the only printer
-  Kerny has at hand, so it gets the first alpha test. `make XL=1 ... snapshot-check game-bbf` builds
+- **The XL is in after all** (22 Dec 2026; before that: no XL builds at the start). It was the only printer
+  Kerny had at hand, so it got the first alpha test. `make XL=1 ... snapshot-check game-bbf` builds
   `prusa_carma-xl-<version>.bbf` in folders of its own (`build/printer-xl`, `build/snapcheck-xl`): only
   `platform/xbuddy` differs (safe state, fans, buzzer), but every address moves with it, so it needs its own
   snapshot. `make bbf` still leaves the render demo's XL image to `make bbf-xl`. Up to five toolheads,

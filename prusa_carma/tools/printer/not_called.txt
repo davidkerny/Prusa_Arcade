@@ -22,6 +22,8 @@ virtualfb_callbacks|gHarness_platform : Host_\w+
 # tables handed to drivers which are loaded as files, and BRender's files: none is loaded on the printer
 functionPointers_BR\w+ : \w+
 gFilesystem : (DR|Br)Stdio\w+
+# (nothing in a race uses these tables either: one gets into the image when a number in the RAM looks like its address)
+(Actor|Material|Model|Pixelmap)LoadEntries : FopRead_\w+
 resourceClasses : _Br\w+Free
 # the heap's way back and BRender's complaints: race blocks go to port/xb_heap.c, errors to port/xb_log.c
 gAllocator : DRStdlib(Free|Inquire)
