@@ -19,6 +19,22 @@
 void* carma_alloc(size_t size, unsigned type);
 void carma_free(void* p);
 
+/* With CARMA_RES_APART the headers of BRender's resources (core/fw/resource.c), blocks of their own
+ * while loading; the printer's image (port/xb_heap.c) tells by the address whether the race
+ * itself allocated a block */
+#define CARMA_MEM_RES_HEADER 126u
+int carma_mem_is_race(const void* p);
+/* set when the race starts, by carma_race_starting() after the placement rules (host_probe.c walks
+ * the resources' children) and before the snapshot (defined in port/printer_view.c) */
+extern int carma_race_on;
+/* What the race still asks of a loaded resource's header (PC test: "res" lines, once a caller) */
+#if defined(CARMA_MEM_CLASSES)
+void carma_res_note(const char* what, const void* res, const void* caller);
+#define CARMA_RES_NOTE(what, res) carma_res_note(what, res, __builtin_return_address(0))
+#else
+#define CARMA_RES_NOTE(what, res) ((void)0)
+#endif
+
 /* Statistics. "mem" lines on stdout: current, peak, per type. */
 void carma_mem_report(const char* tag);
 void carma_mem_reset_peak(void);
@@ -87,5 +103,32 @@ unsigned carma_seed(void);
  * phase C). The PC test freezes the heap there with --freeze-at-start; the emulator saves the
  * machine there with run.py --snapshot-at-start. */
 void carma_race_starting(void);
+
+/* ---- the race for the printer (CARMA_PRINTER; port/printer_view.c) ----------------------- */
+/* Called with the race loaded and nothing drawn, right before carma_race_starting() (the
+ * snapshot point): the back screen becomes the 192x120 window. */
+void carma_race_prepare(void);
+extern int carma_window_active;
+/* What the platform's HUD shows, once a frame. */
+typedef struct carma_hud_t {
+    int32_t timer_ms;       /* race time left */
+    int32_t credits;        /* earned less lost */
+    int16_t lap, laps, checkpoint, checkpoints;
+    int16_t peds, peds_total;
+    int16_t speed_mph;
+    int8_t countdown;       /* 5..1 before the start, 0 once the race runs */
+    uint8_t damage;         /* the worst of the car's 12 damage units, 0-99 */
+    uint8_t wasted;         /* the player's car is out */
+    uint8_t opponents, opponents_wasted;
+} carma_hud_t;
+/* Platform functions the race calls (plat_host.c on the PC and the snapshot builder,
+ * port/xb_game.c on the printer): */
+void carma_hud_frame(const carma_hud_t* hud);
+void carma_hud_message(const char* text, int lifetime_ms);
+/* The race has ended (reason: eRace_over_*, dr_types.h); on the printer it does not return. */
+void carma_race_over(int reason);
+/* displays.c: a picture headup's text (index as in loading.c gHeadup_image_info). */
+void carma_headup_image(int index, int lifetime_ms);
+void carma_hud_update(void);
 
 #endif

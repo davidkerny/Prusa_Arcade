@@ -16,6 +16,15 @@
 
 #include "carma_port.h"
 #include "carma_tune.h" /* CARMA_STATE_STACK, CARMA_STATE_LIGHTS */
+#ifdef CARMA_BUILDER_PLAT
+/* The printer's image (port/xb_plat.h) reaches these through its table: one set per life */
+#include "xb_plat.h"
+#define carma_race_starting builder_race_starting
+#define carma_hud_frame builder_hud_frame
+#define carma_hud_message builder_hud_message
+#define carma_race_over builder_race_over
+#define carma_seed builder_seed
+#endif
 #include "script.h"
 
 #include <stdio.h>
@@ -48,8 +57,14 @@ void carma_race_starting(void) {
     if (carma_freeze_at_start && carma_write_track) {
         extern void carma_snapshot_rules(void); /* host_probe.c */
         carma_snapshot_rules();
+#if CARMA_PRINTER
+        carma_race_on = 1; /* before the freeze: the race's own state */
+#endif
         carma_mem_freeze();
     }
+#endif
+#if CARMA_PRINTER
+    carma_race_on = 1; /* BRender's loaded resources have no headers from now on (resource.c) */
 #endif
 #ifdef CARMA_EMU
     {
@@ -78,11 +93,63 @@ static unsigned shots_taken;
 
 extern void QuitGame(void);
 
+#if CARMA_PRINTER
+/* The printer's race (port/printer_view.c): the HUD's numbers and messages, in the log. */
+static carma_hud_t last_hud;
+static unsigned hud_frames;
+
+void carma_hud_frame(const carma_hud_t* hud) {
+    last_hud = *hud;
+    hud_frames++;
+}
+
+void carma_hud_message(const char* text, int lifetime_ms) {
+    char s[80];
+    unsigned i, n = 0;
+    for (i = 0; text[i] != '\0' && n < sizeof(s) - 1; i++) {
+        if ((unsigned char)text[i] >= 0x20 && (unsigned char)text[i] < 0x7f) {
+            s[n++] = text[i]; /* without the game's font codes (0xF8..0xFF) */
+        }
+    }
+    s[n] = '\0';
+    if (n != 0 && strspn(s, " ") != n) {
+        printf("hud message frame %u: %s (%d ms)\n", carma_frame_count, s, lifetime_ms);
+    }
+}
+
+static void hud_report(const char* tag) {
+    const carma_hud_t* h = &last_hud;
+    printf("hud %s: timer %d ms, countdown %d, lap %d/%d, checkpoint %d/%d, peds %d/%d, credits %d, speed %d mph, "
+           "damage %u, wasted %u, opponents %u (wasted %u), %u frames\n",
+        tag, (int)h->timer_ms, h->countdown, h->lap, h->laps, h->checkpoint, h->checkpoints, h->peds, h->peds_total,
+        (int)h->credits, h->speed_mph, h->damage, h->wasted, h->opponents, h->opponents_wasted, hud_frames);
+}
+
+static void end_run(int code, const char* why);
+void carma_race_over(int reason) {
+    printf("race over at frame %u: reason %d\n", carma_frame_count, reason);
+    hud_report("over");
+    end_run(0, "race over");
+}
+#endif
+
 static void save_ppm(br_pixelmap* pm, const char* name) {
     char path[512];
     FILE* f;
     int x, y;
     const unsigned char* row;
+#if CARMA_PRINTER
+    br_pixelmap window;
+    if (carma_window_active) {
+        /* the back screen is the 3D window alone (its pixels moved back by the window's corner) */
+        extern br_pixelmap* gRender_screen;
+        window = *pm;
+        window.width = CARMA_VIEW_W;
+        window.height = CARMA_VIEW_H;
+        window.pixels = (char*)pm->pixels + gRender_screen->base_y * pm->row_bytes + gRender_screen->base_x;
+        pm = &window;
+    }
+#endif
 
     snprintf(path, sizeof(path), "%s/%s.ppm", host_shot_dir, name);
     f = fopen(path, "wb");
@@ -150,6 +217,9 @@ static void next_frame(br_pixelmap* back_buffer) {
             carma_mem_report(s->mem);
             carma_files_report(s->mem);
             carma_probe_report(s->mem);
+#if CARMA_PRINTER
+            hud_report(s->mem);
+#endif
             carma_probe_models(s->mem);
 #ifdef CARMA_WRITE_TRACK
             carma_mem_write_report(s->mem, s->quit);
@@ -224,6 +294,9 @@ static void Host_ProcessWindowMessages(void) {
 
 static void Host_SetKeyHandler(void (*handler_func)(void)) {
     key_handler = handler_func;
+#ifdef CARMA_BUILDER_PLAT
+    carma_key_handler = handler_func; /* the printer's platform calls it after the snapshot */
+#endif
 }
 
 static void Host_GetKeyboardState(br_uint_32* buffer) {
@@ -250,6 +323,9 @@ static br_uint_32 Host_GetTicks(void) {
     if (++idle_polls > 1000) {
         vtime++;
     }
+#ifdef CARMA_BUILDER_PLAT
+    carma_snapshot_ticks = vtime; /* the last time the game read: the printer's clock goes on */
+#endif
     return vtime;
 }
 
@@ -324,3 +400,18 @@ const tPlatform_bootstrap CARMA_bootstrap = {
     ePlatform_cap_software,
     Host_Platform_Init,
 };
+
+#ifdef CARMA_BUILDER_PLAT
+#undef carma_race_starting
+#undef carma_hud_frame
+#undef carma_hud_message
+#undef carma_race_over
+#undef carma_seed
+const carma_plat_t carma_builder_plat = {
+    builder_race_starting,
+    builder_hud_frame,
+    builder_hud_message,
+    builder_race_over,
+    builder_seed,
+};
+#endif

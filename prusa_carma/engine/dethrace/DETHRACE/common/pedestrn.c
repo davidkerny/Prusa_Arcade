@@ -339,9 +339,22 @@ void InitPedGibs(void) {
     br_pixelmap* the_pix;
     br_material* the_material;
 
+#if defined(PRUSA_CARMA) && CARMA_ONE_GIB_MODEL
+    the_model = NULL;
+#endif
     for (i = 0; i < COUNT_OF(gPed_gibs); i++) {
         PossibleService();
         gPed_gibs[i].size = -1;
+#if defined(PRUSA_CARMA) && CARMA_ONE_GIB_MODEL
+        /* every gib draws the first one's model, of half size 1 (MungeModelSize) */
+        if (i != 0) {
+            gPed_gibs[i].actor = BrActorAllocate(BR_ACTOR_MODEL, NULL);
+            gPed_gibs[i].actor->parent = NULL;
+            gPed_gibs[i].actor->model = the_model;
+            gPed_gibs[i].actor->render_style = BR_RSTYLE_NONE;
+            continue;
+        }
+#endif
         the_model = BrModelAllocate(NULL, 4, 2);
         the_model->flags |= BR_MODF_UPDATEABLE;
         the_model->faces[0].vertices[0] = 0;
@@ -362,6 +375,10 @@ void InitPedGibs(void) {
         BrVector2Set(&the_model->vertices[2].map, 1.0f, 0.0f);
         BrVector3Set(&the_model->vertices[3].p, 1.0f, 0.0f, 0.0f);
         BrVector2Set(&the_model->vertices[3].map, 1.0f, 1.0f);
+#if defined(PRUSA_CARMA) && CARMA_ONE_GIB_MODEL
+        BrVector2Set(&the_model->vertices[0].p, -1.0f, -1.0f);
+        BrVector2Set(&the_model->vertices[3].p, 1.0f, -1.0f);
+#endif
         BrModelAdd(the_model);
         gPed_gibs[i].actor = BrActorAllocate(BR_ACTOR_MODEL, NULL);
         gPed_gibs[i].actor->parent = NULL;
@@ -476,6 +493,12 @@ void MungeModelSize(br_actor* pActor, br_scalar pScaling_factor) {
     the_pix = pActor->material->colour_map;
     half_width = DR_FF((the_pix->width / 2) * pScaling_factor) * gPed_scale_factor;
     half_height = DR_FF((the_pix->height / 2) * pScaling_factor) * gPed_scale_factor;
+#if defined(PRUSA_CARMA) && CARMA_ONE_GIB_MODEL
+    /* the size in the gib's own matrix instead of its model: the callers set it anew before */
+    pActor->t.t.mat.m[0][0] *= half_width;
+    pActor->t.t.mat.m[1][1] *= half_height;
+    return;
+#endif
     PedModelUpdate(pActor->model,
         -half_width, -half_height,
         -half_width, half_height,
@@ -658,7 +681,9 @@ void AdjustPedGib(int pIndex, int pSize, int pGib_index, int pPed_index, br_matr
     the_ped_gib->actor->t.t.mat = *pTrans;
     the_ped_gib->actor->render_style = BR_RSTYLE_FACES;
     the_ped_gib->actor->material = gPed_gib_materials[the_ped_gib->size].materials[pGib_index];
+#if !(defined(PRUSA_CARMA) && CARMA_ONE_GIB_MODEL) /* else the recorded matrix has the size */
     MungeModelSize(the_ped_gib->actor, 0.0023f);
+#endif
 }
 
 // IDA: void __usercall MungePedGibs(tU32 pFrame_period@<EAX>)
@@ -696,6 +721,9 @@ void MungePedGibs(tU32 pFrame_period) {
                 } else {
                     the_ped_gib->actor->t.t.mat.m[1][1] = -1.f / pedestrian->height2;
                 }
+#if defined(PRUSA_CARMA) && CARMA_ONE_GIB_MODEL
+                MungeModelSize(the_ped_gib->actor, .0023f);
+#endif
 
                 the_ped_gib->actor->t.t.translate.t.v[X] += the_ped_gib->x_speed * s_frame_period / pedestrian->width;
                 the_ped_gib->actor->t.t.translate.t.v[Y] += the_ped_gib->y_speed * s_frame_period / pedestrian->height2;
@@ -3854,7 +3882,13 @@ void DisposePedestrians(void) {
 
     for (i = 0; i < COUNT_OF(gPed_gibs); i++) {
         PossibleService();
+#if defined(PRUSA_CARMA) && CARMA_ONE_GIB_MODEL
+        if (i == 0) /* the one they share */
+#endif
         BrModelRemove(gPed_gibs[i].actor->model);
+#if defined(PRUSA_CARMA) && CARMA_ONE_GIB_MODEL
+        if (i == 0)
+#endif
         BrModelFree(gPed_gibs[i].actor->model);
         gPed_gibs[i].actor->model = NULL;
         if (gPed_gibs[i].size >= 0) {

@@ -25,18 +25,6 @@ An unofficial community project, not affiliated with Prusa Research.
 
 Ready-made `.bbf` files are on the [Releases](../../releases) page. 
 
-**Carmageddon, work in progress** ([prusa_carma](prusa_carma/) 0.0.8, Dec 2026). The game runs
-headless on a PC and on an emulated Cortex-M4 (the printer's CPU) from the freeware demo's data.
-A loaded race is saved as a machine snapshot and split into what goes into the printer's RAM, its
-flash and nowhere (`make snapshot-check`: two drives play on from the snapshot without writing to
-flash or touching what the printer will not have). Still to fit: RAM 265.5 KB against 255.75 KB (9.8 KB over) and the flash image ~2.76 MB
-against 1.9 MB (~780 KB over: the external flash or data cuts, still to decide). Decided so far:
-pedestrians and blood stay, a 192x120 3D view, controls without USB (left part of the touchscreen
-throttle and brake, the knob steering and handbrake, the knob held 4 s for the menu). The render
-demo measured on a printer: 5.1-16 ms to render a 256x128 frame, 18.8 ms to push it to the
-display. State and plan: [HANDOFF.md](prusa_carma/HANDOFF.md); decisions and the RAM budget per
-version: [MEETINGS.md](prusa_carma/MEETINGS.md).
-
 ## What they run on
 
 The printer's own main board, nothing added: **xBuddy** (MK3.5, MK3.9, MK4, CORE One,
@@ -52,7 +40,9 @@ CORE One L) or **XLBuddy** (XL).
 | Sound | the printer's beeper |
 
 For scale: DOOM (1993) asked for a 386 with 4 MB of RAM, Duke Nukem 3D (1996) for a 486 with
-8 MB, Quake (1996) for a Pentium 75 MHz with 8 MB, Carmageddon (1997) for a Pentium with 16 MB. Quake here runs in 256 KB, 20 KB less than
+8 MB, Quake (1996) for a Pentium 75 MHz with 8 MB, Carmageddon (1997) for a Pentium with 16 MB. 
+
+Quake here runs in 256 KB RAM, 20 KB less than
 MG24Quake (276 KB), the port it builds on and the smallest Quake we knew of.
 
 ## Before you flash any game
@@ -99,11 +89,6 @@ Each game folder has `README.md` (flash it, controls), `SAFETY.md`, `VERSION` an
 `Makefile` with `make bbf` and PC tests. For further development,
 `prusa_wolf3d`, `prusa_duke3d`, `prusa_quake` and `prusa_carma` also have `AGENTS.md` (project context) and `HANDOFF.md`
 (current state); `prusa_carma` also `MEETINGS.md` (decisions and printer results per version).
-
-Open questions:
-- Move the board layer (display, knob, touch, speaker, LEDs, safe state, `.bbf` packaging)
-  to a shared folder? Today each game carries its own copy, so a fix must go to each.
-- Add `AGENTS.md` and `HANDOFF.md` to the other games too?
 
 ## Licence
 

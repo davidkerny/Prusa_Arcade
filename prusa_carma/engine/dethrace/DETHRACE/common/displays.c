@@ -1,4 +1,8 @@
 #include "displays.h"
+#ifdef PRUSA_CARMA
+#include "carma_port.h"
+#include "carma_tune.h"
+#endif
 #include "brender.h"
 #include "constants.h"
 #include "controls.h"
@@ -183,6 +187,11 @@ int HeadupActive(int pIndex) {
 // IDA: void __usercall DRPixelmapText(br_pixelmap *pPixelmap@<EAX>, int pX@<EDX>, int pY@<EBX>, tDR_font *pFont@<ECX>, char *pText, int pRight_edge)
 // FUNCTION: CARM95 0x004c4256
 void DRPixelmapText(br_pixelmap* pPixelmap, int pX, int pY, tDR_font* pFont, char* pText, int pRight_edge) {
+#if defined(PRUSA_CARMA) && CARMA_PRINTER
+    if (carma_window_active && pPixelmap == gBack_screen) {
+        return; /* 2D in the race: the platform's (port/printer_view.c) */
+    }
+#endif
     int i;
     int x;
     int len;
@@ -230,6 +239,11 @@ void DRPixelmapText(br_pixelmap* pPixelmap, int pX, int pY, tDR_font* pFont, cha
 // IDA: void __usercall DRPixelmapCleverText2(br_pixelmap *pPixelmap@<EAX>, int pX@<EDX>, int pY@<EBX>, tDR_font *pFont@<ECX>, signed char *pText, int pRight_edge)
 // FUNCTION: CARM95 0x004c43cf
 void DRPixelmapCleverText2(br_pixelmap* pPixelmap, int pX, int pY, tDR_font* pFont, char* pText, int pRight_edge) {
+#if defined(PRUSA_CARMA) && CARMA_PRINTER
+    if (carma_window_active && pPixelmap == gBack_screen) {
+        return; /* 2D in the race: the platform's (port/printer_view.c) */
+    }
+#endif
     int i;
     int x;
     int len;
@@ -327,6 +341,11 @@ void DeviouslyDimRectangle(br_pixelmap* pPixelmap, int pLeft, int pTop, int pRig
 // IDA: void __cdecl DimRectangle(br_pixelmap *pPixelmap, int pLeft, int pTop, int pRight, int pBottom, int pKnock_out_corners)
 // FUNCTION: CARM95 0x004c4604
 void DimRectangle(br_pixelmap* pPixelmap, int pLeft, int pTop, int pRight, int pBottom, int pKnock_out_corners) {
+#if defined(PRUSA_CARMA) && CARMA_PRINTER
+    if (carma_window_active && pPixelmap == gBack_screen) {
+        return; /* 2D in the race: the platform's (port/printer_view.c) */
+    }
+#endif
     tU8* ptr;
     tU8* depth_table_ptr;
     tU8* right_ptr;
@@ -810,6 +829,17 @@ int NewTextHeadupSlot2(int pSlot_index, int pFlash_rate, int pLifetime, int pFon
     tHeadup_slot* headup_slot;
     tU32 time;
 
+#if defined(PRUSA_CARMA) && CARMA_PRINTER
+    if (carma_window_active) {
+        /* the platform's HUD shows time, laps, kills and credits itself; the rest are messages */
+        if (pSlot_index != eHeadupSlot_development && pSlot_index != eHeadupSlot_credits
+            && pSlot_index != eHeadupSlot_ped_kills && pSlot_index != eHeadupSlot_timer
+            && pSlot_index != eHeadupSlot_lap_count && pSlot_index != eHeadupSlot_cars_out_count) {
+            carma_hud_message(pText, pLifetime);
+        }
+        return -1;
+    }
+#endif
     time = PDGetTotalTime();
     if (pQueue_it && pSlot_index == 4 && time - gLast_centre_headup < 1000) {
         if (gQueued_headup_count == 4) {
@@ -891,6 +921,12 @@ int NewImageHeadupSlot(int pSlot_index, int pFlash_rate, int pLifetime, int pIma
     tHeadup* the_headup;
     tHeadup_slot* headup_slot;
 
+#if defined(PRUSA_CARMA) && CARMA_PRINTER
+    if (carma_window_active) {
+        carma_headup_image(pImage_index, pLifetime); /* its text (port/printer_view.c) */
+        return -1;
+    }
+#endif
     index = FindAHeadupHoleWoofBarkSoundsABitRude(pSlot_index);
     if (index >= 0) {
         headup_slot = &gProgram_state.current_car.headup_slots[gProgram_state.cockpit_on][pSlot_index];

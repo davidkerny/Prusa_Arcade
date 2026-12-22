@@ -1,7 +1,7 @@
 #!/usr/bin/env python3
 """Which C library code a race can reach (HANDOFF.md, phase C: the code split).
 
-  python3 tools/emu/libreach.py ELF MAP NAMES.TXT OUT.TXT [--check] [SNAPSHOT ...]
+  python3 tools/emu/libreach.py ELF MAP NAMES.TXT OUT.TXT [--check] [--whole REGEX] [SNAPSHOT ...]
 
 ELF and MAP: an emulated build (snapshot_check.sh's emu-plain, all code in .text, or a split
 one). NAMES.TXT: the functions a race enters (racecode.txt, the union over the drives). OUT.TXT
@@ -9,7 +9,8 @@ gets one line per library member (newlib, libm, libgcc, librdimon: "ARCHIVE MEMB
 race can reach; racecode.py then keeps only those in the image's .text, the rest of the library
 joins the loaders in .loadertext. --check (on the split build, with its snapshots): every
 reachable library member must be in .text; each one in .loadertext is a "libmiss" line and the
-exit status 1.
+exit status 1. --whole REGEX: every function of the objects whose path matches is a root too (the
+printer's board layer in make printer-elf: no drive of the PC test runs it).
 
 Reachable means, starting from the race's functions, the platform layer's functions a race
 enters (port/, in NAMES.TXT too) and the stack at the snapshot point, through every call or
@@ -88,6 +89,11 @@ def main():
     snaps = sys.argv[5:]
     check = "--check" in snaps
     snaps = [a for a in snaps if a != "--check"]
+    whole = None
+    if "--whole" in snaps:
+        i = snaps.index("--whole")
+        whole = re.compile(snaps[i + 1])
+        del snaps[i:i + 2]
     units = units_from_map(mapf)
     starts = [u[0] for u in units]
 
@@ -141,6 +147,8 @@ def main():
                 k = unit_of(a)
                 if k is not None:
                     roots.add(k)
+    if whole is not None:
+        roots |= {k for k, u in enumerate(units) if whole.search(u[2])}
     # library code whose address sits in the image's data or in a snapshot's RAM
     with open(elf, "rb") as f:
         image = f.read()

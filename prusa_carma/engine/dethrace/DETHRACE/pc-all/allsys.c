@@ -233,6 +233,15 @@ void KeyBegin(void) {
     gHarness_platform.SetKeyHandler(KeyboardHandler);
 }
 
+#ifdef PRUSA_CARMA
+/* port/xb_plat.h: the printer's image changes the harness platform after the snapshot; BRender's
+ * virtual frame buffer has copies of two of its functions */
+void carma_platform_changed(void) {
+    virtualfb_callbacks.palette_changed = gHarness_platform.PaletteChanged;
+    virtualfb_callbacks.swap_buffers = gHarness_platform.Swap;
+}
+#endif
+
 // IDA: void __cdecl KeyEnd()
 void KeyEnd(void) {
     NOT_IMPLEMENTED();

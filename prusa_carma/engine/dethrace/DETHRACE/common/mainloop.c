@@ -1,4 +1,8 @@
 #include "mainloop.h"
+#ifdef PRUSA_CARMA
+#include "carma_port.h"
+#include "carma_tune.h"
+#endif
 #include "brender.h"
 #include "car.h"
 #include "controls.h"
@@ -739,6 +743,11 @@ tRace_result MainGameLoop(void) {
         && !MungeRaceFinished()
         && !gAbandon_game
         && !gHost_abandon_game);
+#if defined(PRUSA_CARMA) && CARMA_PRINTER
+    /* the printer's race ends here: the platform shows the result and starts again; what follows
+     * (fades, menus, the summary) is not in its image */
+    carma_race_over(gRace_over_reason);
+#endif
     PrintMemoryDump(0, "JUST EXITED MAINLOOP");
     FadePaletteDown();
     ClearEntireScreen();
