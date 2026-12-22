@@ -22,6 +22,10 @@ unsigned carma_seed(void) {
 void carma_race_starting(void) {
 }
 unsigned carma_frame_count;
+void carma_complaint(const char* what, const void* caller) {
+    (void)what;
+    (void)caller;
+}
 
 extern int Harness_Init(int* argc, char* argv[]);
 extern void Harness_Quit(void);

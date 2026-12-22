@@ -341,12 +341,25 @@ static void play_chase(unsigned frame) {
     }
 }
 
+static float fastest, wildest;
+
+static void most(void) {
+    printf("cars: at most %.1f m/s and %.1f rad/s\n", (double)fastest, (double)wildest);
+}
+
 static void numbers(const char* whose, const tCar_spec* car) {
-    float sum = 0.f;
+    float sum = 0.f, v, omega;
     int i, j;
     if (car == NULL || car->car_master_actor == NULL) {
         return;
     }
+    v = BrVector3Length(&car->v);
+    omega = BrVector3Length(&car->omega);
+    if (fastest == 0.f) {
+        atexit(most);
+    }
+    fastest = v > fastest ? v : fastest > 1e-6f ? fastest : 1e-6f;
+    wildest = omega > wildest ? omega : wildest;
     for (i = 0; i < 4; i++) {
         for (j = 0; j < 3; j++) {
             sum += fabsf(car->car_master_actor->t.t.mat.m[i][j]);

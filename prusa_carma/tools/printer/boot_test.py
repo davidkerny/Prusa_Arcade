@@ -906,6 +906,10 @@ def main():
     if missed:
         board.problems.append("functions the image does not hold: " + ", ".join(
             "%s (%d times)" % e for e in sorted(missed.items())))
+    complaints = word(sym["xb_missing"]) - sum(missed.values())  # xb_dispatch.c carma_complaint()
+    if complaints:
+        board.problems.append("the engine called its debugger %d times, last at %s" % (
+            complaints, where(word(sym["xb_missing_pc"]))))
     if align is not None:
         print("alignment checked at %d instructions" % sum(1 for e in checked.values() if e))
     if board.touch.config_writes:

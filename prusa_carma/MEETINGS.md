@@ -35,8 +35,8 @@ pointer in the image that leads out of it, and each needs a written excuse in `t
 or no firmware gets built. 1 231 before, 953 now, none without an excuse.
 
 **Then came the temps.** `tools/emu/more_drives.py` hires random drivers the image has never met, one shift each, and
-compares what they needed with what the image has. 52 of them went out. Two fell into the water and one found the end
-of the world.
+compares what they needed with what the image has. 52 of them went out. Two fell into the water, one found the end
+of the world, and two old hands from the standing crew broke the speed of light.
 
 **Nos. 103 and 113, wet.** Wherever a car hits the surface, the game hangs splashes into the scene and takes them out again,
 like washing. No profile drive had ever been swimming, so the 32 splash actors lay in flash, where nobody can hang
@@ -70,6 +70,27 @@ home **another genuine bug from 1997**:
 
 The škopek is again to be drunk by the investor on the monkey's behalf. The CEO has checked the books and notes that so far
 the monkeys have earned three beers and Kerny has drunk all of them.
+
+**Nos. 3 and 2, faster than light.** After that the CEO had every drive check, every frame, that a car's place, speed and
+spin are still numbers. It took one build to pay for itself:
+
+- **No. 3** went through the power-ups, bumped into the opponent and left at 1.7e11 m/s, some **550 times the speed of
+  light**: a lap of the Masaryk circuit in 32 nanoseconds, and still no podium. It is the second
+  body in the same cellar: `GetBoundsEdge()`, where no. 44 dug up the first in 0.0.10. If one car's edge goes in through
+  the other's roof and out through its floor, the contact point gets a height, and its other two coordinates are whatever lay
+  on the stack. We had looked at that case in 0.0.10, seen that it writes over nobody's memory and closed the lid
+  again. Serves us right.
+- **Somebody at Stainless smelled it in 1997.** The code for walls throws away every contact point more than 500 m from
+  the car, and a lamp post whose place is no longer a number is moved to (2000, 0, 0) once a second, like a drunk to
+  another district. In the code for two cars nobody opened a window.
+- **No. 2** got a bumper wedged between two faces that are almost parallel. The equations then want forces in the millions,
+  and the car leaves like a cherry stone from between two wet fingers: 4 118 m/s, the whole štatl in five seconds, red
+  lights included. That one is no slip of anybody's pen, the original's arithmetic gives 7 457 m/s for the same kind of squeeze.
+  Now such a contact does without one of its points; no. 2's new personal best is 48 m/s.
+- And a bouncer at the door: a car over 500 m/s, over 32 turns a second or over the edge of arithmetic stands still.
+  No honest drive of ours has done more than 179 m/s.
+
+Nos. 3 and 2 are on the payroll anyway. The CEO proposes a small beer each; the investor has not been asked yet.
 
 **RAM**: nothing new asks for any. 7 920 B at most, free for the race 10 296 B on the XL and 10 280 on the MK4:
 **2.3 KB to spare**, as before. Flash: the missing code took 7.6 KB of the XL's; 95 KB are free there, 99 KB on the MK4.

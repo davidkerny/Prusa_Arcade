@@ -7,7 +7,7 @@ folder.
 
 Shove it in first and read up on it afterwards: that is how half of Brno got its children. Here you read first.
 
-**State 0.0.12: two firmwares.** The **game** (`make game-bbf` ->
+**State 0.0.13: two firmwares.** The **game** (`make game-bbf` ->
 `build/prusa_carma-<printer>-<version>.bbf`): one race of the freeware demo, unpacked from a snapshot
 in the image. And the **render demo** (`make bbf` -> `...-renderdemo.bbf`, `...-x87double.bbf`):
 BRender's synthetic scenes, no game. Both for the xBuddy boards (MK4, MK3.5, CORE One, CORE One L) and, as

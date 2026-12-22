@@ -24,6 +24,13 @@
   on the printer a red screen. Found by random driver no. 107 (its škopek: MEETINGS.md). Fixed in `oppoproc.c`, with a guard for
   every other section that does not exist, and the debugger call no longer kills a race on the printer: it is counted and shown in
   the pause menu, like missing code.
+- **Cars no longer leave the solar system.** Two ways to do it, both in `car.c`, both gone:
+  - an edge of one car through the other's roof and floor: `GetBoundsEdge()` set one coordinate of the contact point and left
+    two to the stack, and the cars parted at 1.7e11 m/s. It now takes the box's nearest point. The same for contact points that
+    `LineBoxColl()` never set (`AddEdgeCollPoints()`), and for friction against a force of zero, which was 0/0 in the car's spin;
+  - a bumper wedged between two almost parallel faces: forces in the millions, the car off at 4 km/s. Such contacts do without
+    one of their points now (`PointsFight()`; DETAILS.md, Collisions).
+  And whatever still gets a car over 500 m/s or 32 turns a second makes it stand still (`TameCar()`).
 - **The check for the next ones**: `tools/printer/pointers.py`, in every `snapshot-check`: each pointer in the
   image that leads to code outside it needs a reason in `tools/printer/not_called.txt`, or the build fails. There
   were 1 231; 953 are left, every one with its excuse in writing, which is more than the magistrát manages.

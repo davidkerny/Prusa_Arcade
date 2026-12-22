@@ -2,6 +2,7 @@
 
 #include "car.h"
 #ifdef PRUSA_CARMA
+#include "carma_port.h"
 #include "carma_tune.h"
 #endif
 #include "brender.h"
@@ -2023,6 +2024,22 @@ void SimpleRotate(tCollision_info* c, br_scalar dt) {
     BrMatrix34PreRotate(&c->car_master_actor->t.t.mat, BrRadianToAngle(rad), &axis);
 }
 
+#ifdef PRUSA_CARMA
+/* The last resort, as CollideCarWithWall()'s after 20 collisions in one step: a car faster than any car of this
+ * game gets (1800 km/h, 32 turns a second), or whose speed is not a number, stands still. Every car is moved by
+ * RotateCar() and TranslateCar(), so its place stays a place. */
+static void TameCar(tCollision_info* c) {
+    const br_scalar v = BrVector3LengthSquared(&c->v), omega = BrVector3LengthSquared(&c->omega);
+    if (!(v < 500.f * 500.f && omega < 200.f * 200.f)) {
+        if (!(v < 1e10f && omega < 1e10f)) {
+            carma_complaint("a car's speed is not a number", __builtin_return_address(0));
+        }
+        BrVector3Set(&c->v, 0.f, 0.f, 0.f);
+        BrVector3Set(&c->omega, 0.f, 0.f, 0.f);
+    }
+}
+#endif
+
 // IDA: void __usercall RotateCar(tCollision_info *c@<EAX>, br_scalar dt)
 // FUNCTION: CARM95 0x0047b2fd
 void RotateCar(tCollision_info* c, br_scalar dt) {
@@ -2030,6 +2047,9 @@ void RotateCar(tCollision_info* c, br_scalar dt) {
     int steps;
     int i;
 
+#ifdef PRUSA_CARMA
+    TameCar(c);
+#endif
     rad_squared = BrVector3LengthSquared(&c->omega) * dt;
     BrVector3Copy(&c->oldomega, &c->omega);
 
@@ -2783,6 +2803,9 @@ void ApplyTorque(tCar_spec* c, br_vector3* tdt) {
 void TranslateCar(tCollision_info* c, br_scalar dt) {
     br_vector3 t;
 
+#ifdef PRUSA_CARMA
+    TameCar(c);
+#endif
     t.v[0] = c->v.v[0] * dt;
     t.v[1] = c->v.v[1] * dt;
     t.v[2] = c->v.v[2] * dt;
@@ -3209,6 +3232,13 @@ br_scalar AddFriction(tCollision_info* c, br_vector3* vel, br_vector3* normal_fo
     br_scalar ts;
     br_scalar point_vel;
 
+#ifdef PRUSA_CARMA
+    if (!(BrVector3Dot(normal_force, normal_force) > 0.f)) {
+        /* no force, no friction; 0/0 would go straight into the car's spin */
+        BrVector3Set(max_friction, 0.f, 0.f, 0.f);
+        return 0.0;
+    }
+#endif
     ts = BrVector3Dot(normal_force, vel) / BrVector3Dot(normal_force, normal_force);
     BrVector3Scale(&norm, normal_force, ts);
     BrVector3Sub(vel, vel, &norm);
@@ -3264,6 +3294,13 @@ void AddFrictionCarToCar(tCollision_info* car1, tCollision_info* car2, br_vector
     BrMatrix34ApplyV(&vel2_in_frame_1, &tv, &car1->oldmat);
     BrVector3Sub(&v_diff1, &vel2_in_frame_1, vel1);
     ts = BrVector3LengthSquared(normal_force1);
+#ifdef PRUSA_CARMA
+    if (!(ts > 0.f)) {
+        /* forces that cancel out: 0/0 would go straight into both cars' spin */
+        BrVector3Set(max_friction, 0.f, 0.f, 0.f);
+        return;
+    }
+#endif
     ts2 = BrVector3Dot(normal_force1, &v_diff1) / ts;
     BrVector3Scale(&tv, normal_force1, ts2);
     BrVector3Sub(&v_diff1, &v_diff1, &tv);
@@ -3683,6 +3720,21 @@ void AddCollPoint(br_scalar dist, br_vector3* p, br_vector3* norm, br_vector3* r
     BrVector3Sub(&r[num], p, &c->cmpos);
 }
 
+#ifdef PRUSA_CARMA
+/* Contact points that push against each other, a bumper caught between two faces that are almost parallel: the
+ * equations are as good as singular, the forces run into the millions, and the car leaves like a cherry stone
+ * from between two fingers, at 4 km/s (at 7 with the original's x87 arithmetic). The determinant against the
+ * product of the diagonal tells them: below 1e-3, a sane contact is above it (DETAILS.md). One point is left out
+ * then: the callers drop those whose force is negative. */
+static int PointsFight(const br_matrix4* m, int n, br_scalar det) {
+    br_scalar p = m->m[0][0] * m->m[1][1];
+    if (n == 3) {
+        p *= m->m[2][2];
+    }
+    return fabsf(det) <= 0.001f * p;
+}
+#endif
+
 // IDA: br_scalar __usercall SinglePointColl@<ST0>(br_scalar *f@<EAX>, br_matrix4 *m@<EDX>, br_scalar *d@<EBX>)
 // FUNCTION: CARM95 0x0048326d
 br_scalar SinglePointColl(br_scalar* f, br_matrix4* m, br_scalar* d) {
@@ -3705,6 +3757,11 @@ br_scalar TwoPointColl(br_scalar* f, br_matrix4* m, br_scalar* d, br_vector3* ta
         f[0] = (m->m[1][1] * d[0] - m->m[0][1] * d[1]) / ts;
         f[1] = (m->m[1][0] * d[0] - m->m[0][0] * d[1]) / (-ts);
     }
+#ifdef PRUSA_CARMA
+    if (PointsFight(m, 2, ts) && (fabs(ts) < 0.000001 || (f[0] >= 0.f && f[1] >= 0.f))) {
+        f[1] = -1.f;
+    }
+#endif
     if (f[1] < 0.0f || fabs(ts) < 0.000001) {
         ts = SinglePointColl(f, m, d);
         f[1] = 0.0f;
@@ -3744,6 +3801,11 @@ br_scalar ThreePointColl(br_scalar* f, br_matrix4* m, br_scalar* d) {
     ts = DrMatrix4Inverse(&mi, &mc);
     BrMatrix4TApply((br_vector4*)f, (br_vector4*)d, &mi);
     f[3] = 0.0f;
+#ifdef PRUSA_CARMA
+    if (f[0] >= 0.f && f[1] >= 0.f && f[2] >= 0.f && PointsFight(m, 3, ts)) {
+        f[2] = -1.f;
+    }
+#endif
     return fabs(ts);
 }
 
@@ -4088,6 +4150,12 @@ int BoxFaceIntersect(br_bounds* pB, br_matrix34* pM, br_matrix34* pMold, br_vect
     return n;
 }
 
+#ifdef PRUSA_CARMA
+#define CARMA_NO_PLANE(p) ((p) == 0) /* LineBoxColl() found no way into the box: rounding, its hit point is not set */
+#else
+#define CARMA_NO_PLANE(p) 0
+#endif
+
 // IDA: int __usercall AddEdgeCollPoints@<EAX>(br_vector3 *p1@<EAX>, br_vector3 *p2@<EDX>, br_bounds *pB@<EBX>, br_matrix34 *pMold@<ECX>, br_vector3 *pPoint_list, br_vector3 *pNorm_list, int n, int pMax_pnts, tCollision_info *c)
 // FUNCTION: CARM95 0x0048469b
 int AddEdgeCollPoints(br_vector3* p1, br_vector3* p2, br_bounds* pB, br_matrix34* pMold, br_vector3* pPoint_list, br_vector3* pNorm_list, int n, int pMax_pnts, tCollision_info* c) {
@@ -4120,7 +4188,7 @@ int AddEdgeCollPoints(br_vector3* p1, br_vector3* p2, br_bounds* pB, br_matrix34
         BrVector3Scale(&a, &a, .5f);
         BrMatrix34ApplyP(&b, &a, pMold);
         plane3 = LineBoxColl(&b, &a, pB, &hp3);
-        if (plane3 == 8) {
+        if (plane3 == 8 || CARMA_NO_PLANE(plane3)) {
             return 0;
         }
         GetBoundsEdge(&pPoint_list[n], &edge, pB, plane1, plane3, &b, &hp1, &hp2, c->collision_flag);
@@ -4132,7 +4200,7 @@ int AddEdgeCollPoints(br_vector3* p1, br_vector3* p2, br_bounds* pB, br_matrix34
     if (plane1 == 8 && plane2 != 8) {
         BrMatrix34ApplyP(&op1, p1, pMold);
         plane3 = LineBoxColl(&op1, p1, pB, &hp3);
-        if (plane3 == 8) {
+        if (plane3 == 8 || CARMA_NO_PLANE(plane3)) {
             return 0;
         }
         BrVector3Copy(&pPoint_list[n], &hp3);
@@ -4155,7 +4223,7 @@ int AddEdgeCollPoints(br_vector3* p1, br_vector3* p2, br_bounds* pB, br_matrix34
     if (plane2 == 8 && plane1 != 8) {
         BrMatrix34ApplyP(&op2, p2, pMold);
         plane3 = LineBoxColl(&op2, p2, pB, &hp3);
-        if (plane3 == 8) {
+        if (plane3 == 8 || CARMA_NO_PLANE(plane3)) {
             return 0;
         }
         BrVector3Copy(&pPoint_list[n], &hp3);
@@ -4208,11 +4276,11 @@ int AddEdgeCollPoints(br_vector3* p1, br_vector3* p2, br_bounds* pB, br_matrix34
         BrMatrix34ApplyP(&a, p1, pMold);
         plane3 = LineBoxColl(&a, p1, pB, &pPoint_list[n]);
         GetPlaneNormal(&pNorm_list[n], plane3);
-        d = n + (plane3 != 8);
+        d = n + (plane3 != 8 && !CARMA_NO_PLANE(plane3));
         BrMatrix34ApplyP(&a, p2, pMold);
         plane3 = LineBoxColl(&a, p2, pB, &pPoint_list[d]);
         GetPlaneNormal(&pNorm_list[d], plane3);
-        return (n != d) + (plane3 != 8);
+        return (n != d) + (plane3 != 8 && !CARMA_NO_PLANE(plane3));
     }
     return 0;
 }
@@ -4250,11 +4318,18 @@ int GetBoundsEdge(br_vector3* pos, br_vector3* edge, br_bounds* pB, int plane1, 
     d1 = (plane1 - 1) & 3;
     d2 = (plane2 - 1) & 3;
 #ifdef PRUSA_CARMA
-    if (d1 == 3 || d2 == 3 || (d1 == d2 && d1 != 1)) {
-        /* no plane (0 or 8), or the same or the opposite one twice: two faces of the box that share no
-         * edge, and d3 below would be a coordinate no vector has: the point asked about, the line b-c */
-        BrVector3Copy(pos, a);
-        BrVector3Sub(edge, c, b);
+    if (d1 == 3 || d2 == 3 || d1 == d2) {
+        /* No plane (0 or 8), or the same or the opposite one twice: two faces of the box that share no
+         * edge. d3 below would be a coordinate no vector has, or, for roof and floor, the same one again:
+         * x and z stay what was on the stack, and two cars leave the collision at 10^11 m/s. Instead the
+         * box's point nearest to a, and the direction that makes the callers' cross product with the
+         * line b-c the face's normal, as far as the line allows. */
+        for (d3 = 0; d3 < 3; d3++) {
+            pos->v[d3] = MAX(pB->min.v[d3], MIN(pB->max.v[d3], a->v[d3]));
+        }
+        BrVector3Sub(&p, c, b);
+        GetPlaneNormal(&n, plane2);
+        BrVector3Cross(edge, &p, &n);
         return 1;
     }
 #endif
@@ -7255,6 +7330,12 @@ br_scalar TwoPointCollB(br_scalar* f, br_matrix4* m, br_scalar* d, br_vector3* t
         f[0] = (m->m[1][1] * d[0] - m->m[0][1] * d[1]) / ts;
         f[1] = (m->m[1][0] * d[0] - m->m[0][0] * d[1]) / (-ts);
     }
+#ifdef PRUSA_CARMA
+    /* here upstream reads f[] without having set it when the matrix is singular */
+    if (PointsFight(m, 2, ts) && (fabs(ts) <= 0.000001 || (f[0] >= 0.f && f[1] >= 0.f))) {
+        f[1] = -1.f;
+    }
+#endif
     if (f[1] < 0.0f) {
         ts = SinglePointColl(f, m, d);
         f[1] = 0.f;

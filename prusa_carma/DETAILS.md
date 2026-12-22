@@ -473,6 +473,27 @@ sides or one, perspective or not, and for a texture of 16, 32, 64, 128 or 256 pi
 other size takes the general one. The race has one lamp (a sun), no fog, no see-through materials, and 2 of 256x256 (the
 bonnet of the Eagle, which only the driver could admire if we had not sawn off the cockpit).
 
+## Collisions (0.0.13)
+
+A collision with n contact points is n equations for n forces (`DoCollide()`, `CollCheck()` in `car.c`). Points that push against
+each other make them as good as singular: the determinant is tiny against the product of the diagonal, and the forces are
+huge against the speed that is to be stopped. 43 random drives of 2 500 frames, solutions with every force positive:
+
+| determinant / product of the diagonal | with 2 points | with 3 points | force per speed, at most |
+|---|---|---|---|
+| 0.1 to 1 | 40 390 | 20 557 | 7 |
+| 0.01 to 0.1 | 2 157 | 729 | 60 |
+| 0.001 to 0.01 | 15 | 349 | 259 |
+| 1e-4 to 1e-3 | 2 | 6 | 1 712 |
+| 1e-8 to 1e-4 | 0 | 10 | 52 581 |
+| less (upstream leaves those alone) | 0 | 572 | - |
+
+Below 0.001 one of the points is left out (`PointsFight()`). Precision is not to blame: the worst contact seen gives 5 127 m/s
+in single precision, as on the printer, and 7 457 in double and in the x87's. It is geometry, the same that shoots a
+cherry stone. Top speeds in 64 honest drives, falls from the roofs and gravity from Jupiter included: 179 m/s, 57 rad/s; `TameCar()`
+stops a car at 500 m/s or 200 rad/s, which nothing has reached since. For comparison, the šalina to Bystrc does 14 m/s and
+has never been known to leave the atmosphere.
+
 ## Blood (0.0.10)
 
 All of it under `CARMA_BLOOD` and friends (`port/carma_tune.h`; the printer's values in the Makefile,
