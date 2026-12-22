@@ -6,8 +6,9 @@
 #
 # DEFS: the game's configuration, the printer's by default (the Makefile's PRINTER_DEFS).
 #
-# 1. the PC test profiles the race from its start (--freeze-at-start) over the drives in $SCRIPTS:
-#    written heap blocks and the rules by kind (make_profile.py; the classes in $TEMP_CLASSES
+# 1. the PC test profiles the race from its start (--freeze-at-start) over the drives in $SCRIPTS
+#    and the random ones in $MONKEYS (port/host_monkey.c, $MONKEY_FRAMES each; from an odd seed
+#    the clock never runs out, an even one's race ends when it does): written heap blocks and the rules by kind (make_profile.py; the classes in $TEMP_CLASSES
 #    left out of the image), static variables never written (make host-pages, write_report.py
 #    --statics-list) and functions entered (make host-cov, code_report.py --list);
 # 2. the printer's ELF (make printer-elf) with those lists: the race's code and the library it
@@ -31,6 +32,8 @@ DATA=${1:?DATA dir holding DATA/}
 PY=${2:?python with unicorn}
 CUT=${3:-$(make -s --no-print-directory print-printer-defs)}
 SCRIPTS=${SCRIPTS:-"lomem lomem_crash"}
+MONKEYS=${MONKEYS-"1 2 3 4 5 6 7 8 9"}
+MONKEY_FRAMES=${MONKEY_FRAMES:-4000}
 # classes a race does not use at all: out of the printer image (the emulator-only arena). BRender's
 # registry (name lookups: the game does them while loading, and in a race only for the detail
 # keys, which the printer has not), object containers' list entries (walked when an object is
@@ -71,20 +74,28 @@ HALF=$(((JOBS + 1) / 2))
 bg $MK -j$HALF HOST=$HOST CARMA_DEFS="$CUT" $HOST/carmahost host-pages host-cov > $OUT/build-pc.log 2>&1
 bg $MK -j$HALF PRINTER_DEFS="$CUT" $SIZES > $OUT/build-printer.log 2>&1
 join
-first=""
-for s in $SCRIPTS; do
-    d=$OUT/pc-$s; rm -rf "${d:?}"; mkdir -p $d
-    bg $HOST/carmahost --dir "$DATA" --script $T/$s.txt --shots $(pwd)/$d --write-track --alloc-log \
-        --freeze-at-start > $d/run.log 2>&1
-    bg build/host-pages/carmahost-pages --dir "$DATA" --script $T/$s.txt --shots $(pwd)/$d \
-        --write-track --write-statics --freeze-at-start > $d/statics.log 2>&1
-    bg build/host-cov/carmahost --dir "$DATA" --script $T/$s.txt --shots $(pwd)/$d --freeze-at-start \
+profiles() { # DRIVE SCRIPT [carmahost options]: its three runs
+    local d=$OUT/pc-$1 t=$2; shift 2
+    rm -rf "${d:?}"; mkdir -p $d
+    bg $HOST/carmahost --dir "$DATA" --script $T/$t.txt --shots $(pwd)/$d --write-track --alloc-log \
+        --freeze-at-start "$@" > $d/run.log 2>&1
+    bg build/host-pages/carmahost-pages --dir "$DATA" --script $T/$t.txt --shots $(pwd)/$d \
+        --write-track --write-statics --freeze-at-start "$@" > $d/statics.log 2>&1
+    bg build/host-cov/carmahost --dir "$DATA" --script $T/$t.txt --shots $(pwd)/$d --freeze-at-start "$@" \
         > $d/cov.log 2>&1
-    first=${first:-$d}
+}
+drives=""
+for s in $SCRIPTS; do profiles $s $s; drives="$drives $s"; done
+for m in $MONKEYS; do
+    endless=""; [ $((m % 2)) = 0 ] || endless=--endless
+    profiles monkey$m ${SCRIPTS%% *} --monkey $m --race-frames $MONKEY_FRAMES $endless
+    drives="$drives monkey$m"
 done
 join
-bg python3 tools/emu/make_profile.py $first/run.log $OUT/alloc.profile ${TEMP_CLASSES:+--temp $TEMP_CLASSES}
-for s in $SCRIPTS; do
+first=$OUT/pc-${SCRIPTS%% *}
+logs=""; for s in $drives; do logs="$logs $OUT/pc-$s/run.log"; done
+bg python3 tools/emu/make_profile.py $logs $OUT/alloc.profile ${TEMP_CLASSES:+--temp $TEMP_CLASSES}
+for s in $drives; do
     d=$OUT/pc-$s
     bg python3 tools/host_test/write_report.py $d/statics.log build/host-pages/carmahost-pages \
         --arm $SIZES --statics-list $d/statics_ro.txt > $d/statics_report.txt
@@ -94,7 +105,7 @@ done
 join
 # statics never written in any drive; functions entered in any drive
 n=0; ro=""; race=""
-for s in $SCRIPTS; do
+for s in $drives; do
     n=$((n + 1)); ro="$ro $OUT/pc-$s/statics_ro.txt"; race="$race $OUT/pc-$s/race.txt"
 done
 cat $ro | sort | uniq -c | awk -v n=$n '$1 == n {print $2, $3}' > $OUT/statics_ro.new

@@ -145,6 +145,12 @@ void carma_race_over(int reason) {
         carma_mem_write_report("race", 1);
     }
 #endif
+#ifdef CARMA_FUNC_TRACE
+    {
+        extern void carma_func_trace_report(const char* tag);
+        carma_func_trace_report("race");
+    }
+#endif
     end_run(0, "race over");
 }
 #endif

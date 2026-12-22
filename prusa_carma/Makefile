@@ -329,7 +329,7 @@ $(PR_GAME) $(PR_BUILDER) $(PR_BOARD): $(PR)/.flags
 $(PR)/flashdata.ld: $(PRINTER_SNAP)/statics_ro.txt tools/emu/flashdata.py tools/printer/printer_ram.txt
 	@mkdir -p $(PR)
 	@grep -v -w -F -f tools/printer/printer_ram.txt $(PRINTER_SNAP)/statics_ro.txt > $(PR)/statics_ro.txt
-	@$(PYTHON) tools/emu/flashdata.py $(PR)/statics_ro.txt $@
+	@$(PYTHON) tools/emu/flashdata.py $(PR)/statics_ro.txt $@ --min 129
 # Two links: with the C library whole in the image, to find what the race and the board layer
 # (every function of platform/xbuddy and port/xb_*.c) can reach of it, then with only that.
 $(PR)/racecode.txt: $(PRINTER_SNAP)/racecode.txt tools/printer/printer_code.txt

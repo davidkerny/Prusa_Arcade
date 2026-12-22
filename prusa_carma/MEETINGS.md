@@ -5,7 +5,44 @@ what is open, and **the options for saving RAM** with their sizes (the printer's
 tightest budget). Each new version gets its own section on top. The plan stays in HANDOFF.md,
 the measurements in DETAILS.md, the changes in CHANGELOG.md.
 
-## 0.0.8 (Dec 2026, work in progress)
+## 0.0.9 (Dec 2026, work in progress): the first game firmware
+
+**Milestone: the 24-byte resource headers** (22 Dec 2026; Kerny: note it for the next versions).
+BRender puts a 24-byte header in front of every block it allocates (list links, class, size, a check
+value). Only loading and freeing read them, and a race of the snapshot frees none of what loading
+made: so the headers live in blocks of their own while a race loads and do not exist in the race
+(`CARMA_RES_APART`, `engine/brender/core/fw/resource.c`). With the 30 flying pieces of a pedestrian
+sharing one model (`CARMA_ONE_GIB_MODEL`): blocks in RAM **125.3 -> 91.9 KB**, flash data -100 KB,
+the same pictures. RAM went from the tightest budget to ~30 KB to spare. The lesson for later
+savings: look for what is stored per block or per object, not only for big blocks.
+
+**What to spend saved room on** (Kerny's order of wishes, once the game runs on the printer): more
+blood, more pedestrians to run over, more opponents to crash into, more of the ironic messages;
+then better textures and more models. What each costs, about:
+
+| More of | RAM | Flash | Switch |
+|---|---|---|---|
+| blood: skid marks kept, longest the bloody ones | 0.4 KB a mark | - | `CARMA_SKIDS` (12) |
+| pedestrians: 1 in 3 instead of 1 in 4 | ~10 KB | ~4 KB | `CARMA_PED_DIVISOR` |
+| pedestrians: 1 in 2 | ~29 KB | ~11 KB | |
+| opponents: 2 instead of 1 | ~9 KB | ~40-60 KB a car | `CARMA_MAX_OPPONENTS` |
+| messages: the game's headup texts are all in (HUD line below the picture); its pictures are not | - | ~2 KB each | - |
+| textures at full size instead of half | - | ~3x the pixels (~580 KB now) | `make demo-data` / `demo-data-half` |
+
+**Decided** (Claude, on Kerny's mandate of 21 Dec 2026 to decide as a senior game developer and get a
+working game first; all of it can be changed after the first test on the printer):
+- no external flash: the data is cut to fit the internal one (the external flash holds the official
+  firmware's files, and nothing here may write it);
+- 1 opponent, 1 pedestrian in 4, the demo's textures at half size; no cockpit view, no sky dome (the
+  low memory mode shows none), no in-game menus;
+- the printer draws its own HUD around the picture (time, credits, laps, pedestrians, speed, damage)
+  and the game's messages under it; its own pause menu (continue, restart) and race-over screen;
+- the 192x120 view at 2x (384x240), every other display row a frame (~27 ms a push);
+- no USB in the game firmware (2 KB of RAM, 17 KB of flash);
+- a restart of the race is a restart of the printer: the snapshot is unpacked again (< 1 s after the
+  bootloader).
+
+## 0.0.8 (Dec 2026)
 
 **Decided (Kerny)**
 - The 3D view is 192x120 (160x100 too small; ~20 fps is playable). The final layout on the
