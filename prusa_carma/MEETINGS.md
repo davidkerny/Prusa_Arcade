@@ -35,8 +35,8 @@ time. Flash: 103 KB free.
 **Tested** before it left the house: the same 120 random drives again, 0 allocations refused and none of the six
 dead ones died; `snapshot-check` 0 misses and 0 of 292 pictures different, for the XL and for the MK4; six short
 boot tests on each emulated board; long drives there too, two on the MK4 over the whole race (4 minutes, about
-1 800 frames each) and one on the XL over 3 minutes, the race's heap at 7 920 B from the first second to the
-last; the picture switch in the menu, there and back. And the red screen, provoked on purpose: 0.0.11 shows the heading and
+1 800 frames each) and three on the XL (183 to 207 s, up to 1 700 frames), the race's heap at 7 920 B from the
+first second to the last; the picture switch in the menu, there and back. And the red screen, provoked on purpose: 0.0.11 shows the heading and
 nothing under it, exactly what Kerny saw; 0.0.12 says "Sorry, but Carmageddon has run out of memory" and names
 the block. Last words at last, like a decent funeral.
 What the emulator cannot tell: how long the display takes. The menu's "wait" is a made-up number there.
