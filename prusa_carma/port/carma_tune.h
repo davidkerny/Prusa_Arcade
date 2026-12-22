@@ -57,6 +57,12 @@
 #define CARMA_COMPACT_FACE8 1
 #endif
 
+/* 1: they store 28 of the 64 bytes of a struct v11group where the rest is empty (formats.h
+ * CARMA_SHORT_GROUP). 0: whole ones. */
+#ifndef CARMA_COMPACT_RECORD
+#define CARMA_COMPACT_RECORD 1
+#endif
+
 /* 1: the 30 pieces a pedestrian bursts into (pedestrn.c gPed_gibs) share one small model that
  * stays as loaded, their sizes go into their actors' matrices; upstream gives each a model of
  * its own (~900 B with its prepared form) and rewrites its corners. The picture is the same but

@@ -15,12 +15,15 @@ static br_vector3 carma_pos_tmp;
 #define GRP_EQN(grp, f, tmp) carma_group_eqn((grp), (f), (tmp))
 /* the number of a face's vertex: in bytes in a compacted group */
 #define FACE_VERTEX(grp, f, k) carma_face_vertex((grp), (f), (k))
+/* a prepared model's group (a compacted model stores less of them: carma_group) */
+#define MODEL_GROUP(m, g) carma_group((m), (g))
 #else
 #define GRP_MAP(grp, idx) (&(grp)->map[idx])
 #define FACE_POS(grp, idx, tmp) (&(grp)->position[idx])
 #define GRP_POS(grp, idx) ((grp)->position[idx])
 #define GRP_EQN(grp, f, tmp) (&(grp)->eqn[f])
 #define FACE_VERTEX(grp, f, k) ((grp)->vertex_numbers[f].v[k])
+#define MODEL_GROUP(m, g) (&(m)->groups[g])
 #endif
 #include "globvars.h"
 #include "harness/trace.h"
@@ -340,7 +343,7 @@ int DRModelPick2D__raycast(br_model* model, br_material* material, br_vector3* r
     br_scalar numerator;
     double f_numerator;
 
-    struct v11group* grp_ptr;
+    const struct v11group* grp_ptr;
     br_vector4* eqn;
     br_vector4 eqn_tmp;
 #ifdef PRUSA_CARMA
@@ -355,19 +358,19 @@ int DRModelPick2D__raycast(br_model* model, br_material* material, br_vector3* r
     carma_ray_bounds(ray_pos, ray_dir, t_near, t_far, &ray_min, &ray_max);
 #endif
     for (group = 0; group < V11MODEL(model)->ngroups; group++) {
-        grp_ptr = &V11MODEL(model)->groups[group];
+        grp_ptr = MODEL_GROUP(V11MODEL(model), group);
 #ifdef PRUSA_CARMA
         carma_group_box(grp_ptr, &ray_min, &ray_max, &ray_box);
 #endif
-        for (f = 0; f < V11MODEL(model)->groups[group].nfaces; f++) {
+        for (f = 0; f < grp_ptr->nfaces; f++) {
 #ifdef PRUSA_CARMA
             if (carma_face_outside(grp_ptr, f, &ray_box)) {
                 continue;
             }
 #endif
             eqn = GRP_EQN(grp_ptr, f, &eqn_tmp);
-            if (V11MODEL(model)->groups[group].user != NULL) {
-                this_material = V11MODEL(model)->groups[group].user;
+            if (grp_ptr->user != NULL) {
+                this_material = grp_ptr->user;
             } else {
                 this_material = material;
             }

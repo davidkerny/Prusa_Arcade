@@ -184,7 +184,14 @@ static br_colour bounds_colours[12];
  * 1 Group
  */
 static struct v11group bounds_face_groups[] = {
+#ifdef PRUSA_CARMA /* the fields are in another order (formats.h) */
+	{.vertex_numbers = bounds_vertex_numbers, .edges = bounds_edges, .eqn = bounds_plane_equation,
+		.face_colours = bounds_colours, .position = bounds_position, .map = bounds_map,
+		.normal = bounds_normal, .vertex_colours = bounds_colours, .nfaces = 12, .nvertices = 8,
+		.nedges = 18}
+#else
         {NULL,bounds_vertex_numbers,bounds_edges,bounds_plane_equation,bounds_colours, NULL, 0,bounds_position,bounds_map,bounds_normal, bounds_colours, NULL, 12, 8, 18}
+#endif
 };
 
 static struct v11model bounds_prepared = {

@@ -17,12 +17,15 @@ static br_vector3 carma_pos_tmp;
 #define GRP_EQN(grp, f, tmp) carma_group_eqn((grp), (f), (tmp))
 /* the number of a face's vertex: in bytes in a compacted group */
 #define FACE_VERTEX(grp, f, k) carma_face_vertex((grp), (f), (k))
+/* a prepared model's group (a compacted model stores less of them: carma_group) */
+#define MODEL_GROUP(m, g) carma_group((m), (g))
 #else
 #define GRP_MAP(grp, idx) (&(grp)->map[idx])
 #define FACE_POS(grp, idx, tmp) (&(grp)->position[idx])
 #define GRP_POS(grp, idx) ((grp)->position[idx])
 #define GRP_EQN(grp, f, tmp) (&(grp)->eqn[f])
 #define FACE_VERTEX(grp, f, k) ((grp)->vertex_numbers[f].v[k])
+#define MODEL_GROUP(m, g) (&(m)->groups[g])
 #endif
 #include "globvars.h"
 #include "harness/trace.h"
@@ -258,7 +261,7 @@ int DRModelPick2D__finteray(br_model* model, br_material* material, br_vector3* 
     float f_numerator;
     int group;
 
-    struct v11group* grp_ptr;
+    const struct v11group* grp_ptr;
     br_vector4* eqn;
     br_vector4 eqn_tmp;
 #ifdef PRUSA_CARMA
@@ -273,19 +276,19 @@ int DRModelPick2D__finteray(br_model* model, br_material* material, br_vector3* 
     carma_ray_bounds(ray_pos, ray_dir, t_near, t_far, &ray_min, &ray_max);
 #endif
     for (group = 0; group < V11MODEL(model)->ngroups; group++) {
-        grp_ptr = &V11MODEL(model)->groups[group];
+        grp_ptr = MODEL_GROUP(V11MODEL(model), group);
 #ifdef PRUSA_CARMA
         carma_group_box(grp_ptr, &ray_min, &ray_max, &ray_box);
 #endif
-        for (f = 0; f < V11MODEL(model)->groups[group].nfaces; f++) {
+        for (f = 0; f < grp_ptr->nfaces; f++) {
 #ifdef PRUSA_CARMA
             if (carma_face_outside(grp_ptr, f, &ray_box)) {
                 continue;
             }
 #endif
             eqn = GRP_EQN(grp_ptr, f, &eqn_tmp);
-            if (V11MODEL(model)->groups[group].user) {
-                this_material = V11MODEL(model)->groups[group].user;
+            if (grp_ptr->user) {
+                this_material = grp_ptr->user;
             } else {
                 this_material = material;
             }
@@ -437,11 +440,11 @@ void FindFace(br_vector3* pPosition, br_vector3* pDir, br_vector3* nor, br_scala
     *t = gNearest_T;
     if (*t < 100.0f) {
         group = gNearest_face_group;
-        eqn = GRP_EQN(&V11MODEL(gNearest_model)->groups[group], gNearest_face, &eqn_tmp);
+        eqn = GRP_EQN(MODEL_GROUP(V11MODEL(gNearest_model), group), gNearest_face, &eqn_tmp);
         nor->v[0] = eqn->v[0];
         nor->v[1] = eqn->v[1];
         nor->v[2] = eqn->v[2];
-        *material = V11MODEL(gNearest_model)->groups[group].user;
+        *material = MODEL_GROUP(V11MODEL(gNearest_model), group)->user;
     }
 }
 
@@ -946,7 +949,7 @@ int ModelPickBox(br_actor* actor, tBounds* bnds, br_model* model, br_material* m
     br_scalar t;
     struct v11model* prepared;
 
-    struct v11group* grp_ptr;
+    const struct v11group* grp_ptr;
     br_vector3 face_p[3]; /* the face's vertices, unpacked once (FACE_POS) */
     br_vector3* P1;
     br_vector3* P2;
@@ -962,11 +965,11 @@ int ModelPickBox(br_actor* actor, tBounds* bnds, br_model* model, br_material* m
         return 0;
     }
     for (group = 0; prepared->ngroups > group; group++) {
-        grp_ptr = &prepared->groups[group];
+        grp_ptr = MODEL_GROUP(prepared, group);
 #ifdef PRUSA_CARMA
         carma_group_box(grp_ptr, &bnds->real_bounds.min, &bnds->real_bounds.max, &box);
 #endif
-        for (f = 0; f < prepared->groups[group].nfaces; f++) {
+        for (f = 0; f < grp_ptr->nfaces; f++) {
 #ifdef PRUSA_CARMA
             /* the six tests against real_bounds below, on the grid: before the plane is worked out */
             if (carma_face_outside(grp_ptr, f, &box)) {
@@ -1057,8 +1060,8 @@ int ModelPickBox(br_actor* actor, tBounds* bnds, br_model* model, br_material* m
                     BrVector3Copy(&face_list->v[2], P3);
                     BrVector3Copy(&face_list->normal, (br_vector3*)eqn);
                 }
-                if (prepared->groups[group].user != NULL) {
-                    face_list->material = prepared->groups[group].user;
+                if (grp_ptr->user != NULL) {
+                    face_list->material = grp_ptr->user;
                 } else {
                     face_list->material = model_material;
                 }

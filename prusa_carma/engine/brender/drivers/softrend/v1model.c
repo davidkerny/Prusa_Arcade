@@ -967,6 +967,13 @@ static void carma_check_group(struct br_renderer *renderer)
 }
 #endif
 
+#ifdef PRUSA_CARMA
+/* a field that a compacted model's short groups lack (formats.h CARMA_SHORT_GROUP) */
+#define CARMA_LONG_GROUP(field, none) (model->groups != NULL ? group->field : (none))
+#else
+#define CARMA_LONG_GROUP(field, none) (group->field)
+#endif
+
 static br_error V1Model_Render
 		(struct br_geometry *self, struct br_renderer *renderer, struct v11model *model,
 		struct br_renderer_state_stored *default_state,
@@ -1012,55 +1019,60 @@ static br_error V1Model_Render
 	 * Go through each group
 	 */
 	for(g=0; g < model->ngroups; g++) {
-#if 1
-		rend.face_vertices = (br_uint_16 (*)[3])model->groups[g].vertex_numbers;
-		rend.face_edges = (br_uint_16 (*)[3])model->groups[g].edges;
-		rend.face_eqn = model->groups[g].eqn;
 #ifdef PRUSA_CARMA
-		rend.group = &model->groups[g];
-		rend.face_vertices8 = model->groups[g].carma_flags & CARMA_GROUPF_FACE8 ?
-			(const br_uint_8 (*)[3])model->groups[g].vertex_numbers : NULL;
+		const struct v11group *group = carma_group(model, g);
+#else
+		struct v11group *group = &model->groups[g];
+#endif
+#if 1
+		rend.face_vertices = (br_uint_16 (*)[3])group->vertex_numbers;
+		rend.face_edges = (br_uint_16 (*)[3])CARMA_LONG_GROUP(edges, NULL);
+		rend.face_eqn = CARMA_LONG_GROUP(eqn, NULL);
+#ifdef PRUSA_CARMA
+		rend.group = group;
+		rend.face_vertices8 = group->carma_flags & CARMA_GROUPF_FACE8 ?
+			(const br_uint_8 (*)[3])group->vertex_numbers : NULL;
 #endif
 #else
-		rend.faces = NULL;//model->groups[g].faces;
+		rend.faces = NULL;//group->faces;
 #endif
 #if 1
-		rend.vertex_p = model->groups[g].position;
+		rend.vertex_p = group->position;
 #ifdef PRUSA_CARMA
-		if (model->groups[g].carma_flags & CARMA_GROUPF_POS16) {
+		if (group->carma_flags & CARMA_GROUPF_POS16) {
 			rend.vertex_p = NULL;
-			rend.vertex_pos16 = (carma_pos16 *)model->groups[g].position;
+			rend.vertex_pos16 = (carma_pos16 *)group->position;
 		} else {
 			rend.vertex_pos16 = NULL;
 		}
-		if (model->groups[g].carma_flags & CARMA_GROUPF_MAP16) {
+		if (group->carma_flags & CARMA_GROUPF_MAP16) {
 			rend.vertex_map = NULL;
-			rend.vertex_map16 = (carma_map16 *)model->groups[g].map;
+			rend.vertex_map16 = (carma_map16 *)group->map;
 		} else {
-			rend.vertex_map = model->groups[g].map;
+			rend.vertex_map = group->map;
 			rend.vertex_map16 = NULL;
 		}
 #else
-		rend.vertex_map = model->groups[g].map;
+		rend.vertex_map = group->map;
 #endif
-		rend.vertex_n = model->groups[g].normal;
+		rend.vertex_n = CARMA_LONG_GROUP(normal, NULL);
 #ifdef CARMA_PACKED_NORMALS
-		rend.vertex_n8 = model->groups[g].normal8;
+		rend.vertex_n8 = CARMA_LONG_GROUP(normal8, NULL);
 #endif
 #else
-		rend.vertices = NULL;//model->groups[g].vertices;
+		rend.vertices = NULL;//group->vertices;
 #endif
-		rend.face_colours = model->groups[g].face_colours;
-		rend.vertex_colours = model->groups[g].vertex_colours;
-		rend.face_flags = model->groups[g].face_flags;
-		rend.nfaces = model->groups[g].nfaces;
-		rend.nvertices = model->groups[g].nvertices;
-		rend.nedges = model->groups[g].nedges;
+		rend.face_colours = CARMA_LONG_GROUP(face_colours, (br_colour *)carma_zero_colours);
+		rend.vertex_colours = CARMA_LONG_GROUP(vertex_colours, (br_colour *)carma_zero_colours);
+		rend.face_flags = CARMA_LONG_GROUP(face_flags, (br_uint_8 *)carma_zero_colours);
+		rend.nfaces = group->nfaces;
+		rend.nvertices = group->nvertices;
+		rend.nedges = group->nedges;
 
 		/*
 	 	 * Restore state for group
 		 */
-		state = model->groups[g].stored?model->groups[g].stored:default_state;
+		state = group->stored?group->stored:default_state;
 
 		if(state)
 			RendererStateRestore(renderer, state, (br_uint_32)BR_STATE_ALL);

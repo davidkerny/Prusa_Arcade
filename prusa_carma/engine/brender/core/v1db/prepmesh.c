@@ -1201,7 +1201,7 @@ void RegenerateVertexNormals(struct v11model *v11m)
 #else
 #define CARMA_ZERO_COLOURS 1024
 #endif
-static const br_colour carma_zero_colours[CARMA_ZERO_COLOURS];
+const br_colour carma_zero_colours[CARMA_ZERO_COLOURS];
 
 /* whether an array of n colours or face flags is all zero and the shared zeros can stand for it */
 static int carma_all_zero(const void *array, int n, int size)
@@ -1505,10 +1505,11 @@ void BR_PUBLIC_ENTRY BrModelCompactPrepared(br_model *model)
 	carma_compact *plan;
 	br_uint_16 *words;
 	br_uintptr_t at;
+	br_size_t record;
 	int g, i, k, nv, ngroups, grid;
 
 	om = model->prepared;
-	if (om == NULL || om->ngroups == 0 || model->faces != NULL || model->vertices != NULL)
+	if (om == NULL || om->ngroups == 0 || om->groups == NULL || model->faces != NULL || model->vertices != NULL)
 		return;
 
 	og = om->groups;
@@ -1525,13 +1526,21 @@ void BR_PUBLIC_ENTRY BrModelCompactPrepared(br_model *model)
 	 */
 	plan = BrScratchAllocate(ngroups * sizeof(*plan) + 2 * nv * sizeof(*words));
 	words = (br_uint_16 *)(plan + ngroups);
-	at = PREP_ALIGN(sizeof(*nm)) + PREP_ALIGN(ngroups * sizeof(*og));
+	record = CARMA_COMPACT_RECORD ? CARMA_SHORT_GROUP : sizeof(*og);
 	grid = 0;
 	for (g = 0; g < ngroups; g++) {
-		struct v11group sizes = og[g];
+		int zeros[3] = {CARMA_ZERO_ARRAYS(og[g])};
 
 		carma_compact_plan(&plan[g], &og[g], words, words + og[g].nvertices);
 		words += 2 * og[g].nvertices;
+		if (!(zeros[0] && zeros[1] && zeros[2] && (plan[g].flags & CARMA_GROUPF_NO_EQN) &&
+			(plan[g].flags & CARMA_GROUPF_NO_NORMALS)))
+			record = sizeof(*og);
+	}
+	at = sizeof(*nm) + ngroups * record;
+	for (g = 0; g < ngroups; g++) {
+		struct v11group sizes = og[g];
+
 		sizes.nvertices = (br_uint_16)plan[g].nvertices;
 		sizes.carma_flags = plan[g].flags;
 		at = carma_compact_lay(&sizes, at, CARMA_ZERO_ARRAYS(og[g]));
@@ -1541,11 +1550,11 @@ void BR_PUBLIC_ENTRY BrModelCompactPrepared(br_model *model)
 	nm = BrResAllocate(model, at, BR_MEMORY_PREPARED_MODEL);
 	*nm = *om;
 	nm->size = at;
-	nm->groups = (struct v11group *)((char *)nm + PREP_ALIGN(sizeof(*nm)));
-	at = (br_uintptr_t)nm->groups + PREP_ALIGN(ngroups * sizeof(*og));
+	nm->groups = record == sizeof(*og) ? (struct v11group *)(nm + 1) : NULL;
+	at = (br_uintptr_t)(nm + 1) + ngroups * record;
 
 	for (g = 0; g < ngroups; g++) {
-		struct v11group *ng = &nm->groups[g];
+		struct v11group whole, *ng = &whole;
 		const carma_compact *c = &plan[g];
 
 		*ng = og[g];
@@ -1597,6 +1606,7 @@ void BR_PUBLIC_ENTRY BrModelCompactPrepared(br_model *model)
 			if (ng->vertex_colours != carma_zero_colours)
 				ng->vertex_colours[i] = og[g].vertex_colours[v];
 		}
+		BrMemCpy((char *)(nm + 1) + g * record, ng, record);
 	}
 
 	/*
