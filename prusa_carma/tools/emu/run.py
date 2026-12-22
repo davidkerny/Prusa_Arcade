@@ -354,7 +354,7 @@ def main():
     regions = [(RAM, RAM_SIZE), (CCM, CCM_SIZE), (RO_BASE, RO_END - RO_BASE), (TEMP_BASE, TEMP_SIZE),
                (0x08C00000, 0x400000)]
     if printer:
-        RAM_SIZE = SRAM_SIZE
+        RAM_SIZE = SRAM_SIZE + syms.get("__spare_ram", 0)  # more only for the split ELF (printer.ld)
         stack_top = syms["__stack_top"]
         STACK_SIZE = stack_top - syms["_eccm"]
         # the flash data: whole pages after the image's code and constants, the statics' first
