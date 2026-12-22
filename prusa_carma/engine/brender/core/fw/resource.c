@@ -17,6 +17,10 @@
  */
 #include "fw.h"
 #include "brassert.h"
+#ifdef PRUSA_CARMA
+#include "carma_port.h"
+#include "carma_tune.h" /* CARMA_RES_APART */
+#endif
 
 BR_RCS_ID("$Id: resource.c 1.1 1997/12/10 16:41:10 jon Exp $")
 
@@ -81,12 +85,63 @@ struct resource_header {
 #define ISRESOURCE(res) 1
 #endif
 
+#if defined(PRUSA_CARMA) && CARMA_RES_APART
+/*
+ * prusa_carma: until the race starts (carma_race_on) every header is a block of its own, class
+ * CARMA_MEM_RES_HEADER, and is found from the resource's address through a hash table: the
+ * printer's image leaves those blocks out, 24 bytes for each of ~5000 resources in flash and RAM.
+ * In the race a resource of loading has no header: it is never freed, and what a race allocates
+ * (a header in front, as ever) is not linked to a parent of loading (see each function).
+ */
+#define APART_BUCKETS 4096
+struct apart_header {
+	struct apart_header *next;	/* in the bucket */
+	void *user;
+	void *block;			/* the resource's memory */
+	struct resource_header h;
+};
+static struct apart_header **apart;
+
+static struct apart_header **ApartBucket(const void *user)
+{
+	return &apart[((br_uintptr_t)user >> 2) * 0x9E3779B1u >> 20];
+}
+
+static struct resource_header *ApartFind(const void *user)
+{
+	struct apart_header *a;
+	if(apart == NULL)
+		return NULL;
+	for(a = *ApartBucket(user); a != NULL; a = a->next)
+		if(a->user == user)
+			return &a->h;
+	return NULL;
+}
+
+#define APART_OF(res) ((struct apart_header *)((char *)(res) - offsetof(struct apart_header, h)))
+
+/* Is it a resource of loading, without a header in the race? */
+static int ResLoaded(const void *user)
+{
+#ifdef CARMA_PRINTER_IMAGE
+	return !carma_mem_is_race(user);	/* port/xb_heap.c: by its address, the table is gone */
+#else
+	return ApartFind(user) != NULL;
+#endif
+}
+#endif
+
 /*
  * Align the resource pointer
  */
 static void *ResToUser(struct resource_header *r)
 {
 	br_int_32 align;
+
+#if defined(PRUSA_CARMA) && CARMA_RES_APART
+	if(!carma_race_on)
+		return APART_OF(r)->user;
+#endif
 
 	/*
 	 * Find the required alignment
@@ -121,6 +176,16 @@ static struct resource_header *UserToRes(void *r)
 {
 	struct resource_header *res;
 	br_uint_8 *p = r;
+
+#if defined(PRUSA_CARMA) && CARMA_RES_APART
+	if(!carma_race_on) {
+		res = ApartFind(r);
+		UASSERT(res != NULL);
+		return res;
+	}
+	if(ResLoaded(r))
+		return NULL;
+#endif
 
 	/*
 	 * the last byte of the resource will always be non-zero -
@@ -188,6 +253,44 @@ void * BR_RESIDENT_ENTRY BrResAllocate(void *vparent, br_size_t size, br_uint_8 
 	 * Work out how much padding to add at end of block
 	 */
 	pad = (calign-1) & ~(malign-1);
+#if defined(PRUSA_CARMA) && CARMA_RES_APART
+	if(!carma_race_on) {
+		struct apart_header *a, **bucket;
+		if(apart == NULL) {
+			apart = carma_alloc(APART_BUCKETS * sizeof(*apart), CARMA_MEM_RES_HEADER);
+			if(apart == NULL)
+				return NULL;
+			BrMemSet(apart, 0, APART_BUCKETS * sizeof(*apart));
+		}
+		a = carma_alloc(sizeof(*a), CARMA_MEM_RES_HEADER);
+		if(a == NULL)
+			return NULL;
+		a->block = BrMemAllocate(size - sizeof(struct resource_header) + pad, res_class);
+		if(a->block == NULL) {
+			carma_free(a);
+			return NULL;
+		}
+		a->user = (void *)ALIGN(a->block, calign);
+		bucket = ApartBucket(a->user);
+		a->next = *bucket;
+		*bucket = a;
+		res = &a->h;
+		res->node.next = NULL;
+		res->node.prev = NULL;
+		res->class = res_class;
+		RES_SIZE_SET(res,size);
+		BrSimpleNewList(&res->children);
+#if BR_RES_TAGGING
+		res->magic_num = BR_RES_MAGIC;
+		res->magic_ptr = res;
+#endif
+		if(vparent) {
+			parent = UserToRes(vparent);
+			BR_SIMPLEADDHEAD(&parent->children,res);
+		}
+		return a->user;
+	}
+#endif
 	res = BrMemAllocate(size + pad, res_class);
 
 	/*
@@ -217,6 +320,9 @@ void * BR_RESIDENT_ENTRY BrResAllocate(void *vparent, br_size_t size, br_uint_8 
 
 	if(vparent) {
 		parent = UserToRes(vparent);
+#if defined(PRUSA_CARMA) && CARMA_RES_APART
+		if(parent != NULL) /* a resource of loading: not linked, whoever made it frees it */
+#endif
 		BR_SIMPLEADDHEAD(&parent->children,res);
 	}
 
@@ -288,6 +394,17 @@ static void BrResInternalFree(struct resource_header *res, br_boolean callback)
 	/*
 	 * Release block
 	 */
+#if defined(PRUSA_CARMA) && CARMA_RES_APART
+	if(!carma_race_on) {
+		struct apart_header *a = APART_OF(res), **link = ApartBucket(a->user);
+		while(*link != a)
+			link = &(*link)->next;
+		*link = a->next;
+		BrMemFree(a->block);
+		carma_free(a);
+		return;
+	}
+#endif
 	BrMemFree(res);
 }
 
@@ -298,6 +415,12 @@ void BR_RESIDENT_ENTRY BrResFree(void *vres)
 {
 	UASSERT(vres != NULL);
 
+#if defined(PRUSA_CARMA) && CARMA_RES_APART
+	if(carma_race_on && ResLoaded(vres)) {
+		CARMA_RES_NOTE("free", vres);
+		return;	/* in the printer's image for good */
+	}
+#endif
 	BrResInternalFree(UserToRes(vres), BR_TRUE);
 }
 
@@ -305,6 +428,12 @@ void BR_RESIDENT_ENTRY BrResFreeNoCallback(void *vres)
 {
 	UASSERT(vres != NULL);
 
+#if defined(PRUSA_CARMA) && CARMA_RES_APART
+	if(carma_race_on && ResLoaded(vres)) {
+		CARMA_RES_NOTE("free (no callback)", vres);
+		return;
+	}
+#endif
 	BrResInternalFree(UserToRes(vres), BR_FALSE);
 }
 
@@ -319,6 +448,14 @@ void * BR_RESIDENT_ENTRY BrResAdd(void *vparent, void *vres)
 	UASSERT(vres != NULL);
 	UASSERT(vparent != NULL);
 
+#if defined(PRUSA_CARMA) && CARMA_RES_APART
+	if(res == NULL || parent == NULL) {
+		CARMA_RES_NOTE("add", vres);
+		if(res != NULL && BR_SIMPLEINSERTED(res))
+			BR_SIMPLEREMOVE(res);
+		return vres;
+	}
+#endif
 	UASSERT(ISRESOURCE(res));
 	UASSERT(ISRESOURCE(parent));
 
@@ -342,6 +479,12 @@ void * BR_RESIDENT_ENTRY BrResRemove(void *vres)
 
 	UASSERT(vres != NULL);
 
+#if defined(PRUSA_CARMA) && CARMA_RES_APART
+	if(res == NULL) {
+		CARMA_RES_NOTE("remove", vres);
+		return vres;
+	}
+#endif
 	UASSERT(ISRESOURCE(res));
 
 	BR_SIMPLEREMOVE(res);
@@ -358,6 +501,12 @@ br_uint_8 BR_RESIDENT_ENTRY BrResClass(void * vres)
 
 	UASSERT(vres != NULL);
 
+#if defined(PRUSA_CARMA) && CARMA_RES_APART
+	if(res == NULL) {
+		CARMA_RES_NOTE("class", vres);
+		return 0;
+	}
+#endif
 	UASSERT(ISRESOURCE(res));
 
 	return  res->class;
@@ -391,6 +540,12 @@ br_boolean BR_RESIDENT_ENTRY BrResIsChild(void *vparent, void *vchild)
 	UASSERT(vparent != NULL);
 	UASSERT(vchild != NULL);
 
+#if defined(PRUSA_CARMA) && CARMA_RES_APART
+	if(parent == NULL || child == NULL) {
+		CARMA_RES_NOTE("is child", vchild);
+		return BR_FALSE;
+	}
+#endif
 	UASSERT(ISRESOURCE(parent));
 	UASSERT(ISRESOURCE(child));
 
@@ -409,6 +564,12 @@ br_uint_32 BR_RESIDENT_ENTRY BrResSize(void *vres)
 	struct resource_header *res = UserToRes(vres);
 
 	UASSERT(vres != NULL);
+#if defined(PRUSA_CARMA) && CARMA_RES_APART
+	if(res == NULL) {
+		CARMA_RES_NOTE("size", vres);
+		return 0;
+	}
+#endif
 	UASSERT(ISRESOURCE(res));
 
 	return RES_SIZE_GET(res) - sizeof(struct resource_header);
@@ -452,6 +613,12 @@ br_uint_32 BR_RESIDENT_ENTRY BrResChildEnum(void *vres, br_resenum_cbfn *callbac
 	br_uint_32 r;
 
 	UASSERT(vres != NULL);
+#if defined(PRUSA_CARMA) && CARMA_RES_APART
+	if(res == NULL) {
+		CARMA_RES_NOTE("children", vres);
+		return 0;
+	}
+#endif
 	UASSERT(ISRESOURCE(res));
 	ASSERT(callback != NULL);
 
@@ -471,6 +638,10 @@ br_uint_32 BR_RESIDENT_ENTRY BrResCheck(void *vres, int no_tag)
 #if BR_RES_TAGGING
 	struct resource_header *res = UserToRes(vres);
 
+#if defined(PRUSA_CARMA) && CARMA_RES_APART
+	if(res == NULL)
+		return 1;	/* a resource of loading */
+#endif
 	return (res->magic_ptr == res) && (res->magic_num == BR_RES_MAGIC);
 #else
 	return no_tag;

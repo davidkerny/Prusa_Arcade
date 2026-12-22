@@ -1,4 +1,8 @@
 #include "powerup.h"
+#ifdef PRUSA_CARMA
+#include "carma_port.h"
+#include "carma_tune.h"
+#endif
 #include "brender.h"
 #include "car.h"
 #include "controls.h"
@@ -479,6 +483,11 @@ void DrawPowerups(tU32 pTime) {
             }
         }
 
+#if defined(PRUSA_CARMA) && CARMA_PRINTER
+        if (carma_window_active) {
+            continue; /* the icon list is kept as above, the platform draws the HUD */
+        }
+#endif
         if (the_icon->fizzle_stage >= 4) {
             DRPixelmapRectangleMaskedCopy(gBack_screen,
                 gCurrent_graf_data->power_up_icon_x, y,

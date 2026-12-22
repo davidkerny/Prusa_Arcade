@@ -36,6 +36,12 @@ lines: a block the placement profile put in the wrong place) and let through.
 the program ends, reports how deep the race went ("stack" line: the bytes from the top of the RAM
 down to the lowest word written, which is what the printer's stack must hold, interrupts aside).
 
+The printer's image (make printer-elf: build/printer/carma.elf, recognised by its
+carma_builder_flag) runs here as its snapshot builder (port/xb_plat.h): the flag set to 1, the
+printer's own memory map (192 KB SRAM, no more; the flash data right after the image's code), the
+loader's code and variables in regions of the emulator only, the snapshot at the entry of
+carma_snapshot_point. tools/printer/build_image.py makes the firmware of that snapshot.
+
 Needs the unicorn package (pip install unicorn; capstone for --count-frames).
 """
 import json
@@ -65,6 +71,9 @@ STACK_SIZE = 256 << 10
 # the snapshot builder's arenas (port/mem_track.c, CARMA_EMU): flash data and emulator-only
 RO_BASE, RO_END = 0x08400000, 0x08B00000
 TEMP_BASE, TEMP_SIZE = 0x30000000, 64 << 20
+# the printer's image (tools/printer/printer.ld)
+SRAM_SIZE = 192 << 10
+EMUDATA, EMUDATA_SIZE = 0x34000000, 64 << 20
 
 
 def elf_segments(path):
@@ -251,7 +260,7 @@ class Semihost:
         if op == 0x16:  # SYS_HEAPINFO {pointer to 4 words}
             (block,) = self.word(arg)
             heap_base = self.heap_base
-            stack_top = RAM + RAM_SIZE
+            stack_top = RAM + RAM_SIZE  # the printer's image has its own _sbrk() and does not ask
             self.uc.mem_write(block, struct.pack("<4I", heap_base, stack_top - STACK_SIZE, stack_top,
                                                  stack_top - STACK_SIZE))
             return 0
@@ -335,15 +344,36 @@ def main():
     entry, segs = elf_segments(elf)
     syms = symbols(elf)
 
+    printer = "carma_builder_flag" in syms
+    global RAM_SIZE, STACK_SIZE, RO_BASE, RO_END
+    stack_top = RAM + RAM_SIZE
+    regions = [(RAM, RAM_SIZE), (CCM, CCM_SIZE), (RO_BASE, RO_END - RO_BASE), (TEMP_BASE, TEMP_SIZE),
+               (0x08C00000, 0x400000)]
+    if printer:
+        RAM_SIZE = SRAM_SIZE
+        stack_top = syms["__stack_top"]
+        STACK_SIZE = stack_top - syms["_eccm"]
+        # the flash data: whole pages after the image's code and constants, the statics' first
+        RO_BASE = syms["__flashdata_start__"] & ~0xFFF
+        RO_END = syms["__fd_arena_limit"]
+        # EMUDATA: the builder's own state (files, malloc heap), needed when a builder run is
+        # restored; build_image.py leaves it and the arena of temporary blocks out
+        regions = [(RAM, RAM_SIZE), (CCM, CCM_SIZE), (RO_BASE, RO_END - RO_BASE),
+                   (TEMP_BASE, TEMP_SIZE), (EMUDATA, EMUDATA_SIZE)]
+
     uc = Uc(UC_ARCH_ARM, UC_MODE_THUMB | UC_MODE_MCLASS)
     uc.ctl_set_cpu_model(UC_CPU_ARM_CORTEX_M4)
     uc.mem_map(FLASH, FLASH_SIZE)
     uc.mem_map(RAM, RAM_SIZE)
     uc.mem_map(CCM, CCM_SIZE)
     uc.mem_map(TEMP_BASE, TEMP_SIZE)
+    if printer:
+        uc.mem_map(EMUDATA, EMUDATA_SIZE)
     uc.mem_map(0xE0000000, 1 << 20)
     for vaddr, data, memsz in segs:
         uc.mem_write(vaddr, data + b"\0" * (memsz - len(data)))
+    if printer:
+        uc.mem_write(syms["carma_builder_flag"], struct.pack("<I", 1))
 
     if len(" ".join(argv)) > 200:
         # semihosting's command line is 255 bytes at most: the rest through a file (host_main.c)
@@ -388,8 +418,7 @@ def main():
                                    "frame": frame + 1, "allocs": allocs, "arenas": arenas,
                                    "arena_shift": arena_shift, "stack": [top - STACK_SIZE, top]}).encode()
                 f.write(struct.pack("<I", len(head)) + head)
-                for base_, size_ in ((RAM, RAM_SIZE), (CCM, CCM_SIZE), (RO_BASE, RO_END - RO_BASE),
-                                     (TEMP_BASE, TEMP_SIZE), (0x08C00000, 0x400000)):
+                for base_, size_ in regions:
                     blob = zlib.compress(bytes(uc.mem_read(base_, size_)), 1)
                     f.write(struct.pack("<II", base_, len(blob)) + blob)
             print("emu: snapshot of frame %d in %s" % (frame + 1, snap_at[1]), file=sys.stderr)
@@ -397,7 +426,8 @@ def main():
                 sh.exit_code = 0
                 uc.emu_stop()
 
-        snap_sym = syms["carma_race_starting"] if snap_at[0] == "start" else syms["next_frame"]
+        start_sym = "carma_snapshot_point" if printer else "carma_race_starting"
+        snap_sym = syms[start_sym] if snap_at[0] == "start" else syms["next_frame"]
         uc.hook_add(UC_HOOK_CODE, on_snap_frame, begin=snap_sym & ~1, end=snap_sym & ~1)
 
     def on_bkpt(uc, address, size, user):
@@ -488,7 +518,7 @@ def main():
 
         state["report_callers"] = report_callers
 
-    uc.reg_write(UC_ARM_REG_SP, RAM + RAM_SIZE)
+    uc.reg_write(UC_ARM_REG_SP, stack_top)
     start = entry | 1
     if restore:
         with open(restore, "rb") as f:
@@ -547,18 +577,19 @@ def main():
     stack_mark = restore and "--stack-mark" in opts
     if stack_mark:
         sp0 = uc.reg_read(UC_ARM_REG_SP)
-        lo = RAM + RAM_SIZE - STACK_SIZE
+        lo = stack_top - STACK_SIZE
         uc.mem_write(lo, b"\xa5\x5a\xc3\x3c" * ((sp0 - 64 - lo) // 4))
 
     def report_stack():
         if stack_mark:
-            lo = RAM + RAM_SIZE - STACK_SIZE
+            lo = stack_top - STACK_SIZE
             data = bytes(uc.mem_read(lo, sp0 - 64 - lo))
             k = 0
             while k + 4 <= len(data) and data[k:k + 4] == b"\xa5\x5a\xc3\x3c":
                 k += 4
-            print("stack: %d B from the top of the RAM at most (%d B at the snapshot point)" % (
-                RAM + RAM_SIZE - (lo + k), RAM + RAM_SIZE - sp0), flush=True)
+            print("stack: %d B from the top of the RAM at most (%d B at the snapshot point)%s" % (
+                stack_top - (lo + k), stack_top - sp0,
+                ", of %d" % STACK_SIZE if printer else ""), flush=True)
 
     t = time.time()
     try:

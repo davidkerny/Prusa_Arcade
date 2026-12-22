@@ -104,6 +104,9 @@ static const char* class_name(unsigned type) {
     if (type == 0) {
         return "malloc";
     }
+    if (type == CARMA_MEM_RES_HEADER) {
+        return "CARMA_RES_HEADER";
+    }
     if (type < 247 && gMem_names[type] != NULL && gMem_names[type][0] != '\0') {
         return gMem_names[type];
     }
@@ -119,6 +122,22 @@ static const char* class_name(unsigned type) {
 #ifdef CARMA_WRITE_TRACK
 static hdr_t* wt_alloc(size_t size, unsigned type);
 static void wt_free(hdr_t* h);
+#endif
+
+#ifdef CARMA_MEM_CLASSES
+void carma_res_note(const char* what, const void* res, const void* caller) {
+    static const void* seen[64];
+    int i;
+    for (i = 0; i < 64 && seen[i] != NULL; i++) {
+        if (seen[i] == caller) {
+            return;
+        }
+    }
+    if (i < 64) {
+        seen[i] = caller;
+        printf("res race %s of a loaded resource %p by %p\n", what, res, caller);
+    }
+}
 #endif
 
 static void count_alloc(size_t size, unsigned type) {

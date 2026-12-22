@@ -77,6 +77,11 @@ static int expand_args(int argc, char* argv[], char*** out) {
     return n;
 }
 
+#ifdef CARMA_BUILDER_PLAT
+#include "xb_plat.h"
+#define main carma_builder_main /* the builder's start is port/xb_boot.c's */
+#endif
+
 int main(int argc, char* argv[]) {
     static char* args[64];
     int n = 0;
