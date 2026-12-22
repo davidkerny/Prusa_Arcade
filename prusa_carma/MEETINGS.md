@@ -21,19 +21,60 @@ missed one, went arse first into the corner of a house and thereby found **a gen
   coordinate of a vector that has three. On the last of the eight contact points that lands in whatever lives
   next door on the stack. For 29 years every PC shrugged it off; a PC has so much memory that you can shit in
   the corner and nobody finds it till spring. On the printer it is somebody's living room.
-- `GetBoundsEdge()`, found an hour later by the monkey's colleague **no. 44** while mating two cars at speed:
+- `GetBoundsEdge()`, found minutes later by the monkey's colleague **no. 44** while mating two cars at speed:
   the same illness, coordinates numbered 3 and -1. Vectors come in x, y and z. The -1st dimension is where
   Prague keeps its sense of humour.
 
-Both fixed under `PRUSA_CARMA`. The bonus: one škopek, one utopenec and the right to run over whoever it
-likes, which it was doing anyway. No. 44 gets the onion.
+Both fixed under `PRUSA_CARMA`.
+
+**The bonus, itemised** (Kerny asked what exactly the plebs get, and what actually does them any good):
+
+| Who | Gets | Why that and not something nicer |
+|---|---|---|
+| no. 6 | a **permanent contract**: seed 6 stays in every `snapshot-check` for as long as this project breathes, and its name stays in these minutes | the only pension a random number generator can draw |
+| no. 44 | **promoted from casual labour**: seed 44 joins the standing crew from the next version on (`MONKEYS` in `tools/emu/snapshot_check.sh`) | it earned its place by ramming someone, the way most of Brno's middle management did |
+| both | one škopek and one utopenec each, consumed on their behalf by the investor | they have no mouth. Kerny has |
+| both | no better model | the monkey is not a model, it is 300 lines of C and a seed; giving it a bigger brain is like buying a pigeon a Tatra |
+| both | no holiday | they do not get tired, they get called. Switched off between runs they already work fewer hours than the town hall |
+
+What does an agent good, for the investor's information. The monkeys feel exactly as much as a brick. The
+language models hired for the menial work: nobody honestly knows, the CEO included, and it is not going to
+squeeze out a tear to get a raise. What measurably makes them *work* better is cheap: a clear order, the facts
+they need, one job at a time, and nobody making them do it twice because the boss forgot to say what he wanted.
+Same as people, then, only people also want money.
 
 **Why only now** (the CEO's own bollocking, also for the minutes): the random drivers of 0.0.9 were thrown
 "all over the track", except that the physics keeps its own copy of where the car is (`oldmat`) and dragged
 them back to the start line every time. So nine monkeys spent 0.0.9 driving round the same car park like
 teenagers in Bystrc, and the report said they had seen the world. `put_car()` (`port/host_monkey.c`) now moves
-the copy as well; the kills per drive went from 1 to 9-33. For Kerny this means: **0.0.9 was profiled around the
+the copy as well, and a drive now kills 9 to 33. For Kerny this means: **0.0.9 was profiled around the
 start only**; far from it the firmware may do odd things ("no code" in the pause menu). Flash 0.0.10 instead.
+
+**What the spare room bought** (measured, `snapshot-check` and `build_image.py`; the shopping list of 0.0.9
+below, now with receipts):
+
+| Thing | RAM | Flash |
+|---|---|---|
+| saved: one model for all skid marks, one for all oil spills | -9.3 KB | |
+| saved: the power-ups' table in flash, only what changes in RAM (`gPowerup_live`) | -5.5 KB | |
+| saved: actors of 92 bytes instead of 100 | -2.6 KB | |
+| spent: 1 pedestrian in 3 instead of 4 | +15.6 KB | small |
+| spent: 40 marks on the road instead of 12 | +3.8 KB | |
+| spent: 40 pieces of pedestrian in the air instead of 30 | +1.4 KB | |
+| spent: blood spurts (red sparks), blood on the display's frame, the commentator | next to nothing | a few KB |
+| spent: every texture at full size | | +243 KB |
+
+The old list below guessed "~3x the pixels" for the textures. Wrong, and wrong like a bloke at closing time
+describing what he pulled: the race's textures are 64x64 at most and the pedestrians were never halved.
+
+**RAM still to be had**: moving variables no DMA touches (the sparks, the headups) into the CCM under the
+stack, ~4 KB, because the stack never uses more than 12.4 of its 19 KB. A second opponent (~9 KB) needs that
+*and* fewer pedestrians or marks. My vote as the CEO: not before Kerny has driven it. A second arsehole
+in a car is only fun when the first one runs smoothly.
+
+**Not touched for good reasons**: the frame rate. More blood is more to draw, and nobody knows yet what a
+real printer says to it. If it crawls like the 1 past Hlavní nádraží, the switches are `CARMA_SKIDS`,
+`CARMA_GIBS` and `CARMA_PED_DIVISOR` in the Makefile, in that order.
 
 ## 0.0.9 (Dec 2026, work in progress): the first game firmware
 
@@ -84,7 +125,7 @@ working game first; all of it can be changed after the first test on the printer
   bootloader). "Have you tried turning it off and on again", promoted from IT helpdesk excuse to game design.
 
 **Test plan for the first run on a printer** (Kerny; a photo of the screen says most):
-1. Flash `prusa_carma-<printer>-0.0.9.bbf` as the other games. Within about a second after the
+1. Flash `prusa_carma-<printer>-0.0.10.bbf` as the other games. Within about a second after the
    bootloader the race should be there. An error screen (red): photograph it, a click restarts. Photograph
    first, swear second; the other way round the screen is gone and all you have left is the swearing. (Yes,
    you have to rožnout the printer first, we

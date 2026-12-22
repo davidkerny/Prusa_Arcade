@@ -67,6 +67,9 @@ void ReplaySparks(br_pixelmap* pRender_screen, br_pixelmap* pDepth_buffer, br_ac
 void RenderSparks(br_pixelmap* pRender_screen, br_pixelmap* pDepth_buffer, br_actor* pCamera, br_matrix34* pCamera_to_world, tU32 pTime);
 
 void CreateSingleSpark(tCar_spec* pCar, br_vector3* pPos, br_vector3* pVel);
+#ifdef PRUSA_CARMA
+void BloodSpurt(const br_vector3* pPos, const br_vector3* pCar_v, int pCount); /* CARMA_BLOOD */
+#endif
 
 void CreateSparks(br_vector3* pos, br_vector3* v, br_vector3* pForce, br_scalar sparkiness, tCar_spec* pCar);
 

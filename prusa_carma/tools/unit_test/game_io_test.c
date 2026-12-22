@@ -35,6 +35,7 @@ static bool told;
 
 static uint32_t screen[LCD_H][LCD_W]; // 0x00RRGGBB, 6 bits a channel as the display keeps
 static long pushed;                   // pixels sent
+static long blood; // ... of them blood on the frame
 static int windows, transfers;
 static struct { int x0, y0, x1, y1, x, y, bytes; uint8_t rgb[3]; } win;
 static const uint8_t *dma_data;
@@ -85,6 +86,10 @@ void lcd_write_bytes_dma(const uint8_t *data, uint32_t len) {
 void lcd_fill(uint16_t x, uint16_t y, uint16_t w, uint16_t h, uint32_t rgb) {
     lcd_set_window(x, y, w, h);
     for (long i = 0; i < (long)w * h; i++) put(rgb);
+    if (rgb == 0x5D0303 || rgb == 0x930202 || rgb == 0xC90101) { // blood on the frame: counted apart
+        blood += (long)w * h;
+        pushed -= (long)w * h;
+    }
 }
 
 void lcd_text(uint16_t x, uint16_t y, const char *s, uint32_t fg, uint32_t bg, unsigned scale) {
@@ -264,6 +269,7 @@ static void test_picture(void) {
 
 static long hud_draw(const xgio_hud_t *h) {
     pushed = 0;
+    blood = 0;
     xgio_hud(h);
     return pushed;
 }
@@ -346,6 +352,29 @@ static void test_hud(void) {
     STEP(h.laps_total = 100, CHARS(3), "laps", 8, 17, 2, "10   ");
     STEP(h.rivals = 1, CHARS(1), "rivals", 438, 17, 2, "1 ");
     STEP(h.rivals = 0, CHARS(1), "rivals", 438, 17, 2, "0 ");
+
+    // blood on the frame: with a kill only, beside the picture and the fields only
+    CHECK(blood == 0, "blood without a kill: %ld pixels", blood);
+    xgio_init();
+    h.peds = 0;
+    hud_draw(&h);
+    CHECK(blood == 0, "blood before the first kill: %ld pixels", blood);
+    for (int i = 1; i <= 2000; i++) {
+        h.peds = (uint16_t)i;
+        hud_draw(&h);
+        CHECK(blood > 0, "kill %d: no blood", i);
+        hud_draw(&h);
+        CHECK(blood == 0, "kill %d bleeds twice", i);
+    }
+    in_picture = 0;
+    for (int y = 40; y < 280; y++)
+        for (int x = 48; x < 432; x++) in_picture += screen[y][x] != 0;
+    CHECK(!in_picture, "%d pixels of blood in the picture", in_picture);
+    expect_text("laps under 2000 dead", 8, 17, 2, "10   ");
+    expect_text("speed under 2000 dead", 438, 77, 2, "999");
+    expect_text("speed's label under 2000 dead", 438, 65, 1, "KM/H");
+    expect_text("damage under 2000 dead", 438, 181, 2, "99%");
+    expect_text("damage's label under 2000 dead", 438, 169, 1, "DAMAGE");
 
     // the message: centred, for a time or until replaced
     h.now_ms = 1000;

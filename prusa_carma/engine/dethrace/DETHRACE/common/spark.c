@@ -100,6 +100,18 @@ br_matrix4 gCameraToScreen;
 // GLOBAL: CARM95 0x005398d8
 tSpark gSparks[32];
 
+#if defined(PRUSA_CARMA) && CARMA_BLOOD
+/* Blood in the air: a spark of colour 2 or 3 is a drop, drawn in one of two reds of the palette
+ * (those of the splat, skidmark.c InitSplat()) whatever is behind it. DrawLine2D() wants a table of
+ * at least two rows; with row_bytes 0 they are the same row. */
+#define BLOOD_SPARK 2
+static const tU8 gBlood_shades[2][256] = { { [0 ... 255] = 2 }, { [0 ... 255] = 9 } };
+static const br_pixelmap gBlood_shade_tables[2] = {
+    { .pixels = (void*)gBlood_shades[0], .type = BR_PMT_INDEX_8, .width = 256, .height = 2 },
+    { .pixels = (void*)gBlood_shades[1], .type = BR_PMT_INDEX_8, .width = 256, .height = 2 },
+};
+#endif
+
 // GLOBAL: CARM95 0x005509c0
 br_pixelmap* gShade_list[16];
 int gN_BR_smoke_structs;
@@ -575,6 +587,16 @@ void RenderSparks(br_pixelmap* pRender_screen, br_pixelmap* pDepth_buffer, br_ac
             SetLineModelCols(gSparks[i].colour);
         }
 #endif
+#if defined(PRUSA_CARMA) && CARMA_BLOOD
+        if (gSparks[i].colour >= BLOOD_SPARK) {
+            br_pixelmap* const red = (br_pixelmap*)&gBlood_shade_tables[gSparks[i].colour - BLOOD_SPARK];
+            DrawLine3D(&o, &p, pRender_screen, pDepth_buffer, red);
+            o.v[0] += 0.0075f; /* 5 cm thick: a second line beside it when it is near */
+            p.v[0] += 0.0075f;
+            DrawLine3D(&o, &p, pRender_screen, pDepth_buffer, red);
+            continue;
+        }
+#endif
         DrawLine3D(&o, &p, pRender_screen, pDepth_buffer, gSparks[i].colour ? gFog_shade_table : gAcid_shade_table);
     }
     EndPipingSession();
@@ -603,6 +625,31 @@ void CreateSingleSpark(tCar_spec* pCar, br_vector3* pPos, br_vector3* pVel) {
         gNext_spark = 0;
     }
 }
+
+#if defined(PRUSA_CARMA) && CARMA_BLOOD
+/* pCount drops thrown up from pPos and along the car's way (NULL: they just fall) */
+void BloodSpurt(const br_vector3* pPos, const br_vector3* pCar_v, int pCount) {
+    br_vector3 along;
+    br_scalar speed;
+
+    BrVector3Set(&along, 0.0f, 0.0f, 0.0f);
+    speed = pCar_v != NULL ? BrVector3Length(pCar_v) : 0.0f;
+    if (speed > BR_SCALAR_EPSILON) {
+        BrVector3InvScale(&along, pCar_v, speed);
+    }
+    while (pCount-- > 0) {
+        br_vector3 v;
+        const br_scalar far = SRandomBetween(0.1f, 1.1f);
+        /* 1 is 6.9 m/s: up to 2.5 m high */
+        BrVector3Set(&v, along.v[0] * far + SRandomBetween(-0.35f, 0.35f), pCar_v != NULL ? SRandomBetween(0.3f, 1.1f) : 0.0f,
+            along.v[2] * far + SRandomBetween(-0.35f, 0.35f));
+        CreateSingleSpark(NULL, (br_vector3*)pPos, &v);
+        /* CreateSingleSpark() made the one before gNext_spark */
+        gSparks[(gNext_spark + COUNT_OF(gSparks) - 1) % COUNT_OF(gSparks)].count = 1000;
+        gSparks[(gNext_spark + COUNT_OF(gSparks) - 1) % COUNT_OF(gSparks)].colour = BLOOD_SPARK + (pCount & 1);
+    }
+}
+#endif
 
 // IDA: void __usercall CreateSparks(br_vector3 *pos@<EAX>, br_vector3 *v@<EDX>, br_vector3 *pForce@<EBX>, br_scalar sparkiness, tCar_spec *pCar)
 // FUNCTION: CARM95 0x00466e70

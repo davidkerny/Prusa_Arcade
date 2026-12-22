@@ -3,7 +3,7 @@
 #
 #   make DATA=dir EMU_PYTHON=venv/bin/python snapshot-check
 #                                -> the race of the game's firmware, loaded and checked in an
-#                                   emulated M4 (minutes); dir: build/data/carmdemo-half
+#                                   emulated M4 (minutes); dir: build/data/carmdemo
 #   make game-bbf                -> the game's firmware from it: build/prusa_carma-<printer>-<version>.bbf
 #   make EMU_PYTHON=... boot-test -> that firmware booted and played on an emulated printer board
 #   make bbf                     -> the render demo firmware (BRender alone on the printer):
@@ -271,7 +271,7 @@ EMU_COUNT  ?=
 # The snapshot builder's whole path in the printer's configuration (tools/emu/snapshot_check.sh):
 # PC profiles, the printer's ELF, snapshots, packed, and protected restores; 0 misses to pass
 snapshot-check:
-	@test -n "$(DATA)" || { echo "Set DATA=<folder that holds DATA/> (build/data/carmdemo-half)"; exit 1; }
+	@test -n "$(DATA)" || { echo "Set DATA=<folder that holds DATA/> (build/data/carmdemo)"; exit 1; }
 	tools/emu/snapshot_check.sh "$(DATA)" "$(EMU_PYTHON)"
 
 emu-test: $(EMU)/carma.elf
@@ -367,6 +367,7 @@ $(PR)/plain/carma.elf $(PR)/split/carma.elf $(PR)/carma.elf: $(PR_GAME) $(PR_BUI
 	@mkdir -p $(dir $@)
 	@$(if $(filter $(PR)/carma.elf,$@),,touch $(dir $@)emudata.ld $(dir $@)loaderdata.ld)
 	@$(CROSS)gcc $(FW_CPU) -nostartfiles -T tools/printer/printer.ld -Wl,-L,$(dir $@) -Wl,-L,$(PR) \
+	    $(if $(findstring /split/,$@),-Wl$(comma)--defsym=__spare_ram=0x8000) \
 	    -Wl,--gc-sections -Wl,-Map=$(basename $@).map -o $@ $(PR_GAME) $(PR_BUILDER) $(PR_BOARD) -lm -lc -lgcc
 # Everything in the image, for snapshot_check.sh's lists: which functions and variables the
 # printer's build has, and their sizes

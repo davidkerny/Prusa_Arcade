@@ -150,7 +150,10 @@ SECTIONS
     __bss_end__ = __game_ram_end__;
     .window_colour (NOLOAD) : { . = ALIGN(8); *(.window_colour) . = ALIGN(8); } > SRAM
     __heap_start = .;
-    __heap_end = ORIGIN(SRAM) + LENGTH(SRAM);
+    /* the split ELF, which only the emulator runs, still has the variables no race reaches: more RAM
+     * than the chip's for it (Makefile), 0 for the printer's */
+    PROVIDE(__spare_ram = 0);
+    __heap_end = ORIGIN(SRAM) + LENGTH(SRAM) + __spare_ram;
 
     .window_depth (NOLOAD) : { . = ALIGN(8); *(.window_depth) . = ALIGN(8); } > CCM
     .ccm (NOLOAD) : { . = ALIGN(8); _sccm = .; *(.ccm .ccm.*) . = ALIGN(8); _eccm = .; } > CCM

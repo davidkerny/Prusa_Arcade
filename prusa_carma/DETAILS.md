@@ -456,6 +456,25 @@ group, ~28 KB.
 Instruction counts do not lie, which is more than can be said for the clock on náměstí Svobody, a black
 granite marital aid that has yet to tell a living soul the time.
 
+## Blood (0.0.10)
+
+All of it under `CARMA_BLOOD` and friends (`port/carma_tune.h`; the printer's values in the Makefile,
+`PRINTER_DEFS`). For the pathologist, organ by organ:
+
+| What | Where | How |
+|---|---|---|
+| spurt | `spark.c` `BloodSpurt()`, called by `BurstPedestrian()` | 14 of the 32 sparks (20 when the poor sod explodes) thrown up to 2.5 m high and along the car's way; colour 2 or 3 of a spark = drawn in palette red 2 or 9 through a table of 256 equal bytes; a second line 5 cm beside the first |
+| dripping pieces | `MungePedGibs()` | each flying piece lets a drop go in 4 frames of 100 |
+| puddle | `skidmark.c` `BloodSplat()` | the floor under the body by `FindFace()`; a splat of 0.2-0.44 units and two smaller ones the way the car went; a 32x32 texture made by `InitSplat()` while loading, since the demo has none |
+| tyres | `CARMA_BLOOD_TRAIL` 3 | the wheels stay bloody three times as far |
+| the display's frame | `xb_game_io.c` `gore_splash()` | three blots of `lcd_fill()` a kill in the 48-pixel margins, never on a HUD field (`make unit-test` kills 2 000 people to check that) |
+
+**One model for all marks** (`skidmark.c`): a mark's four corners differ only in where the texture starts
+and ends along it. So one prepared model does for all of them, its actor's matrix says where and how
+long, and a custom drawing callback (`DrawSkid()`) writes the two texture coordinates into the prepared
+vertices right before each mark is drawn. A mark is an actor (92 B) and a `tSkid` (36 B) now, not a model of
+its own as well. One mattress, forty customers, sheets changed in between: any hotel by the station.
+
 ## Render demo (0.0.2-0.0.7)
 
 | | xBuddy image | XLBuddy image (`make bbf-xl`, not released for now) |

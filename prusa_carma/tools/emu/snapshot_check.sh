@@ -1,7 +1,7 @@
 #!/usr/bin/env bash
 # The snapshot builder's whole path, as HANDOFF.md (phase C) describes it, in one go:
 #
-#   make DATA=build/data/carmdemo-half EMU_PYTHON=<venv>/bin/python snapshot-check
+#   make DATA=build/data/carmdemo EMU_PYTHON=<venv>/bin/python snapshot-check
 #   (or: tools/emu/snapshot_check.sh DATA_DIR EMU_PYTHON [DEFS])
 #
 # DEFS: the game's configuration, the printer's by default (the Makefile's PRINTER_DEFS).

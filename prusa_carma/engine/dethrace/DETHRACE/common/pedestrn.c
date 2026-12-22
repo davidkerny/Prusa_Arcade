@@ -567,6 +567,7 @@ int BurstPedestrian(tPedestrian_data* pPedestrian, float pSplattitudinalitude, i
     }
 #if CARMA_BLOOD
     BloodSplat(&pPedestrian->actor->t.t.translate.t, &gBurst_car_v, SRandomBetween(0.2f, 0.32f) + (max_size == 1 ? 0.12f : 0.0f));
+    BloodSpurt(&pPedestrian->actor->t.t.translate.t, &gBurst_car_v, max_size == 1 ? 20 : 14);
 #endif
 #else
     if (gib_count > 15) {
@@ -756,6 +757,13 @@ void MungePedGibs(tU32 pFrame_period) {
                 the_ped_gib->actor->t.t.translate.t.v[X] += the_ped_gib->x_speed * s_frame_period / pedestrian->width;
                 the_ped_gib->actor->t.t.translate.t.v[Y] += the_ped_gib->y_speed * s_frame_period / pedestrian->height2;
                 the_ped_gib->y_speed -= gFrame_period * gGravity_multiplier * PED_GRAVITY;
+#if defined(PRUSA_CARMA) && CARMA_BLOOD
+                if (PercentageChance(4)) { /* the pieces drip */
+                    br_vector3 pos;
+                    BrMatrix34ApplyP(&pos, &the_ped_gib->actor->t.t.translate.t, &pedestrian->actor->t.t.mat);
+                    BloodSpurt(&pos, NULL, 1);
+                }
+#endif
                 AddPedGibToPipingSession(i, &the_ped_gib->actor->t.t.mat, the_ped_gib->size, the_ped_gib->gib_index, the_ped_gib->parent_index);
             }
         } else if (the_ped_gib->size == 0) {

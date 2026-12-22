@@ -1,6 +1,6 @@
 # HANDOFF: prusa_carma
 
-Version 0.0.9 (`VERSION`), Dec 2026. Carmageddon (Dethrace engine, BRender software renderer) as a
+Version 0.0.10 (`VERSION`), Dec 2026. Carmageddon (Dethrace engine, BRender software renderer) as a
 standalone firmware for the xBuddy printers. **The first game firmware exists**: one race of the
 freeware demo, booted and played on an emulated printer board; it waits for its first run on a real
 printer. It waits the way Brno waits for its new main station: with great confidence, detailed drawings and
@@ -38,8 +38,8 @@ piss, light up and reconsider every life choice that led you to emulating a prin
 ```bash
 apt-get install gcc-multilib gcc-arm-none-eabi libnewlib-arm-none-eabi
 python3 -m venv /tmp/venv && /tmp/venv/bin/pip install unicorn capstone
-make demo-data demo-data-half
-make DATA=build/data/carmdemo-half EMU_PYTHON=/tmp/venv/bin/python snapshot-check   # "misses in all drives: 0"
+make demo-data
+make DATA=build/data/carmdemo EMU_PYTHON=/tmp/venv/bin/python snapshot-check   # "misses in all drives: 0"
 make game-bbf                                  # build/prusa_carma-<printer>-<version>.bbf
 make EMU_PYTHON=/tmp/venv/bin/python boot-test # pictures of the display in build/printer/boot
 ```
@@ -50,32 +50,31 @@ make EMU_PYTHON=/tmp/venv/bin/python boot-test # pictures of the display in buil
 | `xb_game.c` | the printer's platform: clock, keys, picture, HUD, pause menu, race over |
 | `xb_game_io.c` | display (2x, interlaced, sent by the DMA's interrupt while the game computes), HUD, touch, knob |
 | `xb_heap.c`, `xb_syscalls.c`, `xb_log.c` | the race's allocator; newlib without files; log, error screen, faults |
-| `printer_view.c` | the 192x120 window, what the HUD shows |
+| `printer_view.c`, `comments.c` | the 192x120 window, what the HUD shows; the commentator's remarks |
 
 **The budgets** (`make snapshot-check` and `build_image.py` print them):
 
-| Flash (0.0.9) | bytes | RAM | bytes |
+| Flash (0.0.10) | bytes | RAM | bytes |
 |---|---|---|---|
-| code | 412 060 | the board | 4 840 |
-| constants | 149 040 | the game's static variables | 44 536 |
-| static variables a race only reads | 31 048 | the 3D window, 192x120 | 23 040 |
-| the race's data (textures, track, cars) | 984 952 | blocks made while loading that a race writes | 108 168 |
-| the race's RAM, packed | 27 152 | **free for the race's own blocks** (5 536 used at most) | **15 760** |
-| **image** (**360 032 free** of 1 965 056) | **1 605 024** | CCM: depth buffer 46 080, stack 19 456 (12 400 used at most) | 65 536 |
+| code | 426 772 | the board | 4 856 |
+| constants | 138 416 | the game's static variables | 46 000 |
+| static variables a race only reads | 31 904 | the 3D window, 192x120 | 23 040 |
+| the race's data (textures, track, cars) | 1 237 508 | blocks made while loading that a race writes | 110 040 |
+| the race's RAM, packed | 27 944 | **free for the race's own blocks** (5 536 used at most) | **12 408** |
+| **image** (**101 736 free** of 1 965 056) | **1 863 320** | CCM: depth buffer 46 080, stack 19 456 (12 400 used at most) | 65 536 |
 
-So ~10 KB of RAM and ~350 KB of flash are left to spend. In this house that is betálné riches, lottery-winner
-stuff: the flash has room to drown the pavements in offal, while the RAM leftovers would barely wipe your
-arse, one side.
+So ~7 KB of RAM and ~100 KB of flash are left. The lottery winnings of 0.0.9 went where lottery winnings
+go in this town: meat, drink and a red carpet.
 
 ## Next steps
 
-1. **Kerny flashes 0.0.9** (test plan: MEETINGS.md, 0.0.9): does it boot, frame rate, colours, touch
-   zones, knob; photos of any error screen. (The investor finally gets his hands dirty. If the screen stays
-   black, that is the firmware silently judging his investment.)
+1. **Kerny flashes 0.0.10** (not 0.0.9: MEETINGS.md, "Why only now"; test plan: MEETINGS.md, 0.0.9): does
+   it boot, frame rate, colours, touch zones, knob; photos of any error screen. (The investor finally gets
+   his hands dirty. If the screen stays black, that is the firmware silently judging his investment.)
 2. After that, by what he finds: controls and layout (the scale and interlacing are switches:
    `XGIO_SCALE`, `XGIO_INTERLACE`), speed.
-3. Spend the room that is left (MEETINGS.md, "What to spend saved room on"): more pedestrians, a second
-   opponent, more blood, then textures. RAM decides about the first three, flash about the last.
+3. The room is spent (MEETINGS.md, 0.0.10: what it bought and what is left). A second opponent needs ~9 KB
+   of RAM more; wait for the frame rate first, no point inviting more guests to a party with one toilet.
 4. Sound: the firmware is silent (`S3/` runs without a driver); the other games' speaker code is in
    `platform/xbuddy/audio.c`. Until then pedestrians burst discreetly, like a fart at a funeral that nobody
    will own up to.
@@ -90,7 +89,7 @@ arse, one side.
   `-sausage`). Dethrace's "zombie version" would load `BORING.TXT` instead of `PEDESTRN.TXT`,
   the "geb" instead of the "gib" pixelmaps, plain skid materials instead of blood and no
   cursor giblets. Keep: pedestrians (`pedestrn.c`, sprites from the data), their gibs
-  (`BurstPedestrian`, `MungePedGibs`, `gPed_gibs[30]`), blood trails from the wheels
+  (`BurstPedestrian`, `MungePedGibs`, `gPed_gibs`), blood trails from the wheels
   (`BloodyWheels`, `GIBSMEAR` skid marks in `skidmark.c`). (`SmudgeCar` in `spark.c` is not
   blood: soot from the smoke of a burning car.) Fewer pedestrians at a time is fine if RAM
   needs it, none is not. Checked on the PC (Dec 2026): the demo runs in the gore mode

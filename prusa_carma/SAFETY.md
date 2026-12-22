@@ -7,7 +7,7 @@ folder.
 
 Shove it in first and read up on it afterwards: that is how half of Brno got its children. Here you read first.
 
-**State 0.0.9: two firmwares.** The **game** (`make game-bbf` ->
+**State 0.0.10: two firmwares.** The **game** (`make game-bbf` ->
 `build/prusa_carma-<printer>-<version>.bbf`): one race of the freeware demo, unpacked from a snapshot
 in the image. And the **render demo** (`make bbf` -> `...-renderdemo.bbf`, `...-x87double.bbf`):
 BRender's synthetic scenes, no game. Both for the xBuddy boards only (MK4, MK3.5, CORE One, CORE
@@ -19,9 +19,9 @@ unchanged except the linker script, so the claims are theirs, checked again here
 (`engine/brender/`); the render demo `port/xb_demo.c`, `xb_controls.c`, `demo_scene.c`, `mem_track.c`,
 `br_host_null.c` and TinyUSB (`third_party/tinyusb/src`); the game Dethrace (`engine/dethrace/`),
 `port/xb_boot.c`, `xb_game.c`, `xb_game_io.c`, `xb_log.c`, `xb_dispatch.c`, `xb_heap.c`,
-`xb_syscalls.c`, `printer_view.c` and the rest of `PORT_SRC` in the Makefile. The game's ELF also holds
-the code that loads the race on a PC's emulator (`plat_host.c`, `emu_posix.c`, ...): its addresses lie
-outside the chip's flash, `tools/printer/build_image.py` leaves it out, and a jump there is a bus
+`xb_syscalls.c`, `printer_view.c`, `comments.c` and the rest of `PORT_SRC` in the Makefile. The game's ELF
+also holds the code that loads the race on a PC's emulator (`plat_host.c`, `emu_posix.c`, ...): its addresses
+lie outside the chip's flash, `tools/printer/build_image.py` leaves it out, and a jump there is a bus
 fault. The greps below cover all of `platform`, `port`, `engine` and TinyUSB:
 
 ```bash

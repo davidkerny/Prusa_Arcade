@@ -1,5 +1,28 @@
 # Changelog
 
+## 0.0.10 (Dec 2026, work in progress): blood, and a shitload of it
+
+- **Blood** (`CARMA_BLOOD`): a run-over pedestrian now sprays (`BloodSpurt()` in `spark.c`: drops are the
+  game's sparks in red, so they cost no RAM), leaves a puddle and two drops thrown the way the car went
+  (`BloodSplat()` in `skidmark.c`), bursts into up to 20 pieces instead of 15, 40 in the air at once
+  instead of 30, for 3 s instead of 2, and the pieces drip. The tyres carry it three times as far. A dead
+  Moravian holds five litres; we now show about nine.
+- **Blood on the display's frame** (`gore_splash()` in `port/xb_game_io.c`): every kill spatters the black
+  margins beside the picture and it stays there till the race ends. No cost a frame, nobody wipes.
+- **40 marks on the road** instead of 12, **1 pedestrian in 3** instead of 4 (184 instead of 135).
+- **A commentator** (`port/comments.c`): the printer has no prat cam, so its events get a remark in the
+  message line: kills, crashes, wrecks, power-ups, the roof, the last ten seconds. It keeps its gob shut
+  while the game itself has something to say. What the game says within one frame now goes in one line.
+- **Textures at full size**: it was 243 KB, not the three times as much we had moaned about.
+- RAM for all that: one model shared by all skid marks and one by all oil spills, the power-ups' table in
+  flash (only what changes stays in RAM), actors of 92 bytes instead of 100.
+- **Fixed in the engine, both straight over the stack**: `GetPlaneNormal()` and `GetBoundsEdge()` (`car.c`)
+  wrote a vector's fourth or minus first coordinate when a car's corner sat inside a box. Found by random
+  drivers 6 and 44; their bonus is in the minutes (MEETINGS.md).
+- **Fixed in the PC test**: the random driver's jumps round the track never happened, because the physics
+  put the car straight back (`put_car()` in `port/host_monkey.c`). So 0.0.9 knows the start of the track and
+  little else. Now they do; new: `--massacre N` throws the car at a pedestrian every N frames.
+
 ## 0.0.9 (Dec 2026, work in progress): the first game firmware
 
 - **The game's firmware** (`make snapshot-check game-bbf`): one ELF is both the snapshot builder (on an

@@ -52,13 +52,13 @@ make host                         # build/host/carmahost
 make host-pages                   # ... every static variable on its own page (write tracking per variable)
 make host-cov                     # ... recording the functions a race enters (code_report.py)
 make demo-data                    # unpacks data/carmdemo.zip into build/data/carmdemo
-make demo-data-half               # ... and a copy with the textures at half size (carmdemo-half)
+make demo-data-half               # ... and a copy with the textures at half size (carmdemo-half; not needed since 0.0.10)
 make DATA=<folder> host-test      # <folder> holds DATA/ (the demo unpacked above, or the full game);
                                   # game/mem/write lines, build/host/<script>/write_report.txt
 make arm-probe                    # build/arm/report.txt: flash, static RAM, biggest symbols
 make emu                          # build/emu/carma.elf: the game for the M4F with semihosting
 make DATA=<folder> EMU_PYTHON=<venv python with unicorn, capstone> [EMU_COUNT=1001-1010] emu-test
-make DATA=build/data/carmdemo-half EMU_PYTHON=... snapshot-check   # the snapshot builder's whole path, 0 misses
+make DATA=build/data/carmdemo EMU_PYTHON=... snapshot-check   # the snapshot builder's whole path, 0 misses
 make game-bbf                     # the game's firmware from it: build/prusa_carma-<printer>-<version>.bbf
 make EMU_PYTHON=... boot-test     # ... on an emulated board; BOOT_ARGS="--monkey 7 --frames 300", "--align 60 --frames 64"
 ```

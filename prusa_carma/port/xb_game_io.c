@@ -409,8 +409,9 @@ static void gore_splash(void) {
     }
 }
 
+static uint32_t bled; /* for that many pedestrians */
+
 void xgio_hud(const xgio_hud_t* hud) {
-    static uint32_t bled; /* for that many pedestrians */
     const bool message = hud->message != NULL
         && (hud->message_until == 0 || (int32_t)(hud->message_until - hud->now_ms) > 0);
     const bool debt = hud->credits < 0;
@@ -650,6 +651,7 @@ void xgio_init(void) {
     xgio_wait();
     lcd_fill(0, 0, LCD_W, LCD_H, BLACK);
     memset(&shown, 0, sizeof shown);
+    bled = 0; /* a clean frame */
     box.shown = false;
     finger_count = 0;
     knob_down = knob_pressed();
