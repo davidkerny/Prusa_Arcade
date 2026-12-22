@@ -34,7 +34,7 @@ DATA=${1:?DATA dir holding DATA/}
 PY=${2:?python with unicorn}
 CUT=${3:-$(make -s --no-print-directory print-printer-defs)}
 SCRIPTS=${SCRIPTS:-"lomem lomem_crash"}
-MONKEYS=${MONKEYS-"1 2 3 4 5 6 7 8 9"}
+MONKEYS=${MONKEYS-"1 2 3 4 5 6 7 8 9 44"}
 MONKEY_FRAMES=${MONKEY_FRAMES:-4000}
 # classes a race does not use at all: out of the printer image (the emulator-only arena). BRender's
 # registry (name lookups: the game does them while loading, and in a race only for the detail
