@@ -7,9 +7,9 @@ ELF and MAP: an emulated build (snapshot_check.sh's emu-plain, all code in .text
 one). NAMES.TXT: the functions a race enters (racecode.txt, the union over the drives). OUT.TXT
 gets one line per library member (newlib, libm, libgcc, librdimon: "ARCHIVE MEMBER") that the
 race can reach; racecode.py then keeps only those in the image's .text, the rest of the library
-joins the loaders in .loadertext. --check (on the split build, with its snapshots): every
-reachable library member must be in .text; each one in .loadertext is a "libmiss" line and the
-exit status 1. --whole REGEX: every function of the objects whose path matches is a root too (the
+goes to the emulator's memory (.loadertext, .emu_libtext). --check (on the split build, with
+its snapshots): every reachable library member must be in .text; each one elsewhere is a
+"libmiss" line and the exit status 1. --whole REGEX: every function of the objects whose path matches is a root too (the
 printer's board layer in make printer-elf: no drive of the PC test runs it).
 
 Reachable means, starting from the race's functions, the platform layer's functions a race
@@ -36,11 +36,11 @@ STACK = ["carma_race_starting", "DoGame", "DoProgram", "GameMain", "original_mai
 # the PC test's quit path (port/plat_host.c): every drive ends there, the coverage does not see it
 QUIT = ["end_run"]
 LIB_RE = re.compile(r"([^/\s]+\.a)\(([^)]+)\)$")
-# tools/emu/run.py's memory map: the RAM (stack at its top) and the emulator-only arena
-RAM_BASE, STACK_SIZE, TEMP_BASE = 0x20000000, 256 << 10, 0x30000000
+# tools/emu/run.py's memory map: the emulator-only arena and the printer's ELF's builder's data
+TEMP_BASE, EMUDATA = 0x30000000, 0x34000000
 
 
-def units_from_map(path, sections=(".text", ".loadertext")):
+def units_from_map(path, sections=(".text", ".loadertext", ".emu_libtext")):
     """The code's input sections: (start, size, object) sorted by start."""
     units = []
     lines = open(path, errors="replace").read().split("\n")
@@ -117,7 +117,8 @@ def main():
 
     # references between units: branches and literal words in the code
     edges = [set() for _ in units]
-    dis = subprocess.Popen(["arm-none-eabi-objdump", "-d", "--section=.text", "--section=.loadertext", elf],
+    dis = subprocess.Popen(["arm-none-eabi-objdump", "-d", "--section=.text", "--section=.loadertext",
+                            "--section=.emu_libtext", elf],
                            stdout=subprocess.PIPE, text=True, bufsize=1 << 20)
     branch = re.compile(r"^\s*([0-9a-f]+):\s+(?:[0-9a-f]{4}\s?){1,2}\s+(b\w*|cb\w*|blx?)(?:\.w|\.n)?\s+([0-9a-f]+)\s+<")
     word = re.compile(r"^\s*([0-9a-f]+):\s+([0-9a-f]{8})\s+\.word\s+0x([0-9a-f]+)")
@@ -161,19 +162,21 @@ def main():
     for path in snaps:
         with open(path, "rb") as f:
             (n,) = struct.unpack("<I", f.read(4))
-            sp = json.loads(f.read(n))["core"]["SP"]
+            head = json.loads(f.read(n))
+            sp, stack = head["core"]["SP"], head["stack"][0]
             while True:
                 hdr = f.read(8)
                 if len(hdr) < 8:
                     break
                 base_, length = struct.unpack("<II", hdr)
                 blob = zlib.decompress(f.read(length))
-                if base_ == TEMP_BASE:
-                    continue  # the emulator-only arena: not on the printer, inaccessible after a restore
-                if base_ == RAM_BASE:
+                if base_ in (TEMP_BASE, EMUDATA):
+                    # not on the printer: the emulator-only arena (inaccessible after a restore), the
+                    # variables and the heap of the printer's ELF's builder
+                    continue
+                if base_ <= stack < base_ + len(blob):
                     # the stack below SP is dead: old return addresses, not pointers
-                    lo = max(0, RAM_BASE + len(blob) - STACK_SIZE - base_)
-                    blob = blob[:lo] + bytes(sp - base_ - lo) + blob[sp - base_:]
+                    blob = blob[:stack - base_] + bytes(sp - stack) + blob[sp - base_:]
                 datawords.append(blob)
     # a function pointer holds a function's entry (Thumb bit set); a stale return address left on
     # the stack or in a freed block points into the middle of one and is no root
@@ -231,10 +234,10 @@ def main():
     total = sum(units[k][1] for k in lib_all)
     kept = sum(units[k][1] for k in keep)
     if check:
-        lt = section_range(elf, ".loadertext")
+        text = section_range(elf, ".text")
         misses = 0
         for k in keep:
-            if lt and lt[0] <= units[k][0] < lt[0] + lt[1]:
+            if not text[0] <= units[k][0] < text[0] + text[1]:
                 print("libmiss %s: reachable from the race but not in the image (%s)" % (
                     units[k][2].split("/")[-1], chain(k)))
                 misses += 1

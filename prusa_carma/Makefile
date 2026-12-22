@@ -261,8 +261,8 @@ emu: $(EMU)/carma.elf
 EMU_PYTHON ?= python3
 EMU_SCRIPT ?= boot
 EMU_COUNT  ?=
-# The snapshot builder's whole path for the cut configuration (tools/emu/snapshot_check.sh):
-# PC profiles, the split emulated build, snapshots and protected restores; 0 misses to pass
+# The snapshot builder's whole path in the printer's configuration (tools/emu/snapshot_check.sh):
+# PC profiles, the printer's ELF, snapshots, packed, and protected restores; 0 misses to pass
 snapshot-check:
 	@test -n "$(DATA)" || { echo "Set DATA=<folder that holds DATA/> (build/data/carmdemo-half)"; exit 1; }
 	tools/emu/snapshot_check.sh "$(DATA)" "$(EMU_PYTHON)"
@@ -287,7 +287,7 @@ FW_CPU     := -mcpu=cortex-m4 -mthumb -mfpu=fpv4-sp-d16 -mfloat-abi=hard
 PRINTER_DEFS := -DCARMA_SKIDS=12 -DCARMA_PED_DIVISOR=4 -DCARMA_MAX_OPPONENTS=1 -DCARMA_SCRATCH_FLUSH=1 \
                 -DCARMA_SOLID_SHADOW=1 -DCARMA_STATIC_NON_CARS=1 -DCARMA_OIL_SPILLS=4 -DCARMA_STATE_STACK=6 \
                 -DCARMA_STATE_LIGHTS=4 -DCARMA_GROUP_VERTICES=64 -DCARMA_FACE_LIST=100 -DCARMA_SHRAPNEL=8 \
-                -DCARMA_HEADUP_TEXT=64 -DCARMA_AI_COPS=1 -DCARMA_PRINTER=1
+                -DCARMA_HEADUP_TEXT=64 -DCARMA_AI_COPS=1 -DCARMA_NO_COCKPIT=1 -DCARMA_NO_SKY=1 -DCARMA_PRINTER=1
 print-printer-defs:
 	@echo "$(PRINTER_DEFS)"
 
@@ -344,6 +344,15 @@ $(PR)/plain/carma.elf $(PR)/carma.elf: $(PR_GAME) $(PR_BUILDER) $(PR_BOARD) tool
 	@echo "  LD    $@"
 	@$(CROSS)gcc $(FW_CPU) -nostartfiles -T tools/printer/printer.ld -Wl,-L,$(dir $@) -Wl,-L,$(PR) \
 	    -Wl,--gc-sections -Wl,-Map=$(basename $@).map -o $@ $(PR_GAME) $(PR_BUILDER) $(PR_BOARD) -lm -lc -lgcc
+# Everything in the image, for snapshot_check.sh's lists: which functions and variables the
+# printer's build has, and their sizes
+$(PR)/sizes/carma.elf: $(PR_GAME) $(PR_BUILDER) $(PR_BOARD) tools/printer/printer.ld
+	@echo "  LD    $@"
+	@mkdir -p $(PR)/sizes
+	@echo "*(.text .text.*)" > $(PR)/sizes/racecode.ld
+	@echo "*(.data .data.*) *(.bss .bss.*) *(COMMON)" > $(PR)/sizes/flashdata.ld
+	@$(CROSS)gcc $(FW_CPU) -nostartfiles -T tools/printer/printer.ld -Wl,-L,$(PR)/sizes -Wl,--gc-sections \
+	    -Wl,-Map=$(PR)/sizes/carma.map -o $@ $(PR_GAME) $(PR_BUILDER) $(PR_BOARD) -lm -lc -lgcc
 printer-elf: $(PR)/carma.elf
 	@$(CROSS)size -A $< | grep -E "^\.(isr_vector|text|rodata|flashdata|data|bss|board|window|loadertext|emu)"
 -include $(PR_GAME:.o=.d) $(PR_BUILDER:.o=.d) $(PR_BOARD:.o=.d)

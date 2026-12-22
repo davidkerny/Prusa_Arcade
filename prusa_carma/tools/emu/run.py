@@ -44,11 +44,13 @@ carma_snapshot_point. tools/printer/build_image.py makes the firmware of that sn
 
 Needs the unicorn package (pip install unicorn; capstone for --count-frames).
 """
+import atexit
 import json
 import os
 import struct
 import subprocess
 import sys
+import tempfile
 import time
 import zlib
 
@@ -377,8 +379,9 @@ def main():
 
     if len(" ".join(argv)) > 200:
         # semihosting's command line is 255 bytes at most: the rest through a file (host_main.c)
-        args_file = os.path.abspath(elf) + ".args"
-        with open(args_file, "w") as f:
+        fd, args_file = tempfile.mkstemp(prefix="carma-", suffix=".args")
+        atexit.register(os.remove, args_file)
+        with os.fdopen(fd, "w") as f:
             f.write("\n".join(argv) + "\n")
         argv = ["--args", args_file]
     sh = Semihost(uc, [os.path.basename(elf)] + argv)

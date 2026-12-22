@@ -20,7 +20,8 @@ With exact pointers the flash data can be laid out again as a linker would. OUT.
   serve loading and freeing;
 - the resource headers off (24 bytes before each BrResAllocate block: list links, class, size,
   a check value; core/fw/resource.c) with the padding that aligned the data after them: only
-  freeing, adding and removing resources read them, which for a block in flash is loading's;
+  freeing, adding and removing resources read them, which for a block in flash is loading's (the
+  printer's ELF has none, CARMA_RES_APART: only the padding goes, found through its table);
 - blocks with equal contents (pointers compared by what they point to) kept once, in the
   classes whose addresses the game does not compare (MERGE below);
 - the rest one after the other at 4-byte alignment.
@@ -29,11 +30,18 @@ Every pointer in the RAM, the static variables, the stack, the registers and the
 rewritten. One to something left out (only static variables no code uses and the list links of
 blocks in RAM hold any) becomes an address in the emulator-only arena, so that using it is a
 miss (run.py --restore OUT.SNAP --protect), as it is a fault on the printer. The race must play
-on exactly as from A.SNAP: the same screenshots.
+on exactly as from A.SNAP: the same screenshots. OUT.SNAP's JSON header has two entries more:
+"flash_data" [start, end] and "flash_end", the end of the packed flash data (the first address
+after it, a multiple of 4; tools/printer/build_image.py).
+
+ELF may be make emu's or the printer's (make printer-elf). The arena of temporary blocks is left as
+it is, and so are, but for pointers into the flash data, the variables and the heap of the
+printer's ELF's builder (.emu_data): the printer has neither.
 
 Prints the flash data's size by class before and after. --list FILE: one line per block (what
 became of it and through what the race reaches it). --code: more output sections whose code runs
-after a restore (the snapshot builder's platform in the printer's ELF: .emu_text). --no-merge,
+after a restore and must find what it reads (.emu_text: the snapshot builder's platform in the
+printer's ELF, for a restored run whose platform reads what no race does). --no-merge,
 --keep-dead: without that step (to look for a culprit).
 """
 import bisect
@@ -51,7 +59,8 @@ from linkgraph import Graph  # noqa: E402
 TEMP_END = 0x34000000  # the emulator-only arena's end (tools/emu/run.py)
 GONE = TEMP_END - 0x1000  # what pointers to blocks left out become
 RES_HEADER, RES_MAGIC = 24, 0xDEADBEEF
-CODE = {".text", ".loadertext", ".emu_text", ".isr_vector", ".init", ".fini"}
+EMUDATA = 0x34000000  # the variables and the heap of the printer's ELF's builder
+CODE = {".text", ".loadertext", ".emu_text", ".emu_libtext", ".isr_vector", ".init", ".fini"}
 # Classes whose equal blocks are kept once: contents only, nobody asks which of two it is. Not
 # actors, materials, models and pixelmap headers: the game compares their addresses.
 MERGE = {
@@ -142,12 +151,17 @@ def main():
     sizes, arenas = snap.head["allocs"], snap.head["arenas"]
     if len(sizes) != len(prof):
         fail("%s has %d allocations, %s %d" % (snap_a, len(sizes), profile, len(prof)))
-    flash0 = (arenas["ro_next" if "ro_next" in arenas else "fd_next"] + 7) & ~7
+    printer = "fd_next" in arenas
+    align = 4 if printer else 8
+    flash0 = (arenas["fd_next" if printer else "ro_next"] + align - 1) & -align
     temp0 = arenas["temp_next"]
     shift = other.head["arena_shift"]
+    graph = Graph(os.path.splitext(elf)[0] + ".map")
+    code = {".text", ".isr_vector"} | set(filter(None, opts.get("--code", "").split(",")))
+    outside = CODE if ".emu_text" in code else CODE | {".emu_data"}  # not followed
 
-    # the blocks of the flash data at the addresses the allocator gave them (port/mem_track.c):
-    # one after another at 8-byte alignment
+    # the blocks of the flash data at the addresses the allocator gave them: one after another
+    # (port/xb_heap.c at 4-byte, port/mem_track.c at 8-byte alignment)
     cls, src = {}, {}
     cur = "-"
     with open(log, errors="replace") as f:
@@ -161,7 +175,7 @@ def main():
     pos = flash0
     for q in range(1, len(prof) + 1):
         if prof[q - 1] == ord("O"):
-            pos = (pos + 7) & ~7
+            pos = (pos + align - 1) & -align
             blocks.append((pos, sizes[q - 1]))
             seqs.append(q)
             pos += sizes[q - 1]
@@ -177,18 +191,19 @@ def main():
     sp = snap.head["core"]["SP"]
     pointers = {}
     for base, data in snap.regions.items():
+        if base == temp0:
+            continue
         b = other.regions[base]
-        for start in (flash0, temp0):  # an arena's words are `shift` later in the other snapshot
-            if base <= start < base + len(data):
-                k = start - base
-                b = b[:k] + b[k + shift:]
+        if base <= flash0 < base + len(data):  # the arena's words are `shift` later in the other
+            k = flash0 - base
+            b = b[:k] + b[k + shift:]
         for off, va, vb in differing_words(data, b):
             a = base + off
             if stack_low <= a < sp:
                 continue  # below the stack pointer: old frames
             if vb - va == shift and flash0 <= va <= flash1:
                 pointers[a] = va
-            elif vb - va != shift or not temp0 <= va < TEMP_END:
+            elif (vb - va != shift or not temp0 <= va < TEMP_END) and base != EMUDATA:
                 fail("the word at 0x%08x differs and is no arena pointer: 0x%08x 0x%08x" % (a, va, vb))
     reg_ptrs = []
     for group in ("core", "fpu"):
@@ -200,9 +215,25 @@ def main():
                 reg_ptrs.append((group, r, va))
 
     # each block's data: without BRender's resource header and the padding after it
+    apart = {}  # CARMA_RES_APART (core/fw/resource.c): block -> (its data's address, their size)
+    for u in graph.units:
+        if u.name == ".bss.apart" and u.obj.endswith("core/fw/resource.o"):
+            table = snap.word(u.addr)
+            for bucket in range(4096):
+                h = snap.word(table + 4 * bucket)
+                while h:
+                    h, user, block, size = (snap.word(h), snap.word(h + 4), snap.word(h + 8),
+                                            ((snap.word(h + 24) & 0xFFFFFF) << 2) - RES_HEADER)
+                    if size:
+                        apart[block] = user, size
     data = []  # (offset of the data in the block, its size)
     for a, z in blocks:
-        if z >= RES_HEADER and snap.word(a + 16) == a and snap.word(a + 20) == RES_MAGIC:
+        if z and a in apart:
+            user, size = apart[a]
+            if user < a or user + size > a + z:
+                fail("resource at 0x%08x: %d B at 0x%08x in a block of %d" % (a, size, user, z))
+            data.append((user - a, size))
+        elif z >= RES_HEADER and snap.word(a + 16) == a and snap.word(a + 20) == RES_MAGIC:
             rsize = (snap.word(a + 12) & 0xFFFFFF) << 2  # header and data, rounded up to 4
             pad = z - rsize  # BrResAllocate adds the class alignment less 4
             if pad < 0 or (pad + 4) & (pad + 3):
@@ -252,8 +283,6 @@ def main():
 
     # What the race can reach. Nodes: ("b", block), ("u", unit of the link: a static variable or
     # constant).
-    graph = Graph(os.path.splitext(elf)[0] + ".map")
-    code = {".text", ".isr_vector"} | set(filter(None, opts.get("--code", "").split(",")))
     seen, todo, parent = set(), [], {}
 
     def reach(node, why):
@@ -269,13 +298,13 @@ def main():
                 reach(("b", resolve(w)[0]), why)
         elif w and a not in links:
             u = graph.at(w)
-            if u is not None and u.out not in CODE:
+            if u is not None and u.out not in outside:
                 reach(("u", u), why)
 
     for u in graph.all:
         if u.out in code:
             for t in graph.refs(u):
-                if t.out not in CODE:
+                if t.out not in outside:
                     reach(("u", t), ("code", u.name))
     # the RAM (and CCM) outside the static variables: the heap and the live stack
     spans = {}  # the static variables' sections
@@ -284,8 +313,8 @@ def main():
         spans[u.out] = min(lo, u.addr), max(hi, u.addr + u.size)
     zero = bytes(4096)
     for base, blob in snap.regions.items():
-        if base < 0x10000000 and base >= 0x08000000 or base == temp0:
-            continue  # the flash, the emulator-only arena
+        if 0x08000000 <= base < 0x10000000 or base == temp0 or base == EMUDATA and ".emu_data" in outside:
+            continue  # the flash, the emulator-only arena, the printer's ELF's builder
         inside = sorted((lo, hi) for lo, hi in spans.values() if base <= lo < base + len(blob))
         inside.append((stack_low, sp))
         for p in range(0, len(blob), 4096):
@@ -304,9 +333,9 @@ def main():
         kind, x = node
         if kind == "u":
             base, blob = snap.region(x.addr)
-            if blob is None or x.out == ".rodata":
+            if blob is None or x.out in (".rodata", ".board_data"):
                 for t in graph.refs(x):  # constants: as linked
-                    if t.out not in CODE:
+                    if t.out not in outside:
                         reach(("u", t), node)
             else:
                 for a in range((x.addr + 3) & ~3, x.addr + x.size - 3, 4):
@@ -383,6 +412,7 @@ def main():
         snap.head[group][r] = relocate(v)
     arena[flash0 - base:flash1 - base] = packed
     snap.head["flash_data"] = [flash0, packed_end]
+    snap.head["flash_end"] = packed_end
     snap.save(out_path)
 
     # what it came to
