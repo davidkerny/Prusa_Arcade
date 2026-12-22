@@ -13,7 +13,7 @@ value). Only loading and freeing read them, and a race of the snapshot frees non
 made: so the headers live in blocks of their own while a race loads and do not exist in the race
 (`CARMA_RES_APART`, `engine/brender/core/fw/resource.c`). With the 30 flying pieces of a pedestrian
 sharing one model (`CARMA_ONE_GIB_MODEL`): blocks in RAM **125.3 -> 91.9 KB**, flash data -100 KB,
-the same pictures. RAM went from the tightest budget to room to spare (~12 KB in the 0.0.9 firmware, after
+the same pictures. RAM went from the tightest budget to room to spare (~10 KB in the 0.0.9 firmware, after
 flames, splashes and oil got their place in RAM; ~350 KB of flash). The lesson for later
 savings: look for what is stored per block or per object, not only for big blocks.
 
@@ -29,6 +29,10 @@ then better textures and more models. What each costs, about:
 | opponents: 2 instead of 1 | ~9 KB | not measured (a car's models and textures) | `CARMA_MAX_OPPONENTS` |
 | messages: the game's headup texts are all in (HUD line below the picture); its pictures are not | - | not measured | - |
 | textures at full size instead of half | - | ~3x the pixels (~580 KB now) | `make demo-data` / `demo-data-half` |
+
+RAM still to be had for these: the ~10 KB free, ~7 KB of the stack never used (19 KB, 12.4 KB at most), one
+model shared by all skid marks and oil spills (~10 KB, as the gibs have). So 1 pedestrian in 3 *or* a
+second opponent are within reach, both need the shared models.
 
 **Decided** (Claude, on Kerny's mandate of 21 Dec 2026 to decide as a senior game developer and get a
 working game first; all of it can be changed after the first test on the printer):

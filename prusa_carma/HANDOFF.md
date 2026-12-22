@@ -48,14 +48,14 @@ make EMU_PYTHON=/tmp/venv/bin/python boot-test # pictures of the display in buil
 
 | Flash (0.0.9) | bytes | RAM | bytes |
 |---|---|---|---|
-| code | 411 732 | the board | 4 840 |
-| constants | 148 736 | the game's static variables | 44 536 |
-| static variables a race only reads | 31 216 | the 3D window, 192x120 | 23 040 |
-| the race's data (textures, track, cars) | 986 780 | blocks made while loading that a race writes | 106 272 |
-| the race's RAM, packed | 27 020 | **free for the race's own blocks** (5 536 used at most) | **17 656** |
-| **image** (**358 796 free** of 1 965 056) | **1 606 260** | CCM: depth buffer 46 080, stack 19 456 (12 400 used at most) | 65 536 |
+| code | 412 060 | the board | 4 840 |
+| constants | 149 040 | the game's static variables | 44 536 |
+| static variables a race only reads | 31 048 | the 3D window, 192x120 | 23 040 |
+| the race's data (textures, track, cars) | 984 952 | blocks made while loading that a race writes | 108 168 |
+| the race's RAM, packed | 27 152 | **free for the race's own blocks** (5 536 used at most) | **15 760** |
+| **image** (**360 032 free** of 1 965 056) | **1 605 024** | CCM: depth buffer 46 080, stack 19 456 (12 400 used at most) | 65 536 |
 
-So ~12 KB of RAM and ~350 KB of flash are left to spend.
+So ~10 KB of RAM and ~350 KB of flash are left to spend.
 
 ## Next steps
 
@@ -103,6 +103,8 @@ So ~12 KB of RAM and ~350 KB of flash are left to spend.
   sheet, not by single pictures.
 - One change at a time against the same pictures: a change to what a race reads in collision changes
   the scripted races (judge those by plausibility, not by equal kill counts).
+- Before a firmware goes out: `boot-test` as it is, with `--monkey` seeds, with `--frame-ms 400 --monkey 23`
+  (the race ends, a click restarts) and `--align` (`BOOT_ARGS`); they can run side by side.
 - A miss in the check or the boot test names the variable or function; the cure is mostly another
   random drive (`MONKEYS="1 2 ... 12"`), an entry in `tools/printer/printer_code.txt` or `printer_ram.txt`.
 - Measuring aids: `-DCARMA_PREP_STATS` (prepared models), `-DCARMA_PIX_STATS` (pixelmaps),

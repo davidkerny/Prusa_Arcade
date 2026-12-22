@@ -19,7 +19,9 @@ handler runs for each. --play FILE: what the player does, one "MS ACTION..." a l
 an address that is not a multiple of 4 in the instructions that move several words or FPU registers
 (LDRD, LDM, VLDR, ...), which the emulator lets through. Needs capstone.
 
---monkey SEED: a player at random instead (pedals, recovery, repair, knob, handbrake; no menu).
+--monkey SEED: a player at random instead (pedals, recovery, repair, knob, handbrake); where no frame
+comes for a while (menu, race over: waits.png) it clicks, and the restart that follows ends the test. A
+loop that never ends is a failure, with the callers' names.
 
 --shots DIR: the display as PNG, for "shot" lines and every --every N race frames. --frames N: stop
 after so many (default 300).
@@ -54,6 +56,7 @@ IMAGE = 0x08020200
 FLASH_END = 0x08200000
 SRAM, SRAM_SIZE = 0x20000000, 192 << 10
 CCM, CCM_SIZE = 0x10000000, 64 << 10
+HANG_S = 20  # seconds here without a frame: a loop that never ends
 RETURN = 0x1FFFF000  # the system ROM's page: where an emulated interrupt handler "returns" to
 LCD_W, LCD_H = 480, 320
 
@@ -475,6 +478,15 @@ def main():
         uc.emu_stop()
 
     state["in_tick"] = False
+    state["frame_ms"], state["frame_t"] = 0, time.time()
+
+    def callers():
+        """What look like return addresses on the stack"""
+        sp = uc.reg_read(UC_ARM_REG_SP)
+        words = struct.unpack("<128I", uc.mem_read(sp, 512)) if CCM <= sp <= CCM + CCM_SIZE - 512 else ()
+        found = [where(w & ~1) for w in words if w & 1 and 0x08020200 <= w < sym["__flashdata_start__"]]
+        return ", ".join([where(uc.reg_read(UC_ARM_REG_LR) & ~1)] + found[:12])
+
     # what runs while the display gets the picture: the interrupt comes there too
     during = [sym[n] & ~1 for n in ("xgio_input", "P_GetTicks", "BrMatrix34Mul", "BrVector3Normalise") if n in sym]
     for a in [swap, delay, kick] + during + list(fatal):  # every waiting loop kicks the watchdog
@@ -520,6 +532,12 @@ def main():
     # the picture lasts a tenth of a millisecond on the printer.
     irq = struct.unpack_from("<I", image, (16 + 68) * 4)[0]
 
+    def returned(what):
+        at = uc.reg_read(UC_ARM_REG_PC)
+        if at & ~1 != RETURN:
+            raise SystemExit("boot test: failed: %s does not return: at 0x%08x (%s) after %d frames, called from %s" % (
+                what, at, where(at), state["frames"], callers()))
+
     def run_irqs(n):
         ctx = uc.context_save()
         state["in_tick"] = True
@@ -527,7 +545,8 @@ def main():
             n -= 1
             board.irq = False
             uc.reg_write(UC_ARM_REG_LR, RETURN | 1)
-            uc.emu_start(irq, RETURN)
+            uc.emu_start(irq, RETURN, timeout=HANG_S * 1000000)
+            returned("the display's interrupt")
             uc.context_restore(ctx)
             state["irqs"] = state.get("irqs", 0) + 1
         state["in_tick"] = False
@@ -544,7 +563,8 @@ def main():
                 board.phase = (board.phase - board.turns.pop(0)) % 4
                 board.knob_a, board.knob_b = quarters[board.phase]
             uc.reg_write(UC_ARM_REG_LR, RETURN | 1)
-            uc.emu_start(tick, RETURN)
+            uc.emu_start(tick, RETURN, timeout=HANG_S * 1000000)
+            returned("the clock's interrupt")
             uc.context_restore(ctx)
         state["in_tick"] = False
         run_irqs(8 * n)
@@ -584,7 +604,7 @@ def main():
     while not crashed and not state["end"] and state["frames"] < frames:
         state["at"] = None
         try:
-            uc.emu_start(pc, 0xFFFFFFFE)
+            uc.emu_start(pc, 0xFFFFFFFE, timeout=HANG_S * 1000000)
         except UcError as e:
             at = uc.reg_read(UC_ARM_REG_PC)
             if loader[0] <= at < loader[1]:
@@ -596,8 +616,9 @@ def main():
                 uc.reg_read(UC_ARM_REG_LR), where(uc.reg_read(UC_ARM_REG_LR)))
             break
         a = state["at"]
-        if a is None:
-            crashed = "stopped at 0x%08x" % uc.reg_read(UC_ARM_REG_PC)
+        if a is None or board.ms - state["frame_ms"] > 10000 + frame_ms or time.time() - state["frame_t"] > HANG_S:
+            crashed = "hangs at 0x%08x (%s), called from %s" % (
+                uc.reg_read(UC_ARM_REG_PC), where(uc.reg_read(UC_ARM_REG_PC)), callers())
             break
         if a in fatal:
             if fatal[a] == "xb_error_screen":
@@ -611,6 +632,8 @@ def main():
                 except UcError:
                     pass
                 save("error")
+            elif fatal[a] == "board_reboot" and state.get("waits"):
+                print("a click on the last screen (waits.png) restarts the printer, after %d frames" % state["frames"])
             else:
                 crashed = fatal[a]
             break
@@ -631,15 +654,25 @@ def main():
             if monkey:
                 random_player(monkey)
             state["frames"] += 1
+            state["frame_ms"], state["frame_t"] = board.ms, time.time()
             if align is not None and state["frames"] == int(align):
                 check_alignment()
             if every and state["frames"] % every == 1:
                 save("f%05d" % (state["frames"] - 1))
+        still = board.ms - state["frame_ms"] - frame_ms
+        if monkey and still > 2500:  # a menu, or the race is over: the random player clicks
+            if not state.get("waits"):
+                save("waits")
+            state["waits"] = True
+            board.button = 1 if still % 1000 < 150 else 0
+        elif a == swap:
+            state["waits"] = False
         state["skip"] = a
         pc = a | 1
         run_ticks(frame_ms if a == swap else 1)
 
-    save("last")
+    if not state.get("waits"):
+        save("last")
     log = bytes(uc.mem_read(sym["log_buf"], 1024)).split(b"\0")[0].decode("latin-1") if "log_buf" in sym else ""
     ccm = bytes(uc.mem_read(sym["_eccm"], sym["__stack_top"] - sym["_eccm"]))
     k = 0
