@@ -25,7 +25,7 @@ that could call (`tools/printer/callees.py`, but for `not_in_race.txt`: network,
 code left out is a bus fault that `port/xb_log.c` turns into "returned 0" (the pause menu shows "no code
 N: address"); a write to a variable wrongly taken for read-only is ignored by the flash.
 
-**The whole path** (a fresh container; ~11 min, most of it building and the PC drives):
+**The whole path** (a fresh container; the check takes 3-5 min on 4 cores):
 
 ```bash
 apt-get install gcc-multilib gcc-arm-none-eabi libnewlib-arm-none-eabi
@@ -46,7 +46,16 @@ make EMU_PYTHON=/tmp/venv/bin/python boot-test # pictures of the display in buil
 
 **The budgets** (`make snapshot-check` and `build_image.py` print them):
 
-@@BUDGET@@
+| Flash (0.0.9) | bytes | RAM | bytes |
+|---|---|---|---|
+| code | 411 732 | the board | 4 840 |
+| constants | 148 736 | the game's static variables | 44 536 |
+| static variables a race only reads | 31 216 | the 3D window, 192x120 | 23 040 |
+| the race's data (textures, track, cars) | 986 780 | blocks made while loading that a race writes | 106 272 |
+| the race's RAM, packed | 27 020 | **free for the race's own blocks** (5 536 used at most) | **17 656** |
+| **image** (**358 796 free** of 1 965 056) | **1 606 260** | CCM: depth buffer 46 080, stack 19 456 (12 400 used at most) | 65 536 |
+
+So ~12 KB of RAM and ~350 KB of flash are left to spend.
 
 ## Next steps
 

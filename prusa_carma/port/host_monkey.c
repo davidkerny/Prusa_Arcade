@@ -16,8 +16,10 @@
 #include "brender.h"
 #include "constants.h"
 #include "crush.h"
+#include "depth.h"
 #include "dr_types.h"
 #include "globvars.h"
+#include "globvrbm.h"
 #include "opponent.h"
 #include "pedestrn.h"
 #include "powerup.h"
@@ -153,6 +155,31 @@ static void into_volume(void) {
     }
 }
 
+/* A coordinate of a spark's end: mostly about the window, now and then as far as ends close to the
+ * camera's plane get */
+static float far_out(int size) {
+    float v = (float)((int)rnd((unsigned)size + 80) - size / 2 - 40);
+    return rnd(4) == 0 ? v * (float)(1u << rnd(24)) : v;
+}
+
+/* Puffs of smoke and sparks across the picture's edges, which a drive meets rarely: nothing of them may
+ * touch what is beside the window (printer_view.c has guards there for the sanitizer) */
+static void draw_at_edges(void) {
+    int i;
+    for (i = 0; i < 8; i++) {
+        br_vector3 p, q;
+        const float r = 1.f + (float)rnd(400) / 10.f;
+        const float aspect = 0.8f + (float)rnd(16) / 10.f;
+        p.v[0] = (float)((int)rnd((unsigned)gRender_screen->width + 80) - gRender_screen->width / 2 - 40);
+        p.v[1] = (float)((int)rnd((unsigned)gRender_screen->height + 80) - gRender_screen->height / 2 - 40);
+        p.v[2] = (float)rnd(100) / 100.f;
+        SmokeCircle(&p, (float)(int)r, 0.01f, 0.5f, aspect, gRender_screen, gDepth_buffer, gBlack_smoke_shade_table);
+        BrVector3Set(&p, far_out(gRender_screen->width), far_out(gRender_screen->height), 0.5f);
+        BrVector3Set(&q, far_out(gRender_screen->width), far_out(gRender_screen->height), 0.1f);
+        DrawLine2D(&p, &q, gRender_screen, gDepth_buffer, 1.f, gAcid_shade_table);
+    }
+}
+
 static void event(void) {
     if (gProgram_state.current_car.car_master_actor == NULL) {
         return;
@@ -206,6 +233,9 @@ int carma_monkey_keys(uint32_t keys[8]) {
     }
     if (frame > 100 && rnd(30) == 0) {
         event();
+    }
+    if (frame > 100 && frame < 1100) {
+        draw_at_edges();
     }
     if (--pedal_left <= 0) {
         unsigned r = rnd(100);

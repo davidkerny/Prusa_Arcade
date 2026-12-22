@@ -276,6 +276,13 @@ int DrawLine2D(br_vector3* o, br_vector3* p, br_pixelmap* pScreen, br_pixelmap* 
     scr_ptr = (tU8*)pScreen->pixels + pScreen->base_x + pScreen->base_y * pScreen->row_bytes;
     depth_ptr = (tU16*)pDepth_buffer->pixels;
     shade_ptr = (tU8*)shade_table->pixels + shade_table->base_y * shade_table->row_bytes;
+#ifdef PRUSA_CARMA
+    // An end close to the camera's plane is projected so far away that the clipping below overflows
+    // its integers and the line would be drawn outside the picture (NaN: not drawn either)
+    if (!(fabsf(o->v[0]) < 20000.f && fabsf(o->v[1]) < 20000.f && fabsf(p->v[0]) < 20000.f && fabsf(p->v[1]) < 20000.f)) {
+        return 0;
+    }
+#endif
     x1 = DR_FF((int)o->v[0]) + pScreen->width / 2;
     x2 = DR_FF((int)p->v[0]) + pScreen->width / 2;
     y1 = DR_FF(-(int)o->v[1]) + pScreen->height / 2;
@@ -339,6 +346,11 @@ int DrawLine2D(br_vector3* o, br_vector3* p, br_pixelmap* pScreen, br_pixelmap* 
             y2 = pScreen->height - 1;
         }
     }
+#ifdef PRUSA_CARMA
+    if (x1 < 0 || x2 < 0 || y1 < 0 || y2 < 0 || x1 >= pScreen->width || x2 >= pScreen->width || y1 >= pScreen->height || y2 >= pScreen->height) {
+        return 0;
+    }
+#endif
     zbuff = o->v[2];
     dx = x2 - x1;
     dy = y2 - y1;
@@ -1136,7 +1148,12 @@ void SmokeCircle(br_vector3* o, br_scalar r, br_scalar extra_z, br_scalar streng
             x = (-(int)(sqrt(x)));
             r_squared += x * x;
         }
+#ifdef PRUSA_CARMA
+        // A circle that ends right at the top edge was drawn one row above the picture
+        if (pRender_screen->height <= oy + ry) {
+#else
         if (pRender_screen->height < oy + ry) {
+#endif
             y_limit = pRender_screen->height - oy - 1;
         }
         l = -2 * x;

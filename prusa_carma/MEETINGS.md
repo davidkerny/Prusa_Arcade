@@ -13,7 +13,8 @@ value). Only loading and freeing read them, and a race of the snapshot frees non
 made: so the headers live in blocks of their own while a race loads and do not exist in the race
 (`CARMA_RES_APART`, `engine/brender/core/fw/resource.c`). With the 30 flying pieces of a pedestrian
 sharing one model (`CARMA_ONE_GIB_MODEL`): blocks in RAM **125.3 -> 91.9 KB**, flash data -100 KB,
-the same pictures. RAM went from the tightest budget to ~30 KB to spare. The lesson for later
+the same pictures. RAM went from the tightest budget to room to spare (~12 KB in the 0.0.9 firmware, after
+flames, splashes and oil got their place in RAM; ~350 KB of flash). The lesson for later
 savings: look for what is stored per block or per object, not only for big blocks.
 
 **What to spend saved room on** (Kerny's order of wishes, once the game runs on the printer): more

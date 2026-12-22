@@ -19,8 +19,15 @@
   716 -> 342 KB of prepared models; the flash data laid out again with only what the race reaches and
   equal blocks once (`tools/emu/pack_flash.py`): -276 KB; variables, constants and strings no race
   reaches out of the image (`tools/emu/unused.py`): -141 KB.
-- `carmahost --monkey SEED`: a random driver; the profiles are the union of two scripted and nine random
-  drives. Code no drive entered returns 0 on the printer instead of a crash.
+- `carmahost --monkey SEED`: a random driver that also meets pedestrians, opponents, checkpoints,
+  power-ups, water and broken parts; the profiles are the union of two scripted and nine random drives.
+  The image has the code they entered and what that could call (`tools/printer/callees.py`); a call to
+  other code returns 0 on the printer instead of a crash.
+- Fixed in the engine (each a fault or overwritten variables on the printer, where only the window's
+  192x120 pixels exist): smoke read the depth beside the pixels it drew (`SmokeLine()`); a puff ending
+  right at the top edge was drawn a row above the picture (`SmokeCircle()`); a spark close to the
+  camera's plane overflowed the clipping (`DrawLine2D()`). The PC test has guards around the window's
+  buffers and the random driver draws smoke and sparks across the edges.
 - One opponent, no cockpit, no sky, the easiest skill level (the most time) in the printer's race.
 - The render demo sent red and blue swapped.
 

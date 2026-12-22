@@ -45,6 +45,17 @@ extern tGraf_spec gGraf_specs[2]; /* pc-all/allsys.c */
 
 uint8_t carma_window_colour[VW * VH] __attribute__((section(".window_colour"), aligned(8)));
 uint16_t carma_window_depth[VW * VH] __attribute__((section(".window_depth"), aligned(8)));
+#ifdef __SANITIZE_ADDRESS__
+/* the PC test: rows above and below the window, which only the printer would miss, are errors */
+#include <sanitizer/asan_interface.h>
+#define GUARD 16384
+static struct {
+    uint8_t above_colour[GUARD], colour[VW * VH], below_colour[GUARD];
+    uint8_t above_depth[GUARD];
+    uint16_t depth[VW * VH];
+    uint8_t below_depth[GUARD];
+} guarded __attribute__((aligned(8)));
+#endif
 int carma_race_on; /* carma_port.h */
 int carma_window_active;
 /* the 320x200 screens the menus drew in: not touched by the race (host_probe.c's rules) */
@@ -58,6 +69,15 @@ static void window_pixelmap(br_pixelmap* pm, void* pixels, int row_bytes, int le
 
 /* Called right before the snapshot point, with the race loaded and nothing of it drawn yet. */
 void carma_race_prepare(void) {
+    uint8_t* colour = carma_window_colour;
+    uint16_t* depth = carma_window_depth;
+#ifdef __SANITIZE_ADDRESS__
+    colour = guarded.colour;
+    depth = guarded.depth;
+    ASAN_POISON_MEMORY_REGION(guarded.above_colour, GUARD);
+    ASAN_POISON_MEMORY_REGION(guarded.below_colour, 2 * GUARD);
+    ASAN_POISON_MEMORY_REGION(guarded.below_depth, GUARD);
+#endif
     /* the window: the game's screen size step for this size (init.c ReinitialiseRenderStuff:
      * 16 x 10 pixels a step on 320x200) */
     gRender_indent = (gGraf_specs[gGraf_spec_index].total_width - VW) / 32;
@@ -73,18 +93,18 @@ void carma_race_prepare(void) {
     }
     carma_old_back_pixels = gBack_screen->pixels;
     carma_old_depth_pixels = gDepth_buffer->pixels;
-    window_pixelmap(gBack_screen, carma_window_colour, VW, gRender_screen->base_x, gRender_screen->base_y, 1);
+    window_pixelmap(gBack_screen, colour, VW, gRender_screen->base_x, gRender_screen->base_y, 1);
     gRender_screen->pixels = gBack_screen->pixels;
     gRender_screen->row_bytes = gBack_screen->row_bytes;
     gRender_screen->flags = gBack_screen->flags;
     /* the renderer reads depth from (0, 0) for the window's corner (RenderAFrame clears it so) */
-    gDepth_buffer->pixels = carma_window_depth;
+    gDepth_buffer->pixels = depth;
     gDepth_buffer->row_bytes = VW * 2;
     gDepth_buffer->width = VW;
     gDepth_buffer->height = VH;
     gDepth_buffer->flags |= BR_PMF_ROW_WHOLEPIXELS;
-    memset(carma_window_colour, 0, sizeof(carma_window_colour));
-    memset(carma_window_depth, 0xff, sizeof(carma_window_depth));
+    memset(colour, 0, sizeof(carma_window_colour));
+    memset(depth, 0xff, sizeof(carma_window_depth));
     carma_window_active = 1;
 }
 
