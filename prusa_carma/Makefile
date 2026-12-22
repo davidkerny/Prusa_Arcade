@@ -17,7 +17,9 @@
 #   make qemu-render-test        -> the scenes as 32-bit ARM code under qemu-arm
 #   make m4-render-test          -> the scenes built as the firmware, under qemu-arm (doubles)
 #   make m4-count                -> instructions per frame of that build (rasteriser work)
-#   make unit-test               -> script parser, BRender token table, board logic
+#   make unit-test               -> script parser, BRender token table, board logic, the
+#                                   printer's picture, HUD and controls (port/xb_game_io.c)
+#   make game-io-arm             -> compile check of port/xb_game_io.c for the printer, sizes
 #
 # The version comes from the file VERSION.
 
@@ -67,7 +69,7 @@ DR_SRC  := $(wildcard $(DR)/DETHRACE/common/*.c) $(DR)/DETHRACE/pc-all/allsys.c 
            $(wildcard $(DR)/S3/*.c) \
            $(DR)/harness/harness.c $(DR)/harness/harness_trace.c $(DR)/harness/audio/null.c \
            engine/inih/ini.c
-PORT_SRC := port/mem_track.c port/net_null.c port/smack_null.c port/script.c port/carma_rand.c
+PORT_SRC := port/mem_track.c port/net_null.c port/smack_null.c port/script.c port/carma_rand.c port/printer_view.c
 HOST_PORT_SRC := port/host_main.c port/plat_host.c port/os_host.c port/host_probe.c port/func_trace.c
 
 # --- flags (as upstream's CMake build: compile_commands.json of dethrace 776c14c) -------------
@@ -276,12 +278,83 @@ emu-test: $(EMU)/carma.elf
 	@grep -E "^(quit|mem [^ ]+: in use|game |m4frames|m4func)" $(EMU)/$(EMU_SCRIPT)/run.log | head -40
 
 # --- firmware: the render demo (no game yet) ------------------------------------------------
+FW_CPU     := -mcpu=cortex-m4 -mthumb -mfpu=fpv4-sp-d16 -mfloat-abi=hard
+
+# ---- the game's printer image (port/xb_plat.h; tools/printer/) -----------------------------
+# One ELF for the snapshot builder (tools/emu/run.py) and the printer: the game in the printer's
+# configuration (PRINTER_DEFS, also snapshot_check.sh's), the builder's platform (the PC test
+# layer, emulator-only regions), the board layer and port/xb_*.c. The race's code and the
+# never-written variables come from a snapshot-check run in the same configuration
+# (PRINTER_SNAP): make printer-elf, then make printer (the builder's snapshot, build_image.py, .bbf).
+PRINTER_DEFS := -DCARMA_SKIDS=12 -DCARMA_PED_DIVISOR=4 -DCARMA_MAX_OPPONENTS=1 -DCARMA_SCRATCH_FLUSH=1 \
+                -DCARMA_SOLID_SHADOW=1 -DCARMA_STATIC_NON_CARS=1 -DCARMA_OIL_SPILLS=4 -DCARMA_STATE_STACK=6 \
+                -DCARMA_STATE_LIGHTS=4 -DCARMA_GROUP_VERTICES=64 -DCARMA_FACE_LIST=100 -DCARMA_SHRAPNEL=8 \
+                -DCARMA_HEADUP_TEXT=64 -DCARMA_AI_COPS=1 -DCARMA_PRINTER=1
+print-printer-defs:
+	@echo "$(PRINTER_DEFS)"
+
+PR           := $(BUILD)/printer
+PRINTER_SNAP ?= build/snapcheck
+PR_GAME_CFLAGS := -mcpu=cortex-m4 -mthumb -mfpu=fpv4-sp-d16 -mfloat-abi=hard $(FP) -O2 -g -std=gnu99 $(WARN) \
+                $(DEFS) $(PRINTER_DEFS) -DCARMA_PRINTER_IMAGE $(INC) -fno-strict-aliasing -fno-common \
+                -ffunction-sections -fdata-sections
+PR_BOARD_CFLAGS := $(FW_CPU) -DXBUDDY -DSTM32F427xx -DXB_VERSION=\"$(VERSION)\" $(DEFS) $(PRINTER_DEFS) \
+                -DCARMA_PRINTER_IMAGE -Iport -Iplatform/xbuddy -Ithird_party/cmsis $(INC) $(WARN) -std=gnu11 $(FP) \
+                -O2 -g -ffunction-sections -fdata-sections -fno-common -fno-strict-aliasing
+PR_GAME_SRC  := $(BR_SRC) $(DR_SRC) $(filter-out port/mem_track.c,$(PORT_SRC)) port/br_host_null.c \
+                port/xb_dispatch.c port/xb_heap.c port/xb_syscalls.c
+PR_BUILD_SRC := $(HOST_PORT_SRC) port/emu_posix.c
+PR_BOARD_SRC := $(filter-out platform/xbuddy/syscalls.c platform/xbuddy/usb.c,$(wildcard platform/xbuddy/*.c)) \
+                port/xb_boot.c port/xb_log.c port/xb_game.c port/xb_game_io.c
+PR_GAME      := $(patsubst %.c,$(PR)/%.o,$(PR_GAME_SRC))
+PR_BUILDER   := $(patsubst %.c,$(PR)/%.o,$(PR_BUILD_SRC))
+PR_BOARD     := $(patsubst %.c,$(PR)/%.o,$(PR_BOARD_SRC))
+$(PR)/engine/brender/core/fw/%.o $(PR)/engine/brender/core/math/%.o \
+$(PR)/engine/brender/core/nulldev/%.o $(PR)/engine/brender/core/pixelmap/%.o \
+$(PR)/engine/brender/core/std/%.o: EXTRA := $(NOV1DB)
+$(PR)/engine/brender/drivers/pentprim/%.o: EXTRA := -DDEFINE_BR_ENTRY_POINT -DPARTS=0xffff
+$(PR)/engine/dethrace/DETHRACE/%.o: EXTRA := -DINSIDE_DETHRACE $(EMU_DR_OPT)
+$(PR_GAME): $(PR)/%.o: %.c
+	@mkdir -p $(dir $@)
+	@$(CROSS)gcc $(PR_GAME_CFLAGS) $(EXTRA) -MMD -MP -c $< -o $@
+$(PR_BUILDER): $(PR)/%.o: %.c
+	@mkdir -p $(dir $@)
+	@$(CROSS)gcc $(PR_GAME_CFLAGS) -DCARMA_EMU -DCARMA_BUILDER_PLAT -MMD -MP -c $< -o $@
+$(PR_BOARD): $(PR)/%.o: %.c
+	@mkdir -p $(dir $@)
+	@$(CROSS)gcc $(PR_BOARD_CFLAGS) -MMD -MP -c $< -o $@
+$(eval $(call FLAGS_RULE,$(PR),$(CROSS)gcc $(PR_GAME_CFLAGS) $(PR_BOARD_CFLAGS) $(EMU_DR_OPT)))
+$(PR_GAME) $(PR_BUILDER) $(PR_BOARD): $(PR)/.flags
+
+$(PR)/flashdata.ld: $(PRINTER_SNAP)/statics_ro.txt tools/emu/flashdata.py tools/printer/printer_ram.txt
+	@mkdir -p $(PR)
+	@grep -v -w -F -f tools/printer/printer_ram.txt $(PRINTER_SNAP)/statics_ro.txt > $(PR)/statics_ro.txt
+	@$(PYTHON) tools/emu/flashdata.py $(PR)/statics_ro.txt $@
+# Two links: with the C library whole in the image, to find what the race and the board layer
+# (every function of platform/xbuddy and port/xb_*.c) can reach of it, then with only that.
+$(PR)/plain/racecode.ld: $(PRINTER_SNAP)/racecode.txt tools/emu/racecode.py
+	@mkdir -p $(PR)/plain
+	@$(PYTHON) tools/emu/racecode.py $(PRINTER_SNAP)/racecode.txt $@ > /dev/null
+$(PR)/racecode.ld: $(PRINTER_SNAP)/racecode.txt $(PR)/plain/carma.elf tools/emu/racecode.py tools/emu/libreach.py
+	@$(PYTHON) tools/emu/libreach.py $(PR)/plain/carma.elf $(PR)/plain/carma.map $(PRINTER_SNAP)/racecode.txt \
+	    $(PR)/libcode.txt --whole '(^|/)(platform/xbuddy/|port/xb_)' > $(PR)/libreach.txt
+	@head -1 $(PR)/libreach.txt
+	@$(PYTHON) tools/emu/racecode.py $(PRINTER_SNAP)/racecode.txt $@ $(PR)/libcode.txt
+$(PR)/plain/carma.elf: $(PR)/plain/racecode.ld
+$(PR)/carma.elf: $(PR)/racecode.ld
+$(PR)/plain/carma.elf $(PR)/carma.elf: $(PR_GAME) $(PR_BUILDER) $(PR_BOARD) tools/printer/printer.ld $(PR)/flashdata.ld
+	@echo "  LD    $@"
+	@$(CROSS)gcc $(FW_CPU) -nostartfiles -T tools/printer/printer.ld -Wl,-L,$(dir $@) -Wl,-L,$(PR) \
+	    -Wl,--gc-sections -Wl,-Map=$(basename $@).map -o $@ $(PR_GAME) $(PR_BUILDER) $(PR_BOARD) -lm -lc -lgcc
+printer-elf: $(PR)/carma.elf
+	@$(CROSS)size -A $< | grep -E "^\.(isr_vector|text|rodata|flashdata|data|bss|board|window|loadertext|emu)"
+-include $(PR_GAME:.o=.d) $(PR_BUILDER:.o=.d) $(PR_BOARD:.o=.d)
+
 # BRender + port/demo_scene.c + port/xb_demo.c on platform/xbuddy (prusa_duke3d's board code,
 # unchanged but the linker script) -> build/prusa_carma-<printer>-<version>-renderdemo.bbf.
 # The XLBuddy image has no USB host (as prusa_duke3d). Without Dethrace's include paths: its
 # DETHRACE/common/input.h would hide platform/xbuddy/input.h (to solve when the game links).
 FW         := $(BUILD)/fw
-FW_CPU     := -mcpu=cortex-m4 -mthumb -mfpu=fpv4-sp-d16 -mfloat-abi=hard
 FW_CFLAGS  := $(FW_CPU) -DXBUDDY -DSTM32F427xx -DXB_VERSION=\"$(VERSION)\" -DDEMO_W=256 -DDEMO_H=128 \
               $(DEFS) -Iport $(BR_INC) -Iplatform/xbuddy -Ithird_party/cmsis -Ithird_party/tinyusb/src $(WARN) \
               -std=gnu11 $(FP) -O2 -g -ffunction-sections -fdata-sections -fno-common -fno-strict-aliasing
@@ -339,7 +412,7 @@ unit-test:
 	$(HOSTCC) -O1 -g -Wall -Wextra -Iport -Iengine/dethrace/harness -o $(UNIT)/script_test \
 	    tools/unit_test/script_test.c port/script.c
 	$(UNIT)/script_test $(UNIT)
-	$(MAKE) --no-print-directory token-test platform-test
+	$(MAKE) --no-print-directory token-test platform-test game-io-test
 
 # The board logic and the safe state of both boards, compiled from the unchanged sources
 # (prusa_duke3d's test, unchanged).
@@ -357,6 +430,29 @@ platform-test:
 	$(UNIT_CC) -o $(UNIT)/platform_test $(UNIT)/src/platform_test.c $(UNIT)/src/input.c \
 	    $(UNIT)/src/fans.c $(UNIT)/src/otp.c $(UNIT)/src/leds.c $(UNIT)/safe_xbuddy.o $(UNIT)/safe_xl.o
 	$(UNIT)/platform_test
+
+# The printer's picture, HUD, menu box and controls (port/xb_game_io.c) on a display, a touchscreen
+# and a knob made of arrays, at every scale, with whole and with interlaced pushes.
+GIO_CC := $(HOSTCC) $(M32) $(SAN) -std=c99 -pedantic -O1 -g -Wall -Wextra -Werror -Iport -Itools/unit_test/fake
+game-io-test:
+	@mkdir -p $(UNIT)
+	@set -e; for scale in 2 3 1; do for interlace in 1 0; do \
+	    t=$(UNIT)/game_io_test-$$scale-$$interlace; \
+	    $(GIO_CC) -DXGIO_SCALE=$$scale -DXGIO_INTERLACE=$$interlace -o $$t \
+	        tools/unit_test/game_io_test.c port/xb_game_io.c; \
+	    ASAN_OPTIONS=detect_leaks=0 $(RUN32) $$t; done; done
+
+# The same module for the printer: the firmware's flags, with the game's include path in front (its
+# input.h must not get in), warnings as errors. No engine header may be used, and static RAM stays
+# within 2.5 KB. Compiled only: the game's platform layer will link it, the render demo does not.
+GIO_ARM := $(CROSS)gcc $(INC) $(filter-out -w,$(FW_CFLAGS)) -Wall -Wextra -Werror
+game-io-arm:
+	@mkdir -p $(UNIT)
+	@set -e; for scale in 2 3 1; do o=$(UNIT)/xb_game_io-$$scale.o; \
+	    $(GIO_ARM) -DXGIO_SCALE=$$scale -MMD -MF $$o.d -c port/xb_game_io.c -o $$o; \
+	    if grep "engine/" $$o.d; then echo "port/xb_game_io.c uses an engine header"; exit 1; fi; done
+	$(CROSS)size $(UNIT)/xb_game_io-[123].o
+	@$(CROSS)size $(UNIT)/xb_game_io-[123].o | awk 'NR > 1 && $$2 + $$3 > 2560 { print $$6 ": more than 2.5 KB of static RAM"; bad = 1 } END { exit bad }'
 
 # BRender's const predefined tokens (core/fw/token.c, PRUSA_CARMA) against upstream's list:
 # the same test linked with each token.c must print the same dump.
@@ -481,7 +577,7 @@ qemu-render-test: $(QRENDER)/render_test $(RENDER)/render_test
 clean:
 	rm -rf $(BUILD)
 
-.PHONY: host host-pages host-cov host-test emu emu-test snapshot-check demo-data demo-data-half arm-probe unit-test token-test platform-test render-test render-golden demo-test qemu-render-test m4-render-test m4-count bbf bbf-variant bbf-xl clean FORCE
+.PHONY: printer-elf print-printer-defs host host-pages host-cov host-test emu emu-test snapshot-check demo-data demo-data-half arm-probe unit-test token-test platform-test game-io-test game-io-arm render-test render-golden demo-test qemu-render-test m4-render-test m4-count bbf bbf-variant bbf-xl clean FORCE
 
 # header dependencies of every object set (a stale object after a header change gives
 # wrong numbers: x86emu.h changes the FPU stack's layout)

@@ -1,5 +1,9 @@
 #include "structur.h"
 #ifdef PRUSA_CARMA
+#include "carma_port.h"
+#include "carma_tune.h"
+#endif
+#ifdef PRUSA_CARMA
 #include "carma_tune.h"
 #endif
 #include "car.h"
@@ -641,6 +645,9 @@ void DoGame(void) {
                         {
                             /* port/carma_port.h: the race is loaded, nothing drawn yet: the snapshot point */
                             extern void carma_race_starting(void);
+#if CARMA_PRINTER
+                            carma_race_prepare(); /* port/printer_view.c: the 192x120 window */
+#endif
                             carma_race_starting();
                         }
 #endif

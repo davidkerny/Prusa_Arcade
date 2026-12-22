@@ -23,6 +23,11 @@
 
 #include "carma_tune.h"
 #include "carma_port.h"
+#if CARMA_PRINTER
+#include "displays.h"
+#include "graphics.h" /* gFonts */
+#include "powerup.h"
+#endif
 
 #include <stdio.h>
 #include <stdlib.h>
@@ -400,6 +405,39 @@ void carma_snapshot_rules(void) {
     if (gCurrent_race.map_image != NULL) {
         carma_mark_temp(gCurrent_race.map_image->pixels);
     }
+#if CARMA_PRINTER
+    /* the race draws only its 3D window (port/printer_view.c): the 320x200 back screen and depth
+     * buffer the menus used, the headups' pictures and fonts and the power-ups' icons are not
+     * touched by it */
+    {
+        extern br_pixelmap* gHeadup_images[32];
+        extern void* carma_old_back_pixels, * carma_old_depth_pixels; /* printer_view.c */
+        carma_mark_temp(carma_old_back_pixels);
+        carma_mark_temp(carma_old_depth_pixels);
+        for (i = 0; i < 32; i++) {
+            if (gHeadup_images[i] != NULL) {
+                carma_mark_temp(gHeadup_images[i]->pixels);
+                carma_mark_temp(gHeadup_images[i]);
+            }
+        }
+        for (i = 0; i < (int)COUNT_OF(gFonts); i++) {
+            if (gFonts[i].images != NULL) {
+                carma_mark_temp(gFonts[i].images->pixels);
+                carma_mark_temp(gFonts[i].images);
+            }
+        }
+        for (i = 0; i < (int)COUNT_OF(gFizzle_in); i++) {
+            if (gFizzle_in[i] != NULL) {
+                carma_mark_temp(gFizzle_in[i]->pixels);
+            }
+        }
+        for (i = 0; i < gNumber_of_powerups; i++) {
+            if (gPowerup_array[i].icon != NULL) {
+                carma_mark_temp(gPowerup_array[i].icon->pixels);
+            }
+        }
+    }
+#endif
     BrMaterialEnum(NULL, keep_material_cb, NULL);
     keep_actor_names(gUniverse_actor, 0);
 #ifdef CARMA_PIX_STATS
@@ -417,7 +455,7 @@ void carma_snapshot_rules(void) {
         mark_actor(gSkids[i].actor, 0, 1);
     }
     for (i = 0; i < (int)(sizeof(gPed_gibs) / sizeof(gPed_gibs[0])); i++) {
-        mark_actor(gPed_gibs[i].actor, 0, 1);
+        mark_actor(gPed_gibs[i].actor, 0, !CARMA_ONE_GIB_MODEL);
     }
 #if !CARMA_STATIC_NON_CARS /* else nothing knocks them loose: their specs stay as loaded */
     for (i = 0; i < gProgram_state.num_non_car_spaces; i++) {

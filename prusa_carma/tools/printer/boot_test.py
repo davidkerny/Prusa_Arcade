@@ -1,0 +1,522 @@
+#!/usr/bin/env python3
+"""Boot the game's firmware image on an emulated xBuddy board and play it.
+
+  python3 tools/printer/boot_test.py IMAGE.bin ELF [options]
+
+IMAGE.bin (tools/printer/build_image.py) is all there is, as on the printer: flash read-only from
+0x08020200, SRAM and CCM full of rubbish, and a model of what the firmware's board code
+(platform/xbuddy/) talks to: clocks, GPIO, the display on SPI6 with DMA2 (its picture is kept), the
+GT911 touch controller on its bit-banged bus, the knob, the nozzle's ADC, the random number
+generator. Whatever else is touched stops the run, as a bus fault would on the chip. ELF: for the
+names in reports only.
+
+Time: a race frame takes --frame-ms (default 70), a turn of any waiting loop 1 ms; the SysTick
+handler runs for each. --play FILE: what the player does, one "MS ACTION..." a line:
+
+  touch X Y | lift | turn N (detents, + = right) | press | release | shot NAME | end
+
+--shots DIR: the display as PNG, for "shot" lines and every --every N race frames. --frames N: stop
+after so many (default 300). --faults: where the image reads the emulator-only addresses.
+
+Checks for SAFETY.md, reported at the end: every peripheral register block written; heater and fan
+outputs never on, stepper drivers never enabled; no write to flash, I2C1-3, SPI5, the backup SRAM or
+GT911 configuration. Exit code 1 when a check fails or the firmware crashes.
+
+Needs the unicorn package.
+"""
+import os
+import struct
+import sys
+import time
+import zlib
+
+from unicorn import Uc, UcError, UC_ARCH_ARM, UC_MODE_THUMB, UC_MODE_MCLASS, UC_HOOK_CODE
+from unicorn import UC_HOOK_MEM_UNMAPPED, UC_HOOK_MEM_WRITE_PROT, UC_PROT_READ, UC_PROT_EXEC
+from unicorn.arm_const import UC_ARM_REG_LR, UC_ARM_REG_PC, UC_ARM_REG_SP, UC_CPU_ARM_CORTEX_M4
+
+sys.path.insert(0, os.path.dirname(os.path.abspath(__file__)))
+from build_image import Elf  # noqa: E402
+
+IMAGE = 0x08020200
+FLASH_END = 0x08200000
+SRAM, SRAM_SIZE = 0x20000000, 192 << 10
+CCM, CCM_SIZE = 0x10000000, 64 << 10
+RETURN = 0x1FFFF000  # the system ROM's page: where an emulated interrupt handler "returns" to
+LCD_W, LCD_H = 480, 320
+
+BLOCKS = {  # register blocks by their address / 1 KB
+    0x40000000: "TIM2", 0x40003000: "IWDG", 0x40005400: "I2C1", 0x40005800: "I2C2", 0x40005C00: "I2C3",
+    0x40007000: "PWR", 0x40012000: "ADC", 0x40015000: "SPI5", 0x40015400: "SPI6", 0x40023800: "RCC",
+    0x40023C00: "FLASH", 0x40024000: "BKPSRAM", 0x40026400: "DMA2", 0x50060800: "RNG",
+}
+for _i, _n in enumerate("ABCDEFGHI"):
+    BLOCKS[0x40020000 + _i * 0x400] = "GPIO" + _n
+ALLOWED = {"TIM2", "IWDG", "PWR", "ADC", "SPI6", "RCC", "FLASH", "DMA2", "RNG"} | {
+    "GPIO" + c for c in "ABCDEFG"}
+# (port, pin): the level it must keep once it is an output (platform/xbuddy/safe_state.c)
+SAFE = {("B", 1): 0, ("B", 0): 0, ("G", 10): 0, ("B", 9): 1, ("B", 8): 1, ("D", 10): 1, ("G", 2): 0}
+
+
+def png(path, w, h, rgb):
+    def chunk(t, d):
+        return struct.pack(">I", len(d)) + t + d + struct.pack(">I", zlib.crc32(t + d))
+    rows = b"".join(b"\0" + rgb[y * w * 3:(y + 1) * w * 3] for y in range(h))
+    with open(path, "wb") as f:
+        f.write(b"\x89PNG\r\n\x1a\n" + chunk(b"IHDR", struct.pack(">IIBBBBB", w, h, 8, 2, 0, 0, 0))
+                + chunk(b"IDAT", zlib.compress(rows, 6)) + chunk(b"IEND", b""))
+
+
+class Display:
+    """ILI9488 as platform/xbuddy/lcd.c drives it: 18 bit colour, landscape, B G R a pixel."""
+
+    def __init__(self):
+        self.pixels = bytearray(LCD_W * LCD_H * 3)
+        self.cmd, self.args = 0, bytearray()
+        self.x0 = self.y0 = 0
+        self.x1, self.y1 = LCD_W - 1, LCD_H - 1
+        self.pos = 0
+        self.rest = b""
+        self.written = 0
+
+    def command(self, c):
+        self.cmd, self.args, self.pos, self.rest = c, bytearray(), 0, b""
+
+    def data(self, d):
+        if self.cmd in (0x2A, 0x2B):
+            self.args += d
+            if len(self.args) == 4:
+                a, b = struct.unpack(">HH", self.args)
+                if self.cmd == 0x2A:
+                    self.x0, self.x1 = a, b
+                else:
+                    self.y0, self.y1 = a, b
+                if b < a or (self.cmd == 0x2A and b >= LCD_W) or (self.cmd == 0x2B and b >= LCD_H):
+                    raise ValueError("display window %d-%d" % (a, b))
+        elif self.cmd == 0x2C:
+            d = self.rest + bytes(d)
+            n = len(d) // 3
+            self.rest = d[n * 3:]
+            self.written += n
+            w = self.x1 - self.x0 + 1
+            total = w * (self.y1 - self.y0 + 1)
+            i = 0
+            while i < n:
+                x, y = self.pos % w, self.pos // w
+                k = min(w - x, n - i)
+                o = ((self.y0 + y) * LCD_W + self.x0 + x) * 3
+                run = d[i * 3:(i + k) * 3]
+                out = bytearray(k * 3)
+                out[0::3], out[1::3], out[2::3] = run[2::3], run[1::3], run[0::3]
+                self.pixels[o:o + k * 3] = out
+                i += k
+                self.pos = (self.pos + k) % total
+
+
+class Touch:
+    """GT911 on the bit-banged bus of platform/xbuddy/touch.c: clock PA8, data PC9."""
+
+    def __init__(self):
+        self.point = None
+        self.fresh = True
+        self.scl = self.sda = 1
+        self.pull = 0  # the controller holds the data line down
+        self.state, self.bits, self.byte = "idle", 0, 0
+        self.reg, self.count, self.reading = 0, 0, False
+        self.config_writes = 0
+
+    def value(self, reg):
+        if 0x8140 <= reg < 0x8144:
+            return b"911\0"[reg - 0x8140]
+        if reg == 0x814E:
+            return (0x80 | (1 if self.point else 0)) if self.fresh else 0
+        if 0x814F <= reg < 0x8157 and self.point:
+            x, y = self.point
+            return bytes([0, y & 255, y >> 8, x & 255, x >> 8, 20, 0, 0])[reg - 0x814F]
+        return 0
+
+    def lines(self, scl, sda):
+        if self.scl and scl and sda != self.sda:
+            if not sda:  # start
+                self.state, self.bits, self.byte, self.count = "addr", 0, 0, 0
+            else:
+                self.state = "idle"
+            self.pull = 0
+        elif scl and not self.scl and self.state in ("addr", "write"):
+            if self.bits < 8:
+                self.byte = self.byte << 1 | sda
+            self.bits += 1
+        elif scl and not self.scl and self.state == "read":
+            if self.bits == 8 and sda:
+                self.state = "idle"  # not acknowledged: the last byte
+            self.bits += 1
+        elif not scl and self.scl and self.state != "idle":
+            self.falling()
+        self.scl, self.sda = scl, sda
+
+    def falling(self):
+        if self.state in ("addr", "write"):
+            if self.bits == 8:
+                self.pull = self.take(self.byte)
+            elif self.bits == 9:
+                self.pull = 0
+                self.bits = self.byte = 0
+                if self.state == "addr":
+                    self.state = "read" if self.reading else "write"
+                    if self.reading:
+                        self.out()
+        elif self.state == "read":
+            if self.bits < 8:
+                self.pull = 0 if self.byte >> (7 - self.bits) & 1 else 1
+            elif self.bits == 8:
+                self.pull = 0
+            else:
+                self.bits = 0
+                self.reg += 1
+                self.out()
+
+    def out(self):
+        self.byte = self.value(self.reg)
+        self.pull = 0 if self.byte & 0x80 else 1
+
+    def take(self, b):
+        if self.state == "addr":
+            self.reading = bool(b & 1)
+            if b >> 1 != 0x5D:
+                self.state = "idle"
+                return 0
+            return 1
+        self.count += 1
+        if self.count == 1:
+            self.reg = b << 8
+        elif self.count == 2:
+            self.reg |= b
+        else:
+            if self.reg == 0x814E:
+                self.fresh = False
+            else:
+                self.config_writes += 1
+            self.reg += 1
+        return 1
+
+
+class Board:
+    def __init__(self, uc, sram):
+        self.uc = uc
+        self.sram = sram
+        self.regs = {}
+        self.lcd, self.touch = Display(), Touch()
+        self.leds = 0
+        self.knob_a = self.knob_b = 1
+        self.button = 0
+        self.turns = []  # quarter steps still to come
+        self.written = {}
+        self.problems = []
+        self.random = 0x12345678
+        self.ms = 0
+
+    # -- pins
+    def gpio(self, port):
+        return 0x40020000 + "ABCDEFGHI".index(port) * 0x400
+
+    def level(self, port, pin):
+        base = self.gpio(port)
+        mode = self.regs.get(base, 0) >> (2 * pin) & 3
+        odr = self.regs.get(base + 0x14, 0) >> pin & 1
+        return (odr if mode == 1 else None)
+
+    def idr(self, port):
+        base = self.gpio(port)
+        v = 0xFFFF
+        mode, odr = self.regs.get(base, 0), self.regs.get(base + 0x14, 0)
+        for pin in range(16):
+            if mode >> (2 * pin) & 3 == 1 and not odr >> pin & 1:
+                v &= ~(1 << pin)
+        if port == "C" and self.touch.pull:
+            v &= ~(1 << 9)
+        if port == "D":
+            v = v & ~(3 << 12) | self.knob_a << 13 | self.knob_b << 12
+        if port == "G" and self.button:
+            v &= ~(1 << 3)
+        return v
+
+    def pins_changed(self, port):
+        for (p, pin), want in SAFE.items():
+            if p == port and self.level(p, pin) == 1 - want:
+                self.problem("P%s%d driven %d" % (p, pin, 1 - want))
+        if port in "AC":
+            scl, sda = self.level("A", 8), self.level("C", 9)
+            self.touch.lines(1 if scl is None else scl, 1 if sda is None else sda)
+
+    def problem(self, text):
+        if text not in self.problems:
+            self.problems.append(text)
+            print("check: %s (pc 0x%08x)" % (text, self.uc.reg_read(UC_ARM_REG_PC)), flush=True)
+
+    # -- registers
+    def read(self, a, size):
+        w = a & ~3
+        r = self.regs.get(w, 0)
+        if w == 0x40023800:  # RCC CR: every oscillator and PLL is ready at once
+            r = r & ~0x02020002 | (r & 0x01010001) << 1
+        elif w == 0x40023808:
+            r = r & ~0xC | (r & 3) << 2
+        elif w == 0x40015408:  # SPI6 SR
+            r = 0x3
+        elif w == 0x40012000:  # ADC1 SR: a sample is there
+            r = 0x2
+        elif w == 0x4001204C:
+            r = 4090  # a cold nozzle
+        elif w == 0x50060804:
+            r = 1
+        elif w == 0x50060808:
+            self.random = (self.random * 1103515245 + 12345) & 0xFFFFFFFF
+            r = self.random
+        elif 0x40020000 <= w < 0x40022400 and w & 0x3FF == 0x10:
+            r = self.idr("ABCDEFGHI"[(w - 0x40020000) >> 10])
+        return r >> (8 * (a & 3)) & ((1 << (8 * size)) - 1)
+
+    def write(self, a, size, v):
+        w = a & ~3
+        block = BLOCKS.get(a & ~0x3FF, "0x%08x" % (a & ~0x3FF))
+        self.written[block] = self.written.get(block, 0) + 1
+        if block not in ALLOWED:
+            self.problem("a write to %s (0x%08x)" % (block, a))
+        if block == "FLASH" and w != 0x40023C00:
+            self.problem("a write to the flash controller (0x%08x)" % a)
+        if size < 4:
+            shift = 8 * (a & 3)
+            mask = ((1 << (8 * size)) - 1) << shift
+            v = self.regs.get(w, 0) & ~mask | v << shift & mask
+        if w == 0x4001540C:  # SPI6 DR
+            b = v & 0xFF
+            if self.level("D", 11) == 0:
+                if self.level("D", 15) == 0:
+                    self.lcd.command(b)
+                else:
+                    self.lcd.data(bytes([b]))
+            return
+        if 0x40020000 <= w < 0x40022400:
+            port = "ABCDEFGHI"[(w - 0x40020000) >> 10]
+            base, reg = w & ~0x3FF, w & 0x3FF
+            if reg == 0x18:  # BSRR
+                self.regs[base + 0x14] = self.regs.get(base + 0x14, 0) & ~(v >> 16) | v & 0xFFFF
+            else:
+                self.regs[w] = v
+            if reg in (0, 0x14, 0x18):
+                self.pins_changed(port)
+            return
+        if w == 0x4002640C:  # DMA2 HIFCR
+            self.regs[0x40026404] = self.regs.get(0x40026404, 0) & ~v
+            return
+        self.regs[w] = v
+        if w == 0x40026488 and v & 1:  # stream 5 on: to SPI6, done at once
+            n, src = self.regs.get(0x4002648C, 0) & 0xFFFF, self.regs.get(0x40026494, 0)
+            if self.regs.get(0x40026490) != 0x4001540C:
+                self.problem("DMA to 0x%08x" % self.regs.get(0x40026490, 0))
+            if not SRAM <= src <= SRAM + SRAM_SIZE - n:
+                self.problem("DMA from 0x%08x: not SRAM" % src)
+            data = self.uc.mem_read(src, n)
+            if self.level("D", 11) == 0:
+                self.lcd.data(data)
+            else:
+                self.leds += 1
+            self.regs[w] = v & ~1
+            self.regs[0x40026404] = self.regs.get(0x40026404, 0) | 1 << 11
+
+
+def main():
+    args = sys.argv[1:]
+
+    def opt(name, default=None):
+        if name in args:
+            i = args.index(name)
+            v = args[i + 1]
+            del args[i:i + 2]
+            return v
+        return default
+
+    frame_ms = int(opt("--frame-ms", "70"))
+    frames = int(opt("--frames", "300"))
+    every = int(opt("--every", "0"))
+    shots = opt("--shots")
+    play = opt("--play")
+    if len(args) != 2:
+        print(__doc__)
+        return 2
+    image = open(args[0], "rb").read()
+    elf = Elf(args[1])
+    sym = elf.symbols
+    names = sorted((a & ~1, n) for n, a in sym.items() if 0x08000000 <= a < 0x09000000 and not n.startswith("$"))
+
+    def where(a):
+        import bisect
+        i = bisect.bisect_right(names, (a & ~1, "\x7f")) - 1
+        return "%s+0x%x" % (names[i][1], (a & ~1) - names[i][0]) if i >= 0 else "?"
+
+    script = []
+    for line in open(play) if play else []:
+        p = line.split("#")[0].split()
+        if p:
+            script.append((int(p[0]), p[1:]))
+    script.sort(key=lambda e: e[0])
+    if shots:
+        os.makedirs(shots, exist_ok=True)
+
+    uc = Uc(UC_ARCH_ARM, UC_MODE_THUMB | UC_MODE_MCLASS)
+    uc.ctl_set_cpu_model(UC_CPU_ARM_CORTEX_M4)
+    flash_size = max(FLASH_END, IMAGE + len(image)) - 0x08000000
+    if IMAGE + len(image) > FLASH_END:
+        print("note: the image is %d B too long for the printer; the emulator gives it more flash" % (
+            IMAGE + len(image) - FLASH_END))
+    flash_size = (flash_size + 0xFFFF) & ~0xFFFF
+    uc.mem_map(0x08000000, flash_size, UC_PROT_READ | UC_PROT_EXEC)
+    uc.mem_write(0x08000000, b"\xff" * flash_size)
+    uc.mem_write(IMAGE, image)
+    uc.mem_map(SRAM, SRAM_SIZE)
+    uc.mem_write(SRAM, bytes(0x100) + b"\xa5\x5a\xc3\x3c" * ((SRAM_SIZE - 0x100) // 4))
+    uc.mem_map(CCM, CCM_SIZE)
+    uc.mem_write(CCM, b"\xa5\x5a\xc3\x3c" * (CCM_SIZE // 4))
+    uc.mem_map(0x1FFF7000, 0x1000, UC_PROT_READ)
+    uc.mem_write(0x1FFF7800, bytes([4, 0, 0, 37]) + b"\xff" * 0x20C)  # OTP: board BOM 37
+    uc.mem_map(RETURN, 0x1000, UC_PROT_READ | UC_PROT_EXEC)
+    uc.mem_map(0xE0000000, 0x100000)  # the core's own registers: plain memory
+    board = Board(uc, uc)
+    for base, size in ((0x40000000, 0x80000), (0x50000000, 0x61000)):
+        uc.mmio_map(base, size, lambda uc, off, sz, b: board.read(b + off, sz), base,
+                    lambda uc, off, sz, v, b: board.write(b + off, sz, v), base)
+
+    state = {"why": None, "frames": 0, "skip": None, "ticks": 0, "end": False}
+
+    def on_bad(uc, access, address, size, value, user):
+        pc, lr, sp = (uc.reg_read(r) for r in (UC_ARM_REG_PC, UC_ARM_REG_LR, UC_ARM_REG_SP))
+        state["why"] = "%s 0x%08x at pc 0x%08x (%s), lr 0x%08x (%s), sp 0x%08x" % (
+            {16: "read of", 17: "write to", 20: "write to", 19: "read of", 21: "jump to"}.get(access, "access %d to" % access),
+            address, pc, where(pc), lr, where(lr), sp)
+        return False
+
+    uc.hook_add(UC_HOOK_MEM_UNMAPPED | UC_HOOK_MEM_WRITE_PROT, on_bad)
+
+    kick, swap = sym["board_kick_watchdog"] & ~1, sym["P_Swap"] & ~1
+    fatal = {sym[n] & ~1: n for n in ("xb_error_screen", "board_reboot", "board_reboot_to_bootloader") if n in sym}
+    waits = {kick: 1, swap: frame_ms}
+
+    def on_stop(uc, address, size, user):
+        if state["in_tick"] or state["skip"] == address:
+            state["skip"] = None if not state["in_tick"] else state["skip"]
+            return
+        state["at"] = address
+        uc.emu_stop()
+
+    state["in_tick"] = False
+    for a in list(waits) + list(fatal):
+        uc.hook_add(UC_HOOK_CODE, on_stop, begin=a, end=a)
+
+    tick = sym["SysTick_Handler"] | 1
+    quarters = [(1, 1), (0, 1), (0, 0), (1, 0)]
+    board.phase = 0
+
+    def save(name):
+        if shots:
+            png(os.path.join(shots, name + ".png"), LCD_W, LCD_H, bytes(board.lcd.pixels))
+
+    def do(action):
+        if action[0] == "touch":
+            board.touch.point = (int(action[1]), int(action[2]))
+        elif action[0] == "lift":
+            board.touch.point = None
+        elif action[0] == "turn":
+            n = int(action[1])
+            board.turns += [1 if n > 0 else -1] * (2 * abs(n))
+        elif action[0] == "press":
+            board.button = 1
+        elif action[0] == "release":
+            board.button = 0
+        elif action[0] == "shot":
+            save(action[1])
+        elif action[0] == "end":
+            state["end"] = True
+        else:
+            raise SystemExit("unknown action: " + " ".join(action))
+
+    def run_ticks(n):
+        ctx = uc.context_save()
+        state["in_tick"] = True
+        for _ in range(n):
+            board.ms += 1
+            board.touch.fresh |= board.ms % 10 == 0
+            while script and script[0][0] <= board.ms:
+                do(script.pop(0)[1])
+            if board.turns and board.ms % 8 == 0:
+                board.phase = (board.phase - board.turns.pop(0)) % 4
+                board.knob_a, board.knob_b = quarters[board.phase]
+            uc.reg_write(UC_ARM_REG_LR, RETURN | 1)
+            uc.emu_start(tick, RETURN)
+            uc.context_restore(ctx)
+        state["in_tick"] = False
+
+    sp, pc = struct.unpack_from("<II", image, 0)
+    uc.reg_write(UC_ARM_REG_SP, sp)
+    t0 = time.time()
+    crashed = None
+    pc |= 1
+    while not crashed and not state["end"] and state["frames"] < frames:
+        state["at"] = None
+        try:
+            uc.emu_start(pc, 0xFFFFFFFE)
+        except UcError as e:
+            crashed = state["why"] or "%s at pc 0x%08x (%s), lr 0x%08x (%s)" % (
+                e, uc.reg_read(UC_ARM_REG_PC), where(uc.reg_read(UC_ARM_REG_PC)),
+                uc.reg_read(UC_ARM_REG_LR), where(uc.reg_read(UC_ARM_REG_LR)))
+            break
+        a = state["at"]
+        if a is None:
+            crashed = "stopped at 0x%08x" % uc.reg_read(UC_ARM_REG_PC)
+            break
+        if a in fatal:
+            if fatal[a] == "xb_error_screen":
+                def text(p):
+                    return bytes(uc.mem_read(p, 200)).split(b"\0")[0].decode("latin-1") if p else ""
+                from unicorn.arm_const import UC_ARM_REG_R0, UC_ARM_REG_R1
+                crashed = "error screen: %s: %s" % (text(uc.reg_read(UC_ARM_REG_R0)), text(uc.reg_read(UC_ARM_REG_R1)))
+                # let it draw the screen for the picture
+                state["in_tick"] = True
+                try:
+                    uc.emu_start(a | 1, 0xFFFFFFFE, count=40000000)
+                except UcError:
+                    pass
+                save("error")
+            else:
+                crashed = fatal[a]
+            break
+        if a == swap:
+            state["frames"] += 1
+            if every and state["frames"] % every == 1:
+                save("f%05d" % (state["frames"] - 1))
+        run_ticks(waits[a])
+        state["skip"] = a
+        pc = a | 1
+
+    save("last")
+    log = bytes(uc.mem_read(sym["log_buf"], 1024)).split(b"\0")[0].decode("latin-1") if "log_buf" in sym else ""
+    ccm = bytes(uc.mem_read(sym["_eccm"], sym["__stack_top"] - sym["_eccm"]))
+    k = 0
+    while k + 4 <= len(ccm) and ccm[k:k + 4] == b"\xa5\x5a\xc3\x3c":
+        k += 4
+    print("log:\n  " + log.replace("\n", "\n  "))
+    print("%d race frames, %d ms on the printer's clock, %.0f s here; the LEDs written %d times" % (
+        state["frames"], board.ms, time.time() - t0, board.leds))
+    print("stack: at most %d B of %d" % (len(ccm) - k, len(ccm)))
+    print("registers written: " + ", ".join("%s %d" % e for e in sorted(board.written.items())))
+    if board.touch.config_writes:
+        board.problems.append("GT911 configuration written")
+    if crashed:
+        print("CRASH after %d frames: %s" % (state["frames"], crashed))
+        print("pc 0x%08x (%s), lr 0x%08x (%s)" % (uc.reg_read(UC_ARM_REG_PC), where(uc.reg_read(UC_ARM_REG_PC)),
+                                                  uc.reg_read(UC_ARM_REG_LR), where(uc.reg_read(UC_ARM_REG_LR))))
+    print("boot test: %s" % ("failed: " + "; ".join(board.problems + ([crashed] if crashed else []))
+                             if board.problems or crashed else "ok"))
+    return 1 if board.problems or crashed else 0
+
+
+if __name__ == "__main__":
+    sys.exit(main())

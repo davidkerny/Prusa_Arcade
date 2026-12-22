@@ -51,6 +51,14 @@
 #define CARMA_COMPACT_UNREAD 0
 #endif
 
+/* 1: the 30 pieces a pedestrian bursts into (pedestrn.c gPed_gibs) share one small model that
+ * stays as loaded, their sizes go into their actors' matrices; upstream gives each a model of
+ * its own (~900 B with its prepared form) and rewrites its corners. The picture is the same but
+ * for the order of the multiplications (rounding). -21 KB of RAM. */
+#ifndef CARMA_ONE_GIB_MODEL
+#define CARMA_ONE_GIB_MODEL CARMA_PRINTER
+#endif
+
 /* Pieces of debris a crash throws at once (spark.c gShrapnel; upstream 15): each an actor kept in
  * RAM with its state (~170 B). */
 #ifndef CARMA_SHRAPNEL
@@ -93,6 +101,29 @@
  * printer needs one slot at most; more start points in a track file are read and dropped. */
 #ifndef CARMA_AI_COPS
 #define CARMA_AI_COPS 10
+#endif
+
+/* 1: the race is drawn for the printer (port/printer_view.c): from the race start the back screen
+ * is the game's 3D window alone (CARMA_VIEW_W x CARMA_VIEW_H, the game's screen size step 4 is
+ * 192x120), the depth buffer the same size, the race's 2D drawing off; the texts and pictures of
+ * its headups go to the platform as messages and the platform draws its own HUD from
+ * carma_hud_frame(). The menus before the race draw as ever (only the snapshot builder shows
+ * them). 0: upstream's screen. */
+#ifndef CARMA_PRINTER
+#define CARMA_PRINTER 0
+#endif
+#ifndef CARMA_VIEW_W
+#define CARMA_VIEW_W 192
+#define CARMA_VIEW_H 120
+#endif
+
+/* 1: BRender's resources (models, actors, materials, ... with their 24-byte headers in front) get
+ * their headers in blocks of their own while loading, and none in the race (core/fw/resource.c):
+ * the race frees nothing loaded and asks no loaded resource for its class or children, so the
+ * image holds ~5000 headers less (RAM -12 KB, flash -92 KB). Only with CARMA_PRINTER, whose race
+ * is the program's end. */
+#ifndef CARMA_RES_APART
+#define CARMA_RES_APART CARMA_PRINTER
 #endif
 
 /* At most this many opponents in a race (structur.c SelectOpponents; 0: as upstream, 5). A
