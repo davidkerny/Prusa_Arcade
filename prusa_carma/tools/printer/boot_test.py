@@ -13,7 +13,8 @@ names in reports only.
 Time: a race frame takes --frame-ms (default 70), a turn of any waiting loop 1 ms; the SysTick
 handler runs for each. --play FILE: what the player does, one "MS ACTION..." a line:
 
-  touch X Y | lift | turn N (detents, + = right) | press | release | shot NAME | end
+  touch X Y | lift | turn N (detents, + = right) | press | release | reset (the button by the display) |
+  shot NAME | end
 
 --align N: checks every instruction from race frame N on (slow, ~10 s a frame): the chip faults at
 an address that is not a multiple of 4 in the instructions that move several words or FPU registers
@@ -21,7 +22,12 @@ an address that is not a multiple of 4 in the instructions that move several wor
 
 --monkey SEED: a player at random instead (pedals, recovery, repair, knob, handbrake); where no frame
 comes for a while (menu, race over: waits.png) it clicks, and the restart that follows ends the test. A
-loop that never ends is a failure, with the callers' names.
+loop that never ends is a failure, with the callers' names. (The result of a race gets its click from a --play
+file as well, without a line for it.)
+
+--restarts N: the first N restarts do not end the test: the board starts again with its RAM as the last race
+left it, but for the parts a bootloader may have used, and the choices of the pause menu must still be there.
+After "reset" all of the RAM is left, and the choices must be the defaults.
 
 --endless: the race's clock never runs out, and every 100 frames the race's heap use is printed. A real
 player drives for minutes: what only builds up slowly shows in a few thousand frames, not in 400.
@@ -29,6 +35,8 @@ player drives for minutes: what only builds up slowly shows in a few thousand fr
 --finish laps|peds|cars: the race is won: from frame 60 on the engine's own functions are called as the game
 calls them: a checkpoint every 30 frames until the laps are done, or the opponent's engine is beaten to
 death, or there is one pedestrian in the whole town and he dies. Then the bonuses and the result must come.
+--finish clock: a race must run out of time, once the player (--play tools/printer/time_limit.txt --restarts 2) has
+switched the time limit on in the pause menu and started again; without it no race may.
 
 --powerups: every power-up of the game's list in turn, 16 frames each: got as from a barrel, and lost again.
 
@@ -68,6 +76,7 @@ from unicorn import UC_HOOK_MEM_UNMAPPED, UC_HOOK_MEM_WRITE_PROT, UC_PROT_READ, 
 from unicorn import UC_MEM_WRITE_PROT, UC_PROT_ALL
 from unicorn.arm_const import UC_ARM_REG_LR, UC_ARM_REG_PC, UC_ARM_REG_SP, UC_CPU_ARM_CORTEX_M4
 from unicorn.arm_const import UC_ARM_REG_R0, UC_ARM_REG_R1, UC_ARM_REG_R2, UC_ARM_REG_R3, UC_ARM_REG_R12
+from unicorn.arm_const import UC_ARM_REG_PRIMASK
 
 sys.path.insert(0, os.path.dirname(os.path.abspath(__file__)))
 from build_image import Elf  # noqa: E402
@@ -428,6 +437,7 @@ def main():
     monkey = opt("--monkey")
     monkey = random.Random(int(monkey)) if monkey else None
     xl = opt("--xl")
+    restarts = int(opt("--restarts", "0"))
     endless = "--endless" in args
     if endless:
         args.remove("--endless")
@@ -437,8 +447,8 @@ def main():
     water, chase = "--water" in args, "--chase" in args
     args = [a for a in args if a not in ("--water", "--chase")]
     finish = opt("--finish")
-    if finish not in (None, "laps", "peds", "cars"):
-        raise SystemExit("--finish: laps, peds or cars")
+    if finish not in (None, "laps", "peds", "cars", "clock"):
+        raise SystemExit("--finish: laps, peds, cars or clock")
     if len(args) != 2:
         print(__doc__)
         return 2
@@ -470,10 +480,11 @@ def main():
     uc.mem_map(0x08000000, flash_size, UC_PROT_READ | UC_PROT_EXEC)
     uc.mem_write(0x08000000, b"\xff" * flash_size)
     uc.mem_write(IMAGE, image)
+    rubbish = b"\xa5\x5a\xc3\x3c"
     uc.mem_map(SRAM, SRAM_SIZE)
-    uc.mem_write(SRAM, bytes(0x100) + b"\xa5\x5a\xc3\x3c" * ((SRAM_SIZE - 0x100) // 4))
+    uc.mem_write(SRAM, bytes(0x100) + rubbish * ((SRAM_SIZE - 0x100) // 4))
     uc.mem_map(CCM, CCM_SIZE)
-    uc.mem_write(CCM, b"\xa5\x5a\xc3\x3c" * (CCM_SIZE // 4))
+    uc.mem_write(CCM, rubbish * (CCM_SIZE // 4))
     uc.mem_map(0x1FFF7000, 0x1000, UC_PROT_READ)
     uc.mem_write(0x1FFF7800, bytes([4, 0, 0, int(xl or 37)]) + b"\xff" * 0x20C)  # OTP: the board's BOM
     uc.mem_map(RETURN, 0x1000, UC_PROT_READ | UC_PROT_EXEC)
@@ -598,6 +609,8 @@ def main():
             board.button = 1
         elif action[0] == "release":
             board.button = 0
+        elif action[0] == "reset":
+            state["reset"] = True
         elif action[0] == "shot":
             save(action[1])
         elif action[0] == "end":
@@ -785,12 +798,40 @@ def main():
         uc.reg_write(UC_ARM_REG_R0, frame[0])
         return frame[6] | 1
 
+    DEFAULTS = (True, False)  # the printer starts without a time limit and with whole pictures
+
+    def choices():
+        """What the pause menu chooses (from 0.0.14 on): no time limit, the picture in stripes"""
+        return (word(sym["carma_no_time_limit"]) != 0, uc.mem_read(sym["interlace"], 1)[0] != 0)
+
+    def restart(button):
+        """The chip resets: its registers forget, its RAM does not, but the bootloader uses some of it"""
+        print("%s after %d frames, %d ms" % ("the reset button" if button else "restart", state["frames"], board.ms), flush=True)
+        if button:
+            state["chosen"] = DEFAULTS
+        else:
+            ends.append(reason())
+            state["chosen"] = choices()
+            for a, n in (SRAM + 0x100, 0x10000), (SRAM + SRAM_SIZE - 0x2000, 0x2000), (CCM, 0x4000):
+                uc.mem_write(a, rubbish * (n // 4))
+        state["waits"], state["skip"] = False, None
+        board.regs, board.irq = {}, False
+        uc.mem_write(0xE0000000, bytes(0x100000))
+        uc.reg_write(UC_ARM_REG_PRIMASK, 0)
+        uc.reg_write(UC_ARM_REG_SP, struct.unpack_from("<I", image, 0)[0])
+        state["frame_ms"], state["frame_t"], state["asked"] = board.ms, time.time(), 0
+        return struct.unpack_from("<I", image, 4)[0] | 1
+
+    ends = []  # how the races before the last one ended
+    state["chosen"] = DEFAULTS
     sp, pc = struct.unpack_from("<II", image, 0)
     uc.reg_write(UC_ARM_REG_SP, sp)
     t0 = time.time()
     crashed = None
     pc |= 1
     while not crashed and not state["end"] and state["frames"] < frames:
+        if state.pop("reset", False):
+            pc = restart(True)
         state["at"] = None
         try:
             uc.emu_start(pc, 0xFFFFFFFE, timeout=HANG_S * 1000000)
@@ -821,7 +862,10 @@ def main():
                 except UcError:
                     pass
                 save("error")
-            elif fatal[a] == "board_reboot" and state.get("waits"):
+            elif fatal[a] == "board_reboot" and len(ends) < restarts:
+                pc = restart(False)
+                continue
+            elif fatal[a] == "board_reboot" and (state.get("waits") or restarts):
                 print("a click on the last screen (waits.png) restarts the printer, after %d frames" % state["frames"])
             else:
                 crashed = fatal[a]
@@ -845,7 +889,12 @@ def main():
             if monkey:
                 random_player(monkey)
             state["frames"] += 1
-            if finish:
+            if state["chosen"] is not None and "interlace" in sym and "carma_no_time_limit" in sym:
+                print("a race starts: (no time limit, stripes) = %s" % (choices(),), flush=True)
+                if choices() != state["chosen"]:
+                    board.problem("that should be %s" % (state["chosen"],))
+                state["chosen"] = None
+            if finish and finish != "clock":
                 win(state["frames"])
             if powerups:
                 next_powerup(state["frames"])
@@ -867,7 +916,7 @@ def main():
             if every and state["frames"] % every == 1:
                 save("f%05d" % (state["frames"] - 1))
         still = board.ms - state["frame_ms"] - frame_ms
-        if monkey and still > 2500:  # a menu, or the race is over: the random player clicks
+        if still > 2500 and (monkey or reason() >= 0):  # a menu, or the race is over: the player clicks
             if not state.get("waits"):
                 save("waits")
             state["waits"] = True
@@ -899,14 +948,22 @@ def main():
             board.problems.append("not driven to its safe level: " + " ".join("P%s%d" % k for k in off))
     print("registers written: " + ", ".join("%s %d" % e for e in sorted(board.written.items())))
     # how the race ended; the demo's own limit of 4 minutes must stay off (harness.c demo_timeout)
-    over = reason()
-    if finish and RACE_OVER.index({"laps": "all laps done", "peds": "every pedestrian dead",
-                                   "cars": "all opponents wasted"}[finish]) != over:
+    ends.append(reason())
+    if finish and RACE_OVER.index({"laps": "all laps done", "peds": "every pedestrian dead", "cars": "all opponents wasted",
+                                   "clock": "out of time"}[finish]) not in ends:
         board.problems.append("--finish %s: the race did not end so" % finish)
-    if 0 <= over < len(RACE_OVER):
-        print("the race ended: " + RACE_OVER[over])
-        if RACE_OVER[over] == "demo over":
-            board.problems.append("the race ended by the demo's time limit")
+    if "carma_no_time_limit" in sym:  # from 0.0.14 on
+        free = word(sym["carma_no_time_limit"])
+        print("raced %.1f s, time limit: %s" % (word(sym["carma_race_ms"]) / 1000, "none" if free else "original"))
+        if free and ends[-1] == RACE_OVER.index("out of time"):
+            board.problems.append("out of time without a time limit")
+    if len(ends) <= restarts:
+        board.problems.append("--restarts %d: only %d" % (restarts, len(ends) - 1))
+    for over in ends:
+        if 0 <= over < len(RACE_OVER):
+            print("the race ended: " + RACE_OVER[over])
+            if RACE_OVER[over] == "demo over":
+                board.problems.append("the race ended by the demo's time limit")
     if powerups and not state.get("powerups"):
         board.problems.append("--powerups: not all of them came (more --frames)")
     for on, what, n in (water, "splashes in the water", state.get("wet", 0)), (

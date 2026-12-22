@@ -14,9 +14,9 @@ An unofficial community project, not affiliated with Prusa Research.
 <p align="center">
   <a href="images/wolf3d_xl.jpg"><img src="images/wolf3d_xl.jpg" width="32%" alt="Wolfenstein 3D on a Prusa XL"></a>
   <a href="images/duke3d_xl.jpg"><img src="images/duke3d_xl.jpg" width="32%" alt="Duke Nukem 3D 0.2.0 on a Prusa XL, red and blue swapped (fixed in 0.2.1)"></a>
-  <a href="images/carma_xl_race.jpg"><img src="images/carma_xl_race.jpg" width="32%" alt="Carmageddon (in development) on a Prusa XL"></a>
+  <a href="images/carma_coreone_race.jpg"><img src="images/carma_coreone_race.jpg" width="32%" alt="Carmageddon 0.0.13 (in development) on a Prusa CORE One"></a>
 </p>
-<p align="center"><sub>Second row: on the Prusa XL, Dec 2026. Duke Nukem 3D is 0.2.0 there, with red and blue swapped; fixed in 0.2.1.</sub></p>
+<p align="center"><sub>Second row, Dec 2026: Wolfenstein 3D and Duke Nukem 3D on the Prusa XL, Carmageddon on a CORE One. Duke Nukem 3D is 0.2.0 there, with red and blue swapped; fixed in 0.2.1.</sub></p>
 
 ## Games
 
@@ -27,7 +27,7 @@ An unofficial community project, not affiliated with Prusa Research.
 | [ZX_Spectrum_Emulator](ZX_Spectrum_Emulator/) | **ZX Spectrum** 48K/128K emulator: games (.tap, .tzx, .z80, .sna) from a USB drive; knob, touch, USB keyboard, mouse and gamepad. | MK4, MK3.5, CORE One, CORE One L | 0.1.6: runs on xBuddy (USB drive, hub, keyboard, mouse) |
 | [prusa_duke3d](prusa_duke3d/) | **Duke Nukem 3D**: level E1L1 (Hollywood Holocaust) best with a USB mouse and keyboard through a hub, touch and knob work too. | MK4, MK4S, MK3.9, MK3.5, CORE One, CORE One L, XL (touch and knob only) | 0.2.0: runs on xBuddy, fairly playable frame rates, and on the XL; red and blue swapped. 0.2.1 fixes the colours, not tried on a printer yet |
 | [prusa_quake](prusa_quake/) | **Quake**: shareware episode 1 in 256 KB of RAM. Game data from a USB stick, slow to load. **Experimental:** the `-xflash` builds write a level cache to the printer's external flash (see below). | MK4, MK4S, MK3.9, MK3.5, CORE One, CORE One L, XL (no `-xflash`) | 0.2.0 alpha: MK4 (`-xflash`) |
-| [prusa_carma](prusa_carma/) | **Carmageddon** *(alpha)*: one race of the freeware demo, pedestrians and blood included, on the Dethrace engine with BRender's original software renderer. No sound yet. | MK4, MK4S, MK3.9, MK3.5, CORE One, CORE One L, XL | 0.0.11: XL, 12 to 18 fps, crashed in the second minute. 0.0.13 alpha fixes that; so far tested in emulation only |
+| [prusa_carma](prusa_carma/) | **Carmageddon** *(alpha)*: one race of the freeware demo, pedestrians and blood included, on the Dethrace engine with BRender's original software renderer. No sound yet. | MK4, MK4S, MK3.9, MK3.5, CORE One, CORE One L, XL | 0.0.13: CORE One, 19.7 fps. 0.0.11: XL, 12 to 18 fps, crashed in the second minute (fixed since). 0.0.14 alpha has no time limit; so far tested in emulation only |
 
 Ready-made `.bbf` files are on the [Releases](../../releases) page. 
 

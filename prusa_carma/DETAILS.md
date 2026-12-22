@@ -674,6 +674,25 @@ setup ~6 %. The ms column is the render test's model (DETAILS.md, Speed), not a 
 the display push (37 ms for 320x200) comes on top unless it overlaps the next frame. Nearly half the CPU goes
 on tarmac and walls, so it spends its life staring at the road like the only sober man on the night bus.
 
+## The game on real printers
+
+What Kerny read off the pause menu, 192x120 at 2x. Every one of these numbers is of a car on the handbrake: up to 0.0.13 the
+menu showed the 32 frames before it opened, and it takes 4 s of the held knob to open it.
+
+| Version, printer | Picture | fps | game / wait / draw ms | touch quiet | touch errors |
+|---|---|---|---|---|---|
+| 0.0.11, XL, first drive | striped | 14.9 14.8 14.1 14.2 16.2 16.9 17.8 17.3 16.8 15.4 14.2 14.5 14.3 12.0 (mean 15.2) | not shown yet | not shown yet | not shown yet |
+| 0.0.11, XL, second drive | striped | 17 17.6 17.4 16.1 14.2 14.0 15.1 15.8 14.9 13.1 14.1 15.6 (mean 15.4) | not shown yet | not shown yet | not shown yet |
+| 0.0.13, CORE One | whole | 19.7 | 5 / 0 / 45 | 1 550 ms | 0 |
+
+- 5 + 0 + 45 ms = 50 ms = 19.9 fps, so nothing of the frame hides from the three stages.
+- `wait` 0: the display had the last picture before the next one was begun. The push costs time only where the
+  game's own work of a frame is shorter than what is left of the push.
+- "touch quiet" is the longest silence of the touch controller with a finger on it. 0.0.11 took 500 ms of it for a lifted
+  finger, here it was three times as long.
+- From 0.0.14 on the menu has the whole race's average and its slowest 32 frames too. A table with those in it will be worth
+  more than this one, and it will be shorter only if somebody crashes.
+
 ## Double precision
 
 Hardware floating point on the M4F is single precision only; `double` arithmetic is
@@ -730,7 +749,7 @@ functions, `f` literals where the game's physics allows.
 | `make m4-count` | instructions per frame of that build (Speed above) |
 | `make demo-test` | the demo scene with the printer's heap (`DEMO_HEAP=`), its peak, shots |
 | `make DATA=... EMU_PYTHON=... snapshot-check` | the game's image: 19 drives on the PC, each in three builds (sanitizers and written heap blocks; written static variables; entered functions), a run that draws every material, the race loaded on an emulated M4, and the drives again from the finished snapshot with the flash write-protected: 0 misses, the same pictures as without the protection; every drive's allocations fit the race heap. `XL=1` for the XL |
-| `make EMU_PYTHON=... boot-test` | the finished image on an emulated board, from reset: pictures of the display, the list of peripherals it may touch, the stack, the heap. More options in the head of `tools/printer/boot_test.py`: win the race in all three ways, all power-ups, water, chase, `--align` (the chip's alignment rules), a day at the wheel in an hour |
+| `make EMU_PYTHON=... boot-test` | the finished image on an emulated board, from reset: pictures of the display, the list of peripherals it may touch, the stack, the heap. More options in the head of `tools/printer/boot_test.py`: win the race in all three ways, lose it to the original time limit, start it again with the RAM of the last one (`--restarts`), all power-ups, water, chase, `--align` (the chip's alignment rules), a day at the wheel in an hour |
 | `tools/emu/more_drives.py DATA FROM TO` | random drives the image does not know; each must need nothing it lacks |
 | the same drives with rubbish in every variable nobody set (`-ftrivial-auto-var-init=pattern`, HANDOFF.md) | the logs must not change by a line. Before the collision fixes 5 of 9 did, now 0 of 38 |
 | `carmahost --monkey N`, `--play NAME` | a check in every frame: a car's place, speed and spin are numbers; at the end the drive's top speed and spin |

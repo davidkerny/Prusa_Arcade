@@ -9,7 +9,9 @@ options). The ELF is loaded segment by segment at its run addresses into a 16 MB
 write, seek, flen, close, istty, clock, time, errno, command line, heap info, exit) are served
 from here, with the game's names opened case-insensitively, relative to a working directory of
 the program's own, plus operations of this project's (port/os_host.c, port/emu_posix.c):
-0x100-0x102 list a directory (regular files), 0x103 chdir, 0x104 getcwd. Writes go only to
+0x100-0x102 list a directory (regular files), 0x103 chdir, 0x104 getcwd. The folder of its --dir is
+/game to it, wherever that is here: the game keeps the path, and so does the printer's image, which must
+not depend on it. Writes go only to
 files the program creates itself (the PC test's screenshots; the game's own writes are refused
 before they get here, port/os_host.c).
 
@@ -114,10 +116,12 @@ def bkpt_sites(path):
 
 
 class Semihost:
+    GAME = "/game"  # the program's name for the folder of its --dir
     MODES = ["r", "rb", "r+", "r+b", "w", "wb", "w+", "w+b", "a", "ab", "a+", "a+b"]
 
-    def __init__(self, uc, argv):
+    def __init__(self, uc, argv, game):
         self.uc = uc
+        self.game = game
         self.cmdline = " ".join(argv)
         self.files = {}
         self.next_handle = 3
@@ -129,12 +133,13 @@ class Semihost:
         self.redirect = None
 
     def save(self):
-        return {"cwd": self.cwd, "next_handle": self.next_handle, "errno": self.errno,
+        return {"cwd": self.cwd, "game": self.game, "next_handle": self.next_handle, "errno": self.errno,
                 "files": {str(h): [f.name, f.mode, f.tell()] for h, f in self.files.items()},
                 "dirs": {str(h): e for h, e in self.dirs.items()}}
 
     def load(self, st):
         self.cwd, self.next_handle, self.errno = st["cwd"], st["next_handle"], st["errno"]
+        self.game = st["game"]
         for h, (name, mode, pos) in st["files"].items():
             f = open(name, mode.replace("w", "r+") if "w" in mode else mode)
             f.seek(pos)
@@ -147,8 +152,13 @@ class Semihost:
     def string(self, addr, length):
         return bytes(self.uc.mem_read(addr, length)).decode("latin-1")
 
+    def path(self, name):
+        if self.game and (name + "/").startswith(self.GAME + "/"):
+            return self.game + name[len(self.GAME):]
+        return name if os.path.isabs(name) else os.path.join(self.cwd, name)
+
     def resolve(self, name):
-        path = name if os.path.isabs(name) else os.path.join(self.cwd, name)
+        path = self.path(name)
         if os.path.exists(path):
             return path
         # case-insensitive, component by component (the game asks for DOS names)
@@ -174,8 +184,7 @@ class Semihost:
             if name == ":tt":
                 return 1 if mode < 4 else 2
             m = self.MODES[mode]
-            path = self.resolve(name) if m[0] == "r" else (
-                name if os.path.isabs(name) else os.path.join(self.cwd, name))
+            path = self.resolve(name) if m[0] == "r" else self.path(name)
             if m[0] != "r" and self.redirect and path.startswith(self.redirect[0]):
                 path = self.redirect[1] + path[len(self.redirect[0]):]
             try:
@@ -309,7 +318,7 @@ class Semihost:
             return 0
         if op == 0x104:  # getcwd {buffer, size}
             buf, size = self.word(arg, 2)
-            data = self.cwd.encode()
+            data = (self.GAME if self.cwd == self.game else self.cwd).encode()
             if len(data) >= size:
                 return -1
             self.uc.mem_write(buf, data + b"\0")
@@ -379,14 +388,19 @@ def main():
     if printer:
         uc.mem_write(syms["carma_builder_flag"], struct.pack("<I", 1))
 
-    if len(" ".join(argv)) > 200:
-        # semihosting's command line is 255 bytes at most: the rest through a file (host_main.c)
+    game = None
+    if "--dir" in argv:
+        i = argv.index("--dir") + 1
+        game, argv[i] = os.path.abspath(argv[i]), Semihost.GAME
+    if argv:
+        # semihosting's command line is 255 bytes at most, so through a file (host_main.c). Short ones too: main()'s
+        # arguments lie on the stack, and the stack is in the printer's image
         fd, args_file = tempfile.mkstemp(prefix="carma-", suffix=".args")
         atexit.register(os.remove, args_file)
         with os.fdopen(fd, "w") as f:
             f.write("\n".join(argv) + "\n")
         argv = ["--args", args_file]
-    sh = Semihost(uc, [os.path.basename(elf)] + argv)
+    sh = Semihost(uc, [os.path.basename(elf)] + argv, game)
     sh.heap_base = (syms.get("end", RAM) + 7) & ~7
     sh.redirect = redirect
 

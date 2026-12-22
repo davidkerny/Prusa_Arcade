@@ -504,17 +504,19 @@ void xgio_hud(const xgio_hud_t* hud) {
     const bool debt = hud->credits < 0;
     const uint32_t credits = debt ? 0u - (uint32_t)hud->credits : (uint32_t)hud->credits;
     const uint32_t most = debt ? 999999 : 9999999; /* that fits */
-    uint32_t t = hud->time_left_ms / 100;
+    uint32_t t = hud->clock_ms / 100;
     char s[16], *e;
 
-    if (t > 99 * 600 + 599) {
-        t = 99 * 600 + 599;
+    if (t > 9999 * 600 + 599) {
+        t = 9999 * 600 + 599;
     }
     e = put_number(s, t / 600, 2);
     *e++ = ':';
     e = put_number(e, t / 10 % 60, 2);
-    *e++ = '.';
-    e = put_number(e, t % 10, 1);
+    if (t < 100 * 600) { /* later there is no room for it */
+        *e++ = '.';
+        e = put_number(e, t % 10, 1);
+    }
     hud_put(&hud_time, s, (int)(e - s));
 
     e = s;

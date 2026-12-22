@@ -117,9 +117,14 @@ extern int carma_window_active;
  * their biggest at once. The printer's heap for them is 10 KB: the renderer's scratch buffer and the
  * car's shadow outgrowing each other's holes ended 0.0.11's race after a minute or two. */
 void carma_race_reserve(void);
+/* The race's 45 seconds and what a kill adds to them, or no time limit: then the clock counts up and a barrel
+ * with time in it pays credits. The game starts with the limit, the printer without (xb_game.c). */
+extern int carma_no_time_limit;
+extern uint32_t carma_race_ms; /* raced so far, without the countdown and pauses (mainloop.c CheckTimer()) */
 /* What the platform's HUD shows, once a frame. */
 typedef struct carma_hud_t {
-    int32_t timer_ms;       /* race time left */
+    int32_t timer_ms;       /* race time left; stands still without a time limit */
+    uint32_t race_ms;       /* raced so far */
     int32_t credits;        /* earned less lost */
     int16_t lap, laps, checkpoint, checkpoints;
     int16_t peds, peds_total;

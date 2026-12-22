@@ -126,7 +126,7 @@ void xgio_stop(void); /* for the error screen: the push going on is dropped */
 #define XGIO_MESSAGE_MAX 64 /* characters */
 
 typedef struct {
-    uint32_t time_left_ms; /* shown as mm:ss.t */
+    uint32_t clock_ms; /* shown as mm:ss.t, from 100 minutes on as mmm:ss */
     int32_t credits;
     uint16_t laps, laps_total;
     uint16_t peds, peds_total; /* killed, of how many */

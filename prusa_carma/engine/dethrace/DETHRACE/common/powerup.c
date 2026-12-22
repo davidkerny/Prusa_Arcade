@@ -695,6 +695,11 @@ int GotTimeOrPower(tPowerup* pPowerup, tCar_spec* pCar) {
     } else {
         if (pCar->driver == eDriver_local_human) {
             time = IRandomBetween(pPowerup->integer_params[0], pPowerup->integer_params[1]);
+#if defined(PRUSA_CARMA) && CARMA_PRINTER
+            if (carma_no_time_limit) { /* paid as the time left when a race is won (mainloop.c) */
+                EarnCredits(time * gPoints_per_second[gProgram_state.skill_level]);
+            }
+#endif
             AwardTime(time);
         }
     }

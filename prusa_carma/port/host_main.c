@@ -6,7 +6,7 @@
  *             [--write-enforce PROFILE] [--write-statics] [--read-track] [--alloc-log]
  *             [--alloc-profile FILE (make emu only)] [--freeze-at-start] [--args FILE]
  *             [--monkey SEED [--race-frames N] [--endless] [--play WHAT]] [--massacre N]
- *             [--materials] [--draw-materials] [game options...]
+ *             [--no-time-limit] [--materials] [--draw-materials] [game options...]
  *
  * GAME_DIR holds DATA/ (the Carmageddon demo, data/carmdemo.zip unpacked, or the full game).
  * Game options pass to Dethrace (e.g. -lomem, -yon 0.5); -nosound -noreplay -nocutscenes are
@@ -14,14 +14,16 @@
  * player. --write-track: every block on pages of its own, for the script's "freeze" step
  * (port/mem_track.c); --write-enforce: the same with a profile of the blocks that may be
  * written (carma_port.h); --read-track: reads counted too. --monkey: once the script has the race
- * going, a random driver takes over (port/host_monkey.c, --play and --massacre too). --materials: the
- * race's materials and lamps, printed; --draw-materials: each of them drawn once (port/host_probe.c).
+ * going, a random driver takes over (port/host_monkey.c, --play and --massacre too). --no-time-limit: as the
+ * printer races (carma_port.h). --materials: the race's materials and lamps, printed; --draw-materials: each of
+ * them drawn once (port/host_probe.c).
  */
 #include "brender.h"
 #include "harness/config.h"
 #include "harness/hooks.h"
 
 #include "carma_port.h"
+#include "carma_tune.h"
 #include "script.h"
 
 #include <stdio.h>
@@ -142,6 +144,10 @@ int main(int argc, char* argv[]) {
         } else if (strcmp(argv[i], "--endless") == 0) {
             extern int carma_monkey_endless;
             carma_monkey_endless = 1;
+#if CARMA_PRINTER
+        } else if (strcmp(argv[i], "--no-time-limit") == 0) {
+            carma_no_time_limit = 1;
+#endif
 #ifdef CARMA_WRITE_TRACK
         } else if (strcmp(argv[i], "--write-track") == 0) {
             carma_write_track = 1;

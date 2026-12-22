@@ -7,7 +7,7 @@
  * Controls (Kerny, MEETINGS.md): the touchscreen's left part is the PC's up and down arrows
  * (throttle above, brake and reverse below), its right part recovery and repair; the knob turns
  * the wheel, pressed it is the handbrake, held 4 s it opens the printer's own menu (continue,
- * restart the race). The game's keys are pressed through its own key map, so whatever keys the
+ * restart the race, time limit, picture). The game's keys are pressed through its own key map, so whatever keys the
  * demo's KEYMAP_0.TXT gives an action, the action works.
  */
 #include "carma_tune.h"
@@ -59,6 +59,7 @@ static uint32_t fps_t0, fps_frames, fps10;
 static char message[XGIO_MESSAGE_MAX + 1];
 static uint32_t message_until;
 static xgio_hud_t hud; /* the last one shown */
+static uint32_t race_ms;
 static uint8_t race_running, menu_shown;
 
 static void press(int slot) {
@@ -77,10 +78,14 @@ static uint32_t now_ms(void) {
     return g_ms - paused_ms;
 }
 
-/* Where a frame's time goes, over the frames of fps10: [0] from the picture's hand-over to the first pixel
- * of the next one (physics, opponents, pedestrians), [1] waiting there for the display, [2] drawing */
+/* Where a frame's time goes: [0] from the picture's hand-over to the first pixel of the next one (physics,
+ * opponents, pedestrians), [1] waiting there for the display, [2] drawing */
 static uint32_t stage_ms[3], stage_t0;
-static uint16_t spent[3];
+/* The whole race, or since the menu changed the picture: whoever opens the menu has held the handbrake for 4 s, so
+ * what is measured right before it is a car standing still */
+static struct {
+    uint32_t frames, ms, stage_ms[3], low10; /* low10: the slowest 32 frames, fps x 10 */
+} race;
 
 static void stage_done(int stage) {
     const uint32_t now = g_ms;
@@ -97,51 +102,108 @@ static void screen_wait(void) {
 
 /* The back screen is the game's 192x120 window (port/printer_view.c). Returns while the display
  * still gets it: the game waits before it draws the next one (carma_screen_wait()). */
+extern uint8_t carma_window_colour[];
+extern uint16_t carma_window_depth[];
 static void present(void) {
-    extern uint8_t carma_window_colour[];
     xgio_push(carma_window_colour, CARMA_VIEW_W, CARMA_VIEW_H, CARMA_VIEW_W);
 }
 
+/* ---- a new race: a reset, the snapshot unpacked again ---------------------------------- */
+/* The menu's choices go with it, in the RAM, which a reset leaves alone. How much of it the bootloader then uses for
+ * itself nobody here knows, so all the RAM that the old race needs no more is filled with them, and the start looks
+ * for a copy that is left. Whatever it finds it wipes: the reset button and the power switch give the defaults. A copy
+ * is good at its own address only: the start's stack lies in there too, and an interrupt could put another on it. */
+#define KEPT 0x4D524140u /* the choices are its lowest bits; its complement follows */
+#define KEPT_TIME_LIMIT 1u
+#define KEPT_STRIPES 2u
+
+extern uint32_t _estack[]; /* printer.ld: the end of the SRAM, where the heap behind the window ends */
+static uint32_t* const kept_areas[][2] = {
+    { (uint32_t*)carma_window_colour, _estack },
+    { (uint32_t*)carma_window_depth, (uint32_t*)(carma_window_depth + CARMA_VIEW_W * CARMA_VIEW_H) },
+};
+static uint8_t kept; /* the choices found, never 0 then */
+
+static void __attribute__((noreturn)) restart(void) {
+    const uint32_t v = KEPT | (carma_no_time_limit ? 0 : KEPT_TIME_LIMIT) | (xgio_interlaced() ? KEPT_STRIPES : 0);
+    unsigned i;
+    uint32_t* p;
+
+    lcd_fill(0, 0, LCD_W, LCD_H, 0x000000);
+    __disable_irq();
+    for (i = 0; i < 2; i++) {
+        for (p = kept_areas[i][0]; p < kept_areas[i][1]; p += 2) {
+            p[0] = v ^ (uint32_t)p;
+            p[1] = ~v;
+        }
+    }
+    board_reboot();
+}
+
+static void read_kept(void) {
+    unsigned i;
+    uint32_t* p;
+
+    for (i = 0; i < 2; i++) {
+        for (p = kept_areas[i][0]; p < kept_areas[i][1]; p += 2) {
+            const uint32_t v = p[0] ^ (uint32_t)p;
+            if ((v & ~3u) == KEPT && p[1] == ~v) {
+                kept = (uint8_t)v;
+                p[0] = 0;
+            }
+        }
+    }
+}
+
 /* ---- the printer's menu: the knob held 4 s -------------------------------------------- */
-enum { MENU_CONTINUE, MENU_RESTART, MENU_PICTURE, MENU_CHOICES };
+enum { MENU_CONTINUE, MENU_RESTART, MENU_TIME, MENU_PICTURE, MENU_CHOICES };
+
+static unsigned race_fps10(void) { /* float: a race may last for days now */
+    return race.ms != 0 ? (unsigned)((float)race.frames * 10000.f / (float)race.ms) : 0;
+}
 
 static void menu(void) {
-    char info[40], times[40], touch[40];
-    const char* items[] = { "Continue", "Restart the race", NULL, info, times, touch };
+    char fps[40], times[40], touch[40], missing[40];
+    const char* items[] = { "Continue", "Restart the race", NULL, NULL, fps, times, touch, missing };
+    const unsigned all10 = race_fps10(), n = race.frames != 0 ? race.frames : 1;
     uint32_t t0 = g_ms, silent, errors;
     int selected = MENU_CONTINUE;
     xgio_input_t in;
 
-    if (xb_missing != 0) { /* xb_log.c: for the bug report */
-        snprintf(info, sizeof(info), "%u.%u fps, no code %u: %08x", (unsigned)(fps10 / 10), (unsigned)(fps10 % 10),
-            xb_missing, (unsigned)xb_missing_pc);
-    } else {
-        snprintf(info, sizeof(info), "%u.%u fps, " XB_VERSION, (unsigned)(fps10 / 10), (unsigned)(fps10 % 10));
-    }
-    /* a frame's milliseconds: the game's sums, the wait for the display, drawing */
-    snprintf(times, sizeof(times), "game %u wait %u draw %u ms", spent[0], spent[1], spent[2]);
+    /* right before the menu, the race on average, its slowest 32 frames */
+    snprintf(fps, sizeof(fps), "fps %u.%u race %u.%u low %u.%u", (unsigned)(fps10 / 10), (unsigned)(fps10 % 10),
+        all10 / 10, all10 % 10, (unsigned)(race.low10 / 10), (unsigned)(race.low10 % 10));
+    /* a frame's milliseconds in the race: the game's sums, the wait for the display, drawing */
+    snprintf(times, sizeof(times), "game %u wait %u draw %u ms", (unsigned)(race.stage_ms[0] / n),
+        (unsigned)(race.stage_ms[1] / n), (unsigned)(race.stage_ms[2] / n));
     xgio_touch_stats(&silent, &errors);
     snprintf(touch, sizeof(touch), "touch quiet %u ms, err %u", (unsigned)silent, (unsigned)errors);
+    /* xb_log.c: for the bug report */
+    snprintf(missing, sizeof(missing), "no code %u: %08x", xb_missing, (unsigned)xb_missing_pc);
     xgio_wait();
     leds_off();
     present(); /* both halves of an interlaced picture from one frame */
     for (;;) {
+        items[MENU_TIME] = carma_no_time_limit ? "Time limit: none" : "Time limit: original";
         items[MENU_PICTURE] = xgio_interlaced() ? "Picture: striped, faster" : "Picture: whole";
-        xgio_message_box("PAUSED", items, 6, selected);
+        xgio_message_box("PAUSED, " XB_VERSION, items, xb_missing != 0 ? 8 : 7, selected);
         board_kick_watchdog();
         xgio_input(&in, g_ms);
         selected += in.detents;
         selected = selected < 0 ? 0 : selected >= MENU_CHOICES ? MENU_CHOICES - 1 : selected;
         if (in.click) {
-            if (selected != MENU_PICTURE) {
+            if (selected == MENU_TIME) {
+                carma_no_time_limit = !carma_no_time_limit;
+            } else if (selected == MENU_PICTURE) {
+                xgio_interlace(!xgio_interlaced());
+                memset(&race, 0, sizeof(race));
+            } else {
                 break;
             }
-            xgio_interlace(!xgio_interlaced());
         }
     }
     if (selected == MENU_RESTART) {
-        lcd_fill(0, 0, LCD_W, LCD_H, 0x000000);
-        board_reboot(); /* the snapshot is unpacked again: a new race */
+        restart();
     }
     paused_ms += g_ms - t0;
     if (message_until != 0) {
@@ -233,15 +295,22 @@ static void P_Swap(br_pixelmap* back_buffer) {
     present();
     board_kick_watchdog();
     if (++fps_frames >= 32) {
-        fps10 = fps_frames * 10000u / (g_ms - fps_t0 + 1);
-        fps_t0 = g_ms;
+        const uint32_t ms = g_ms - fps_t0 + 1;
+        fps10 = fps_frames * 10000u / ms;
+        xb_printf("%u.%u fps, game %u wait %u draw %u ms, heap %u\n", (unsigned)(fps10 / 10), (unsigned)(fps10 % 10),
+            (unsigned)(stage_ms[0] / fps_frames), (unsigned)(stage_ms[1] / fps_frames), (unsigned)(stage_ms[2] / fps_frames),
+            (unsigned)carma_heap_race_used());
+        race.frames += fps_frames;
+        race.ms += ms;
+        if (race.low10 == 0 || fps10 < race.low10) {
+            race.low10 = fps10;
+        }
         for (i = 0; i < 3; i++) {
-            spent[i] = (uint16_t)(stage_ms[i] / fps_frames);
+            race.stage_ms[i] += stage_ms[i];
             stage_ms[i] = 0;
         }
+        fps_t0 = g_ms;
         fps_frames = 0;
-        xb_printf("%u.%u fps, game %u wait %u draw %u ms, heap %u\n", (unsigned)(fps10 / 10), (unsigned)(fps10 % 10),
-            spent[0], spent[1], spent[2], (unsigned)carma_heap_race_used());
     }
     poll_keys();
     if (menu_shown) { /* its time is nobody's */
@@ -312,6 +381,7 @@ static void race_starting(void) {
     }
     RNG->CR = 0;
     srand(r);
+    carma_no_time_limit = !(kept & KEPT_TIME_LIMIT); /* Kerny: 45 seconds are no race (MEETINGS.md, 0.0.14) */
     race_running = 1;
     fps_t0 = stage_t0 = g_ms;
     xb_printf("race: random seed %08x\n", (unsigned)r);
@@ -319,7 +389,8 @@ static void race_starting(void) {
 
 static void hud_frame(const carma_hud_t* h) {
     int cars = h->opponents - h->opponents_wasted;
-    hud.time_left_ms = h->timer_ms > 0 ? (uint32_t)h->timer_ms : 0;
+    race_ms = h->race_ms;
+    hud.clock_ms = carma_no_time_limit ? race_ms : h->timer_ms > 0 ? (uint32_t)h->timer_ms : 0;
     hud.credits = h->credits;
     hud.laps = (uint16_t)h->lap;
     hud.laps_total = (uint16_t)h->laps;
@@ -350,8 +421,8 @@ static void race_over(int reason) {
         "ALL LAPS DONE", "EVERY PEDESTRIAN KILLED", "ALL OPPONENTS WASTED", "RACE ABANDONED", "OUT OF TIME",
         "DEMO OVER", "YOU WON", "YOU LOST"
     };
-    char kills[32], credits[32];
-    const char* lines[4];
+    char kills[32], credits[32], took[32];
+    const char* lines[5];
     uint32_t t0;
     xgio_input_t in;
 
@@ -359,24 +430,27 @@ static void race_over(int reason) {
     xgio_wait();
     leds_off();
     audio_silence();
+    present(); /* as in menu() */
     snprintf(kills, sizeof(kills), "Pedestrians %u/%u", hud.peds, hud.peds_total);
     snprintf(credits, sizeof(credits), "Credits %d", (int)hud.credits);
     lines[0] = reason >= 0 && reason < 8 ? results[reason] : "RACE OVER";
     lines[1] = kills;
     lines[2] = credits;
-    lines[3] = "Click: race again";
+    snprintf(took, sizeof(took), "%u:%02u at %u.%u fps", (unsigned)(race_ms / 60000), (unsigned)(race_ms / 1000 % 60),
+        race_fps10() / 10, race_fps10() % 10);
+    lines[3] = took;
+    lines[4] = "Click: race again";
     /* a moment, so that a knob pressed in the race's last second does not skip the result */
     for (t0 = g_ms; g_ms - t0 < 1000;) {
         board_kick_watchdog();
         xgio_input(&in, g_ms);
     }
     for (;;) {
-        xgio_message_box("RACE OVER", lines, 4, 3);
+        xgio_message_box("RACE OVER", lines, 5, 4);
         board_kick_watchdog();
         xgio_input(&in, g_ms);
         if (in.click) {
-            lcd_fill(0, 0, LCD_W, LCD_H, 0x000000);
-            board_reboot(); /* the snapshot again: a new race */
+            restart();
         }
     }
 }
@@ -406,6 +480,10 @@ void xb_game_board(void) {
     leds_init();
     has_touch = touch_init();
     xgio_init();
+    read_kept();
+    if (kept != 0) {
+        xgio_interlace((kept & KEPT_STRIPES) != 0);
+    }
 }
 
 /* Called with the game's RAM restored (xb_boot.c), before the jump into the race. */

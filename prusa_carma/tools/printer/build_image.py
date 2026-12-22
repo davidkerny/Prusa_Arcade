@@ -15,9 +15,9 @@ OUT.bin, for 0x08020200 (after the bootloader's part and the .bbf header), is
   race heap's first header), the 3D window, the .ccm variables, the stack from the saved SP up;
 - carma_image_hdr (port/xb_boot.c) filled in: where those are, their CRC-32, the registers.
 
-Prints what takes the flash and the RAM; exit 1 when the image does not fit, or when its code uses a
+Prints what takes the flash and the RAM; exit 1 when the image does not fit, when its code uses a
 variable or constant that tools/emu/unused.py left out (a list older than the code: the linker map
-beside the ELF tells).
+beside the ELF tells), or when it holds the path of the folder it is built in or of the game's data.
 """
 import json
 import os
@@ -237,6 +237,13 @@ def main():
     flash_end = snap.head.get("flash_end") or snap.word(sym["fd_next"])
     image[data_start - start:] = snap.read(data_start, (flash_end + 7) & ~7)
 
+    def same_everywhere(data):
+        for folder in (os.getcwd(), snap.head["semihost"].get("game")):
+            if folder and folder.encode() in data:
+                fail("%s is in the image: another folder would give another firmware (tools/emu/run.py)" % folder)
+
+    same_everywhere(image)
+
     # the game's RAM
     ram_lo, ram_hi = sym["__game_ram_start__"], snap.word(sym["race_base"]) + 8
     sp, stack_top = core["SP"], sym["__stack_top"]
@@ -255,6 +262,7 @@ def main():
             if lo <= a and a + n <= hi:
                 raw[a - lo:a - lo + n] = fill * n
         raw = bytes(raw)
+        same_everywhere(raw)
         blob = lz4_block(raw)
         if lz4_unpack(blob) != raw:
             fail("LZ4: 0x%08x does not come back" % lo)

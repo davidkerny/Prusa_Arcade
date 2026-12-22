@@ -1599,6 +1599,11 @@ void AwardTime(tU32 pTime) {
     if (gRace_finished || gFreeze_timer || gNet_mode != eNet_mode_none) {
         return;
     }
+#if defined(PRUSA_CARMA) && CARMA_PRINTER
+    if (carma_no_time_limit) { /* as if frozen */
+        return;
+    }
+#endif
 
     the_time = GetTotalTime();
     if (pTime != 0) {

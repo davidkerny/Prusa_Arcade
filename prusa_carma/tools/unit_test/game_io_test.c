@@ -341,7 +341,7 @@ static void expect_text(const char *what, int x, int y, int scale, const char *w
 }
 
 static void test_hud(void) {
-    xgio_hud_t h = { .time_left_ms = 83456, .credits = 12500, .laps = 1, .laps_total = 4, .peds = 9, .peds_total = 135,
+    xgio_hud_t h = { .clock_ms = 83456, .credits = 12500, .laps = 1, .laps_total = 4, .peds = 9, .peds_total = 135,
                      .speed = 99, .damage = 7, .rivals = 3 };
     static const char row40[] = "                                        ";
     screen_fill(UNTOUCHED);
@@ -381,12 +381,14 @@ static void test_hud(void) {
         CHECK(px == (want_px), #change ": %ld pixels, want %ld", px, (long)(want_px)); \
         expect_text(what, x, y, scale, text); \
         px = hud_draw(&h); CHECK(px == 0, #change ", then the same again: %ld pixels", px); } while (0)
-    STEP(h.time_left_ms = 83499, 0, "time", 177, 9, 3, "01:23.4"); // the same tenth
-    STEP(h.time_left_ms = 83500, 18 * 24, "time", 177, 9, 3, "01:23.5");
-    STEP(h.time_left_ms = 59999, 4 * 18 * 24, "time", 177, 9, 3, "00:59.9");
-    STEP(h.time_left_ms = 0, 3 * 18 * 24, "time", 177, 9, 3, "00:00.0");
-    STEP(h.time_left_ms = 5999999, 5 * 18 * 24, "time", 177, 9, 3, "99:59.9");
-    STEP(h.time_left_ms = 0xFFFFFFFFu, 0, "time", 177, 9, 3, "99:59.9");
+    STEP(h.clock_ms = 83499, 0, "time", 177, 9, 3, "01:23.4"); // the same tenth
+    STEP(h.clock_ms = 83500, 18 * 24, "time", 177, 9, 3, "01:23.5");
+    STEP(h.clock_ms = 59999, 4 * 18 * 24, "time", 177, 9, 3, "00:59.9");
+    STEP(h.clock_ms = 0, 3 * 18 * 24, "time", 177, 9, 3, "00:00.0");
+    STEP(h.clock_ms = 5999999, 5 * 18 * 24, "time", 177, 9, 3, "99:59.9");
+    STEP(h.clock_ms = 6000000, 7 * 18 * 24, "time", 177, 9, 3, "100:00 "); // no room for the tenths
+    STEP(h.clock_ms = 6059999, 2 * 18 * 24, "time", 177, 9, 3, "100:59 ");
+    STEP(h.clock_ms = 0xFFFFFFFFu, 7 * 18 * 24, "time", 177, 9, 3, "9999:59");
     STEP(h.laps = 2, CHARS(1), "laps", 8, 17, 2, "2/4  ");
     STEP((h.laps = 10, h.laps_total = 12), CHARS(5), "laps", 8, 17, 2, "10/12");
     STEP(h.peds = 10, CHARS(6), "peds", 84, 17, 2, "10/135 ");
@@ -477,7 +479,7 @@ static void test_hud(void) {
     xgio_present(p, 192, 120, 192);
     xgio_present(p, 192, 120, 192);
     expect_text("speed after a picture", 438, 77, 2, "999");
-    expect_text("time after a picture", 177, 9, 3, "99:59.9");
+    expect_text("time after a picture", 177, 9, 3, "9999:59");
     free(p);
     xgio_init();
     CHECK(hud_draw(&h) == first, "after xgio_init() not all of the HUD is drawn again");
@@ -919,7 +921,7 @@ static void test_knob(void) {
 
 static void shot(const char *path) {
     static uint8_t p[120][192];
-    xgio_hud_t h = { .time_left_ms = 83456, .credits = 12500, .laps = 1, .laps_total = 4, .peds = 17, .peds_total = 135,
+    xgio_hud_t h = { .clock_ms = 83456, .credits = 12500, .laps = 1, .laps_total = 4, .peds = 17, .peds_total = 135,
                      .speed = 124, .damage = 38, .rivals = 2, .message = "RECOVERY COSTS 500 CREDITS" };
     for (int y = 0; y < 120; y++)
         for (int x = 0; x < 192; x++) p[y][x] = (uint8_t)(x + y);

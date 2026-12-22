@@ -1,10 +1,10 @@
 # HANDOFF: prusa_carma
 
-Version 0.0.13 (`VERSION`), Dec 2026, an alpha on [Releases](https://github.com/davidkerny/Prusa_Arcade/releases).
+Version 0.0.14 (`VERSION`), Dec 2026, an alpha on [Releases](https://github.com/davidkerny/Prusa_Arcade/releases).
 Carmageddon (Dethrace engine, BRender software renderer) as a standalone firmware for the xBuddy printers and the
-XL. **It runs on a real printer**: one race of the freeware demo, 0.0.11 on Kerny's XL at 12 to 18 fps, with faults
-that 0.0.12 fixes and a time limit that 0.0.13 throws out (MEETINGS.md). What came after 0.0.11 has only been driven on
-emulated boards. Brno has been
+XL. **It runs on real printers**: one race of the freeware demo, 0.0.13 on Kerny's CORE One (19.7 fps, standing still) and
+the game on his XL (0.0.11: 12 to 18 fps, with faults that 0.0.12 fixes). 0.0.14 throws out the race's time limit
+(MEETINGS.md) and has only been driven on emulated boards; no real MK4 or MK3.5 has seen any of it. Brno has been
 waiting for its new main station for a hundred years; we needed two weeks and a Christmas. Read AGENTS.md (rules, layout, commands) and SAFETY.md (claims) too;
 DETAILS.md for a number, MEETINGS.md for a decision, HISTORY.md only when a step of 0.0.1-0.0.8 gets reopened.
 Digging in there for fun is grave robbing, and the bodies are not even pretty.
@@ -49,13 +49,12 @@ make EMU_PYTHON=/tmp/venv/bin/python boot-test # pictures of the display in buil
 # the XL: XL=1 on each of the last three
 ```
 
-The same source gives the same file to the byte, and `main` gives the released 0.0.13 (built again from a clean copy and
-compared), but two things move the addresses that the image holds, and with them a few hundred bytes:
-- *the path*: the folder of the game's data ends up in the image, like a drunk's address on a slip in his pocket. 0.0.13 was
-  built in `/home/user/prusa_arcade/prusa_carma`; to compare from elsewhere, mount the copy there (`unshare -m`, `mount
-  --bind`). For the next version: let `tools/emu/run.py` tell the game a fixed path (`getcwd()`: `port/emu_posix.c`);
-- *the PC test's code*: `port/host_monkey.c` and `host_probe.c` sit in the ELF's builder half, so a changed test is a changed
-  firmware. Hence the `#ifndef __arm__` in `play_chase()`. For the next version: keep the plays out of that ELF altogether.
+The same source gives the same file to the byte, from whatever folder (0.0.14, built again from a clean copy elsewhere
+and compared: MEETINGS.md). Up to 0.0.13 the image held the path of the game's data, like a drunk's address on a slip
+in his pocket; now `tools/emu/run.py` tells the game it lives in `/game`, and `build_image.py` throws out whoever
+remembers more. One thing still moves the addresses that the image holds, and with them a few hundred bytes: **the PC
+test's code**. `port/host_monkey.c` and `host_probe.c` sit in the ELF's builder half, so a changed test is a changed
+firmware. Hence the `#ifndef __arm__` in `play_chase()`; keeping the plays out of that ELF altogether would be better.
 
 | `port/` file | What |
 |---|---|
@@ -81,11 +80,12 @@ lottery winnings of 0.0.9 went where lottery winnings go in this town: meat, dri
 
 ## Next steps
 
-1. **Kerny flashes 0.0.13** (XL or MK4, whichever he has at hand; test plan: MEETINGS.md, 0.0.13): does a race live
-   to its own end, does the throttle hold, whole or striped picture, and the pause menu's three lines
-   of numbers. (The investor has got his hands dirty and found he likes it. There is no way back to boats.)
+1. **Kerny flashes 0.0.14** (CORE One or XL, whichever he has at hand; test plan: MEETINGS.md, 0.0.14): how does it drive
+   when nobody is counting, and the pause menu's `fps ... race ... low` line after a few minutes at the wheel. (The investor has got
+   his hands dirty and found he likes it. There is no way back to boats.)
 2. After that, by what he finds: controls and layout (the scale and interlacing are switches:
-   `XGIO_SCALE`, `XGIO_INTERLACE`), speed: the menu's "game, wait, draw" says which of the three to work on.
+   `XGIO_SCALE`, `XGIO_INTERLACE`), speed: the menu's "game, wait, draw" says which of the three to work on. Standing still
+   on a real CORE One it is the drawing, 45 of 50 ms.
 3. The room is spent (MEETINGS.md, 0.0.10: what it bought and what is left). A second opponent needs ~9 KB
    of RAM more; wait for the frame rate first, no point inviting more guests to a party with one toilet.
 4. Sound: the firmware is silent (`S3/` runs without a driver); the other games' speaker code is in
@@ -133,8 +133,10 @@ lottery winnings of 0.0.9 went where lottery winnings go in this town: meat, dri
   black, do not zoom in hoping. Less hokna, more škopek.
 - One change at a time against the same pictures: a change to what a race reads in collision changes
   the scripted races (judge those by plausibility, not by equal kill counts).
-- Before a firmware goes out: `boot-test` as it is, with `--monkey` seeds, with `--frame-ms 400 --monkey 23`
-  (the race ends, a click restarts), `--finish laps`, `peds` and `cars`, `--powerups --frames 800`, `--water`, `--chase`,
+- Before a firmware goes out: `boot-test` as it is, with `--monkey` seeds, with `--play tools/printer/time_limit.txt
+  --finish clock --restarts 2 --frame-ms 200 --frames 700` (the player switches the original time limit and the stripes on,
+  starts again, still has them, runs out of time, starts again, presses the reset button: the defaults are back), `--finish laps`, `peds` and `cars` (`--restarts 1`: and once more, with the
+  RAM as the first race left it), `--powerups --frames 800`, `--water`, `--chase`,
   a long one (`--endless --frames 2400`) and `--align` (`BOOT_ARGS`); they can run side by side. And
   `tools/emu/more_drives.py build/data/carmdemo 200 250`: fifty random drives the image has never heard of, 15 seconds a
   piece on one core (`--play chase`, `--play water`: hunts and baths instead). Take fresh numbers each time; a monkey that

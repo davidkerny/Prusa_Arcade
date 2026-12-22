@@ -58,6 +58,8 @@ static struct {
 #endif
 int carma_race_on; /* carma_port.h */
 int carma_window_active;
+int carma_no_time_limit;
+uint32_t carma_race_ms;
 /* the 320x200 screens the menus drew in: not touched by the race (host_probe.c's rules) */
 void* carma_old_back_pixels, * carma_old_depth_pixels;
 
@@ -147,6 +149,7 @@ void carma_hud_update(void) {
 
     memset(&hud, 0, sizeof(hud));
     hud.timer_ms = gTimer;
+    hud.race_ms = carma_race_ms;
     hud.countdown = (int8_t)(gCountdown > 0 && gCountdown <= 5 ? gCountdown : 0);
     hud.lap = (int16_t)gLap;
     hud.laps = (int16_t)gTotal_laps;
@@ -168,7 +171,7 @@ void carma_hud_update(void) {
         hud.opponents_wasted += GetCarSpec(eVehicle_opponent, i)->knackered != 0;
     }
     carma_hud_frame(&hud);
-    carma_comment_frame(hud.timer_ms, hud.speed_mph, car->car_master_actor->t.t.mat.m[1][1] < -0.3f);
+    carma_comment_frame(carma_no_time_limit ? 0 : hud.timer_ms, hud.speed_mph, car->car_master_actor->t.t.mat.m[1][1] < -0.3f);
 }
 
 #endif

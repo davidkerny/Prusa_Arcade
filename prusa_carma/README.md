@@ -1,14 +1,22 @@
 # prusa_carma: Carmageddon for Prusa printers (in development)
 
-**Status 0.0.13 (alpha): it runs on a real printer, with a shitload of blood.** One race of the
+**Status 0.0.14 (alpha): it runs on real printers, a CORE One and an XL, with a shitload of blood.** One race of the
 freeware demo, with an opponent, pedestrians, puddles, spurts and a commentator without manners, in a
-192x120 view shown at double size, and without the demo's 4-minute limit. **0.0.11 ran on a real Prusa XL** at 12 to
-18 fps and dropped dead in the second minute, which around here still counts as a decent performance; the versions
-since fix that and a lot more, but **0.0.13 has only been driven on emulated boards so far, and no real MK4, MK3.5 or
-CORE One has tried any of it yet.** Silent so far. You flatten a granny and she goes without a peep, as if
-somebody had already held a pillow over her.
+192x120 view shown at double size. And **no time limit**: neither the demo's 4 minutes nor the race's own 45 seconds,
+you may stay till everybody is dead or till somebody needs the printer for printing. **0.0.13 shows 19.7 fps on a real
+CORE One**, standing still; 0.0.11 did 12 to 18 on a real XL and dropped dead in the second minute, which around here
+still counts as a decent performance, and which has been fixed since. **No real MK4 or MK3.5 has tried any of it yet**,
+and 0.0.14 itself has only been driven on emulated boards so far. Silent, too. You flatten a granny and she goes
+without a peep, as if somebody had already held a pillow over her.
 
 **Download:** the `.bbf` for your printer is on the [Releases](https://github.com/davidkerny/Prusa_Arcade/releases) page.
+
+<p align="center">
+  <a href="../images/carma_coreone_race.jpg"><img src="../images/carma_coreone_race.jpg" width="70%" alt="The player's red car on the pavement with two tracks of blood from its tyres, on a Prusa CORE One"></a>
+</p>
+
+*0.0.13 on CORE One: one pedestrian down, 183 to go. The red car is yours. The two red lines on the pavement used to
+belong to somebody else.*
 
 <p align="center">
   <a href="../images/carma_xl_start.jpg"><img src="../images/carma_xl_start.jpg" width="32%" alt="The countdown, seen from above, on a Prusa XL"></a>
@@ -43,11 +51,11 @@ Part of [prusa_arcade](../README.md).
 
 | Printer | File |
 |---|---|
-| MK4, MK4S, MK3.9, MK3.9S | `prusa_carma-mk4-0.0.13.bbf` |
-| MK3.5, MK3.5S | `prusa_carma-mk3.5-0.0.13.bbf` |
-| CORE One | `prusa_carma-coreone-0.0.13.bbf` |
-| CORE One L | `prusa_carma-coreonel-0.0.13.bbf` |
-| XL (any number of toolheads) | `prusa_carma-xl-0.0.13.bbf` |
+| MK4, MK4S, MK3.9, MK3.9S | `prusa_carma-mk4-0.0.14.bbf` |
+| MK3.5, MK3.5S | `prusa_carma-mk3.5-0.0.14.bbf` |
+| CORE One | `prusa_carma-coreone-0.0.14.bbf` |
+| CORE One L | `prusa_carma-coreonel-0.0.14.bbf` |
+| XL (any number of toolheads) | `prusa_carma-xl-0.0.14.bbf` |
 
 The XL has a different board and a program of its own. Its file goes into an XL and nowhere else, the others
 never into an XL. Sticking it in the wrong hole is how half the paternity suits at the Brno court begin.
@@ -64,22 +72,25 @@ ambulance, you broke off the wrong one.)
 | touchscreen, right part, lower half (hold) | repair, costs credits |
 | knob turn | steering |
 | knob held (under 4 s) | handbrake |
-| knob held 4 s | pause menu: continue, restart the race, whole or striped (faster) picture |
+| knob held 4 s | pause menu: continue, restart the race, time limit (none or the original), whole or striped (faster) picture |
 
-The race ends when the time runs out, the opponent is wasted, all 184 pedestrians are dead or the lap (5 checkpoints) is
-done; a click starts it again. The freeware demo used to call last orders after 4 minutes; that landlord
-has been thrown out. Finishing the lap like a decent citizen is technically possible, the way it is
-technically possible to leave a Brno pub after one beer. Killing pedestrians and passing checkpoints adds
-time. Every corpse buys you extra life, a pension scheme the štatl has been eyeing with real interest.
+The race ends when the opponent is wasted, all 184 pedestrians are dead or the lap (5 checkpoints) is done; a click
+starts it again. Finishing the lap like a decent citizen is technically possible, the way it is technically possible
+to leave a Brno pub after one beer. **Time is no reason to stop**: the clock on top counts up and shows how long you
+have been at it. Whoever misses 1997 switches the original limit on in the pause menu: 45 seconds, 20 more for each
+dead pedestrian and up to 90 for ramming the opponent. Every corpse buys you extra life, a pension scheme the štatl
+has been eyeing with real interest. What you choose in the menu should still be there in the next race (the emulated
+printers agree, nobody has asked a real bootloader yet); the reset button and the power switch bring the defaults
+back.
 
 ## The render demo
 
 | Printer | File |
 |---|---|
-| MK4, MK4S, MK3.9, MK3.9S | `prusa_carma-mk4-0.0.13-renderdemo.bbf` |
-| MK3.5, MK3.5S | `prusa_carma-mk3.5-0.0.13-renderdemo.bbf` |
-| CORE One | `prusa_carma-coreone-0.0.13-renderdemo.bbf` |
-| CORE One L | `prusa_carma-coreonel-0.0.13-renderdemo.bbf` |
+| MK4, MK4S, MK3.9, MK3.9S | `prusa_carma-mk4-0.0.14-renderdemo.bbf` |
+| MK3.5, MK3.5S | `prusa_carma-mk3.5-0.0.14-renderdemo.bbf` |
+| CORE One | `prusa_carma-coreone-0.0.14-renderdemo.bbf` |
+| CORE One L | `prusa_carma-coreonel-0.0.14-renderdemo.bbf` |
 
 Each also comes as `...-renderdemo-x87double.bbf`: the same demo with BRender's original
 triangle setup arithmetic (emulated x87 in double precision, which the printer's CPU can only

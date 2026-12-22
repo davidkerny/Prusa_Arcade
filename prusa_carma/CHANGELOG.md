@@ -1,5 +1,31 @@
 # Changelog
 
+## 0.0.14 (Dec 2026, alpha): take your time
+
+- **No time limit.** After the demo's 4 minutes the race's own clock had to go: 45 seconds at the start and 20 more for a
+  corpse, "hrozne kratky" (Kerny, who by then had raced on a real CORE One). The clock counts up now and shows how long
+  you have been at it. The pause menu has the original limit for whoever wants to be shouted at (*Time limit: none* /
+  *original*; `carma_no_time_limit`, `CheckTimer()` in `mainloop.c`).
+- Without the limit a barrel with time in it pays credits, 15 a second, as the game does for the seconds left after a win.
+- **The pause menu's choices survive a restart**, time limit and picture. A restart is a chip reset, so they travel in the
+  RAM, a hundred and eighty kilobytes of copies, in case the bootloader wipes its boots on some of them (`restart()`,
+  `read_kept()` in `port/xb_game.c`). Reset button or power switch: defaults. Proven on the emulated boards; what a real
+  bootloader leaves of it, Kerny will see.
+- **Honest speeds.** Whoever opens the menu has just stood on the handbrake for 4 seconds, so what it showed was the top speed
+  of a parked car. Now: `fps` (the last 32 frames, as before), `race` (all of them), `low` (the slowest 32), and `game`,
+  `wait`, `draw` over the whole race. The box at the end of a race has its time and its fps. The version sits in the
+  menu's title.
+- The clock goes on after 99:59.9, as 100:00 and so on up to 9999:59.
+- **The same firmware from any folder.** The path of the game's data on the PC that built it was in the image, twice;
+  `tools/emu/run.py` now tells the game it lives in `/game`, and `build_image.py` refuses an image that knows better.
+- Behind the result of a striped race stands one picture, not two halves of two.
+- Tests: `boot_test.py --restarts N` starts the emulated printer again with the RAM the last race left behind, messed up in
+  places as by a bootloader, and checks that the menu's choices are still there; `--finish clock` with
+  `tools/printer/time_limit.txt` switches the original limit on, restarts, runs out of it, races again and presses the reset
+  button, after which the defaults must be back. Every run checks that a race starts without a limit. `carmahost
+  --no-time-limit` for the PC.
+- README: checkpoints pay credits, they never added any time. The CORE One's first numbers: MEETINGS.md.
+
 ## 0.0.13 (Dec 2026, alpha): nobody rings last orders
 
 - **No time limit of the demo.** The freeware demo threw everybody out after 4 minutes with DEMO OVER, whatever

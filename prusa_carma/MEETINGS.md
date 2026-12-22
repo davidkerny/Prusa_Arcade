@@ -6,6 +6,87 @@ tightest budget). Each new version gets its own section on top. The plan stays i
 the measurements in DETAILS.md, the changes in CHANGELOG.md. Picture the minutes of a pub table where one
 bloke pays, the other one types and neither is allowed to go home.
 
+## 0.0.14 (Dec 2026, alpha): race till somebody needs the printer
+
+**Kerny, 22 Dec 2026**, with two photos: "Posledni verze carma maka na core one", and a moment later "Uz to bezelo na core
+one a xl". So 0.0.13 slaves away on a real **CORE One**, and two kinds of printer have now seen the thing alive. Both
+photos were taken by a man who should have been racing. One is the [picture](../images/carma_coreone_race.jpg) for the
+release, the other one is worth more: it has numbers on it (below).
+
+And then: "Kazdopadne casovy limit na zavod je hrozne kratky. Hraje se to blbe, takze by bylo vhodne mit moznost hrat
+dele." For the auditors: it is over much too soon, that spoils the fun, and he would like to be able to go on for longer.
+Which of us would not.
+
+**What the clock was.** The game's own rules, read out of the running race at the easiest skill, which is ours: 45 s to start
+with, 20 more for a dead pedestrian, up to 90 for ramming the opponent. Checkpoints pay credits and no time at all; the README
+had been claiming otherwise since the day it was written. On a PC of 1997, with a keyboard, that is a living. With a
+thumb for a throttle and a knob for a wheel, the 45 seconds are gone before you have found out which end of the car is
+the front.
+
+**Decided**: the printer races **without a limit**.
+- The clock counts up and shows how long you have been at it, countdown and pauses left out. After 100 minutes it drops the
+  tenths, and it goes up to 9999:59. That is a week. By then somebody will have come looking for you, or at least for the
+  printer.
+- The pause menu has a line *Time limit: none* / *Time limit: original*. Switched on in the middle of a race, the 45 seconds
+  start there and then; switched off, they stand still.
+- A kill still pays its credits, only the 20 seconds have nobody to go to. A barrel with time in it pays 15 credits a
+  second instead, which is what the game itself gives for the seconds left over after a win. After a win it still counts the
+  45 seconds that never ran, and pays for those too. No complaints so far.
+- What ends a race now: the lap, 184 funerals, the opponent's own, or the menu.
+- **The menu's choices go with you into the next race**, this one and the picture's. A restart is a reset of the chip, which
+  leaves the RAM alone, but in between comes the bootloader, and how much of the RAM it uses nobody here knows. So on the way
+  out the firmware papers all the RAM that the dead race needs no more, 186 KB, with the choices, like the štatl before an
+  election, and on the way in it looks for a poster that is still hanging and tears down the rest. So the reset button and the
+  power switch bring back the defaults.
+
+**What the CORE One says** (0.0.13, the pause menu in Kerny's photo):
+
+| In the menu | CORE One | What it means |
+|---|---|---|
+| Picture | whole | the default since 0.0.12, no stripes |
+| fps | 19.7 | the bar had said 12 to 20. The XL showed 12.0 to 17.8 with 0.0.11 |
+| game, wait, draw | 5, 0, 45 ms | nine tenths of a frame are drawing; nobody waits for the display |
+| touch quiet | 1 550 ms | with a finger on it the touch controller did not say a word for a second and a half |
+| touch err | 0 | not one failed read |
+
+What follows from it:
+- **The thumb was innocent.** 0.0.11 let go of the throttle after half a second of silence from the controller. Here is a real
+  controller that kept silent three times as long, with the finger on it all the time. So 0.0.12's cure, that a finger is
+  down until the controller says it is up, was the right one, and this is its first real witness.
+- **These numbers are of a parked car.** All of them so far, the XL's too: whoever opens the menu has held the knob for 4 s, the
+  knob is the handbrake, and the menu showed the last 32 frames. We have been timing a runner on the
+  toilet. What the thing does at full speed in the middle of the štatl nobody knows yet. So the menu now shows three
+  speeds: `fps` as before, `race` for the whole race and `low` for its slowest 32 frames; `game`, `wait` and `draw` are of the
+  whole race as well, and the box at its end says how long it took and at how many fps.
+- **Speed is won in drawing** or nowhere. For that parked car the stripes would have gained nothing: the display was ready before
+  the next picture was. Whether that holds while driving, `wait` will say.
+- **The thin bars** above LAPS, PEDS and the clock, a question since 0.0.11: the CORE One has them too. In the photo they sit
+  at the very edge of the display, as wide as the text under them and of its colour, only darker and smeared, and
+  our code draws nothing in the top five rows. It is the text admiring itself in the bezel. Case closed, nobody gets
+  fired.
+
+**Second opinions.** Before it was built for good, four readers went over the change, one angle each, and behind each of them
+stood a sceptic who was paid to talk them out of whatever they had found. What survived:
+- the clock would have stopped dead at 99:59.9. As a countdown it never got anywhere near that;
+- the choice in the menu was forgotten by the next race, one line below *Restart the race*. Hence the posters;
+- the README promised 120 s for wasting the opponent. The rules do say so, only he is the last one: the race is over
+  the moment he dies, and the 120 s arrive at a locked door;
+- the new test did not know that somebody has to click the result away, and would have called a good firmware bad. An old
+  one, random driver no. 23 running out of time, would have gone on reporting "ok" without ever running out of anything
+  again. Both know now, and the board test starts the board a second time with the RAM as the first race left it, which
+  nobody had ever tried.
+
+And one for the CEO, who read his own posters once more before printing them: the firmware's start keeps its notes in the very RAM
+it is cleaning. An interrupt at the wrong moment could have put a fresh poster up behind the cleaner's back, and once in a blue
+moon the reset button would have come back with last night's choices. Now every poster carries the address of its wall and is
+worth nothing on any other. While at it: behind the result of a striped race there were two pictures mixed into one; now
+it is one, as in the menu. And the path of our own folder, which sat in every firmware so far like a name tag in a pair of
+underpants, is out.
+
+Left as it is: there is a barrel that raises the dead ("Pedestrian respawn!"), and the counter does not take them off
+again. It counts killings, not corpses, so the race can be won while a good part of them is out for a second walk. That is how
+it was in 1997, and the registry office has seen stranger lists.
+
 ## 0.0.13 (Dec 2026, alpha): last orders abolished
 
 **Kerny, 22 Dec 2026**, on DEMO OVER: "dej do prdele časové limit dema, takové cypoviny v mojí verzi nebudou
@@ -122,8 +203,9 @@ The barrel was scraped by the last three versions, and what is left on the botto
 
 Nine hours at the wheel in the long races alone: no licence, no toilet, no regrets.
 
-**What no emulator can tell**: how fast it runs, how it feels, what the display makes of it. No version after
-0.0.11 has been on a real printer, and nothing of Carmageddon ever on a real MK4, MK3.5 or CORE One.
+**What no emulator can tell**: how fast it runs, how it feels, what the display makes of it. When this was written, no
+version after 0.0.11 had been on a real printer. It took Kerny a few hours to put 0.0.13 on a CORE One: the first answers,
+the bars of point 5 among them, are in 0.0.14 above.
 
 **Test plan**, when Kerny gets to a printer:
 1. Drive until the race ends by itself. Red screen: now it says why; photograph it, all of it, before touching anything.

@@ -7,7 +7,7 @@ folder.
 
 Shove it in first and read up on it afterwards: that is how half of Brno got its children. Here you read first.
 
-**State 0.0.13: two firmwares.** The **game** (`make game-bbf` ->
+**State 0.0.14: two firmwares.** The **game** (`make game-bbf` ->
 `build/prusa_carma-<printer>-<version>.bbf`): one race of the freeware demo, unpacked from a snapshot
 in the image. And the **render demo** (`make bbf` -> `...-renderdemo.bbf`, `...-x87double.bbf`):
 BRender's synthetic scenes, no game. Both for the xBuddy boards (MK4, MK3.5, CORE One, CORE One L) and, as
@@ -62,7 +62,7 @@ character references are shit.
 | 4 | **OTP is only read** (the board's BOM id). | `platform/xbuddy/otp.c` | read the function: `const volatile` reads only |
 | 5 | **GT911 configuration is never written.** The only register written is the status register 0x814E (acknowledges a touch report). | `platform/xbuddy/touch.c` `touch_write_reg()` | `grep -n "touch_write_reg\|GT911_REG_STATUS" platform/xbuddy/touch.c` |
 | 6 | **Backup SRAM is never touched.** | `platform/xbuddy/xbuddy.ld`, `board.c` | `grep -rnE "BKPSRAM\|BDRST\|0x40024000" $D` finds only a comment |
-| 7 | **The bootloader's shared RAM (DXRAM, 0x20000000-0x200000FF) is not used for data.** The linker's RAM starts at 0x20000100. The one write is the "update" flag when you quit, as the official firmware's `M997`. | `platform/xbuddy/xbuddy.ld` `MEMORY`, `board.c` `board_reboot_to_bootloader()` | `grep -rn "DX_FW_UPDATE_FLAG" $D` |
+| 7 | **The bootloader's shared RAM (DXRAM, 0x20000000-0x200000FF) is not used for data.** The linker's RAM starts at 0x20000100. The one write is the "update" flag when you quit, as the official firmware's `M997`. The pause menu's choices go over a restart in the game's own RAM: from the window to the end of the SRAM, and the depth window in the CCM. | `platform/xbuddy/xbuddy.ld` `MEMORY`, `board.c` `board_reboot_to_bootloader()`, `port/xb_game.c` `restart()` | `grep -rn "DX_FW_UPDATE_FLAG" $D`; boot test with `--restarts 1` |
 | 8 | **No files are written (or read).** The firmwares have no file system. Every file function ends in newlib's `_open()`, which refuses every name: `port/xb_demo.c`, and in the game `port/xb_syscalls.c` (the files there are the emulator's, for loading the race on a PC: only with `carma_builder_flag`, which `tools/emu/run.py` sets and the image has at 0). Network play is a stub (`port/net_null.c`). | `port/xb_demo.c` `_open()`, `port/xb_syscalls.c` | `grep -n "carma_builder_flag" port/xb_syscalls.c`: the first thing in every function; `grep -rn "carma_builder_flag *=" port` finds no assignment but its definition |
 | 9 | **Heaters stay off and stepper drivers stay disabled** for the whole session, set as the very first thing after reset, before the clocks (pins: prusa_doomed's SAFETY.md claim 9). The error screen runs `board_safe_state()` again. | `platform/xbuddy/safe_state.c` `board_safe_state()`, `port/xb_demo.c` `error_screen()`, `port/xb_log.c` `xb_error_screen()` | `grep -rnE "TIM3\|GPIOB, (0\|1)\b" $D` finds only the two lines of `board_safe_state()`; `make unit-test` checks exactly these pins, each at its level, and no other (xBuddy, XLBuddy for seven BOM ids); boot test |
 | 10 | **Fans (xBuddy): print fan off, hotend fan on while the nozzle is hot**, like the official firmware at idle. On a crash: hotend fan on. | `platform/xbuddy/fans.c` | `make unit-test` |
@@ -89,8 +89,8 @@ warranty.
 
 Build it yourself: `make bbf` (the render demo), `make snapshot-check game-bbf` (the game). Two builds from
 the same commit and toolchain (arm-none-eabi-gcc 13.2.1 from Ubuntu 24.04, Python 3) give byte-identical
-`.bbf` files
-(checked for 0.0.2 to 0.0.7, both variants). No game data goes into the render
+`.bbf` files, from 0.0.14 on in whatever folder
+(checked for the render demo 0.0.2 to 0.0.7 and the game 0.0.13 and 0.0.14). No game data goes into the render
 demo; the game's image holds the race's data from the freeware demo.
 
 Trusting a stranger's binary is like accepting an open škopek from a bloke behind the main station: usually

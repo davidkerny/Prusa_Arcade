@@ -327,7 +327,7 @@ static void play_chase(unsigned frame) {
     }
     gIn_view_distance = 0.f;
     oppo->finished_for_this_race = 0;
-#ifndef __arm__ /* nobody plays in the printer's ELF, and so it still gives the released 0.0.13 to the byte */
+#ifndef __arm__ /* nobody plays in the printer's ELF, and a changed test must not change the firmware */
     static int line;
     OPPO_LIVE(oppo->index).psyche.grudge_against_player = 100; /* below 15 it gives up at once */
     line += oppo->cheating && oppo->follow_path_data.section_no == 10000;

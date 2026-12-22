@@ -1,0 +1,26 @@
+# The boot test's player switches the time limit and the stripes on in the pause menu and starts the race again: both
+# choices must still be there, and the clock must run out. Race again: still there. Then the reset button: the defaults.
+# tools/printer/boot_test.py --play this --finish clock --restarts 2 --frame-ms 200 --frames 700
+3000 touch 100 60
+9000 lift
+9400 shot a_free
+9500 press
+14300 shot b_menu
+14500 release
+15000 turn 2
+15600 shot c_time
+16000 press
+16200 release
+16700 shot d_original
+17000 turn 1
+17500 press
+17700 release
+18200 shot e_striped
+18500 turn -2
+19000 press
+19200 release
+30000 shot f_counts_down
+95000 shot g_again
+95500 reset
+109000 shot h_defaults
+110000 end

@@ -150,9 +150,9 @@ void carma_hud_message(const char* text, int lifetime_ms) {
 
 static void hud_report(const char* tag) {
     const carma_hud_t* h = &last_hud;
-    printf("hud %s: timer %d ms, countdown %d, lap %d/%d, checkpoint %d/%d, peds %d/%d, credits %d, speed %d mph, "
+    printf("hud %s: timer %d ms, raced %u ms, countdown %d, lap %d/%d, checkpoint %d/%d, peds %d/%d, credits %d, speed %d mph, "
            "damage %u, wasted %u, opponents %u (wasted %u), %u frames\n",
-        tag, (int)h->timer_ms, h->countdown, h->lap, h->laps, h->checkpoint, h->checkpoints, h->peds, h->peds_total,
+        tag, (int)h->timer_ms, (unsigned)h->race_ms, h->countdown, h->lap, h->laps, h->checkpoint, h->checkpoints, h->peds, h->peds_total,
         (int)h->credits, h->speed_mph, h->damage, h->wasted, h->opponents, h->opponents_wasted, hud_frames);
 }
 

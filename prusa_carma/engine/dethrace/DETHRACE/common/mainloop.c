@@ -521,6 +521,14 @@ void CheckTimer(void) {
     }
 #endif
 
+#if defined(PRUSA_CARMA) && CARMA_PRINTER
+    if (!gCountdown && !gRace_finished) {
+        carma_race_ms += gFrame_period;
+        if (carma_no_time_limit) {
+            return;
+        }
+    }
+#endif
     if (gFreeze_timer || gCountdown || gRace_finished) {
         return;
     }
