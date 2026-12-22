@@ -12,17 +12,22 @@
 #    the C library members race code can reach (tools/emu/libreach.py on the unsplit build);
 # 2. make emu with those lists (statics and code split, the library split too) and the cuts;
 # 3. for each drive: the emulated M4 loads the race with the placement profile and saves a
-#    snapshot at the race start, then a fresh emulator restores it with everything the printer
-#    will not have writable read-only or inaccessible (run.py --protect) and plays the drive on:
-#    every "protect" line is a miss; and no library member a race can reach (from its code, the
-#    image's data or the snapshot's RAM) may be outside the image ("libmiss" lines).
-# Ends with the sizes of the printer image, the RAM budget (tools/emu/ram_budget.py) and the misses. Needs unicorn and capstone in
-# EMU_PYTHON's packages. Takes ~10 minutes.
+#    snapshot at the race start; it loads it again with the arenas shifted, which shows where the
+#    pointers into them are, and tools/emu/pack_flash.py lays the flash data out again: only what
+#    the race can reach, equal blocks once, without BRender's resource headers. A fresh emulator
+#    restores the packed snapshot with everything the printer will not have writable read-only or
+#    inaccessible (run.py --protect) and plays the drive on: every "protect" line is a miss, and
+#    so is every picture that is not the one of the run the snapshot was taken in; and no library
+#    member a race can reach (from its code, the image's data or the snapshot's RAM) may be
+#    outside the image ("libmiss" lines).
+# Ends with the sizes of the printer image, the RAM budget (tools/emu/ram_budget.py) and the misses.
+# Needs unicorn and capstone in EMU_PYTHON's packages. Takes ~10 minutes. OUT: where everything
+# goes (default build/snapcheck).
 set -euo pipefail
 
 DATA=${1:?DATA dir holding DATA/}
 PY=${2:?python with unicorn}
-CUT=${3:-"-DCARMA_SKIDS=12 -DCARMA_PED_DIVISOR=4 -DCARMA_MAX_OPPONENTS=2 -DCARMA_SCRATCH_FLUSH=1 -DCARMA_SOLID_SHADOW=1 -DCARMA_STATIC_NON_CARS=1 -DCARMA_OIL_SPILLS=4 -DCARMA_STATE_STACK=6 -DCARMA_STATE_LIGHTS=4 -DCARMA_GROUP_VERTICES=64 -DCARMA_FACE_LIST=100 -DCARMA_SHRAPNEL=8 -DCARMA_HEADUP_TEXT=64 -DCARMA_AI_COPS=1"}
+CUT=${3:-"-DCARMA_SKIDS=12 -DCARMA_PED_DIVISOR=4 -DCARMA_MAX_OPPONENTS=1 -DCARMA_SCRATCH_FLUSH=1 -DCARMA_SOLID_SHADOW=1 -DCARMA_STATIC_NON_CARS=1 -DCARMA_OIL_SPILLS=4 -DCARMA_STATE_STACK=6 -DCARMA_STATE_LIGHTS=4 -DCARMA_GROUP_VERTICES=64 -DCARMA_FACE_LIST=100 -DCARMA_SHRAPNEL=8 -DCARMA_HEADUP_TEXT=64 -DCARMA_AI_COPS=1"}
 SCRIPTS=${SCRIPTS:-"lomem lomem_crash"}
 # classes a race does not use at all: out of the printer image (the emulator-only arena). BRender's
 # registry (name lookups: the game does them while loading, and in a race only for the detail
@@ -31,7 +36,7 @@ SCRIPTS=${SCRIPTS:-"lomem lomem_crash"}
 # actors, which a race reads (port/host_probe.c's "keep" rules). TEMP_CLASSES= (empty) keeps them.
 TEMP_CLASSES=${TEMP_CLASSES-BR_MEMORY_REGISTRY,BR_MEMORY_OBJECT_LIST_ENTRY,BR_MEMORY_STRING}
 DATA=$(cd "$DATA" && pwd)
-OUT=build/snapcheck
+OUT=${OUT:-build/snapcheck}
 HOST=$OUT/host
 EMU=$OUT/emu
 mkdir -p "$OUT"
@@ -82,21 +87,29 @@ echo "== 3. snapshot and protected restore per drive"
 misses=0
 for s in $SCRIPTS; do
     d=$OUT/emu-$s; rm -rf $d $d-restored; mkdir -p $d $d-restored
-    $PY tools/emu/run.py $EMU/carma.elf --snapshot-at-start $OUT/$s.snap -- --dir "$DATA" \
-        --script $T/$s.txt --shots $(pwd)/$d --alloc-profile $(pwd)/$OUT/alloc.profile \
-        > $d/run.log 2> $d/err.log
-    $PY tools/emu/run.py $EMU/carma.elf --restore $OUT/$s.snap --protect --stack-mark \
+    set -- --dir "$DATA" --script $T/$s.txt --shots $(pwd)/$d --alloc-profile $(pwd)/$OUT/alloc.profile
+    $PY tools/emu/run.py $EMU/carma.elf --snapshot-at-start $OUT/$s.snap -- "$@" > $d/run.log 2> $d/err.log
+    $PY tools/emu/run.py $EMU/carma.elf --arena-shift 65536 --snapshot-at-start $OUT/$s.shifted.snap \
+        --stop-at-snapshot -- "$@" > $d/shifted.log 2> $d/shifted_err.log
+    python3 tools/emu/pack_flash.py $EMU/carma.elf $OUT/alloc.profile $first/run.log $OUT/$s.snap \
+        $OUT/$s.shifted.snap $OUT/$s.packed.snap --list $d/blocks.txt > $d/pack.log || { cat $d/pack.log; exit 1; }
+    $PY tools/emu/run.py $EMU/carma.elf --restore $OUT/$s.packed.snap --protect --stack-mark \
         --redirect "$(pwd)/$d=$(pwd)/$d-restored" -- > $d-restored/run.log 2> $d-restored/err.log || true
     m=$(grep -c "^protect" $d-restored/run.log || true)
-    misses=$((misses + m))
-    echo "$s: $m misses; $(grep '^game race' $d-restored/run.log | cut -c1-80)"
+    pictures=0; differ=0
+    for f in $d-restored/*.ppm; do
+        pictures=$((pictures + 1))
+        cmp -s $f $d/${f##*/} || differ=$((differ + 1))
+    done
+    misses=$((misses + m + differ))
+    echo "$s: $m misses, $differ of $pictures pictures differ; $(grep '^game race' $d-restored/run.log | cut -c1-80)"
     grep "^stack:" $d-restored/run.log || true
     grep "^protect" $d-restored/run.log | head -5 || true
 done
 
 # library members reachable through the snapshots' RAM (function pointers set while loading)
 snaps=""
-for s in $SCRIPTS; do snaps="$snaps $OUT/$s.snap"; done
+for s in $SCRIPTS; do snaps="$snaps $OUT/$s.packed.snap"; done
 python3 tools/emu/libreach.py $EMU/carma.elf $EMU/carma.map $OUT/racecode.txt $OUT/libcode_check.txt \
     --check $snaps > $OUT/libreach_check.txt || true
 m=$(grep -c "^libmiss" $OUT/libreach_check.txt || true)
@@ -105,6 +118,7 @@ grep -h "^libreach check\|^libmiss" $OUT/libreach_check.txt | head -5
 
 echo "== sizes"
 grep -h "^arenas at the race start" $OUT/emu-*/run.log | head -1
+grep -h "^pack_flash: [0-9]" $OUT/emu-*/pack.log | head -1
 arm-none-eabi-size -A $EMU/carma.elf | grep -E "^\.text|^\.rodata|^\.flashdata|^\.loadertext|^\.data|^\.bss"
 python3 tools/emu/ram_budget.py $OUT || true
 echo "misses in all drives: $misses"
