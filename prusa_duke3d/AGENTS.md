@@ -18,7 +18,7 @@ Read HANDOFF.md (state, build flow, next steps) and DETAILS.md (numbers) first.
 | `tools/duke_pack.py`, `tiles.txt`, `make_data.py`, `attach_data.py` | data pack, tile priorities, pack + flash cache per image, appending it |
 | `tools/compilecons.c`, `gen_con.py`, `gen_tables.py`, `gen_level.py` | generated headers from the GRP (`build/gen/`) |
 | `tools/cachegen.txt`, `tools/host_test/` | cachegen script; host test scripts and contact sheets |
-| `tools/pack_bbf.py`, `tools/unit_test/` | `.bbf` per printer; board logic tests |
+| `tools/pack_bbf.py`, `tools/unit_test/` | `.bbf` per printer; board logic and colour order tests (no GRP) |
 | `tools/grp_report.py`, `mcugrpcvt.py` | GRP size report; next-hack's GRP converter |
 
 ## Hard rules
@@ -33,6 +33,9 @@ Read HANDOFF.md (state, build flow, next steps) and DETAILS.md (numbers) first.
   never written.
 - next-hack's external-flash addresses (0x40000000-0x41FFFFFF) are the STM32's peripheral
   space: reach them only through `extMem*()` / `xb_read()`.
+- Pixels go to the display as bytes B, G, R (`platform/xbuddy/lcd.c`), the order of the engine's
+  own palette: no swap anywhere (0.2.0 had one). The printer and the tests' pictures both get
+  them from `xb_lcd_pixels()`; keep it so.
 - Every claim in SAFETY.md has a grep or test over everything compiled; rerun after a change.
 - No game data (GRP, CON, ART, MAP, VOC, generated `con_file.h`/`tables.h`/`level_defs.h`)
   and no `.bbf` in git. Version < 1.0 (`VERSION`). Reproducible build.

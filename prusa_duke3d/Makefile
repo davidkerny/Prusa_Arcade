@@ -7,7 +7,8 @@
 #   make GRP=... host-test
 #                     -> the engine on a PC (ASan/UBSan) scripted through MAP: a walk, the level's
 #                        end, a death, a tour of every sector, quit, knob, weapons, mouse,
-#                        keyboard, double tap; screenshots, contact sheets, logs in build/host
+#                        keyboard, double tap, colours; screenshots, contact sheets, logs in
+#                        build/host
 #   make unit-test    -> on a PC, no GRP needed: knob, touch, fans, LEDs and safe state (from
 #                        prusa_wolf3d), the colours' byte order (B, G, R as the display takes it)
 #   make GRP=... grp-report
@@ -94,12 +95,13 @@ $(HOST)/duke-host: $(HOST_OBJS)
 # Scripts: e1l1 (walk, menus), eol (level end, E1L1 again), die (death, restart), tour (every
 # sector, 4 views each), quit (main menu > QUIT ends the run), knob (turning, angles checked),
 # weapon (next / previous weapon keys), mouse (turning, buttons, wheel, menus), keyboard, jump
-# (double tap forward). UBSan stops a test at its first error.
+# (double tap forward), colours (pixels as the display shows them). UBSan stops a test at its
+# first error.
 # HOST_PACK=build/xbuddy-data.work/data-nocache.pack: the tiles the printer has (after make bbf).
 HOST_PACK ?= $(GEN)/full.pack
 HOST_RUN  := ASAN_OPTIONS=detect_leaks=0:detect_stack_use_after_return=0 UBSAN_OPTIONS=print_stacktrace=1:halt_on_error=1 \
              $(HOST)/duke-host $(HOST_PACK)
-HOST_TESTS := e1l1 eol die tour quit knob weapon mouse keyboard jump
+HOST_TESTS := e1l1 eol die tour quit knob weapon mouse keyboard jump colours
 host-test: $(HOST)/duke-host $(HOST_PACK) $(HOST_TESTS:%=tools/host_test/%.txt)
 	rm -rf $(HOST)/shots && mkdir -p $(HOST_TESTS:%=$(HOST)/shots/%)
 	@for t in $(HOST_TESTS); do \
@@ -131,8 +133,8 @@ $(BUILD)/cflags.txt: FORCE
 	@echo "$(CFLAGS)" | cmp -s - $@ || echo "$(CFLAGS)" > $@
 
 # Game logic (tics, menus, game.c) at -Os: 300 KB less flash; the renderer (engine/buildengine) stays at -O2.
-# TinyUSB at -Os too.
-OS_FILES := $(wildcard engine/game/*.c) $(USB_SRC)
+# TinyUSB at -Os too, and the test scripts (in the image, but never run on the printer).
+OS_FILES := $(wildcard engine/game/*.c) port/script.c $(USB_SRC)
 $(BUILD)/arm/%.o: %.c $(BUILD)/cflags.txt $(GENERATED)
 	@mkdir -p $(dir $@)
 	$(CC) $(CFLAGS) $(if $(filter $<,$(OS_FILES)),-Os) -MMD -MP -c $< -o $@
@@ -157,8 +159,8 @@ $(BUILD)/duke-xl.elf: $(ARM_GAME) $(ARM_XL) platform/xbuddy/xbuddy.ld
 # flash caches): tiles by tools/tiles.txt within what the image leaves of the flash, the
 # flash cache recorded by that ELF under qemu-arm, then verify runs as on the printer (the
 # cache script, then the level's end, a death, the sector tour, knob turning, weapons, mouse,
-# keyboard and the double tap: every store must match).
-VERIFY_TESTS := eol die tour knob weapon mouse keyboard jump
+# keyboard, the double tap and the colours: every store must match).
+VERIFY_TESTS := eol die tour knob weapon mouse keyboard jump colours
 $(BUILD)/%-data.pack: $(BUILD)/duke-%.elf $(GEN)/grp-config.txt tools/make_data.py tools/duke_pack.py \
                       tools/grp_report.py tools/tiles.txt tools/cachegen.txt $(VERIFY_TESTS:%=tools/host_test/%.txt)
 	$(PYTHON) tools/make_data.py --elf $< --grp $(GRP) --map $(MAP) --out $@ --qemu $(QEMU) \

@@ -1,13 +1,14 @@
 # prusa_duke3d: Duke Nukem 3D for Prusa printers
 
-**Status 0.2.0: playable build of E1L1** (Hollywood Holocaust) from your own `DUKE3D.GRP`,
+**Status 0.2.1: playable build of E1L1** (Hollywood Holocaust) from your own `DUKE3D.GRP`,
 built into the firmware. **Runs on a printer at fairly playable frame rates. Best played with
 a USB mouse and keyboard through a USB hub** on the USB-A port (MK3.5, MK3.9, MK4, CORE One;
 no USB on the XL yet); the touch screen and the knob work too, less comfortably. On a PC and under
 qemu-arm it plays from the menus to the level's end; limits below. It also runs on the XL
-(Dec 2026), with red and blue swapped:
+(Dec 2026). The photo shows 0.2.0, which had red and blue swapped; 0.2.1 fixes that, but has not
+been tried on a printer yet:
 
-<p align="center"><a href="../images/duke3d_xl.jpg"><img src="../images/duke3d_xl.jpg" width="60%" alt="Duke Nukem 3D on a Prusa XL, red and blue swapped"></a></p>
+<p align="center"><a href="../images/duke3d_xl.jpg"><img src="../images/duke3d_xl.jpg" width="60%" alt="Duke Nukem 3D 0.2.0 on a Prusa XL, red and blue swapped (fixed in 0.2.1)"></a></p>
 
 next-hack's Duke Nukem 3D port that runs in 256 KB RAM
 ([MGM240_DukeNukem3D](https://github.com/next-hack/MGM240_DukeNukem3D)) on the xBuddy /
@@ -62,14 +63,12 @@ through a USB hub as well (one hub, three devices); plugged in before or while t
 runs. Over-current on the USB port switches it off and stops on an error screen, as
 the official firmware does.
 
-## Limits (0.2.0)
+## Limits (0.2.1)
 
 - One level, E1L1: its exit starts E1L1 again.
 - Silent: no sound effects, no music.
 - XL: no USB mouse or keyboard yet (its port has other pins); knob and touch only, so no
   crouch or strafe there. The same with the knob alone on the other printers.
-- XL: red and blue are swapped (skin, fire and the health digits are blue in the first photo);
-  cause not found yet, not known whether the other printers do it too (HANDOFF.md).
 - Mice run in the boot protocol (as a PC's BIOS uses them): buttons and movement work on
   every mouse, the wheel and the side buttons on most.
 - Nothing is saved (the firmware never writes flash): SAVE GAME, LOAD GAME and SAVE OPTIONS
@@ -86,8 +85,8 @@ the official firmware does.
 
 ```bash
 make GRP=path/to/DUKE3D.GRP bbf        # build/prusa_duke3d-<printer>-<VERSION>.bbf
-make GRP=path/to/DUKE3D.GRP host-test  # the engine on a PC: walk, level end, death, sector tour, quit, knob, weapons, mouse, keyboard, jump
-make unit-test                         # board logic on a PC
+make GRP=path/to/DUKE3D.GRP host-test  # the engine on a PC: walk, level end, death, sector tour, quit, knob, weapons, mouse, keyboard, jump, colours
+make unit-test                         # board logic and the colours' byte order on a PC (no GRP needed)
 make GRP=path/to/DUKE3D.GRP grp-report # what the GRP holds
 ```
 

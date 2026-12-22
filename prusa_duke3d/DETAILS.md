@@ -1,8 +1,8 @@
 # Details: memory, flash, measurements
 
-State 0.2.0: E1L1 runs on a printer (fairly playable frame rates, USB mouse and keyboard
-through a hub) and plays on a PC and under qemu-arm; numbers below are from those runs and
-the linker.
+State 0.2.1: E1L1 runs on a printer (0.2.0: fairly playable frame rates, USB mouse and
+keyboard through a hub) and plays on a PC and under qemu-arm; numbers below are from those runs
+and the linker.
 
 ## Source
 
@@ -44,14 +44,14 @@ The whole episode does not fit in 1919 KB, so a build carries one level (`MAP`, 
 map, its tiles and as many of the common tiles (weapons, enemies, effects, menus) as fit.
 Sounds and music are dropped (the beeper can't play them).
 
-## Flash (0.2.0, E1L1)
+## Flash (0.2.1, E1L1)
 
 | Part | xBuddy | XLBuddy |
 |---|---|---|
-| firmware image (xBuddy with the USB host) | 559 808 B | 539 968 B |
-| data pack: GRP directory, CON, palettes, E1L1, 774 / 784 of 1605 tiles | 1 098 572 B | 1 118 484 B |
+| firmware image (xBuddy with the USB host) | 559 104 B | 539 328 B |
+| data pack: GRP directory, CON, palettes, E1L1, 774 / 784 of 1605 tiles | 1 098 876 B | 1 118 484 B |
 | next-hack's flash cache (tables and level data his engine writes to flash at run time) | 306 532 B | 306 532 B |
-| total, of 1 965 056 B | 144 B free | 72 B free |
+| total, of 1 965 056 B | 544 B free | 712 B free |
 
 - Pack (`tools/duke_pack.py`): next-hack's converted GRP image in 4 KB blocks: all-zero
   blocks cost nothing, the others are raw or deflate; a tile left out is all 0xFF
@@ -59,7 +59,7 @@ Sounds and music are dropped (the beeper can't play them).
   blocks into 3 RAM slots (`XB_SLOTS`, round robin); raw tiles (big floors, the sky panels
   seen most, the most used floors) are read in place.
 - Tiles: `tools/tiles.txt` lists them in priority order; `tools/make_data.py` takes them
-  while the pack fits what the image and the recorded cache leave. Left out at 0.2.0: 50
+  while the pack fits what the image and the recorded cache leave. Left out since 0.2.0: 50
   (xBuddy) / 40 (XL) of 162 enemy rotations (0.1.2: 38-39), 76 of 116 Duke sprites, sky
   panels 92/93, splashes, the 3D Realms logo and the help/info screens.
 - Flash cache: the firmware ELF runs under qemu-arm (`tools/cachegen.txt`: the menus, then
@@ -85,10 +85,11 @@ room to stand), 1028 views. Blocks inflated per view with the printer's pack: 17
 
 Display: 320x240 pushed 1:1, centred, through the palette, by DMA half a line at a time
 while the CPU converts the next half line. SPI6 runs at APB2/2 = 42 MHz, the fastest it can,
-and the ILI9488 takes only 3 bytes per pixel over SPI: 230 400 B = 44 ms per frame (at most
-~22 fps, less the drawing time; the push does not overlap the drawing: no RAM for a second
-frame buffer). On a printer: smooth enough (0.1.0), fairly playable (0.2.0, with the USB
-host); fps not measured (the log ring prints it every 5 s, shown on the error screen only).
+and the ILI9488 takes only 3 bytes per pixel over SPI (B, G, R, the top 6 bits of each):
+230 400 B = 44 ms per frame (at most ~22 fps, less the drawing time; the push does not overlap
+the drawing: no RAM for a second frame buffer). On a printer: smooth enough (0.1.0), fairly
+playable (0.2.0, with the USB host); fps not measured (the log ring prints it every 5 s, shown on
+the error screen only).
 
 ## Resolution: options for a larger picture
 
@@ -122,8 +123,9 @@ the drawing (one frame buffer; a second 76.8 KB does not fit).
 
 ## Memory: where a new feature's bytes come from
 
-- Flash: 72-144 B free. The packer fills the rest with tiles in `tools/tiles.txt` order, so
-  each KB of code drops tiles from its end (enemy rotations, Duke's own sprites).
+- Flash: 544-712 B free. The packer fills the rest with tiles in `tools/tiles.txt` order, so
+  each KB of code drops tiles from its end (enemy rotations, Duke's own sprites). The test
+  scripts' code (`port/script.c`, 3.2 KB at -Os) is in the image for the qemu runs only.
 - SRAM: 195.4 of 196.4 KB used (xBuddy), heap 904 B, 92 B of it used. Big items: frame
   buffer + DMA lines 77.8 KB, block slots 12 KB (3 x 4 KB; 2 slots = 21 inflates per view
   instead of 17), inflate state 7.3 KB.

@@ -1,0 +1,16 @@
+# Colours, as the display shows them (port/script.c, "rgb X,Y,RRGGBB"). 0.2.0 had red and blue
+# swapped: blue hand and health digits, cyan windows. Here: Duke's hand while the pistol comes up,
+# the red health digits, two lit windows, the yellow crosshair. Frames are virtual 33 ms.
+300 - shot menu
+310 ENTER
+315 -
+350 ENTER
+355 -
+390 ENTER
+395 -
+444 - rgb 245,170,A07050 shot hand
+480 - rgb 24,222,E0542C shot level_start
+480 - rgb 195,26,B0B078
+480 - rgb 146,17,F0C080
+480 - rgb 156,100,C4B028
+481 end

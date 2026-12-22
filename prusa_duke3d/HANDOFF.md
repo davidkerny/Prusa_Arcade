@@ -1,8 +1,9 @@
 # HANDOFF: prusa_duke3d
 
-In main since 0.2.0 (merged from branch `prusa_duke3d`, Dec 2026). Version 0.2.0
+In main since 0.2.0 (merged from branch `prusa_duke3d`, Dec 2026). Version 0.2.1
 (`VERSION`): **playable build, E1L1, runs on a printer** at fairly playable frame rates, best
 with a USB mouse and keyboard through a hub; touch and knob work too (first report of 0.2.0).
+0.2.1 = 0.2.0 with red and blue the right way round, **not tried on a printer yet**.
 Earlier: 0.1.0 ran (the knob did not turn the player, fixed in 0.1.1), 0.1.2 ran (no mouse
 code yet). Read AGENTS.md (rules), DETAILS.md (numbers) and SAFETY.md (claims and their
 checks) too.
@@ -37,7 +38,7 @@ checks) too.
    game logic -Os).
 2. `tools/make_data.py` per image: pack for a guessed cache size -> cachegen record -> if
    the cache came out another size, pack and record again -> pack + cache -> verify runs under
-   qemu (`tools/cachegen.txt`, `tools/host_test/{eol,die,tour,knob,weapon,mouse,keyboard,jump}.txt`) with the pack read-only:
+   qemu (`tools/cachegen.txt`, `tools/host_test/{eol,die,tour,knob,weapon,mouse,keyboard,jump,colours}.txt`) with the pack read-only:
    every store must match, stack and heap must fit. Work files in `build/<image>-data.work/`.
 3. `tools/attach_data.py` appends the pack after the image (header `DUKE3D-DATA-HDR!`);
    `tools/pack_bbf.py` writes the five `.bbf` files.
@@ -50,11 +51,12 @@ G=path/to/DUKE3D.GRP              # shareware 1.3d, sha256 f943d0c2e2a0...18d6
 make -j16 GRP=$G bbf              # incl. the qemu verify runs; log the output, don't pipe it into head
 make -j16 GRP=$G host-test        # build/host/<test>.log, <test>-sheet.png
 make -j16 GRP=$G HOST_PACK=build/xbuddy-data.work/data-nocache.pack host-test  # the printer's tiles
-make unit-test
+make unit-test                    # no GRP needed: board logic, the colours' byte order
 ```
 
 Scripts (`port/script.c`): `FRAME KEYS [shot NAME] [cmd eol|tour|die|give] [turn N] [mouse
-DX,DY,WHEEL,BUTTONS] [kbd MODS,KEY...] [ang A] [weapon W] [ammo N] [air 0|1] [menu 0|1]`,
+DX,DY,WHEEL,BUTTONS] [kbd MODS,KEY...] [ang A] [weapon W] [ammo N] [air 0|1] [menu 0|1]
+[rgb X,Y,RRGGBB]`,
 frames of a virtual 33 ms, keys as in `port/duke_port.h` joined by `+` (names in
 `key_names[]`; they pass `port/controls.c` like the knob's and touch's, so two short `UP`s
 jump). `cmd eol` ends the level, `cmd die` kills the player, `cmd give` hands over a shotgun,
@@ -62,7 +64,9 @@ jump). `cmd eol` ends the level, `cmd die` kills the player, `cmd give` hands ov
 turns the knob by N per frame (65536 = 360 degrees, + = left) until the next step; `mouse` /
 `kbd` send one USB report (hex HID codes for `kbd`). Checks stop the test unless the player
 faces A (0-2047), holds weapon W, has N of its ammo, is in the air or not, a menu is shown or
-not.
+not, the picture's pixel X,Y has the colour RRGGBB (6 bits per colour count). Pictures and `rgb`
+come from the bytes the printer sends to the display (`xb_lcd_pixels()`), decoded as the display
+does.
 Host test: ASan/UBSan (UBSan stops at its first error), the pack read-only,
 0x40000000-0x41FFFFFF no-access (SAFETY.md 14).
 
@@ -101,6 +105,26 @@ keys held across a menu switch ignored until let go. `getAnalogInput()` passes a
 the engine's 127 * 2 per tic on to the next tics. 960 B of SRAM from `lcd.c`'s fill buffer
 (a row now goes in 160-pixel pieces). Tests `mouse`, `keyboard`, `jump` (host and qemu).
 
+## Done in 0.2.1
+
+Red and blue were swapped on the display (first seen on the XL). Pixels go out as B, G, R
+(`platform/xbuddy/lcd.c`; Prusa's `ili9488.cpp` with the same MADCTL / COLMOD), the engine's
+palette is B, G, R, 0 (`setbrightness()`), and `xb_set_palette()` swapped them for a display that
+takes R, G, B. Now nothing is swapped. How it was confirmed: PALETTE.DAT in the released pack is
+R, G, B; the released XL image under qemu draws the photographed moment, and its colours match the
+photo only with red and blue exchanged; the released XL and MK4 `.bbf` files show the photo's
+colours on prusa_carma's emulated board (`tools/printer/boot_test.py`, whose display decodes
+B, G, R), 0.2.1's the right ones, all else equal. Tests: `colour_test` in `make unit-test`,
+`colours` (host and qemu).
+
+The 0.2.1 `.bbf` files of 22 Dec 2026 were built without the GRP, from the 0.2.0 release: its pack
+holds the ART files (less the tiles left out), E1L1.MAP and the palettes, `con_file.h`'s arrays
+lie in the image where a build with arrays of the same size puts them. 0.2.0 rebuilt that way is
+byte-identical to all five released files. The left-out tiles' pixels are not in the release, so
+the packer had to skip them; from the GRP it may put another enemy view or two into the
+640-704 B gained (XL: tiles 1726, 1727, 1745), and the hash can differ. Rebuild from the GRP
+before a release.
+
 ## Next steps
 
 1. **Stuck crouch** (first printer report of 0.2.0): the player sometimes stays crouched; some
@@ -129,12 +153,7 @@ the engine's 127 * 2 per tic on to the next tics. 960 B of SRAM from `lcd.c`'s f
    with a report descriptor parser (ZX_Spectrum_Emulator's `hidpad.c` parses gamepads).
 4. XL: its USB-A port (power PF13, over-current PG8 in Prusa's `hwio_pindef_XL.h`; PF13 and
    PG7 are on the unit test's never-touch list for the safe state), then link TinyUSB there.
-   0.2.0 runs on the XL (Dec 2026, photo `../images/duke3d_xl.jpg`), but **red and blue are
-   swapped**: skin, fire and the red health digits are blue, the yellow windows cyan. Not the
-   camera (the logo on the same photo is orange) nor the display set-up (prusa_wolf3d's and
-   prusa_carma's colours are right on the same XL with the same MADCTL / COLMOD). By reading, the
-   path is right: `setbrightness()` writes B, G, R, `xb_set_palette()` turns it into R, G, B.
-   Check next: PALETTE.DAT's byte order in the pack, the PC test's pictures, another printer.
+   0.2.0 runs on the XL (Dec 2026, photo `../images/duke3d_xl.jpg`, red and blue still swapped).
 5. A larger picture: wanted later; options and costs in DETAILS.md, Resolution.
 6. Beeper effects: `xb_sound()` in `port/xb_main.c` is a stub.
 7. Speed if needed: more raw tiles cost flash; fewer inflates per frame need RAM for slots

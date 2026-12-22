@@ -1,11 +1,31 @@
 # Changelog
 
+## 0.2.1 (red and blue the right way round)
+
+- 0.2.0 showed red and blue swapped, seen on the XL: blue skin, fire and health digits, cyan
+  windows. The display takes B, G, R (`platform/xbuddy/lcd.c`, as Prusa's firmware sends it) and
+  the engine's palette already is B, G, R, but `xb_set_palette()` turned it into R, G, B.
+  PALETTE.DAT in the pack and the engine were right. The display code is the same for every
+  printer, so 0.2.0 swaps the colours on the xBuddy printers too (the emulated MK4 shows it; no
+  report from a real one).
+- No test saw it: the PC and qemu runs left `xb_frame()` before the printer's pixel loop and wrote
+  their pictures as R, G, B. That loop is now `xb_lcd_pixels()` (`port/duke_port.c`), and the
+  tests' pictures are made from the bytes it sends.
+- Tests, both fail with 0.2.0's byte order: `make unit-test` sends 256 colours in PALETTE.DAT's
+  order through the engine's and the port's code and compares the bytes with `lcd_fill()`'s (no
+  GRP needed); `colours` (`host-test` and the qemu verify runs) checks Duke's hand, the health
+  digits, two windows and the crosshair in E1L1 (script check `rgb X,Y,RRGGBB`).
+- The XL and MK4 `.bbf` files of both versions booted on prusa_carma's emulated board: the same
+  pictures but for red and blue. Not tried on a printer yet.
+- Flash: the test scripts are compiled for size, the image is 640 B (XL) / 704 B (xBuddy) smaller
+  than 0.2.0's. 544-712 B free; xBuddy 774, XL 784 of 1605 tiles, as 0.2.0.
+
 ## 0.2.0 (USB mouse and keyboard, double tap = jump)
 
 - Printer test (first report): runs at fairly playable frame rates; best with a mouse and a
   keyboard through a USB hub, touch and knob work too. Known: the player sometimes stays
   crouched until a key or a right click (HANDOFF.md, Next steps). Merged into main.
-- Runs on the XL too (Dec 2026); red and blue are swapped there (HANDOFF.md, Next steps).
+- Runs on the XL too (Dec 2026), with red and blue swapped: fixed in 0.2.1.
 - 0.1.2 runs on a printer; "the mouse doesn't": there was no USB code yet.
 - USB host on the xBuddy's USB-A port (MK3.5, MK3.9, MK4, CORE One): TinyUSB host + hub + HID
   from ZX_Spectrum_Emulator (`third_party/tinyusb`, the files the build uses),
