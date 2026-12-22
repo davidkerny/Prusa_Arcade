@@ -35,6 +35,12 @@ unsigned carma_frame_ms = 40;
 void carma_probe_report(const char* tag); /* host_probe.c */
 void carma_probe_frame(void);
 void carma_probe_models(const char* tag);
+/* the probe reads the game's data itself: not while the race's reads are counted (--read-track) */
+#ifdef CARMA_WRITE_TRACK
+#define PROBE_OFF carma_read_track
+#else
+#define PROBE_OFF 0
+#endif
 unsigned carma_host_seed = 1; /* host_main.c --seed */
 
 unsigned carma_seed(void) {
@@ -208,7 +214,9 @@ static void next_frame(br_pixelmap* back_buffer) {
     int changed;
 
     carma_frame_count++;
-    carma_probe_frame();
+    if (!PROBE_OFF) {
+        carma_probe_frame();
+    }
     vtime += carma_frame_ms;
     idle_polls = 0;
 
@@ -233,11 +241,13 @@ static void next_frame(br_pixelmap* back_buffer) {
         if (s->mem[0] != '\0') {
             carma_mem_report(s->mem);
             carma_files_report(s->mem);
-            carma_probe_report(s->mem);
+            if (!PROBE_OFF) {
+                carma_probe_report(s->mem);
 #if CARMA_PRINTER
-            hud_report(s->mem);
+                hud_report(s->mem);
 #endif
-            carma_probe_models(s->mem);
+                carma_probe_models(s->mem);
+            }
 #ifdef CARMA_WRITE_TRACK
             carma_mem_write_report(s->mem, s->quit);
 #endif

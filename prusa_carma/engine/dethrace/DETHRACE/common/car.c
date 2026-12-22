@@ -4427,11 +4427,16 @@ void MungeCarGraphics(tU32 pFrame_period) {
         gProgram_state.current_car.power_up_levels[1] = 0;
     }
     SetAmbientPratCam(&gProgram_state.current_car);
+#if defined(PRUSA_CARMA) && CARMA_NO_COCKPIT
+    /* port/carma_tune.h: the bonnet, the last actor, is not loaded */
+    SwitchCarActor(&gProgram_state.current_car, gProgram_state.current_car.car_actor_count - 1);
+#else
     if (gProgram_state.cockpit_on) {
         SwitchCarActor(&gProgram_state.current_car, gProgram_state.current_car.car_actor_count - 1);
     } else {
         SwitchCarActor(&gProgram_state.current_car, gProgram_state.current_car.car_actor_count - 2);
     }
+#endif
 
     the_time = PDGetTotalTime();
     for (cat = eVehicle_self; cat <= eVehicle_rozzer; cat++) {

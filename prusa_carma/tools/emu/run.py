@@ -23,6 +23,8 @@ adds the callers of those functions in the same frames ("m4caller F CALLER calls
 --snapshot-at-start FILE when the race is loaded and nothing drawn yet (the entry of
 carma_race_starting: the snapshot point of HANDOFF.md, phase C): the core
 and FPU registers, RAM and CCM (zlib), this runner's semihosting state; the program runs on.
+With --arena-shift N both arenas start N bytes later, and --stop-at-snapshot ends the run at the
+snapshot: tools/emu/pack_flash.py takes two snapshots of the same race, one of them shifted.
 --restore FILE starts from such a snapshot instead of the ELF's entry (the same ELF: its flash
 is loaded again), so the race resumes where it was saved: the printer will start a race the
 same way from a snapshot built here (HANDOFF.md, phase C). --redirect OLD=NEW rewrites the
@@ -42,11 +44,13 @@ carma_snapshot_point. tools/printer/build_image.py makes the firmware of that sn
 
 Needs the unicorn package (pip install unicorn; capstone for --count-frames).
 """
+import atexit
 import json
 import os
 import struct
 import subprocess
 import sys
+import tempfile
 import time
 import zlib
 
@@ -377,13 +381,29 @@ def main():
 
     if len(" ".join(argv)) > 200:
         # semihosting's command line is 255 bytes at most: the rest through a file (host_main.c)
-        args_file = os.path.abspath(elf) + ".args"
-        with open(args_file, "w") as f:
+        fd, args_file = tempfile.mkstemp(prefix="carma-", suffix=".args")
+        atexit.register(os.remove, args_file)
+        with os.fdopen(fd, "w") as f:
             f.write("\n".join(argv) + "\n")
         argv = ["--args", args_file]
     sh = Semihost(uc, [os.path.basename(elf)] + argv)
     sh.heap_base = (syms.get("end", RAM) + 7) & ~7
     sh.redirect = redirect
+
+    # what tools/emu/pack_flash.py needs to know about a snapshot: where the arenas' first blocks
+    # go (the allocator's next free addresses, before --arena-shift moves them) and the size of
+    # every block
+    arenas = {n: struct.unpack("<I", uc.mem_read(syms[n], 4))[0]
+              for n in ("ro_next", "fd_next", "temp_next") if n in syms}
+    arena_shift = int(opts[opts.index("--arena-shift") + 1], 0) if "--arena-shift" in opts else 0
+    for n, at in arenas.items():
+        uc.mem_write(syms[n], struct.pack("<I", at + arena_shift))
+    allocs = []
+    if snap_at and "carma_alloc" in syms:
+        def on_alloc(uc, address, size, user):
+            allocs.append(uc.reg_read(UC_ARM_REG_R0))
+
+        uc.hook_add(UC_HOOK_CODE, on_alloc, begin=syms["carma_alloc"] & ~1, end=syms["carma_alloc"] & ~1)
 
     def reg(name):
         return getattr(arm_const, "UC_ARM_REG_" + name)
@@ -397,14 +417,19 @@ def main():
                 return
             core = {n: uc.reg_read(reg(n)) for n in CORE_REGS}
             fpu = {n: uc.reg_read(reg(n)) for n in FPU_REGS}
+            top = syms.get("__stack_top", RAM + RAM_SIZE)
             with open(snap_at[1], "wb") as f:
                 head = json.dumps({"core": core, "fpu": fpu, "semihost": sh.save(),
-                                   "frame": frame + 1, "elf": elf_crc}).encode()
+                                   "frame": frame + 1, "elf": elf_crc, "allocs": allocs, "arenas": arenas,
+                                   "arena_shift": arena_shift, "stack": [top - STACK_SIZE, top]}).encode()
                 f.write(struct.pack("<I", len(head)) + head)
                 for base_, size_ in regions:
                     blob = zlib.compress(bytes(uc.mem_read(base_, size_)), 1)
                     f.write(struct.pack("<II", base_, len(blob)) + blob)
             print("emu: snapshot of frame %d in %s" % (frame + 1, snap_at[1]), file=sys.stderr)
+            if "--stop-at-snapshot" in opts:
+                sh.exit_code = 0
+                uc.emu_stop()
 
         start_sym = "carma_snapshot_point" if printer else "carma_race_starting"
         snap_sym = syms[start_sym] if snap_at[0] == "start" else syms["next_frame"]

@@ -62,6 +62,10 @@ void carma_alloc_arenas(uint32_t* ro_used, uint32_t* temp_used);
  * addresses; the PC test prints them at the script's last step). What a race writes
  * after loading is the state the printer must keep in RAM; the rest could stay in flash. */
 extern int carma_write_track;
+/* With it (--read-track), the freeze takes away the read access too: the first read of each page is
+ * counted, and "rblk" lines at the script's last step tell which frozen blocks a race read at all
+ * (tools/host_test/read_report.py): the others are candidates to leave the printer's image. */
+extern int carma_read_track;
 /* Enforcing a split: a file of allocation numbers (the "seq" of the wblk lines of written
  * blocks, tools/host_test/write_report.py --profile); those blocks stay writable at the freeze,
  * every other one is frozen, and its writes are the profile's misses. */

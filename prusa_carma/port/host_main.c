@@ -3,7 +3,7 @@
  *
  *   carmahost --dir GAME_DIR [--script FILE] [--shots DIR] [--frame-ms N]
  *             [--max-frames N] [--heap-limit BYTES] [--seed N] [--write-track]
- *             [--write-enforce PROFILE] [--write-statics] [--alloc-log]
+ *             [--write-enforce PROFILE] [--write-statics] [--read-track] [--alloc-log]
  *             [--alloc-profile FILE (make emu only)] [--freeze-at-start] [--args FILE]
  *             [game options...]
  *
@@ -12,7 +12,7 @@
  * always set: the printer has no sound card, no RAM for the 15 MB action replay and no Smacker
  * player. --write-track: every block on pages of its own, for the script's "freeze" step
  * (port/mem_track.c); --write-enforce: the same with a profile of the blocks that may be
- * written (carma_port.h).
+ * written (carma_port.h); --read-track: reads counted too.
  */
 #include "brender.h"
 #include "harness/config.h"
@@ -130,6 +130,9 @@ int main(int argc, char* argv[]) {
 #ifdef CARMA_WRITE_TRACK
         } else if (strcmp(argv[i], "--write-track") == 0) {
             carma_write_track = 1;
+        } else if (strcmp(argv[i], "--read-track") == 0) {
+            carma_write_track = 1;
+            carma_read_track = 1;
         } else if (strcmp(argv[i], "--write-statics") == 0) {
             carma_write_track = 1;
             carma_write_statics = 1;

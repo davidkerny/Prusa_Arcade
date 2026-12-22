@@ -118,6 +118,22 @@
 #define CARMA_MAX_OPPONENTS 0
 #endif
 
+/* 1: no cockpit view. The race stays with the camera behind the car (controls.c ToggleCockpit; the
+ * low memory mode never goes back into the cockpit either) and what only the cockpit shows is not
+ * loaded (loading.c LoadCar): the player's car's bonnet, freed as the opponents' are, and the
+ * driver's hands. */
+#ifndef CARMA_NO_COCKPIT
+#define CARMA_NO_COCKPIT 0
+#endif
+
+/* 1: no sky (depth.c, world.c). The low memory mode draws none already: it drops a track's sky
+ * texture and fogs the track instead; this leaves out the rest: the horizon's material with its
+ * 256x256 blend table (64 KB, an identity) and the two models of a sky dome that hang in the
+ * world unseen (~24 KB). */
+#ifndef CARMA_NO_SKY
+#define CARMA_NO_SKY 0
+#endif
+
 /* 1: free BRender's scratch buffer when a race starts (structur.c DoGame): it grew to the
  * biggest model prepared while loading (~28 KB) and stays; in the race only small models
  * (skid marks, pedestrians) are prepared again. */

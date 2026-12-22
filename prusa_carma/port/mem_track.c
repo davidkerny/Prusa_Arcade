@@ -346,6 +346,8 @@ typedef struct {
     uint32_t seq; /* allocation number (carma_alloc calls with tracking on, from 1) */
     uint8_t ram;  /* enforcing: the profile says written, not frozen */
     uint8_t temp; /* a "temp" line printed (carma_mark_temp) */
+    uint32_t read_pages, first_read; /* --read-track: pages read before any write, the first's frame */
+    uintptr_t reader;                /* ... and who read it */
     uint8_t keep; /* a "keep" line printed (carma_mark_keep) */
     uintptr_t writer;
     uintptr_t site[WT_BT];
@@ -398,6 +400,7 @@ static void wt_init(void) {
 }
 
 int carma_write_track;
+int carma_read_track; /* the freeze makes the blocks inaccessible: reads are counted too */
 const char* carma_write_enforce; /* a profile: the seq numbers of blocks a race writes */
 extern char __executable_start[], etext[], __data_start[], _end[];
 /* the PC test counts frames (plat_host.c); the render tests link this file without it */
@@ -534,6 +537,26 @@ static uintptr_t wt_writer_of(void* ctx, uintptr_t* chain) {
     return w;
 }
 
+/* The reader (--read-track): as above, but without backtrace(), whose unwinder loses its way in
+ * the C library's string functions (no unwind data) and would read inaccessible blocks itself:
+ * the first word on the interrupted stack that points into the executable's code. */
+static uintptr_t wt_reader_of(void* ctx) {
+    ucontext_t* uc = ctx;
+    uintptr_t ip = (uintptr_t)uc->uc_mcontext.gregs[REG_EIP];
+    const uintptr_t* sp = (const uintptr_t*)uc->uc_mcontext.gregs[REG_ESP];
+    int i;
+
+    if (wt_in_exe(ip)) {
+        return wt_off(ip);
+    }
+    for (i = 0; i < 512; i++) {
+        if (wt_in_exe(sp[i])) {
+            return wt_off(sp[i]);
+        }
+    }
+    return 0;
+}
+
 static void wt_segv(int sig, siginfo_t* si, void* ctx) {
     uintptr_t a = (uintptr_t)si->si_addr;
     uint32_t idx;
@@ -560,6 +583,15 @@ static void wt_segv(int sig, siginfo_t* si, void* ctx) {
         return;
     }
     b = &W->blocks[idx - 1];
+    if (carma_read_track && !(((ucontext_t*)ctx)->uc_mcontext.gregs[REG_ERR] & 2)) {
+        /* a read (bit 1 of the page fault's error code: a write): readable from now */
+        mprotect((void*)(a & ~(uintptr_t)(WT_PAGE - 1)), WT_PAGE, PROT_READ);
+        if (b->read_pages++ == 0) {
+            b->first_read = carma_frame_count;
+            b->reader = wt_reader_of(ctx);
+        }
+        return;
+    }
     mprotect((void*)(a & ~(uintptr_t)(WT_PAGE - 1)), WT_PAGE, PROT_READ | PROT_WRITE);
     if (b->written_pages++ == 0) {
         w = wt_writer_of(ctx, b->chain);
@@ -626,7 +658,7 @@ void carma_mem_freeze(void) {
             W->ram_bytes += b->size;
             continue;
         }
-        mprotect(b->map, (size_t)b->npages * WT_PAGE, PROT_READ);
+        mprotect(b->map, (size_t)b->npages * WT_PAGE, carma_read_track ? PROT_NONE : PROT_READ);
         b->frozen = 1;
         n++;
         bytes += b->size;
@@ -837,6 +869,15 @@ void carma_mem_write_report(const char* tag, int blocks) {
             }
         }
         printf("\n");
+    }
+    if (carma_read_track) {
+        /* rblk TAG SEQ READ_PAGES FIRST_READ_FRAME READER */
+        for (i = 0; i < W->nblocks; i++) {
+            const wt_block_t* b = &W->blocks[i];
+            if (b->used && b->frozen) {
+                printf("rblk %s %u %u %u 0x%x\n", tag, b->seq, b->read_pages, b->first_read, (unsigned)b->reader);
+            }
+        }
     }
     fflush(stdout);
 }

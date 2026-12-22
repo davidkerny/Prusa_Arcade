@@ -2,110 +2,172 @@
 # The snapshot builder's whole path, as HANDOFF.md (phase C) describes it, in one go:
 #
 #   make DATA=build/data/carmdemo-half EMU_PYTHON=<venv>/bin/python snapshot-check
-#   (or: tools/emu/snapshot_check.sh DATA_DIR EMU_PYTHON [CUT_DEFS])
+#   (or: tools/emu/snapshot_check.sh DATA_DIR EMU_PYTHON [DEFS])
 #
-# 1. the PC test with the cuts (CUT_DEFS) profiles the race from its start (--freeze-at-start):
+# DEFS: the game's configuration, the printer's by default (the Makefile's PRINTER_DEFS).
+#
+# 1. the PC test profiles the race from its start (--freeze-at-start) over the drives in $SCRIPTS:
 #    written heap blocks and the rules by kind (make_profile.py; the classes in $TEMP_CLASSES
-#    left out of the image), static variables never written
-#    (make host-pages, write_report.py --statics-list) and functions entered (make host-cov,
-#    code_report.py --list), over the drives in $SCRIPTS;
-#    the C library members race code can reach (tools/emu/libreach.py on the unsplit build);
-# 2. make emu with those lists (statics and code split, the library split too) and the cuts;
-# 3. for each drive: the emulated M4 loads the race with the placement profile and saves a
-#    snapshot at the race start, then a fresh emulator restores it with everything the printer
-#    will not have writable read-only or inaccessible (run.py --protect) and plays the drive on:
-#    every "protect" line is a miss; and no library member a race can reach (from its code, the
-#    image's data or the snapshot's RAM) may be outside the image ("libmiss" lines).
-# Ends with the sizes of the printer image, the RAM budget (tools/emu/ram_budget.py) and the misses. Needs unicorn and capstone in
-# EMU_PYTHON's packages. Takes ~10 minutes.
+#    left out of the image), static variables never written (make host-pages, write_report.py
+#    --statics-list) and functions entered (make host-cov, code_report.py --list);
+# 2. the printer's ELF (make printer-elf) with those lists: the race's code and the library it
+#    reaches in the image, the variables a race never writes in the flash data;
+# 3. for each drive: the ELF's builder half loads the race on the emulated M4 with the placement
+#    profile and saves a snapshot at the race start; it loads it again with the arenas shifted,
+#    which shows where the pointers into them are, and tools/emu/pack_flash.py lays the flash data
+#    out again: only what the race can reach, equal blocks once. A fresh emulator restores the
+#    packed snapshot with everything the printer will not have writable read-only or inaccessible
+#    (run.py --protect) and plays the drive on: every "protect" line is a miss, and so is every
+#    picture that is not the one of the run the snapshot was taken in; and no library member a
+#    race can reach (from its code, the image's data or the snapshot's RAM) may be outside the
+#    image ("libmiss" lines).
+# Ends with the sizes of the printer's image, its RAM and the misses. $OUT/DRIVE.packed.snap and
+# the ELF are what tools/printer/build_image.py makes the firmware of.
+# Needs unicorn and capstone in EMU_PYTHON's packages. JOBS: how many programs at once (4).
+# OUT: where everything goes (default build/snapcheck; the ELF: build/printer).
 set -euo pipefail
 
 DATA=${1:?DATA dir holding DATA/}
 PY=${2:?python with unicorn}
-CUT=${3:-"-DCARMA_SKIDS=12 -DCARMA_PED_DIVISOR=4 -DCARMA_MAX_OPPONENTS=2 -DCARMA_SCRATCH_FLUSH=1 -DCARMA_SOLID_SHADOW=1 -DCARMA_STATIC_NON_CARS=1 -DCARMA_OIL_SPILLS=4 -DCARMA_STATE_STACK=6 -DCARMA_STATE_LIGHTS=4 -DCARMA_GROUP_VERTICES=64 -DCARMA_FACE_LIST=100 -DCARMA_SHRAPNEL=8 -DCARMA_HEADUP_TEXT=64 -DCARMA_AI_COPS=1"}
+CUT=${3:-$(make -s --no-print-directory print-printer-defs)}
 SCRIPTS=${SCRIPTS:-"lomem lomem_crash"}
 # classes a race does not use at all: out of the printer image (the emulator-only arena). BRender's
 # registry (name lookups: the game does them while loading, and in a race only for the detail
 # keys, which the printer has not), object containers' list entries (walked when an object is
-# made or freed, which a race does not) and the strings but for the identifiers of materials and
-# actors, which a race reads (port/host_probe.c's "keep" rules). TEMP_CLASSES= (empty) keeps them.
-TEMP_CLASSES=${TEMP_CLASSES-BR_MEMORY_REGISTRY,BR_MEMORY_OBJECT_LIST_ENTRY,BR_MEMORY_STRING}
+# made or freed, which a race does not), the headers of loaded resources (CARMA_RES_APART) and the
+# strings but for the identifiers of materials and actors, which a race reads
+# (port/host_probe.c's "keep" rules). TEMP_CLASSES= (empty) keeps them.
+TEMP_CLASSES=${TEMP_CLASSES-BR_MEMORY_REGISTRY,BR_MEMORY_OBJECT_LIST_ENTRY,BR_MEMORY_STRING,CARMA_RES_HEADER}
+JOBS=${JOBS:-4}
 DATA=$(cd "$DATA" && pwd)
-OUT=build/snapcheck
+OUT=${OUT:-build/snapcheck}
 HOST=$OUT/host
-EMU=$OUT/emu
+ELF=build/printer/carma.elf
+SIZES=build/printer/sizes/carma.elf
 mkdir -p "$OUT"
 T=$(pwd)/tools/host_test
+export ASAN_OPTIONS=detect_leaks=0:allow_user_segv_handler=1
+MK="make --no-print-directory -s"
 
-echo "== 1. PC profiles ($CUT)"
-make --no-print-directory HOST=$HOST CARMA_DEFS="$CUT" $HOST/carmahost >/dev/null
-make --no-print-directory host-pages CARMA_DEFS="$CUT" >/dev/null
-make --no-print-directory host-cov CARMA_DEFS="$CUT" >/dev/null
+# bg COMMAND...: in the background, at most $JOBS at once; join: wait for all, stop if one failed
+pids=()
+bg() {
+    while [ "$(jobs -rp | wc -l)" -ge "$JOBS" ]; do sleep 0.1; done
+    "$@" &
+    pids+=($!)
+}
+join() {
+    local p bad=0
+    for p in "${pids[@]}"; do wait "$p" || bad=1; done
+    pids=()
+    [ $bad = 0 ] || { echo "snapshot check: a step failed (logs in $OUT)"; exit 1; }
+}
+step() { printf '== %s (at %d s)\n' "$1" $SECONDS; }
+
+step "1. PC profiles ($CUT)"
+# the PC test three times (sanitizers and write tracking, a page per variable, coverage) and the
+# printer's objects
+HALF=$(((JOBS + 1) / 2))
+bg $MK -j$HALF HOST=$HOST CARMA_DEFS="$CUT" $HOST/carmahost host-pages host-cov > $OUT/build-pc.log 2>&1
+bg $MK -j$HALF PRINTER_DEFS="$CUT" $SIZES > $OUT/build-printer.log 2>&1
+join
 first=""
 for s in $SCRIPTS; do
-    d=$OUT/pc-$s; rm -rf $d; mkdir -p $d
-    ASAN_OPTIONS=detect_leaks=0:allow_user_segv_handler=1 $HOST/carmahost --dir "$DATA" \
-        --script $T/$s.txt --shots $(pwd)/$d --write-track --alloc-log --freeze-at-start > $d/run.log 2>&1
-    build/host-pages/carmahost-pages --dir "$DATA" --script $T/$s.txt --shots $(pwd)/$d \
+    d=$OUT/pc-$s; rm -rf "${d:?}"; mkdir -p $d
+    bg $HOST/carmahost --dir "$DATA" --script $T/$s.txt --shots $(pwd)/$d --write-track --alloc-log \
+        --freeze-at-start > $d/run.log 2>&1
+    bg build/host-pages/carmahost-pages --dir "$DATA" --script $T/$s.txt --shots $(pwd)/$d \
         --write-track --write-statics --freeze-at-start > $d/statics.log 2>&1
-    build/host-cov/carmahost --dir "$DATA" --script $T/$s.txt --shots $(pwd)/$d --freeze-at-start \
+    bg build/host-cov/carmahost --dir "$DATA" --script $T/$s.txt --shots $(pwd)/$d --freeze-at-start \
         > $d/cov.log 2>&1
     first=${first:-$d}
 done
-python3 tools/emu/make_profile.py $first/run.log $OUT/alloc.profile ${TEMP_CLASSES:+--temp $TEMP_CLASSES}
-# statics never written in any drive; functions entered in any drive (the emulated build's sizes
-# come from a plain make emu with the cuts)
-make --no-print-directory EMU=$EMU-plain CARMA_DEFS="$CUT" $EMU-plain/carma.elf >/dev/null
-: > $OUT/statics_all.txt; : > $OUT/race_all.txt
-n=0
+join
+bg python3 tools/emu/make_profile.py $first/run.log $OUT/alloc.profile ${TEMP_CLASSES:+--temp $TEMP_CLASSES}
 for s in $SCRIPTS; do
     d=$OUT/pc-$s
-    python3 tools/host_test/write_report.py $d/statics.log build/host-pages/carmahost-pages \
-        --arm $EMU-plain/carma.elf --statics-list $d/statics_ro.txt > /dev/null
-    python3 tools/host_test/code_report.py $d/cov.log build/host-cov/carmahost $EMU-plain/carma.elf \
-        --list $d/race.txt > /dev/null
-    cat $d/statics_ro.txt >> $OUT/statics_all.txt
-    cat $d/race.txt >> $OUT/race_all.txt
-    n=$((n + 1))
+    bg python3 tools/host_test/write_report.py $d/statics.log build/host-pages/carmahost-pages \
+        --arm $SIZES --statics-list $d/statics_ro.txt > $d/statics_report.txt
+    bg python3 tools/host_test/code_report.py $d/cov.log build/host-cov/carmahost $SIZES \
+        --list $d/race.txt > $d/code_report.txt
 done
-sort $OUT/statics_all.txt | uniq -c | awk -v n=$n '$1 == n {print $2, $3}' > $OUT/statics_ro.txt
-sort -u $OUT/race_all.txt > $OUT/racecode.txt
-python3 tools/emu/libreach.py $EMU-plain/carma.elf $EMU-plain/carma.map $OUT/racecode.txt $OUT/libcode.txt \
-    | head -1
+join
+# statics never written in any drive; functions entered in any drive
+n=0; ro=""; race=""
+for s in $SCRIPTS; do
+    n=$((n + 1)); ro="$ro $OUT/pc-$s/statics_ro.txt"; race="$race $OUT/pc-$s/race.txt"
+done
+cat $ro | sort | uniq -c | awk -v n=$n '$1 == n {print $2, $3}' > $OUT/statics_ro.new
+sort -u $race > $OUT/racecode.new
+for l in statics_ro racecode; do # the same list as before: no new link
+    cmp -s $OUT/$l.new $OUT/$l.txt || cp $OUT/$l.new $OUT/$l.txt
+done
 
-echo "== 2. the emulated build with the statics and code split"
-rm -f $EMU/flashdata.ld $EMU/racecode.ld
-make --no-print-directory EMU=$EMU CARMA_DEFS="$CUT" EMU_STATICS_RO=$OUT/statics_ro.txt \
-    EMU_RACE_CODE=$OUT/racecode.txt EMU_LIB_CODE=$OUT/libcode.txt $EMU/carma.elf | grep -v "^  LD" || true
+step "2. the printer's ELF"
+$MK PRINTER_DEFS="$CUT" PRINTER_SNAP=$OUT printer-elf > $OUT/printer-elf.log || { cat $OUT/printer-elf.log; exit 1; }
+grep "library code" $OUT/printer-elf.log || true
 
-echo "== 3. snapshot and protected restore per drive"
+step "3. snapshot and protected restore per drive"
+builder() { # DRIVE SNAPSHOT LOG [run.py options]: load the race (and play the drive)
+    local s=$1 d=$OUT/emu-$1 snap=$2 log=$3; shift 3
+    $PY tools/emu/run.py $ELF --snapshot-at-start $snap "$@" -- --dir "$DATA" --script $T/$s.txt \
+        --shots $(pwd)/$d --alloc-profile $(pwd)/$OUT/alloc.profile > $log.log 2> $log.err
+}
+restored() { # DRIVE: its two snapshots packed, restored and played on, while the first run goes on
+    local s=$1 d=$OUT/emu-$1
+    local log
+    for log in $d/run.err $d/shifted.err; do
+        until grep -q "^emu: snapshot of" $log; do
+            ! grep -q "^emu: \(exit\|stopped\)" $log || { echo "$s: no snapshot ($log)"; return 1; }
+            sleep 0.2
+        done
+    done
+    python3 tools/emu/pack_flash.py $ELF $OUT/alloc.profile $first/run.log $OUT/$s.snap \
+        $OUT/$s.shifted.snap $OUT/$s.packed.snap --list $d/blocks.txt > $d/pack.log || { cat $d/pack.log; return 1; }
+    $PY tools/emu/run.py $ELF --restore $OUT/$s.packed.snap --protect --stack-mark \
+        --redirect "$(pwd)/$d=$(pwd)/$d-restored" -- > $d-restored/run.log 2> $d-restored/run.err || true
+}
+per_drive=$JOBS; JOBS=1000 # the three programs of a drive wait for one another: all at once
+for s in $SCRIPTS; do
+    d=$OUT/emu-$s; rm -rf "${d:?}" "${d:?}-restored"; mkdir -p $d $d-restored
+    : > $d/run.err; : > $d/shifted.err
+    bg builder $s $OUT/$s.snap $d/run
+    bg builder $s $OUT/$s.shifted.snap $d/shifted --arena-shift 65536 --stop-at-snapshot
+    bg restored $s
+done
+join
+JOBS=$per_drive
 misses=0
 for s in $SCRIPTS; do
-    d=$OUT/emu-$s; rm -rf $d $d-restored; mkdir -p $d $d-restored
-    $PY tools/emu/run.py $EMU/carma.elf --snapshot-at-start $OUT/$s.snap -- --dir "$DATA" \
-        --script $T/$s.txt --shots $(pwd)/$d --alloc-profile $(pwd)/$OUT/alloc.profile \
-        > $d/run.log 2> $d/err.log
-    $PY tools/emu/run.py $EMU/carma.elf --restore $OUT/$s.snap --protect --stack-mark \
-        --redirect "$(pwd)/$d=$(pwd)/$d-restored" -- > $d-restored/run.log 2> $d-restored/err.log || true
+    d=$OUT/emu-$s
     m=$(grep -c "^protect" $d-restored/run.log || true)
-    misses=$((misses + m))
-    echo "$s: $m misses; $(grep '^game race' $d-restored/run.log | cut -c1-80)"
+    pictures=0; differ=0
+    for f in $d/*.ppm; do
+        pictures=$((pictures + 1))
+        cmp -s $f $d-restored/${f##*/} || differ=$((differ + 1))
+    done
+    misses=$((misses + m + differ))
+    echo "$s: $m misses, $differ of $pictures pictures differ; $(grep '^game race' $d-restored/run.log | cut -c1-80)"
     grep "^stack:" $d-restored/run.log || true
     grep "^protect" $d-restored/run.log | head -5 || true
+    if ! grep -q "^quit" $d-restored/run.log; then
+        echo "$s: the restored race stopped:"; tail -3 $d-restored/run.err
+        misses=$((misses + 1))
+    fi
 done
 
 # library members reachable through the snapshots' RAM (function pointers set while loading)
 snaps=""
-for s in $SCRIPTS; do snaps="$snaps $OUT/$s.snap"; done
-python3 tools/emu/libreach.py $EMU/carma.elf $EMU/carma.map $OUT/racecode.txt $OUT/libcode_check.txt \
-    --check $snaps > $OUT/libreach_check.txt || true
+for s in $SCRIPTS; do snaps="$snaps $OUT/$s.packed.snap"; done
+python3 tools/emu/libreach.py $ELF ${ELF%.elf}.map build/printer/racecode.txt $OUT/libcode_check.txt \
+    --whole '(^|/)(platform/xbuddy/|port/xb_)' --check $snaps > $OUT/libreach_check.txt || true
 m=$(grep -c "^libmiss" $OUT/libreach_check.txt || true)
 misses=$((misses + m))
 grep -h "^libreach check\|^libmiss" $OUT/libreach_check.txt | head -5
 
-echo "== sizes"
-grep -h "^arenas at the race start" $OUT/emu-*/run.log | head -1
-arm-none-eabi-size -A $EMU/carma.elf | grep -E "^\.text|^\.rodata|^\.flashdata|^\.loadertext|^\.data|^\.bss"
-python3 tools/emu/ram_budget.py $OUT || true
+step "sizes"
+grep "^pack_flash: [0-9]" $OUT/emu-${SCRIPTS%% *}/pack.log || true
+arm-none-eabi-size -A $ELF | grep -E "^\.(text|rodata|flashdata|data|bss|board_data|board_bss|window_colour|window_depth|ccm) "
+grep -h "^mem end: loading's blocks" $OUT/emu-*-restored/run.log | sort -u || true
 echo "misses in all drives: $misses"
 [ "$misses" = 0 ]
