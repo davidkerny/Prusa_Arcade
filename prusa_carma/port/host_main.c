@@ -118,6 +118,15 @@ int main(int argc, char* argv[]) {
         } else if (strcmp(argv[i], "--seed") == 0 && i + 1 < argc) {
             extern unsigned carma_host_seed; /* plat_host.c */
             carma_host_seed = (unsigned)strtoul(argv[++i], NULL, 0);
+        } else if (strcmp(argv[i], "--monkey") == 0 && i + 1 < argc) {
+            extern unsigned carma_monkey_seed; /* host_monkey.c, these three */
+            carma_monkey_seed = (unsigned)strtoul(argv[++i], NULL, 0);
+        } else if (strcmp(argv[i], "--race-frames") == 0 && i + 1 < argc) {
+            extern unsigned carma_monkey_frames;
+            carma_monkey_frames = (unsigned)atoi(argv[++i]);
+        } else if (strcmp(argv[i], "--endless") == 0) {
+            extern int carma_monkey_endless;
+            carma_monkey_endless = 1;
 #ifdef CARMA_WRITE_TRACK
         } else if (strcmp(argv[i], "--write-track") == 0) {
             carma_write_track = 1;
@@ -145,6 +154,12 @@ int main(int argc, char* argv[]) {
 
     if (script != NULL && host_max_frames < script_last_frame() + 1) {
         host_max_frames = script_last_frame() + 1;
+    }
+    {
+        extern unsigned carma_monkey_seed, carma_monkey_frames;
+        if (carma_monkey_seed != 0) {
+            host_max_frames += carma_monkey_frames;
+        }
     }
     result = Harness_Init(&n, args);
     if (result != 0) {

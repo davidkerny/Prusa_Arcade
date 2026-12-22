@@ -43,9 +43,14 @@ unsigned carma_seed(void) {
 
 int carma_freeze_at_start; /* host_main.c --freeze-at-start */
 
+extern unsigned carma_monkey_seed; /* host_monkey.c */
+extern int carma_monkey_keys(uint32_t keys[8]);
+static int race_started;
+
 void carma_race_starting(void) {
     extern void carma_probe_race_start(void); /* host_probe.c */
     printf("race starting at frame %u\n", carma_frame_count);
+    race_started = 1;
     carma_probe_race_start();
 #ifdef CARMA_FUNC_TRACE
     if (carma_freeze_at_start) {
@@ -129,6 +134,11 @@ static void end_run(int code, const char* why);
 void carma_race_over(int reason) {
     printf("race over at frame %u: reason %d\n", carma_frame_count, reason);
     hud_report("over");
+#ifdef CARMA_WRITE_TRACK
+    if (carma_monkey_seed != 0) {
+        carma_mem_write_report("race", 1);
+    }
+#endif
     end_run(0, "race over");
 }
 #endif
@@ -203,12 +213,19 @@ static void next_frame(br_pixelmap* back_buffer) {
     idle_polls = 0;
 
     keys = script_keys(carma_frame_count);
+    s = script_at(carma_frame_count);
+    if (carma_monkey_seed != 0 && race_started) {
+        /* the script is only for the way into the race */
+        static const script_step_t last = { .mem = "race", .quit = 1 };
+        static uint32_t monkey[8];
+        s = carma_monkey_keys(monkey) ? &last : NULL;
+        keys = monkey;
+    }
     changed = memcmp(keys, key_state, sizeof(key_state)) != 0;
     memcpy(key_state, keys, sizeof(key_state));
     if (changed && key_handler != NULL) {
         key_handler();
     }
-    s = script_at(carma_frame_count);
     if (s != NULL) {
         if (s->shot[0] != '\0' && back_buffer != NULL) {
             save_ppm(back_buffer, s->shot);
