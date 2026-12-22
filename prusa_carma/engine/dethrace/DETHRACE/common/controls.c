@@ -1098,6 +1098,11 @@ void ToggleCockpit(void) {
         return;
     }
 
+#if defined(PRUSA_CARMA) && CARMA_NO_COCKPIT
+    if (!gProgram_state.cockpit_on) {
+        return; /* port/carma_tune.h: only out of it, which the first frame does (mainloop.c) */
+    }
+#endif
     if (!gMap_mode) {
         if (gAusterity_mode && !gProgram_state.cockpit_on) {
             NewTextHeadupSlot(eHeadupSlot_misc, 0, 1000, -kFont_MEDIUMHD, GetMiscString(kMiscString_NOT_ENOUGH_MEMORY));

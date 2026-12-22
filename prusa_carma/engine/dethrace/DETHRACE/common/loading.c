@@ -2068,7 +2068,11 @@ void LoadCar(char* pCar_name, tDriver pDriver, tCar_spec* pCar_spec, int pOwner,
             str = strtok(NULL, "\t ,/");
             sscanf(str, "%d", &pCar_spec->lhands_y[j]);
             str = strtok(NULL, "\t ,/");
+#if defined(PRUSA_CARMA) && CARMA_NO_COCKPIT
+            pCar_spec->lhands_images[j] = NULL; /* port/carma_tune.h */
+#else
             pCar_spec->lhands_images[j] = LoadPixelmap(str);
+#endif
             str = strtok(NULL, "\t ,/");
             sscanf(str, "%d", &pCar_spec->rhands_x[j]);
             str = strtok(NULL, "\t ,/");
@@ -2329,7 +2333,11 @@ void LoadCar(char* pCar_name, tDriver pDriver, tCar_spec* pCar_spec, int pOwner,
         GetALineAndDontArgue(f, s);
         str = strtok(s, "\t ,/");
         sscanf(str, "%f", &temp_float);
+#if defined(PRUSA_CARMA) && CARMA_NO_COCKPIT
+        if (temp_float < 0.f) { /* port/carma_tune.h: the player's car as the others */
+#else
         if (temp_float < 0.f && pDriver != eDriver_local_human) {
+#endif
             FreeUpBonnetModels(pStorage_space->models + old_model_count, pStorage_space->models_count - old_model_count);
             pCar_spec->car_actor_count--;
             break;
@@ -2472,9 +2480,13 @@ void LoadCar(char* pCar_name, tDriver pDriver, tCar_spec* pCar_spec, int pOwner,
             pCar_spec->car_model_actors[i].undamaged_vertices = NULL;
         }
     }
+#if defined(PRUSA_CARMA) && CARMA_NO_COCKPIT
+    SkipCrushData(f); /* the bonnet's, whoever drives */
+#else
     if (pDriver != eDriver_local_human) {
         SkipCrushData(f);
     }
+#endif
     PossibleService();
     for (i = 0; i < COUNT_OF(gWheel_actor_names); i++) {
         pCar_spec->wheel_actors[i] = DRActorFindRecurse(pCar_spec->car_master_actor, gWheel_actor_names[i]);

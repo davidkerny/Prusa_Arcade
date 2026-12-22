@@ -230,8 +230,10 @@ void InstantDepthChange(tDepth_effect_type pType, br_pixelmap* pSky_texture, int
     }
 
     gProgram_state.current_depth_effect.sky_texture = pSky_texture;
+#if !(defined(PRUSA_CARMA) && CARMA_NO_SKY) /* port/carma_tune.h */
     gHorizon_material->colour_map = gProgram_state.current_depth_effect.sky_texture;
     BrMaterialUpdate(gHorizon_material, BR_MATU_ALL);
+#endif
     gProgram_state.current_depth_effect.type = pType;
     gProgram_state.current_depth_effect.start = pStart;
     gProgram_state.current_depth_effect.end = pEnd;
@@ -446,6 +448,7 @@ void InitDepthEffects(void) {
     LoadDepthTable("ACIDFOG.TAB", &gAcid_shade_table, &gAcid_shade_table_power);
     LoadDepthTable("BLUEGIT.TAB", &gWater_shade_table, &gWater_shade_table_power);
     GenerateSmokeShades();
+#if !(defined(PRUSA_CARMA) && CARMA_NO_SKY) /* port/carma_tune.h: no material, models or actors */
     PathCat(the_path, gApplication_path, "MATERIAL");
     PathCat(the_path, the_path, "HORIZON.MAT");
     gHorizon_material = BrMaterialLoad(the_path);
@@ -485,6 +488,7 @@ void InitDepthEffects(void) {
     gRearview_sky_actor->material = gHorizon_material;
     gRearview_sky_actor->render_style = BR_RSTYLE_NONE;
     BrActorAdd(gUniverse_actor, gRearview_sky_actor);
+#endif
     gLast_camera_special_volume = 0;
 }
 
@@ -1085,7 +1089,11 @@ int GetDepthCueingOn(void) {
 // IDA: void __usercall SetDepthCueingOn(int pOn@<EAX>)
 // FUNCTION: CARM95 0x00463bda
 void SetDepthCueingOn(int pOn) {
+#if defined(PRUSA_CARMA) && CARMA_NO_SKY
+    if (pOn != gDepth_cueing_on && gDepth_shade_table != NULL) { /* InitDepthEffects has run */
+#else
     if (pOn != gDepth_cueing_on && gHorizon_material) {
+#endif
         ToggleDepthCueingQuietly();
     }
     gDepth_cueing_on = pOn;
@@ -1152,7 +1160,9 @@ void MungeForwardSky(void) {
 // FUNCTION: CARM95 0x00463d4a
 void MungeRearviewSky(void) {
 
+#if !(defined(PRUSA_CARMA) && CARMA_NO_SKY) /* port/carma_tune.h */
     if (gSky_image_width != 0) {
         MungeSkyModel(gRearview_camera, gRearview_sky_model);
     }
+#endif
 }

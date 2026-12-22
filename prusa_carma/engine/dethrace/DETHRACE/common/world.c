@@ -2857,7 +2857,11 @@ void LoadTrack(char* pFile_name, tTrack_spec* pTrack_spec, tRace_info* pRace_inf
     SaveAdditionalStuff();
     GetAString(f, s);
     sky = BrMapFind(s);
+#if defined(PRUSA_CARMA) && CARMA_NO_SKY
+    if (sky) { /* port/carma_tune.h: as the low memory mode */
+#else
     if (gAusterity_mode && sky) {
+#endif
         for (i = 0; gTrack_storage_space.pixelmaps_count > i; ++i) {
             if (gTrack_storage_space.pixelmaps[i] == sky) {
                 BrMapRemove(gTrack_storage_space.pixelmaps[i]);
