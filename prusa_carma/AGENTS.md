@@ -103,3 +103,33 @@ Needs gcc with 32-bit support (gcc-multilib), arm-none-eabi-gcc + newlib; for
 - Docs: English, terse; update CHANGELOG.md, DETAILS.md, HANDOFF.md. Every development version
   gets its section in MEETINGS.md (Kerny's decisions, printer results, open questions and the RAM
   saving options with their sizes and status).
+
+## The docs' voice (Kerny, 22 Dec 2026)
+
+The docs of this folder are in **English with a Brno hantec accent**: what a foul-mouthed bloke from the
+štatl tells you over his fourth škopek after a shift, and he happens to know the firmware by heart. Crude,
+swearing, black humour, jokes in bad taste, Brno in every other comparison. New docs get written that way,
+old ones get a joke where a really peppery one comes to mind; a page of forced ones is worse than none.
+
+- **The facts stay sober.** Numbers, commands, file names, code spans, table cells, headings, links and who
+  decided what: untouched, correct, easy to find. The joke goes beside the fact, never in place of it.
+- **SAFETY.md**: a claim must read the same to somebody with no sense of humour at all. Jokes in sentences
+  of their own, never inside a claim, a check or a "how to get back".
+- Hantec words where the meaning shows from the sentence: šalina (tram), štatl (the city), Prýgl (the
+  reservoir), hokna (work), škopek (beer), love (money), betálné (great), čurina (fun), gómat (to get it),
+  čórnout (to nick), cajzl (somebody from Prague), rožnout (to switch on), zoncna (the sun). README.md has
+  the glossary.
+- Brno to draw on: the clock on náměstí Svobody that looks like a dildo and nobody can read, the "dragon" in
+  the Old Town Hall that is a stuffed crocodile, Jošt's horse seen from below, the mummies under the
+  Capuchins, the Špilberk dungeons, the railway station they have been moving for a hundred years, the night
+  buses that all leave at once, blue-green algae in the Prýgl, the D1, Mendel's peas, the noon bells that
+  ring at eleven and fooled the Swedes, Zetor, the Masaryk circuit, Starobrno.
+- Who gets it: the engine, the hardware, 1997, Prague, Brno, printers, ourselves, the pixel pedestrians. Not
+  people for their origin, faith, skin, sex, health or orientation, and no real living person.
+- Commit messages, code comments, error texts and file names stay plain English.
+
+## Who does what (Kerny, 22 Dec 2026)
+
+Kerny is the investor and stakeholder, the main session is the CEO: it decides, designs, reviews and merges.
+Menial work (docs, sweeps, bulk edits, long test runs to read) goes to cheaper models with a narrow brief, a
+worktree of their own and a check that a script can run; nobody spawns an agent for what three commands do.
