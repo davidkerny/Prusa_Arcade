@@ -13,7 +13,7 @@ somebody had already held a pillow over her.
   <a href="../images/carma_xl_over.jpg"><img src="../images/carma_xl_over.jpg" width="32%" alt="Race over, out of time, 0 of 184 pedestrians"></a>
 </p>
 
-*0.0.11 on Kerny's XL. Right: out of time, 0 of 184 pedestrians. The most peaceful drive Carmageddon has seen
+*0.0.11 on XL. Right: out of time, 0 of 184 pedestrians. The most peaceful drive Carmageddon has seen
 since 1997, and it was the driver's day off.*
 
 [Dethrace](https://github.com/dethrace-labs/dethrace) (Carmageddon rebuilt in C) with
@@ -111,8 +111,8 @@ sock. Numbers from other printers are still welcome (render/display/fps per scen
 The game needs the freeware Carmageddon demo (`carmdemo.zip`, linked from Dethrace's README) or
 the `DATA/` folder of the full game (for example GOG's Carmageddon Max Pack). While the game is
 developed the demo may be kept in this repository as `data/carmdemo.zip`; `make demo-data`
-unpacks it. We did not čórnout anything, the demo is free. The only thing this project steals is your evenings
-and, eventually, your marriage.
+unpacks it. We did not čórnout anything, the demo is free. The only thing this project steals is your evenings. 
+Well, that, any sex life you had left, and eventually your marriage.
 
 ## Build and test on a PC
 
@@ -140,26 +140,26 @@ make unit-test
 GNU GPL v3 ([LICENSE](LICENSE)), as Dethrace (`engine/dethrace/LICENSE`); Dethrace's README
 also asks for non-commercial use and use only with assets from an owned copy of Carmageddon,
 which this folder follows (nothing sold). In štatl terms: nobody makes a crown out of this, the same business
-model as peeing off the Špilberk walls. BRender: MIT (`engine/brender/LICENSE`). inih: BSD
+model as peeing off the Špilas walls. BRender: MIT (`engine/brender/LICENSE`). inih: BSD
 (`engine/inih/LICENSE.TXT`). Board code: prusa_duke3d's (prusa_doomed's), GPL v3 or later; TinyUSB: MIT
 (`third_party/tinyusb/LICENSE`); CMSIS: Apache 2.0 (`third_party/cmsis/LICENSE`).
 
 ## Hantec for cajzli
 
-For readers from Prague and other places where they say it wrong. Dry definition first, the honest one after.
+For cajzli, who need subtitles in their own country. Dry definition first, the honest one after.
 
 | Word | What |
 |---|---|
-| šalina | tram; a sweaty tin of other people's armpits on rails |
-| štatl | the city, meaning Brno; other cities are clerical errors |
-| Prýgl | the Brno reservoir; green soup you can fall into and come out with a new skin disease |
-| hokna | work; the thing that happens between two beers if you are careless |
-| škopek | beer, glass included; the unit of time, truth and bladder damage |
-| love | money; what this project makes none of, and not the other thing you aren't getting either |
-| betálné | great, excellent; said about a goulash, a firmware or a clean bill from the clap clinic |
-| čurina | fun; the only wages paid here |
+
+|cajzl| a Praguer; that's you, or close enough
+|šalina| tram; a sweaty tin can full of other people's armpits, on rails
+|štatl| Brno city centre; everywhere else is a clerical error
+|Prýgl|the Brno reservoir; green soup you fall into and climb out of with a new skin disease
+|hokna|work; the thing that happens between two beers if you are careless
+|škopek|beer, glass included; the unit of time, truth and bladder damage
+|love|money; this project makes none, in either sense
+|betálné|great, excellent; said of goulash, a firmware build, or clean results from the clap clinic
+|čurina|fun; the only wages paid here
 | gómat | to get it, understand; if you don't, read it again, you muppet |
-| čórnout | to nick; borrowing with no intention and no shame |
-| cajzl | somebody from Prague; no known cure |
 | rožnout | to switch on: a light, a printer, never your partner after this many hours of firmware |
 | zoncna | the sun; a thing developers have heard rumours about |
