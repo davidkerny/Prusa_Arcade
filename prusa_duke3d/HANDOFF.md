@@ -117,13 +117,13 @@ colours on prusa_carma's emulated board (`tools/printer/boot_test.py`, whose dis
 B, G, R), 0.2.1's the right ones, all else equal. Tests: `colour_test` in `make unit-test`,
 `colours` (host and qemu).
 
-The 0.2.1 `.bbf` files of 22 Dec 2026 were built without the GRP, from the 0.2.0 release: its pack
-holds the ART files (less the tiles left out), E1L1.MAP and the palettes, `con_file.h`'s arrays
-lie in the image where a build with arrays of the same size puts them. 0.2.0 rebuilt that way is
-byte-identical to all five released files. The left-out tiles' pixels are not in the release, so
-the packer had to skip them; from the GRP it may put another enemy view or two into the
-640-704 B gained (XL: tiles 1726, 1727, 1745), and the hash can differ. Rebuild from the GRP
-before a release.
+The `.bbf` files for the release `duke-v0.2.1` (22 Dec 2026) were built without the GRP, from the
+0.2.0 release: its pack holds the ART files (less the tiles left out), E1L1.MAP and the palettes,
+`con_file.h`'s arrays lie in the image where a build with arrays of the same size puts them. 0.2.0
+rebuilt that way is byte-identical to all five released files. The left-out tiles' pixels are not
+in the release, so the packer had to skip them; from the GRP it may put another enemy view or two
+into the 640-704 B gained (XL: tiles 1726, 1727, 1745), so a 0.2.1 built from the GRP can differ
+from these files.
 
 ## Next steps
 

@@ -68,7 +68,9 @@ warranty.
 Build it yourself (README): a `.bbf` is the code (`build/duke-xbuddy.bin`, XL:
 `build/duke-xl.bin`) plus the data pack made from your own GRP and the flash cache recorded
 under qemu. Two builds from the same commit, toolchain (arm-none-eabi-gcc 13.2.1, Python 3
-with zlib 1.3, qemu-arm 8.2) and GRP give byte-identical `.bbf` files.
+with zlib 1.3, qemu-arm 8.2) and GRP give byte-identical `.bbf` files. The files of the
+release `duke-v0.2.1` were made without the GRP, from the 0.2.0 release's data (HANDOFF.md, Done in
+0.2.1): a build from the GRP can differ from them in an enemy view or two.
 
 ## Tests
 
