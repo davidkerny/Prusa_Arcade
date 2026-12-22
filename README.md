@@ -75,8 +75,8 @@ Each game's `SAFETY.md` shows every rule in its code, with a command to check it
 - **Version below 4.0**, so the bootloader always sees the official firmware as newer.
 - **No licensed game data and no firmware files in this repository** (no `.wad`, no game
   ROMs, no `.bbf`). Each game builds them from data you provide. **Exception while it is being
-  developed:** prusa_carma keeps the freeware Carmageddon demo (`prusa_carma/data/carmdemo.zip`);
-  settled before its release.
+  developed:** prusa_carma keeps the freeware Carmageddon demo (`prusa_carma/data/carmdemo.zip`), and
+  its alpha releases contain it; settled before the final release.
 - **One folder per game in this repository, self-contained:** its own engine, board code, tools, tests,
   licence and docs. No shared files so far.
 

@@ -467,6 +467,8 @@ without whatever it was. Two nets under that now:
 | `tools/printer/pointers.py` | pointers in the image's code, tables, flash data and RAM to a function outside it | 1 231, nobody had counted | 953, each with a reason in `not_called.txt` |
 | `carmahost --draw-materials` | drawing code: each of the race's 298 materials once across the picture's edges, once small | - | 13 functions no drive had entered |
 | `carmahost --play powerups`, `laps`, `peds`, `cars` | the ends of all 46 power-ups, and the three ways to win | - | 9 functions more |
+| `carmahost --play water`, `chase` | cars dropped into the river, and an opponent that hunts without physics right up to the player | - | the splashes, and the end of the line of sight, where the original calls its debugger |
+| `tools/emu/more_drives.py` | drives the image was *not* made from, against its lists: code, static variables, heap blocks, the race heap | - | 52 first (nos. 100-151): 2 splashes and that debugger call; the count since is in MEETINGS.md |
 
 What a material needs is decided by its flags and its texture: lit or not, by its own colours or a lamp's, both
 sides or one, perspective or not, and for a texture of 16, 32, 64, 128 or 256 pixels a rasteriser of its own; any
@@ -727,4 +729,8 @@ functions, `f` literals where the game's physics allows.
 | `make m4-render-test` | the same built as the firmware (arm-none-eabi, M4F, newlib-nano, `-O2`) under qemu-arm: CRCs = `golden.txt`, software double calls per frame and their callers, `x87_tag_misuse` |
 | `make m4-count` | instructions per frame of that build (Speed above) |
 | `make demo-test` | the demo scene with the printer's heap (`DEMO_HEAP=`), its peak, shots |
+| `make DATA=... EMU_PYTHON=... snapshot-check` | the game's image: 19 drives on the PC, each in three builds (sanitizers and written heap blocks; written static variables; entered functions), a run that draws every material, the race loaded on an emulated M4, and the drives again from the finished snapshot with the flash write-protected: 0 misses, the same pictures as without the protection; every drive's allocations fit the race heap. `XL=1` for the XL |
+| `make EMU_PYTHON=... boot-test` | the finished image on an emulated board, from reset: pictures of the display, the list of peripherals it may touch, the stack, the heap. More options in the head of `tools/printer/boot_test.py`: win the race in all three ways, all power-ups, water, chase, `--align` (the chip's alignment rules), a day at the wheel in an hour |
+| `tools/emu/more_drives.py DATA FROM TO` | random drives the image does not know; each must need nothing it lacks |
+| `carmahost --monkey N`, `--play NAME` | a check in every frame: a car's place, speed and spin are numbers; at the end the drive's top speed and spin |
 | `make bbf` | the render demo `.bbf` files (reproducible) |

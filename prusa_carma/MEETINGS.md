@@ -92,11 +92,14 @@ spin are still numbers. It took one build to pay for itself:
 
 Nos. 3 and 2 are on the payroll anyway. The CEO proposes a small beer each; the investor has not been asked yet.
 
-**RAM**: nothing new asks for any. 7 920 B at most, free for the race 10 296 B on the XL and 10 280 on the MK4:
-**2.3 KB to spare**, as before. Flash: the missing code took 7.6 KB of the XL's; 95 KB are free there, 99 KB on the MK4.
+**RAM**: the splashes moved in, everybody else stayed as they were. The race still takes 7 920 B from the first second to the
+last; free for it are 9 744 B on the XL and 9 728 on the MK4, so **1.8 KB to spare** (2.3 in 0.0.12). Flash: ~100 KB free
+on both, though the missing code took 7.6.
 
-**Options for saving RAM**: those of 0.0.12 stand (drug palette 1 024 B, `seen[]` 960 B, a simpler shadow ~1.7 KB). New: none. The
-barrel was scraped by the last three versions, and what is left on the bottom is the barrel.
+**Options for saving RAM**: those of 0.0.12 stand (drug palette 1 024 B, `seen[]` 960 B, a simpler shadow ~1.7 KB). New:
+- fewer splashes: 120 B each. 8 instead of 12 give back 480 B, and whoever drives into the river leaves half a hole in it.
+
+The barrel was scraped by the last three versions, and what is left on the bottom is the barrel.
 
 **Tested**
 Still running while this is being written; the results go here, and the release waits for them.

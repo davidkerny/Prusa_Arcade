@@ -30,6 +30,7 @@
     `LineBoxColl()` never set (`AddEdgeCollPoints()`), and for friction against a force of zero, which was 0/0 in the car's spin;
   - a bumper wedged between two almost parallel faces: forces in the millions, the car off at 4 km/s. Such contacts do without
     one of their points now (`PointsFight()`; DETAILS.md, Collisions).
+
   And whatever still gets a car over 500 m/s or 32 turns a second makes it stand still (`TameCar()`).
 - **The check for the next ones**: `tools/printer/pointers.py`, in every `snapshot-check`: each pointer in the
   image that leads to code outside it needs a reason in `tools/printer/not_called.txt`, or the build fails. There

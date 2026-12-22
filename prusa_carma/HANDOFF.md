@@ -59,17 +59,17 @@ make EMU_PYTHON=/tmp/venv/bin/python boot-test # pictures of the display in buil
 
 **The budgets** (`make snapshot-check` and `build_image.py` print them):
 
-| Flash (0.0.12, MK4) | bytes | RAM | bytes |
+| Flash (0.0.13, MK4) | bytes | RAM | bytes |
 |---|---|---|---|
-| code | 420 764 | the board | 5 864 |
-| constants | 141 840 | the game's static variables | 46 664 |
-| static variables a race only reads | 33 144 | the 3D window, 192x120 | 23 040 |
-| the race's data (textures, track, cars) | 1 238 532 | blocks made while loading that a race writes | 110 488 |
-| the race's RAM, packed | 27 224 | **free for the race's own blocks** (7 920 used, all from the start) | **10 288** |
-| **image** (**102 776 free** of 1 965 056) | **1 862 280** | CCM: depth buffer 46 080, stack 19 456 (12 400 used at most) | 65 536 |
+| code | 434 412 | the board | 5 864 |
+| constants | 138 160 | the game's static variables | 46 120 |
+| static variables a race only reads | 28 088 | the 3D window, 192x120 | 23 040 |
+| the race's data (textures, track, cars) | 1 235 588 | blocks made while loading that a race writes | 111 592 |
+| the race's RAM, packed | 27 092 | **free for the race's own blocks** (7 920 used, all from the start) | **9 728** |
+| **image** (**100 940 free** of 1 965 056) | **1 864 116** | CCM: depth buffer 46 080, stack 19 456 (12 400 used at most) | 65 536 |
 
-So ~2.3 KB of RAM and ~100 KB of flash are left. The lottery winnings of 0.0.9 went where lottery winnings
-go in this town: meat, drink and a red carpet.
+The XL has 101 264 B of flash free and 9 744 B for the race. So ~1.8 KB of RAM and ~100 KB of flash are left. The
+lottery winnings of 0.0.9 went where lottery winnings go in this town: meat, drink and a red carpet.
 
 ## Next steps
 
