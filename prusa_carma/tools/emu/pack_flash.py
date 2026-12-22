@@ -2,7 +2,7 @@
 """Pack a race snapshot's flash data (HANDOFF.md, phase C: the printer's image).
 
   python3 tools/emu/pack_flash.py ELF PROFILE PC.LOG A.SNAP B.SNAP OUT.SNAP [--list FILE]
-      [--units FILE] [--code SECTION,...] [--no-merge] [--keep-dead]
+      [--unused FILE] [--code SECTION,...] [--no-merge] [--keep-dead]
 
 A.SNAP and B.SNAP: the same race loaded twice by the snapshot builder ELF (tools/emu/run.py
 --snapshot-at-start), B with the arenas starting a little later (--arena-shift 65536
@@ -39,9 +39,9 @@ it is, and so are, but for pointers into the flash data, the variables and the h
 printer's ELF's builder (.emu_data): the printer has neither.
 
 Prints the flash data's size by class before and after. --list FILE: one line per block (what
-became of it and through what the race reaches it). --units FILE: one line per static variable and
-constant, "used" or "unused" (nothing in the race reaches it; string constants only by the code's
-references, a pointer in memory to one is not followed). --code: more output sections whose code runs
+became of it and through what the race reaches it). --unused FILE: the static variables and
+constants nothing in the race reaches, for tools/emu/unused.py: "emu" (the snapshot builder's
+platform uses it) or "loader", output section, size, input section, object. --code: more output sections whose code runs
 after a restore and must find what it reads (.emu_text: the snapshot builder's platform in the
 printer's ELF, for a restored run whose platform reads what no race does). --no-merge,
 --keep-dead: without that step (to look for a culprit).
@@ -56,13 +56,14 @@ import sys
 import zlib
 
 sys.path.insert(0, os.path.dirname(os.path.abspath(__file__)))
-from linkgraph import Graph  # noqa: E402
+from linkgraph import Graph, Object  # noqa: E402
 
 TEMP_END = 0x34000000  # the emulator-only arena's end (tools/emu/run.py)
 GONE = TEMP_END - 0x1000  # what pointers to blocks left out become
 RES_HEADER, RES_MAGIC = 24, 0xDEADBEEF
 EMUDATA = 0x34000000  # the variables and the heap of the printer's ELF's builder
 CODE = {".text", ".loadertext", ".emu_text", ".emu_libtext", ".isr_vector", ".init", ".fini"}
+NOT_ON_PRINTER = CODE | {".emu_data", ".loaderdata"}  # and the code itself, which is not followed
 # Classes whose equal blocks are kept once: contents only, nobody asks which of two it is. Not
 # actors, materials, models and pixelmap headers: the game compares their addresses.
 MERGE = {
@@ -131,10 +132,47 @@ def differing_words(a, b):
                     yield p + 4 * i, wa[i], wb[i]
 
 
+class Strings:
+    """The string constants' input sections: the linker merges them, the map does not say what
+    went where, so a pointer in memory to a string means every section that holds its text."""
+
+    def __init__(self, graph, elf):
+        with open(elf, "rb") as f:
+            self.image = Object(f.read())
+        self.lots = []  # (text, unit)
+        for u in graph.all:
+            if ".str1." in u.name and u.size:
+                o = graph.objects[u.obj]
+                for i, name in enumerate(o.names):
+                    if name == u.name and graph.unit_of_section(u.obj, i) is u:
+                        self.lots.append((o.data[o.sections[i][4]:o.sections[i][4] + o.sections[i][5]], u))
+        self.found = {}
+
+    def holding(self, a):
+        if a not in self.found:
+            text = b""
+            for s in self.image.sections:
+                if s[1] == 1 and s[3] <= a < s[3] + s[5]:
+                    at = s[4] + a - s[3]
+                    text = self.image.data[at:self.image.data.index(b"\0", at) + 1]
+            self.found[a] = [u for lot, u in self.lots if text and self.has(lot, text, int(u.name[-1]))]
+        return self.found[a]
+
+    @staticmethod
+    def has(lot, text, step):
+        """Is text a string of the section, not only the end or the padding of one?"""
+        at = lot.find(text)
+        while at >= 0:
+            if at % step == 0 and (at == 0 or lot[at - 1] == 0):
+                return True
+            at = lot.find(text, at + 1)
+        return False
+
+
 def main():
     args = sys.argv[1:]
     opts = {}
-    for o in ("--list", "--units", "--code"):
+    for o in ("--list", "--unused", "--code"):
         if o in args:
             i = args.index(o)
             opts[o] = args[i + 1]
@@ -160,7 +198,7 @@ def main():
     shift = other.head["arena_shift"]
     graph = Graph(os.path.splitext(elf)[0] + ".map")
     code = {".text", ".isr_vector"} | set(filter(None, opts.get("--code", "").split(",")))
-    outside = CODE if ".emu_text" in code else CODE | {".emu_data"}  # not followed
+    outside = NOT_ON_PRINTER - ({".emu_data"} if ".emu_text" in code else set())  # not followed
 
     # the blocks of the flash data at the addresses the allocator gave them: one after another
     # (port/xb_heap.c at 4-byte, port/mem_track.c at 8-byte alignment)
@@ -286,6 +324,7 @@ def main():
     # What the race can reach. Nodes: ("b", block), ("u", unit of the link: a static variable or
     # constant).
     seen, todo, parent = set(), [], {}
+    strings = Strings(graph, elf)
 
     def reach(node, why):
         if node not in seen:
@@ -302,6 +341,9 @@ def main():
             u = graph.at(w)
             if u is not None and u.out not in outside:
                 reach(("u", u), why)
+                if ".str1." in u.name:
+                    for t in strings.holding(w):
+                        reach(("u", t), why)
 
     for u in graph.all:
         if u.out in code:
@@ -439,12 +481,24 @@ def main():
     for c, z in before.most_common():
         if z >= 1000:
             print("pack_flash:   %-28s %8d -> %8d B" % (c, z, after[c]))
-    if "--units" in opts:
-        with open(opts["--units"], "w") as f:
-            for u in graph.all:
-                if u.out in (".rodata", ".flashdata", ".data", ".bss") and u.size:
-                    f.write("%s %s %d %s %s\n" % ("used" if ("u", u) in seen else "unused", u.out, u.size,
-                                                 u.name, u.obj))
+    if "--unused" in opts:
+        emu, todo = set(), [u for u in graph.all if u.out in (".emu_text", ".emu_libtext")]
+        while todo:
+            for t in graph.refs(todo.pop()):
+                if t.out not in NOT_ON_PRINTER and t not in emu:
+                    emu.add(t)
+                    todo.append(t)
+        used = {(u.obj, u.name) for kind, u in seen if kind == "u"}
+        lines, size = [], collections.Counter()
+        for u in graph.all:
+            if u.out in (".rodata", ".flashdata", ".data", ".bss") and u.size and (u.obj, u.name) not in used \
+                    and ".cst" not in u.name:
+                lines.append("%s %s %d %s %s\n" % ("emu" if u in emu else "loader", u.out, u.size, u.name, u.obj))
+                size[u.out] += u.size
+        with open(opts["--unused"], "w") as f:
+            f.writelines(sorted(set(lines)))
+        print("pack_flash: static variables and constants the race does not reach: " + ", ".join(
+            "%s %d B" % x for x in sorted(size.items())))
     if "--list" in opts:
         with open(opts["--list"], "w") as f:
             for i, (a, z) in enumerate(blocks):

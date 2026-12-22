@@ -14,6 +14,7 @@
  * and what only the builder's emulator has:
  *   LOADER 0x08B00000       the loaders' code, the builder's platform (PC test layer), their
  *                           constants
+ *   LOADERDATA 0x33000000   variables and constants of the game that no race reaches
  *   EMUDATA 0x34000000      the builder's variables, newlib's malloc heap
  * (the arena of blocks freed while loading is 0x30000000, port/xb_heap.c).
  *
@@ -28,6 +29,7 @@ MEMORY
     SRAM    (rwx) : ORIGIN = 0x20000100, LENGTH = 192K - 0x100
     CCM     (rw)  : ORIGIN = 0x10000000, LENGTH = 64K
     LOADER  (rx)  : ORIGIN = 0x08B00000, LENGTH = 4M
+    LOADERDATA (rw) : ORIGIN = 0x33000000, LENGTH = 15M
     EMUDATA (rw)  : ORIGIN = 0x34000000, LENGTH = 64M
 }
 
@@ -58,10 +60,15 @@ SECTIONS
         *port/func_trace.o(.data .data.* .bss .bss.* COMMON)
         *port/script.o(.data .data.* .bss .bss.* COMMON)
         *port/emu_posix.o(.data .data.* .bss .bss.* COMMON)
+        INCLUDE emudata.ld
         . = ALIGN(8);
         __emu_heap_start = .;
     } > EMUDATA
     __emu_heap_end = ORIGIN(EMUDATA) + LENGTH(EMUDATA);
+    /* the variables, constants and strings only loading and the menus use, as emudata.ld has those
+     * only the builder's platform uses (tools/emu/unused.py): the end of the arena of temporary
+     * blocks, inaccessible once a race is restored (run.py --protect) */
+    .loaderdata : { . = ALIGN(8); INCLUDE loaderdata.ld . = ALIGN(8); } > LOADERDATA
 
     /* ---- the printer's flash ---- */
     .isr_vector : { KEEP(*(.isr_vector)) } > FLASH
