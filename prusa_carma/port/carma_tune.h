@@ -51,6 +51,12 @@
 #define CARMA_COMPACT_UNREAD 0
 #endif
 
+/* 1: their vertex numbers are bytes where a group has at most 256 vertices (formats.h
+ * CARMA_GROUPF_FACE8). 0: 16 bits. */
+#ifndef CARMA_COMPACT_FACE8
+#define CARMA_COMPACT_FACE8 1
+#endif
+
 /* 1: the 30 pieces a pedestrian bursts into (pedestrn.c gPed_gibs) share one small model that
  * stays as loaded, their sizes go into their actors' matrices; upstream gives each a model of
  * its own (~900 B with its prepared form) and rewrites its corners. The picture is the same but

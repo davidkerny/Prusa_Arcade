@@ -188,6 +188,21 @@ static inline br_vector2 *carma_group_map(const struct v11group *g, int v, br_ve
 }
 
 /*
+ * The vertex numbers of a compacted group of up to 256 vertices are bytes (CARMA_GROUPF_FACE8,
+ * vertex_numbers points at br_uint_8 [3]). Readers go through carma_face_vertex() (Dethrace's
+ * collision) or v1model.c's CARMA_LOAD_FACE.
+ */
+#define CARMA_GROUPF_FACE8 0x0020
+
+/* the number of face f's vertex k */
+static inline int carma_face_vertex(const struct v11group *g, int f, int k)
+{
+	if (g->carma_flags & CARMA_GROUPF_FACE8)
+		return ((const br_uint_8 (*)[3])g->vertex_numbers)[f][k];
+	return g->vertex_numbers[f].v[k];
+}
+
+/*
  * A compacted group whose positions are on the grid stores no plane equations either
  * (CARMA_GROUPF_NO_EQN, eqn is NULL): 16 of a face's 23 bytes. Whoever needs a face's plane
  * works it out of its vertices as BrPlaneEquation() did from the original ones
@@ -266,9 +281,9 @@ static inline int carma_face_outside(const struct v11group *g, int f, const carm
 
 	if (!(g->carma_flags & CARMA_GROUPF_POS16))
 		return 0;
-	p0 = p[g->vertex_numbers[f].v[0]];
-	p1 = p[g->vertex_numbers[f].v[1]];
-	p2 = p[g->vertex_numbers[f].v[2]];
+	p0 = p[carma_face_vertex(g, f, 0)];
+	p1 = p[carma_face_vertex(g, f, 1)];
+	p2 = p[carma_face_vertex(g, f, 2)];
 	for (k = 0; k < 3; k++) {
 		if (p0[k] < b->lo[k] && p1[k] < b->lo[k] && p2[k] < b->lo[k])
 			return 1;

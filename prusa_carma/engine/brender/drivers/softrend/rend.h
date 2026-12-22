@@ -136,6 +136,7 @@ typedef struct rend_block {
 	br_scalar subdivide_threshold;
 #ifdef PRUSA_CARMA
 	const struct v11group *group; /* the current group; face_eqn is NULL if it stores no planes */
+	const br_uint_8 (*face_vertices8)[3]; /* its vertex numbers if they are bytes, else NULL */
 #endif
 } _rend;
 

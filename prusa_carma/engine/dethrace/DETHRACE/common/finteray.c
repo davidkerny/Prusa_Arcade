@@ -15,11 +15,14 @@ static br_vector3 carma_pos_tmp;
 #define GRP_POS(grp, idx) (*carma_group_pos((grp), (idx), &carma_pos_tmp))
 /* a face's plane: a compacted group stores none, worked out of its vertices (carma_group_eqn) */
 #define GRP_EQN(grp, f, tmp) carma_group_eqn((grp), (f), (tmp))
+/* the number of a face's vertex: in bytes in a compacted group */
+#define FACE_VERTEX(grp, f, k) carma_face_vertex((grp), (f), (k))
 #else
 #define GRP_MAP(grp, idx) (&(grp)->map[idx])
 #define FACE_POS(grp, idx, tmp) (&(grp)->position[idx])
 #define GRP_POS(grp, idx) ((grp)->position[idx])
 #define GRP_EQN(grp, f, tmp) (&(grp)->eqn[f])
+#define FACE_VERTEX(grp, f, k) ((grp)->vertex_numbers[f].v[k])
 #endif
 #include "globvars.h"
 #include "harness/trace.h"
@@ -314,12 +317,12 @@ int DRModelPick2D__finteray(br_model* model, br_material* material, br_vector3* 
                             axis_1 = 2;
                         }
 
-                        v0 = GRP_POS(grp_ptr, grp_ptr->vertex_numbers[f].v[0]).v[axis_0];
-                        u0 = GRP_POS(grp_ptr, grp_ptr->vertex_numbers[f].v[0]).v[axis_1];
-                        v1 = GRP_POS(grp_ptr, grp_ptr->vertex_numbers[f].v[1]).v[axis_0] - v0;
-                        u1 = GRP_POS(grp_ptr, grp_ptr->vertex_numbers[f].v[1]).v[axis_1] - u0;
-                        v2 = GRP_POS(grp_ptr, grp_ptr->vertex_numbers[f].v[2]).v[axis_0] - v0;
-                        u2 = GRP_POS(grp_ptr, grp_ptr->vertex_numbers[f].v[2]).v[axis_1] - u0;
+                        v0 = GRP_POS(grp_ptr, FACE_VERTEX(grp_ptr, f, 0)).v[axis_0];
+                        u0 = GRP_POS(grp_ptr, FACE_VERTEX(grp_ptr, f, 0)).v[axis_1];
+                        v1 = GRP_POS(grp_ptr, FACE_VERTEX(grp_ptr, f, 1)).v[axis_0] - v0;
+                        u1 = GRP_POS(grp_ptr, FACE_VERTEX(grp_ptr, f, 1)).v[axis_1] - u0;
+                        v2 = GRP_POS(grp_ptr, FACE_VERTEX(grp_ptr, f, 2)).v[axis_0] - v0;
+                        u2 = GRP_POS(grp_ptr, FACE_VERTEX(grp_ptr, f, 2)).v[axis_1] - u0;
 
                         v0i1 = p.v[axis_0] - v0;
                         v0i2 = p.v[axis_1] - u0;
@@ -355,14 +358,14 @@ int DRModelPick2D__finteray(br_model* model, br_material* material, br_vector3* 
                         if (alpha >= 0.0 && beta + alpha <= 1.0) {
                             s_alpha = alpha;
                             s_beta = beta;
-                            BrVector2Scale(&map, GRP_MAP(grp_ptr, grp_ptr->vertex_numbers[f].v[1]), s_alpha);
+                            BrVector2Scale(&map, GRP_MAP(grp_ptr, FACE_VERTEX(grp_ptr, f, 1)), s_alpha);
                             DRVector2AccumulateScale__finteray(
                                 &map,
-                                GRP_MAP(grp_ptr, grp_ptr->vertex_numbers[f].v[2]),
+                                GRP_MAP(grp_ptr, FACE_VERTEX(grp_ptr, f, 2)),
                                 s_beta);
                             DRVector2AccumulateScale__finteray(
                                 &map,
-                                GRP_MAP(grp_ptr, grp_ptr->vertex_numbers[f].v[0]),
+                                GRP_MAP(grp_ptr, FACE_VERTEX(grp_ptr, f, 0)),
                                 1.0 - (s_alpha + s_beta));
                             v = 0;
                             e = 1;
@@ -971,7 +974,7 @@ int ModelPickBox(br_actor* actor, tBounds* bnds, br_model* model, br_material* m
             }
 #endif
             // fp = &prepared->groups[group].faces[f];
-            v1 = grp_ptr->vertex_numbers[f].v[0]; // fp->vertices[0];
+            v1 = FACE_VERTEX(grp_ptr, f, 0); // fp->vertices[0];
             P1 = FACE_POS(grp_ptr, v1, &face_p[0]);
             eqn = GRP_EQN(grp_ptr, f, &eqn_tmp);
             // BrVector3Sub(&a, &prepared->groups[group].vertices[v1].p, &bnds->box_centre);
@@ -983,8 +986,8 @@ int ModelPickBox(br_actor* actor, tBounds* bnds, br_model* model, br_material* m
             }
             // v2 = fp->vertices[1];
             // v3 = fp->vertices[2];
-            v2 = grp_ptr->vertex_numbers[f].v[1];
-            v3 = grp_ptr->vertex_numbers[f].v[2];
+            v2 = FACE_VERTEX(grp_ptr, f, 1);
+            v3 = FACE_VERTEX(grp_ptr, f, 2);
             P2 = FACE_POS(grp_ptr, v2, &face_p[1]);
             P3 = FACE_POS(grp_ptr, v3, &face_p[2]);
 

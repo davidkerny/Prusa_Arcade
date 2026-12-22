@@ -1203,12 +1203,14 @@ void RegenerateVertexNormals(struct v11model *v11m)
 #endif
 static const br_colour carma_zero_colours[CARMA_ZERO_COLOURS];
 
-static int carma_all_zero(const br_colour *colours, int n)
+/* whether an array of n colours or face flags is all zero and the shared zeros can stand for it */
+static int carma_all_zero(const void *array, int n, int size)
 {
+	const char *p = array;
 	int i;
 
-	for (i = 0; i < n; i++)
-		if (colours[i])
+	for (i = 0; i < n * size; i++)
+		if (p[i])
 			return 0;
 	return n <= CARMA_ZERO_COLOURS;
 }
@@ -1220,9 +1222,9 @@ static int carma_all_zero(const br_colour *colours, int n)
 br_vector4 *carma_face_plane(const struct v11group *g, int f, br_vector4 *out)
 {
 	br_vector3 p[3];
-	const br_vector3 *v0 = carma_group_pos(g, g->vertex_numbers[f].v[0], &p[0]);
-	const br_vector3 *v1 = carma_group_pos(g, g->vertex_numbers[f].v[1], &p[1]);
-	const br_vector3 *v2 = carma_group_pos(g, g->vertex_numbers[f].v[2], &p[2]);
+	const br_vector3 *v0 = carma_group_pos(g, carma_face_vertex(g, f, 0), &p[0]);
+	const br_vector3 *v1 = carma_group_pos(g, carma_face_vertex(g, f, 1), &p[1]);
+	const br_vector3 *v2 = carma_group_pos(g, carma_face_vertex(g, f, 2), &p[2]);
 	float ax = v1->v[0] - v0->v[0], ay = v1->v[1] - v0->v[1], az = v1->v[2] - v0->v[2];
 	float bx = v2->v[0] - v0->v[0], by = v2->v[1] - v0->v[1], bz = v2->v[2] - v0->v[2];
 	float nx = ay * bz - az * by;
@@ -1424,51 +1426,61 @@ static void carma_compact_plan(carma_compact *c, const struct v11group *g, br_ui
 			order[c->nvertices++] = (br_uint_16)v;
 		number[v] = (br_uint_16)(c->nvertices - 1);
 	}
+	if (CARMA_COMPACT_FACE8 && c->nvertices <= 256)
+		c->flags |= CARMA_GROUPF_FACE8;
 }
 
 /*
  * The arrays of compacted group g one behind the other from address at on, by its flags and
- * counts; returns the end. Colours that are all zero are not kept (carma_zero_colours)
+ * counts, each aligned as its type needs; returns the end, aligned as the first. Colours and face
+ * flags that are all zero are not kept (carma_zero_colours); edges and user words never are:
+ * edges are only for drawing faces as lines, which the game does with a model of its own
+ * (PrepareGroups)
  */
-static br_uintptr_t carma_compact_lay(struct v11group *g, br_uintptr_t at, int zero_face_colours, int zero_vertex_colours)
+static br_uintptr_t carma_compact_lay(struct v11group *g, br_uintptr_t at, int zero_face_colours,
+	int zero_vertex_colours, int zero_face_flags)
 {
 	br_uintptr_t nf = g->nfaces, nv = g->nvertices;
 
-#define CARMA_LAY(field, bytes) (g->field = (void *)at, at += PREP_ALIGN(bytes))
+#define CARMA_LAY(field, align, bytes) \
+	(at = (at + (align) - 1) & ~(br_uintptr_t)((align) - 1), g->field = (void *)at, at += (bytes))
 	g->eqn = NULL;
 	if (!(g->carma_flags & CARMA_GROUPF_NO_EQN))
-		CARMA_LAY(eqn, nf * sizeof(*g->eqn));
-	CARMA_LAY(vertex_numbers, nf * sizeof(*g->vertex_numbers));
-	if (g->edges != NULL)
-		CARMA_LAY(edges, nf * sizeof(*g->edges));
-	g->face_colours = (br_colour *)carma_zero_colours;
+		CARMA_LAY(eqn, 4, nf * sizeof(*g->eqn));
+	g->face_colours = g->vertex_colours = (br_colour *)carma_zero_colours;
 	if (!zero_face_colours)
-		CARMA_LAY(face_colours, nf * sizeof(*g->face_colours));
-	CARMA_LAY(face_flags, nf * sizeof(*g->face_flags));
-	g->face_user = NULL;
-
-	CARMA_LAY(position, g->carma_flags & CARMA_GROUPF_POS16 ?
+		CARMA_LAY(face_colours, 4, nf * sizeof(*g->face_colours));
+	if (!zero_vertex_colours)
+		CARMA_LAY(vertex_colours, 4, nv * sizeof(*g->vertex_colours));
+	CARMA_LAY(position, 4, g->carma_flags & CARMA_GROUPF_POS16 ?
 		sizeof(carma_pos16) + nv * sizeof(((carma_pos16 *)0)->p[0]) : nv * sizeof(*g->position));
 	g->map = NULL;
 	if (g->carma_flags & CARMA_GROUPF_MAP16)
-		CARMA_LAY(map, sizeof(carma_map16) + nv * sizeof(((carma_map16 *)0)->uv[0]));
+		CARMA_LAY(map, 2, sizeof(carma_map16) + nv * sizeof(((carma_map16 *)0)->uv[0]));
 	else if (!(g->carma_flags & CARMA_GROUPF_NO_MAP))
-		CARMA_LAY(map, nv * sizeof(*g->map));
+		CARMA_LAY(map, 4, nv * sizeof(*g->map));
 	g->normal = NULL;
 #ifdef CARMA_PACKED_NORMALS
 	g->normal8 = NULL;
 	if (!(g->carma_flags & CARMA_GROUPF_NO_NORMALS))
-		CARMA_LAY(normal8, nv * sizeof(*g->normal8));
+		CARMA_LAY(normal8, 1, nv * sizeof(*g->normal8));
 #else
 	if (!(g->carma_flags & CARMA_GROUPF_NO_NORMALS))
-		CARMA_LAY(normal, nv * sizeof(*g->normal));
+		CARMA_LAY(normal, 4, nv * sizeof(*g->normal));
 #endif
-	g->vertex_colours = (br_colour *)carma_zero_colours;
-	if (!zero_vertex_colours)
-		CARMA_LAY(vertex_colours, nv * sizeof(*g->vertex_colours));
+	if (g->carma_flags & CARMA_GROUPF_FACE8)
+		CARMA_LAY(vertex_numbers, 1, nf * 3);
+	else
+		CARMA_LAY(vertex_numbers, 2, nf * sizeof(*g->vertex_numbers));
+	g->face_flags = (br_uint_8 *)carma_zero_colours;
+	if (!zero_face_flags)
+		CARMA_LAY(face_flags, 1, nf * sizeof(*g->face_flags));
+	g->edges = NULL;
+	g->nedges = 0;
+	g->face_user = NULL;
 	g->vertex_user = NULL;
 #undef CARMA_LAY
-	return at;
+	return PREP_ALIGN(at);
 }
 
 /*
@@ -1476,12 +1488,16 @@ static br_uintptr_t carma_compact_lay(struct v11group *g, br_uintptr_t at, int z
  * that to the track's models once it has looked up each group's material) is only ever read
  * again: no partial update can reach it, so its user words (prepared vertex and face -> original
  * one) are dead, and nothing writes the colours of a track model. Moved into a block of its own,
- * group by group, without the user words and with colours that are all zero pointing at shared
- * zeros; positions and UVs in 16 bits where they fit, no plane equations then (formats.h
+ * group by group, without the user words and edges and with colours and face flags that are all
+ * zero pointing at shared zeros; vertex numbers in bytes, positions and UVs in 16 bits where they fit, no plane equations then (formats.h
  * CARMA_GROUPF_*; CARMA_COMPACT_EQN 1 keeps them), no normals or UVs in the groups the game
  * marked, and one vertex for all that are the same after that. A model that still has its
  * originals is left alone.
  */
+#define CARMA_ZERO_ARRAYS(g) \
+	carma_all_zero((g).face_colours, (g).nfaces, sizeof(*(g).face_colours)), \
+	carma_all_zero((g).vertex_colours, (g).nvertices, sizeof(*(g).vertex_colours)), \
+	carma_all_zero((g).face_flags, (g).nfaces, sizeof(*(g).face_flags))
 void BR_PUBLIC_ENTRY BrModelCompactPrepared(br_model *model)
 {
 	struct v11model *om, *nm;
@@ -1518,8 +1534,7 @@ void BR_PUBLIC_ENTRY BrModelCompactPrepared(br_model *model)
 		words += 2 * og[g].nvertices;
 		sizes.nvertices = (br_uint_16)plan[g].nvertices;
 		sizes.carma_flags = plan[g].flags;
-		at = carma_compact_lay(&sizes, at, carma_all_zero(og[g].face_colours, og[g].nfaces),
-			carma_all_zero(og[g].vertex_colours, og[g].nvertices));
+		at = carma_compact_lay(&sizes, at, CARMA_ZERO_ARRAYS(og[g]));
 		grid |= plan[g].flags & CARMA_GROUPF_POS16;
 	}
 
@@ -1532,24 +1547,28 @@ void BR_PUBLIC_ENTRY BrModelCompactPrepared(br_model *model)
 	for (g = 0; g < ngroups; g++) {
 		struct v11group *ng = &nm->groups[g];
 		const carma_compact *c = &plan[g];
-		int zf = carma_all_zero(og[g].face_colours, og[g].nfaces);
-		int zv = carma_all_zero(og[g].vertex_colours, og[g].nvertices);
 
 		*ng = og[g];
 		ng->nvertices = (br_uint_16)c->nvertices;
 		ng->carma_flags = c->flags;
-		at = carma_compact_lay(ng, at, zf, zv);
+		at = carma_compact_lay(ng, at, CARMA_ZERO_ARRAYS(og[g]));
 
-		for (i = 0; i < og[g].nfaces; i++)
-			for (k = 0; k < 3; k++)
-				ng->vertex_numbers[i].v[k] = c->number[og[g].vertex_numbers[i].v[k]];
-		if (ng->edges != NULL)
-			BrMemCpy(ng->edges, og[g].edges, og[g].nfaces * sizeof(*ng->edges));
+		for (i = 0; i < og[g].nfaces; i++) {
+			for (k = 0; k < 3; k++) {
+				br_uint_16 n = c->number[og[g].vertex_numbers[i].v[k]];
+
+				if (c->flags & CARMA_GROUPF_FACE8)
+					((br_uint_8 (*)[3])ng->vertex_numbers)[i][k] = (br_uint_8)n;
+				else
+					ng->vertex_numbers[i].v[k] = n;
+			}
+		}
 		if (ng->eqn != NULL)
 			BrMemCpy(ng->eqn, og[g].eqn, og[g].nfaces * sizeof(*ng->eqn));
-		if (!zf)
+		if (ng->face_colours != carma_zero_colours)
 			BrMemCpy(ng->face_colours, og[g].face_colours, og[g].nfaces * sizeof(*ng->face_colours));
-		BrMemCpy(ng->face_flags, og[g].face_flags, og[g].nfaces * sizeof(*ng->face_flags));
+		if (ng->face_flags != (const br_uint_8 *)carma_zero_colours)
+			BrMemCpy(ng->face_flags, og[g].face_flags, og[g].nfaces * sizeof(*ng->face_flags));
 
 		if (c->flags & CARMA_GROUPF_POS16)
 			for (k = 0; k < 3; k++)
@@ -1575,7 +1594,7 @@ void BR_PUBLIC_ENTRY BrModelCompactPrepared(br_model *model)
 			if (ng->normal != NULL)
 				ng->normal[i] = og[g].normal[v];
 #endif
-			if (!zv)
+			if (ng->vertex_colours != carma_zero_colours)
 				ng->vertex_colours[i] = og[g].vertex_colours[v];
 		}
 	}
