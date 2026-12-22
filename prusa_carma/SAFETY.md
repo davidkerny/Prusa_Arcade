@@ -5,8 +5,7 @@ printer's settings. This page lists what could go wrong, what this firmware does
 **where in the code that happens**, and how to check it yourself. Paths are relative to this
 folder.
 
-Somewhere there is a man who flashed a stranger's game into his printer without reading this page, and he is
-now explaining the smell to his wife.
+Shove it in first and read up on it afterwards: that is how half of Brno got its children. Here you read first.
 
 **State 0.0.9: two firmwares.** The **game** (`make game-bbf` ->
 `build/prusa_carma-<printer>-<version>.bbf`): one race of the freeware demo, unpacked from a snapshot
@@ -88,8 +87,9 @@ warranty.
 
 ## Not trusting the binary
 
-Build it yourself: `make bbf` (the render demo), `make snapshot-check game-bbf` (the game). Two builds from the same commit and toolchain
-(arm-none-eabi-gcc 13.2.1 from Ubuntu 24.04, Python 3) give byte-identical `.bbf` files
+Build it yourself: `make bbf` (the render demo), `make snapshot-check game-bbf` (the game). Two builds from
+the same commit and toolchain (arm-none-eabi-gcc 13.2.1 from Ubuntu 24.04, Python 3) give byte-identical
+`.bbf` files
 (checked for 0.0.2 to 0.0.7, both variants). No game data goes into the render
 demo; the game's image holds the race's data from the freeware demo.
 

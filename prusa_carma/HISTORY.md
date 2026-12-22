@@ -15,8 +15,9 @@ the printer image would be ~2.76 MB (flash data 2.01 MB, code 362 KB, constants 
 statics 153 KB) against 1 965 KB (1919 KiB): ~780 KB over; RAM 265.5 KB (game heap 130 KB at the
 race start + 5.3 KB allocated in it, written statics 42.4 KB + 3.1 KB of the C library, 3D buffers
 67.5 KB at 192x120, stack 14.1 KB (12.1 KB measured), board 3.1 KB) against 255.75 KB: 9.8 KB over
-(`tools/emu/ram_budget.py`, the end of `make snapshot-check`; MEETINGS.md has the table). A race frame on the M4 ~8.8 M instructions (~68 ms by the model). PC races, the emulated
-M4 and the render tests all run. Everything runs except the one thing anybody paid for.
+(`tools/emu/ram_budget.py`, the end of `make snapshot-check`; MEETINGS.md has the table). A race frame on the
+M4 ~8.8 M instructions (~68 ms by the model). PC races, the emulated M4 and the render tests all run.
+Everything runs except the one thing anybody paid for.
 
 **Milestones of 0.0.8** (phase C, Dec 2026; CHANGELOG.md): the snapshot builder (machine
 snapshot of a loaded race, heap/statics/code split into RAM, flash and left out, `make
@@ -218,8 +219,8 @@ So two budgets:
    printer: ~60 KB of written statics + the written heap + 3D buffers (256x128: 96 KB; 160x100:
    48 KB) + 16 KB stack must fit 255.75 KB, so the written heap has to come down to ~100 KB:
    fewer pedestrians (60-100) in a compact state, ~20 skid marks, 2 opponents, no shadow, a
-   smaller 3D window (the game can shrink its view; the depth buffer then follows the window). Nobody gets up from this diet with all his
-   limbs. Measured with switches (`port/carma_tune.h`; DETAILS.md):
+   smaller 3D window (the game can shrink its view; the depth buffer then follows the window). Nobody gets up
+   from this diet with all his limbs. Measured with switches (`port/carma_tune.h`; DETAILS.md):
    half-size textures, 24 skid marks, one pedestrian in 4, 2 opponents, the scratch freed at the start: ~170
    KB of written game heap. Sum: ~50 KB statics + ~170 KB heap + 3D buffers + 16 KB stack: still ~50-75 KB
    over with a 192x120 window (colour 23 KB, depth 46 KB) and nothing for the 320x200 back
@@ -431,8 +432,9 @@ constants 232, statics 153) against 1 965 KB (1919 KiB); after every step in the
 ~0.5 MB has to come from somewhere bigger (fewer pedestrian kinds or car models, a lower-detail
 track, smaller headup pictures) or from the external flash (needs Kerny's go, as prusa_quake's
 `-xflash`; data used per frame must then be copied into RAM, which is the scarcer of the two;
-candidates read rarely: the headup messages, flames and explosions, the cops' sprites). Next: the prepared models' vertex format (UVs and
-positions in 16 bits, a compact plane equation: ~0.15-0.2 MB of the 848 KB; softrend's transform
+candidates read rarely: the headup messages, flames and explosions, the cops' sprites). Next: the prepared
+models' vertex format (UVs and positions in 16 bits, a compact plane equation: ~0.15-0.2 MB of the 848 KB;
+softrend's transform
 and lighting and Dethrace's collision code read them; measured ranges in DETAILS.md, Prepared
 models).
 Risks: a write into a "never written" block the profile and the rules missed is a fault on the
@@ -450,12 +452,13 @@ stored states it misses 30 blocks (5 KB), all of moving kinds; next the split by
 game's own lists after loading) plus the profile; (3) the RAM cuts above, each measured with
 `lomem.txt` (`write` and `mem` lines); (4) data reduction: textures halved (done as a data step:
 `make demo-data-half`, the race heap 4.51 -> 3.96 MB, pictures fine), then the compact
-prepared model inside BRender (1.41 MB -> ~0.67 MB, DETAILS.md); (5) the snapshot builder: the machine snapshot and the RAM/flash/emulator-only split by profile
-work in the emulator, with the rules by kind, the statics split and the code split (all
+prepared model inside BRender (1.41 MB -> ~0.67 MB, DETAILS.md); (5) the snapshot builder: the machine
+snapshot and the RAM/flash/emulator-only split by profile work in the emulator, with the rules by kind, the
+statics split and the code split (all
 checked by restoring two drives with everything read-only or inaccessible that the printer
 will not have writable); next the flash data budget (above), the printer's real memory map
-(SRAM 192 KB and CCM 64 KB) and the printer's restore (phase D). The snapshot point: `DoGame` (`structur.c`) right before
-`DoRace()`, after `InitRace`, the grid and `InitialiseCarsEtc`: the printer then calls
+(SRAM 192 KB and CCM 64 KB) and the printer's restore (phase D). The snapshot point: `DoGame` (`structur.c`)
+right before `DoRace()`, after `InitRace`, the grid and `InitialiseCarsEtc`: the printer then calls
 `DoRace()` itself, and a new race is the snapshot restored again. Groundhog Day with casualties: the same
 pensioner, the same crossing, the same splat, for ever.
 
@@ -484,8 +487,8 @@ ray picks, `CalcForce` (Dethrace edits with float literals and `sqrtf`, measured
 (0.0.4); plain C span loops (flat, Gouraud, 2^n, AWTM) and the triangle setup in float C
 (0.0.5); the perspective scanlines in plain C (0.0.7). DETAILS.md, Speed has the numbers.
 Measure every step with `make m4-count` (and `M4COUNT_BLOCKS=20` for the hottest code blocks;
-`arm-none-eabi-objdump -d --start-address=` shows them), keep `make render-test` / `m4-render-test` CRCs, and compare a C rewrite against
-the original over many frames: build `render_test` twice (`make HOST=build/host-o2
+`arm-none-eabi-objdump -d --start-address=` shows them), keep `make render-test` / `m4-render-test` CRCs, and
+compare a C rewrite against the original over many frames: build `render_test` twice (`make HOST=build/host-o2
 RENDER=build/render-o2 SAN= CARMA_DEFS=-O2 build/render-o2/render_test`, and the same into
 other folders with `-DCARMA_X86_SPANS -DCARMA_X87_SETUP` added), run each as `render_test - 256`
 and compare the `frame` lines. Next, in order of what the game's "prim" lines will show (the

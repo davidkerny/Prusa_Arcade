@@ -414,7 +414,7 @@ after a call that does not return, was the one false alarm). Out of the image: t
 (main's argument parsing calls it, and main is only on the stack at the snapshot point),
 `strtod`, `qsort`, time and locale, `pow`/`exp`/`log`, the unwinder, 64-bit division: `.text`
 410 336 -> 363 240 B. The printf family stays: the headups' `sprintf` and `dr_dprintf`. `printf` survives
-everything, like a cockroach in a Cejl basement.
+everything, like the cockroaches in the halls of residence at Kohoutovice.
 
 **Pixels in flash** (Dec 2026, cut configuration, `-DCARMA_PIX_STATS` "pix" lines joined with
 `build/snapcheck/alloc.profile` and the run's "file" lines): 342 blocks, 870 KB before the

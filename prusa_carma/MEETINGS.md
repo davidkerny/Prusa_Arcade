@@ -56,8 +56,9 @@ working game first; all of it can be changed after the first test on the printer
 
 **Test plan for the first run on a printer** (Kerny; a photo of the screen says most):
 1. Flash `prusa_carma-<printer>-0.0.9.bbf` as the other games. Within about a second after the
-   bootloader the race should be there. An error screen (red): photograph it, a click restarts. Photograph first, swear second; the other way round the
-   screen is gone and all you have left is the swearing. (Yes, you have to rožnout the printer first, we
+   bootloader the race should be there. An error screen (red): photograph it, a click restarts. Photograph
+   first, swear second; the other way round the screen is gone and all you have left is the swearing. (Yes,
+   you have to rožnout the printer first, we
    checked.)
 2. Colours right (red car, yellow HUD)? Do the interlaced rows (every other one a frame) bother?
 3. Drive: left part of the touchscreen, upper half = throttle, lower half = brake/reverse; knob = steering.
@@ -148,8 +149,9 @@ at most 128 vertices in prepared models (`CARMA_GROUP_VERTICES`: the renderer's 
 would have taken 38 KB; +3.9 KB of flash, the same pictures), the cars' collision face list 150
 -> 100 entries (`CARMA_FACE_LIST`: -3.6 KB; the biggest car box in four drives holds 33 faces, the
 list fills 1-2 times in 100 frames instead of about once, the same races), 8 pieces of debris
-instead of 15 (`CARMA_SHRAPNEL`: -1.2 KB), 12 skid marks with blood kept longest (-10.5 KB), no stored states' cache table (`CARMA_STORED_CACHES` 0: -8.4 KB, and
-a race frame 0.6 % faster: ~50 materials a frame cycled through its 16 entries, the search cost
+instead of 15 (`CARMA_SHRAPNEL`: -1.2 KB), 12 skid marks with blood kept longest (-10.5 KB), no stored states'
+cache table (`CARMA_STORED_CACHES` 0: -8.4 KB, and a race frame 0.6 % faster: ~50 materials a frame cycled
+through its 16 entries, the search cost
 more than the hits saved), 4 oil spills instead of 15 (-12 KB), a 6-deep state stack with 4
 light slots (-7 KB), the PC's front screen no longer written (-64 KB of the PC set), shorter
 stored primitive states (-1.8 KB), prepared arrays aligned to a pointer (~-11 KB of RAM models).

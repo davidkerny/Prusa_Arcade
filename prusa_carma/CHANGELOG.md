@@ -31,8 +31,8 @@
   buffers and the random driver draws smoke and sparks across the edges. Anything painted outside those lines
   was scribbling over somebody else's memory, like a drunk who mistakes the wardrobe for the bog.
 - One opponent, no cockpit, no sky, the easiest skill level (the most time) in the printer's race.
-- The render demo sent red and blue swapped. Nobody noticed, which is what you get when testers last saw
-  natural colours before the zoncna went in.
+- The render demo sent red and blue swapped. Anything that bled in it would have
+  bled blue, like some bloody Habsburg.
 
 ## 0.0.8 (Dec 2026): phase C, the snapshot builder and the flash budget
 
