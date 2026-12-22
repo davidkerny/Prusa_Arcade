@@ -49,10 +49,13 @@ make EMU_PYTHON=/tmp/venv/bin/python boot-test # pictures of the display in buil
 # the XL: XL=1 on each of the last three
 ```
 
-The same source gives the same file to the byte, but only at the same path: the folder of the game's data ends up in the
-image, like a drunk's address on a slip in his pocket, and its length moves the addresses behind it. 0.0.13 was built in
-`/home/user/prusa_arcade/prusa_carma`; to compare from elsewhere, mount the copy there (`unshare -m`, `mount --bind`). For the
-next version: let `tools/emu/run.py` tell the game a fixed path instead (`getcwd()`, `chdir()`: `port/emu_posix.c`).
+The same source gives the same file to the byte, and `main` gives the released 0.0.13 (built again from a clean copy and
+compared), but two things move the addresses that the image holds, and with them a few hundred bytes:
+- *the path*: the folder of the game's data ends up in the image, like a drunk's address on a slip in his pocket. 0.0.13 was
+  built in `/home/user/prusa_arcade/prusa_carma`; to compare from elsewhere, mount the copy there (`unshare -m`, `mount
+  --bind`). For the next version: let `tools/emu/run.py` tell the game a fixed path (`getcwd()`: `port/emu_posix.c`);
+- *the PC test's code*: `port/host_monkey.c` and `host_probe.c` sit in the ELF's builder half, so a changed test is a changed
+  firmware. Hence the `#ifndef __arm__` in `play_chase()`. For the next version: keep the plays out of that ELF altogether.
 
 | `port/` file | What |
 |---|---|

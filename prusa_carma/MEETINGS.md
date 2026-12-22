@@ -118,6 +118,7 @@ The barrel was scraped by the last three versions, and what is left on the botto
 | each board, from reset: lose on time, win in all three ways, all 46 power-ups, the river, the hunt, menu, touch and knob, the chip's alignment rules | 14 runs a board | all through; stack at most 12 752 of 19 456 B |
 | one long race on each board, by the printer's clock | XL 12 min 50 s, MK4 5 min 15 s | no DEMO OVER, no leak |
 | the tests themselves, on firmware known to be bad | the time limit, the river, the hunt | all three fail, as they should |
+| the five released files, built again from a clean copy of the repository | XL and MK4 family | the same to the byte |
 
 Nine hours at the wheel in the long races alone: no licence, no toilet, no regrets.
 
