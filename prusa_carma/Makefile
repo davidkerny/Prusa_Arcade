@@ -17,7 +17,9 @@
 #   make qemu-render-test        -> the scenes as 32-bit ARM code under qemu-arm
 #   make m4-render-test          -> the scenes built as the firmware, under qemu-arm (doubles)
 #   make m4-count                -> instructions per frame of that build (rasteriser work)
-#   make unit-test               -> script parser, BRender token table, board logic
+#   make unit-test               -> script parser, BRender token table, board logic, the
+#                                   printer's picture, HUD and controls (port/xb_game_io.c)
+#   make game-io-arm             -> compile check of port/xb_game_io.c for the printer, sizes
 #
 # The version comes from the file VERSION.
 
@@ -410,7 +412,7 @@ unit-test:
 	$(HOSTCC) -O1 -g -Wall -Wextra -Iport -Iengine/dethrace/harness -o $(UNIT)/script_test \
 	    tools/unit_test/script_test.c port/script.c
 	$(UNIT)/script_test $(UNIT)
-	$(MAKE) --no-print-directory token-test platform-test
+	$(MAKE) --no-print-directory token-test platform-test game-io-test
 
 # The board logic and the safe state of both boards, compiled from the unchanged sources
 # (prusa_duke3d's test, unchanged).
@@ -428,6 +430,29 @@ platform-test:
 	$(UNIT_CC) -o $(UNIT)/platform_test $(UNIT)/src/platform_test.c $(UNIT)/src/input.c \
 	    $(UNIT)/src/fans.c $(UNIT)/src/otp.c $(UNIT)/src/leds.c $(UNIT)/safe_xbuddy.o $(UNIT)/safe_xl.o
 	$(UNIT)/platform_test
+
+# The printer's picture, HUD, menu box and controls (port/xb_game_io.c) on a display, a touchscreen
+# and a knob made of arrays, at every scale, with whole and with interlaced pushes.
+GIO_CC := $(HOSTCC) $(M32) $(SAN) -std=c99 -pedantic -O1 -g -Wall -Wextra -Werror -Iport -Itools/unit_test/fake
+game-io-test:
+	@mkdir -p $(UNIT)
+	@set -e; for scale in 2 3 1; do for interlace in 1 0; do \
+	    t=$(UNIT)/game_io_test-$$scale-$$interlace; \
+	    $(GIO_CC) -DXGIO_SCALE=$$scale -DXGIO_INTERLACE=$$interlace -o $$t \
+	        tools/unit_test/game_io_test.c port/xb_game_io.c; \
+	    ASAN_OPTIONS=detect_leaks=0 $(RUN32) $$t; done; done
+
+# The same module for the printer: the firmware's flags, with the game's include path in front (its
+# input.h must not get in), warnings as errors. No engine header may be used, and static RAM stays
+# within 2.5 KB. Compiled only: the game's platform layer will link it, the render demo does not.
+GIO_ARM := $(CROSS)gcc $(INC) $(filter-out -w,$(FW_CFLAGS)) -Wall -Wextra -Werror
+game-io-arm:
+	@mkdir -p $(UNIT)
+	@set -e; for scale in 2 3 1; do o=$(UNIT)/xb_game_io-$$scale.o; \
+	    $(GIO_ARM) -DXGIO_SCALE=$$scale -MMD -MF $$o.d -c port/xb_game_io.c -o $$o; \
+	    if grep "engine/" $$o.d; then echo "port/xb_game_io.c uses an engine header"; exit 1; fi; done
+	$(CROSS)size $(UNIT)/xb_game_io-[123].o
+	@$(CROSS)size $(UNIT)/xb_game_io-[123].o | awk 'NR > 1 && $$2 + $$3 > 2560 { print $$6 ": more than 2.5 KB of static RAM"; bad = 1 } END { exit bad }'
 
 # BRender's const predefined tokens (core/fw/token.c, PRUSA_CARMA) against upstream's list:
 # the same test linked with each token.c must print the same dump.
@@ -552,7 +577,7 @@ qemu-render-test: $(QRENDER)/render_test $(RENDER)/render_test
 clean:
 	rm -rf $(BUILD)
 
-.PHONY: printer-elf print-printer-defs host host-pages host-cov host-test emu emu-test snapshot-check demo-data demo-data-half arm-probe unit-test token-test platform-test render-test render-golden demo-test qemu-render-test m4-render-test m4-count bbf bbf-variant bbf-xl clean FORCE
+.PHONY: printer-elf print-printer-defs host host-pages host-cov host-test emu emu-test snapshot-check demo-data demo-data-half arm-probe unit-test token-test platform-test game-io-test game-io-arm render-test render-golden demo-test qemu-render-test m4-render-test m4-count bbf bbf-variant bbf-xl clean FORCE
 
 # header dependencies of every object set (a stale object after a header change gives
 # wrong numbers: x86emu.h changes the FPU stack's layout)
