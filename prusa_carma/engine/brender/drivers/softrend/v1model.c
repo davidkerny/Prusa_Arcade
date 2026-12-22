@@ -905,6 +905,30 @@ static void GEOMETRY_CALL V1Faces_GeometryFnsUpdate(struct br_geometry *self, st
 }
 
 
+#ifdef PRUSA_CARMA_PRIM_STATS
+/*
+ * The PC test: whether the surface reads what the group does not have (formats.h
+ * CARMA_GROUPF_NO_NORMALS, CARMA_GROUPF_NO_MAP)
+ */
+static void carma_check_group(struct br_renderer *renderer)
+{
+	extern int printf(const char *, ...);
+	int i;
+
+	for (i = 0; i < renderer->state.cache.nvertex_fns; i++) {
+		surface_fn *fn = renderer->state.cache.vertex_fns[i];
+
+		if ((rend.group->carma_flags & CARMA_GROUPF_NO_NORMALS) &&
+			(fn == SurfaceIndexLit || fn == SurfaceColourLit || fn == SurfaceColourLitPrelit ||
+			fn == SurfaceMapEnvironmentLocal || fn == SurfaceMapEnvironmentInfinite))
+			printf("*** a model's group without normals is drawn with them\n");
+		if ((rend.group->carma_flags & CARMA_GROUPF_NO_MAP) && i == 0 &&
+			((rend.block->vertex_components | rend.block->constant_components) & (CM_U | CM_V)))
+			printf("*** a model's group without UVs is drawn with a texture\n");
+	}
+}
+#endif
+
 static br_error V1Model_Render
 		(struct br_geometry *self, struct br_renderer *renderer, struct v11model *model,
 		struct br_renderer_state_stored *default_state,
@@ -1058,6 +1082,10 @@ static br_error V1Model_Render
 			renderer->state.cache.valid = BR_TRUE;
 			renderer->state.timestamp_cache = Timestamp();
 		}
+
+#ifdef PRUSA_CARMA_PRIM_STATS
+		carma_check_group(renderer);
+#endif
 
 #if BASED_FIXED
 		if(on_screen) {

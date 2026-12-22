@@ -44,6 +44,13 @@
 #define CARMA_COMPACT_EQN 0
 #endif
 
+/* 0: they store no vertex normals where the material is not lit smoothly and no UVs where it has
+ * no texture, and a vertex that differed in nothing else only once (world.c MarkUnreadGroupData,
+ * formats.h CARMA_GROUPF_NO_NORMALS, CARMA_GROUPF_NO_MAP). 1 keeps them. */
+#ifndef CARMA_COMPACT_UNREAD
+#define CARMA_COMPACT_UNREAD 0
+#endif
+
 /* Pieces of debris a crash throws at once (spark.c gShrapnel; upstream 15): each an actor kept in
  * RAM with its state (~170 B). */
 #ifndef CARMA_SHRAPNEL

@@ -160,11 +160,25 @@ static inline br_vector3 *carma_group_pos(const struct v11group *g, int v, br_ve
 	return tmp;
 }
 
+/*
+ * What nobody reads of a group is not kept: the game marks its groups before it compacts a model
+ * (Dethrace's world.c MarkUnreadGroupData). CARMA_GROUPF_NO_NORMALS: never lit smoothly nor
+ * environment mapped, so no vertex normals; CARMA_GROUPF_NO_MAP: never textured, so no UVs (they
+ * read as zeros). Vertices that differed in nothing else are one then. The PC test checks every
+ * group it draws (softrend v1model.c carma_check_group).
+ */
+#define CARMA_GROUPF_NO_NORMALS 0x0008
+#define CARMA_GROUPF_NO_MAP 0x0010
+
 /* vertex v's UV as floats: the group's own, or unpacked into tmp */
 static inline br_vector2 *carma_group_map(const struct v11group *g, int v, br_vector2 *tmp)
 {
 	const carma_map16 *m;
 
+	if (g->carma_flags & CARMA_GROUPF_NO_MAP) {
+		tmp->v[0] = tmp->v[1] = 0.0f;
+		return tmp;
+	}
 	if (!(g->carma_flags & CARMA_GROUPF_MAP16))
 		return &g->map[v];
 	m = (const carma_map16 *)g->map;

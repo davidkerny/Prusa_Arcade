@@ -247,7 +247,7 @@ static inline br_vector3 *carma_vertex_normal(br_vector3 *vp_n, int v)
 {
 	static br_vector3 n;
 	if (rend.vertex_n8 == NULL)
-		return vp_n;
+		return rend.vertex_n != NULL ? vp_n : &n; /* no normals: nobody reads it (formats.h) */
 	CARMA_UNPACK_NORMAL(&n, rend.vertex_n8 + v);
 	return &n;
 }
@@ -263,7 +263,7 @@ static inline br_vector2 *carma_vertex_map(br_vector2 *vp_map, int v)
 {
 	static br_vector2 m;
 	if (rend.vertex_map16 == NULL)
-		return vp_map;
+		return rend.vertex_map != NULL ? vp_map : &m; /* no UVs: nobody reads them (formats.h) */
 	m.v[0] = (br_scalar)rend.vertex_map16->off[0] + (br_scalar)rend.vertex_map16->uv[v][0] * (1.0f / CARMA_MAP16_ONE);
 	m.v[1] = (br_scalar)rend.vertex_map16->off[1] + (br_scalar)rend.vertex_map16->uv[v][1] * (1.0f / CARMA_MAP16_ONE);
 	return &m;
