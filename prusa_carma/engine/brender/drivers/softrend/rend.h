@@ -134,6 +134,10 @@ typedef struct rend_block {
 	 * Current subdivion limit
 	 */
 	br_scalar subdivide_threshold;
+#ifdef PRUSA_CARMA
+	const struct v11group *group; /* the current group; face_eqn is NULL if it stores no planes */
+	const br_uint_8 (*face_vertices8)[3]; /* its vertex numbers if they are bytes, else NULL */
+#endif
 } _rend;
 
 /*
@@ -244,7 +248,7 @@ static inline br_vector3 *carma_vertex_normal(br_vector3 *vp_n, int v)
 {
 	static br_vector3 n;
 	if (rend.vertex_n8 == NULL)
-		return vp_n;
+		return rend.vertex_n != NULL ? vp_n : &n; /* no normals: nobody reads it (formats.h) */
 	CARMA_UNPACK_NORMAL(&n, rend.vertex_n8 + v);
 	return &n;
 }
@@ -260,7 +264,7 @@ static inline br_vector2 *carma_vertex_map(br_vector2 *vp_map, int v)
 {
 	static br_vector2 m;
 	if (rend.vertex_map16 == NULL)
-		return vp_map;
+		return rend.vertex_map != NULL ? vp_map : &m; /* no UVs: nobody reads them (formats.h) */
 	m.v[0] = (br_scalar)rend.vertex_map16->off[0] + (br_scalar)rend.vertex_map16->uv[v][0] * (1.0f / CARMA_MAP16_ONE);
 	m.v[1] = (br_scalar)rend.vertex_map16->off[1] + (br_scalar)rend.vertex_map16->uv[v][1] * (1.0f / CARMA_MAP16_ONE);
 	return &m;
@@ -281,9 +285,29 @@ static inline br_vector3 *carma_vertex_pos(int v)
 	return &p;
 }
 #define CARMA_VP(v) carma_vertex_pos(v)
+
+/* the current face's plane as the constant components' functions get it (faceops.c): the stored
+ * one, or for a group without planes (formats.h CARMA_GROUPF_NO_EQN) worked out into tmp, and only
+ * if the surface reads the normal, that is lit or environment mapped */
+static inline br_vector4 *carma_constant_eqn(br_vector4 *fp_eqn, br_vector4 *tmp)
+{
+	if (rend.face_eqn != NULL)
+		return fp_eqn;
+	if (rend.renderer->state.surface.lighting ||
+		rend.renderer->state.surface.mapping_source == BRT_ENVIRONMENT_INFINITE ||
+		rend.renderer->state.surface.mapping_source == BRT_ENVIRONMENT_LOCAL)
+		return carma_face_plane(rend.group, rend.current_index, tmp);
+	tmp->v[0] = tmp->v[1] = tmp->v[2] = tmp->v[3] = BR_SCALAR(0.0);
+	return tmp;
+}
+#define CARMA_CONSTANT_EQN(fp_eqn, tmp) carma_constant_eqn((fp_eqn), (tmp))
+/* the next face's stored plane (none: stays NULL) */
+#define CARMA_NEXT_EQN(fp_eqn) ((fp_eqn) += rend.face_eqn != NULL)
 #else
 #define CARMA_VM(vp_map, v) (vp_map)
 #define CARMA_VP(v) (&rend.vertex_p[v])
+#define CARMA_CONSTANT_EQN(fp_eqn, tmp) (fp_eqn)
+#define CARMA_NEXT_EQN(fp_eqn) ((fp_eqn)++)
 #endif
 extern _static_cache BR_ASM_DATA scache;
 

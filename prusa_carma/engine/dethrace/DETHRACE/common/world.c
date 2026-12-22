@@ -1,5 +1,8 @@
 #include "world.h"
 #include <stdlib.h>
+#ifdef PRUSA_CARMA
+#include "carma_tune.h" /* CARMA_COMPACT_UNREAD */
+#endif
 
 #include "brender.h"
 #include "brucetrk.h"
@@ -16,6 +19,7 @@
 #include "globvrpb.h"
 #include "graphics.h"
 #include "harness/trace.h"
+#include "init.h"
 #include "input.h"
 #include "loading.h"
 #include "opponent.h"
@@ -687,6 +691,30 @@ int LoadNModels(tBrender_storage* pStorage_space, FILE* pF, int pCount) {
     return total;
 }
 
+#ifdef PRUSA_CARMA
+// What a race never reads of a track model's groups, for BrModelCompactPrepared (formats.h
+// CARMA_GROUPF_*): vertex normals unless the material is lit smoothly or mirrors (depth cueing goes
+// by z; a flat lit face by its plane), UVs where a group has no material of its own: it is drawn
+// with gDefault_track_material then, a flat colour.
+static void MarkUnreadGroupData(br_model* pM) {
+    int group;
+    struct v11group* g;
+    br_material* material;
+
+    for (group = 0; pM->prepared != NULL && group < V11MODEL(pM)->ngroups; group++) {
+        g = &V11MODEL(pM)->groups[group];
+        material = g->user != NULL ? g->user : gDefault_track_material;
+        if ((material->flags & (BR_MATF_LIGHT | BR_MATF_SMOOTH)) != (BR_MATF_LIGHT | BR_MATF_SMOOTH)
+            && !(material->flags & (BR_MATF_ENVIRONMENT_I | BR_MATF_ENVIRONMENT_L))) {
+            g->carma_flags |= CARMA_GROUPF_NO_NORMALS;
+        }
+        if (g->user == NULL && material->colour_map == NULL) {
+            g->carma_flags |= CARMA_GROUPF_NO_MAP;
+        }
+    }
+}
+#endif
+
 // IDA: void __usercall DodgyModelUpdate(br_model *pM@<EAX>)
 // FUNCTION: CARM95 0x00435e72
 void DodgyModelUpdate(br_model* pM) {
@@ -699,6 +727,9 @@ void DodgyModelUpdate(br_model* pM) {
     pM->vertices = NULL;
 #ifdef PRUSA_CARMA
     /* without its originals the prepared model only needs reading: a smaller block (prepmesh.c) */
+#if !CARMA_COMPACT_UNREAD
+    MarkUnreadGroupData(pM);
+#endif
     BrModelCompactPrepared(pM);
 #endif
 }
