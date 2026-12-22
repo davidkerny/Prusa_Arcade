@@ -1,6 +1,11 @@
-# Carmageddon (Dethrace + BRender) for Prusa printers with an xBuddy board: IN DEVELOPMENT,
-# no game firmware yet. See HANDOFF.md.
+# Carmageddon (Dethrace + BRender) for Prusa printers with an xBuddy board: IN DEVELOPMENT.
+# See HANDOFF.md.
 #
+#   make DATA=dir EMU_PYTHON=venv/bin/python snapshot-check
+#                                -> the race of the game's firmware, loaded and checked in an
+#                                   emulated M4 (minutes); dir: build/data/carmdemo-half
+#   make game-bbf                -> the game's firmware from it: build/prusa_carma-<printer>-<version>.bbf
+#   make EMU_PYTHON=... boot-test -> that firmware booted and played on an emulated printer board
 #   make bbf                     -> the render demo firmware (BRender alone on the printer):
 #                                   build/prusa_carma-<printer>-<version>-renderdemo.bbf
 #   make host                    -> build/host/carmahost: the game on a PC without a window,
@@ -362,6 +367,21 @@ printer-elf: $(PR)/carma.elf
 	@$(CROSS)size -A $< | grep -E "^\.(isr_vector|text|rodata|flashdata|data|bss|board|window|loadertext|emu)"
 -include $(PR_GAME:.o=.d) $(PR_BUILDER:.o=.d) $(PR_BOARD:.o=.d)
 
+# The game's firmware from the last snapshot-check: its ELF and the packed snapshot of the first
+# drive (the race at its start, the same in every drive).
+GAME_SNAP ?= $(PRINTER_SNAP)/lomem.packed.snap
+.DELETE_ON_ERROR:
+$(PR)/game.bin: $(PR)/carma.elf $(GAME_SNAP) tools/printer/build_image.py
+	$(PYTHON) tools/printer/build_image.py $(PR)/carma.elf $(GAME_SNAP) $@
+# ... booted and played on an emulated board (EMU_PYTHON as emu-test); the display in $(PR)/boot
+BOOT_ARGS ?= --play tools/printer/play.txt --frames 420 --every 60
+boot-test: $(PR)/game.bin
+	$(EMU_PYTHON) tools/printer/boot_test.py $< $(PR)/carma.elf --shots $(PR)/boot $(BOOT_ARGS)
+# No XL for now, as bbf
+game-bbf: $(PR)/game.bin tools/pack_bbf.py
+	$(PYTHON) tools/pack_bbf.py $< $(BUILD) $(VERSION) - mk4 mk3.5 coreone coreonel
+	@sha256sum $(BUILD)/prusa_carma-*-$(VERSION).bbf
+
 # BRender + port/demo_scene.c + port/xb_demo.c on platform/xbuddy (prusa_duke3d's board code,
 # unchanged but the linker script) -> build/prusa_carma-<printer>-<version>-renderdemo.bbf.
 # The XLBuddy image has no USB host (as prusa_duke3d). Without Dethrace's include paths: its
@@ -589,7 +609,7 @@ qemu-render-test: $(QRENDER)/render_test $(RENDER)/render_test
 clean:
 	rm -rf $(BUILD)
 
-.PHONY: printer-elf print-printer-defs host host-pages host-cov host-test emu emu-test snapshot-check demo-data demo-data-half arm-probe unit-test token-test platform-test game-io-test game-io-arm render-test render-golden demo-test qemu-render-test m4-render-test m4-count bbf bbf-variant bbf-xl clean FORCE
+.PHONY: boot-test game-bbf printer-elf print-printer-defs host host-pages host-cov host-test emu emu-test snapshot-check demo-data demo-data-half arm-probe unit-test token-test platform-test game-io-test game-io-arm render-test render-golden demo-test qemu-render-test m4-render-test m4-count bbf bbf-variant bbf-xl clean FORCE
 
 # header dependencies of every object set (a stale object after a header change gives
 # wrong numbers: x86emu.h changes the FPU stack's layout)

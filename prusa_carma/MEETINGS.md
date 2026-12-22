@@ -23,10 +23,10 @@ then better textures and more models. What each costs, about:
 | More of | RAM | Flash | Switch |
 |---|---|---|---|
 | blood: skid marks kept, longest the bloody ones | 0.4 KB a mark | - | `CARMA_SKIDS` (12) |
-| pedestrians: 1 in 3 instead of 1 in 4 | ~10 KB | ~4 KB | `CARMA_PED_DIVISOR` |
-| pedestrians: 1 in 2 | ~29 KB | ~11 KB | |
-| opponents: 2 instead of 1 | ~9 KB | ~40-60 KB a car | `CARMA_MAX_OPPONENTS` |
-| messages: the game's headup texts are all in (HUD line below the picture); its pictures are not | - | ~2 KB each | - |
+| pedestrians: 1 in 3 instead of 1 in 4 (236 instead of 177; 164 B each and a 100-byte actor) | ~16 KB | ~4 KB | `CARMA_PED_DIVISOR` |
+| pedestrians: 1 in 2 | ~47 KB | ~11 KB | |
+| opponents: 2 instead of 1 | ~9 KB | not measured (a car's models and textures) | `CARMA_MAX_OPPONENTS` |
+| messages: the game's headup texts are all in (HUD line below the picture); its pictures are not | - | not measured | - |
 | textures at full size instead of half | - | ~3x the pixels (~580 KB now) | `make demo-data` / `demo-data-half` |
 
 **Decided** (Claude, on Kerny's mandate of 21 Dec 2026 to decide as a senior game developer and get a

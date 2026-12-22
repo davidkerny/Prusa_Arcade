@@ -1,1 +1,2 @@
 carma_platform_changed
+carma_screen_wait

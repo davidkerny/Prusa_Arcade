@@ -6,6 +6,7 @@
  * code (tools/emu/racecode.py, libreach.py): port/xb_plat.h.
  */
 #include "xb_plat.h"
+#include "xb_game_io.h"
 
 #include "audio.h"
 #include "board.h"
@@ -75,6 +76,7 @@ void xb_error_screen(const char* title, const char* msg, const uint32_t* frame) 
     board_safe_state();
     audio_silence();
     fans_fault();
+    xgio_stop();
     lcd_select();
     lcd_fill(0, 0, LCD_W, LCD_H, 0x400000);
     lcd_text(8, 8, title, 0xFFFF00, 0x400000, 2);

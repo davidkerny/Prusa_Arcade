@@ -205,6 +205,12 @@ def main():
 
     # a damaged race stops at a screen with the registers (xb_log.c), not at board.c's plain one
     put(start + 3 * 4, [sym["xb_fault"] | 1] * 4)
+    # DMA2 stream 5 is done: port/xb_game_io.c sends the picture's next piece (it calls lcd.c's
+    # handler, which the vector pointed at)
+    vector = (16 + 68) * 4
+    if struct.unpack_from("<I", image, vector)[0] & ~1 != sym["DMA2_Stream5_IRQHandler"] & ~1:
+        fail("the display's DMA interrupt is not where it should be")
+    put(start + vector, [sym["xgio_dma_irq"] | 1])
 
     # the flash data: .flashdata as the loader left it, then the race's blocks
     flash_end = snap.head.get("flash_end") or snap.word(sym["fd_next"])
