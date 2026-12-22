@@ -31,7 +31,12 @@ extern int gVesuvian_corpses;
 extern br_material* gPed_material;
 extern int gPed_gib_counts[4][5];
 extern tPedestrian_instruction gPed_instrucs[100];
+#ifdef PRUSA_CARMA
+#include "carma_tune.h"
+extern tPed_gib gPed_gibs[CARMA_GIBS]; /* upstream 30 */
+#else
 extern tPed_gib gPed_gibs[30];
+#endif
 extern tPed_gib_materials gPed_gib_materials[4];
 extern tProximity_ray gProximity_rays[20];
 extern int gPed_colliding;

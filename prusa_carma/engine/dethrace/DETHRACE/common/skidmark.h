@@ -24,6 +24,11 @@ int Reflex2D(br_vector3* pPt, br_vector3* pL1, br_vector3* pL2);
 
 void InitSkids(void);
 
+#if defined(PRUSA_CARMA) && CARMA_BLOOD
+/* a pedestrian burst at pPos (BRender units): a splat pSize across on the ground below, drops where the car goes */
+void BloodSplat(const br_vector3* pPos, const br_vector3* pCar_v, br_scalar pSize);
+#endif
+
 void HideSkid(int pSkid_num);
 
 void HideSkids(void);

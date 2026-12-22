@@ -121,7 +121,7 @@ static const char* const headup_texts[] = {
 
 void carma_headup_image(int index, int lifetime) {
     if (index >= 0 && index < (int)(sizeof(headup_texts) / sizeof(headup_texts[0]))) {
-        carma_hud_message(headup_texts[index], lifetime);
+        carma_headup_text(headup_texts[index], lifetime);
     }
 }
 
@@ -154,6 +154,7 @@ void carma_hud_update(void) {
         hud.opponents_wasted += GetCarSpec(eVehicle_opponent, i)->knackered != 0;
     }
     carma_hud_frame(&hud);
+    carma_comment_frame(hud.timer_ms, hud.speed_mph, car->car_master_actor->t.t.mat.m[1][1] < -0.3f);
 }
 
 #endif

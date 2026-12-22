@@ -1,4 +1,8 @@
 #include "pratcam.h"
+#ifdef PRUSA_CARMA
+#include "carma_port.h"
+#include "carma_tune.h"
+#endif
 #include "brender.h"
 #include "displays.h"
 #include "errors.h"
@@ -316,6 +320,9 @@ void PratcamEvent(int pIndex) {
     if (gRace_finished || gInterface_within_race_mode) {
         return;
     }
+#if defined(PRUSA_CARMA) && CARMA_PRINTER
+    carma_comment(pIndex); /* a remark instead of a face (port/comments.c) */
+#endif
 #if defined(DETHRACE_FIX_BUGS)
     // In low memory mode, `gPratcam_sequences`is not allocated and thus unsafe to access
     if (gAusterity_mode) {

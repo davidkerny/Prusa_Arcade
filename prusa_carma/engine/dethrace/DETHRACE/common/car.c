@@ -4224,6 +4224,12 @@ void GetPlaneNormal(br_vector3* n, int p) {
 
     d = (p - 1) & 3;
     BrVector3Set(n, 0.f, 0.f, 0.f);
+#ifdef PRUSA_CARMA
+    if (d == 3) {
+        return; /* 8, a point inside the box: no plane, and v[3] is past the vector (past the caller's
+                 * array when it is the last one); nobody reads this normal */
+    }
+#endif
     if ((p & 4) != 0) {
         n->v[d] = 1.0f;
     } else {
@@ -4243,6 +4249,15 @@ int GetBoundsEdge(br_vector3* pos, br_vector3* edge, br_bounds* pB, int plane1, 
 
     d1 = (plane1 - 1) & 3;
     d2 = (plane2 - 1) & 3;
+#ifdef PRUSA_CARMA
+    if (d1 == 3 || d2 == 3 || (d1 == d2 && d1 != 1)) {
+        /* no plane (0 or 8), or the same or the opposite one twice: two faces of the box that share no
+         * edge, and d3 below would be a coordinate no vector has: the point asked about, the line b-c */
+        BrVector3Copy(pos, a);
+        BrVector3Sub(edge, c, b);
+        return 1;
+    }
+#endif
     BrVector3Sub(&p, b, a);
     BrVector3Sub(&q, c, a);
     BrVector3Cross(&n, &p, &q);

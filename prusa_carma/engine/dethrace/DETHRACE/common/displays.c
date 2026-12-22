@@ -835,7 +835,7 @@ int NewTextHeadupSlot2(int pSlot_index, int pFlash_rate, int pLifetime, int pFon
         if (pSlot_index != eHeadupSlot_development && pSlot_index != eHeadupSlot_credits
             && pSlot_index != eHeadupSlot_ped_kills && pSlot_index != eHeadupSlot_timer
             && pSlot_index != eHeadupSlot_lap_count && pSlot_index != eHeadupSlot_cars_out_count) {
-            carma_hud_message(pText, pLifetime);
+            carma_headup_text(pText, pLifetime);
         }
         return -1;
     }

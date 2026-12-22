@@ -124,6 +124,9 @@ int main(int argc, char* argv[]) {
         } else if (strcmp(argv[i], "--race-frames") == 0 && i + 1 < argc) {
             extern unsigned carma_monkey_frames;
             carma_monkey_frames = (unsigned)atoi(argv[++i]);
+        } else if (strcmp(argv[i], "--massacre") == 0 && i + 1 < argc) {
+            extern unsigned carma_massacre;
+            carma_massacre = (unsigned)atoi(argv[++i]);
         } else if (strcmp(argv[i], "--endless") == 0) {
             extern int carma_monkey_endless;
             carma_monkey_endless = 1;

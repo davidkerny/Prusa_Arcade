@@ -16,6 +16,9 @@ extern int gNumber_of_powerups;
 extern int gFizzle_height;
 extern int gNumber_of_icons;
 extern tPowerup* gPowerup_array;
+#ifdef PRUSA_CARMA
+extern tPowerup_live* gPowerup_live; /* what a race writes of them */
+#endif
 
 void LosePowerupX(tPowerup* pThe_powerup, int pTell_net_players);
 

@@ -55,6 +55,8 @@ int carma_freeze_at_start; /* host_main.c --freeze-at-start */
 
 extern unsigned carma_monkey_seed; /* host_monkey.c */
 extern int carma_monkey_keys(uint32_t keys[8]);
+extern unsigned carma_massacre;
+extern void carma_massacre_frame(void);
 static int race_started;
 
 void carma_race_starting(void) {
@@ -232,6 +234,9 @@ static void next_frame(br_pixelmap* back_buffer) {
 
     keys = script_keys(carma_frame_count);
     s = script_at(carma_frame_count);
+    if (carma_massacre != 0 && race_started) {
+        carma_massacre_frame();
+    }
     if (carma_monkey_seed != 0 && race_started) {
         /* the script is only for the way into the race */
         static const script_step_t last = { .mem = "race", .quit = 1 };

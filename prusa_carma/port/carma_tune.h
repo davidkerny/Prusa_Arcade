@@ -7,8 +7,9 @@
 #ifndef CARMA_TUNE_H
 #define CARMA_TUNE_H
 
-/* Skid marks (skidmark.c gSkids): each holds an actor and its own small model, re-prepared when
- * a mark is laid; blood trails are skid marks too, so keep some (upstream 100). */
+/* Skid marks (skidmark.c gSkids; upstream 100), blood trails and splats among them: each an actor
+ * and its state, ~130 B. All draw one model, which gets a mark's texture coordinates just before
+ * it is drawn (upstream: a model each, re-prepared when a mark is laid: 0.7 KB more a mark). */
 #ifndef CARMA_SKIDS
 #define CARMA_SKIDS 100
 #endif
@@ -69,6 +70,27 @@
  * for the order of the multiplications (rounding). -21 KB of RAM. */
 #ifndef CARMA_ONE_GIB_MODEL
 #define CARMA_ONE_GIB_MODEL CARMA_PRINTER
+#endif
+
+/* More blood than upstream: 1: a burst pedestrian leaves splats on the road (skidmark.c
+ * BloodSplat(), slots of gSkids) and wheels carry the blood CARMA_BLOOD_TRAIL times as far. */
+#ifndef CARMA_BLOOD
+#define CARMA_BLOOD 0
+#endif
+#ifndef CARMA_BLOOD_TRAIL
+#define CARMA_BLOOD_TRAIL 3
+#endif
+
+/* The pieces of pedestrians that fly at once (pedestrn.c gPed_gibs, ~130 B each; upstream 30), how
+ * many one of them bursts into at most (upstream 15), and for how long, in ms (upstream 2000). */
+#ifndef CARMA_GIBS
+#define CARMA_GIBS 30
+#endif
+#ifndef CARMA_GIBS_EACH
+#define CARMA_GIBS_EACH 15
+#endif
+#ifndef CARMA_GIB_MS
+#define CARMA_GIB_MS 2000
 #endif
 
 /* Pieces of debris a crash throws at once (spark.c gShrapnel; upstream 15): each an actor kept in

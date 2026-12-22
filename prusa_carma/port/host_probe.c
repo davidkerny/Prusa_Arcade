@@ -34,7 +34,7 @@
 #include <string.h>
 
 extern int gTotal_peds;       /* pedestrn.c */
-extern tPed_gib gPed_gibs[30]; /* pedestrn.c */
+extern tPed_gib gPed_gibs[CARMA_GIBS]; /* pedestrn.c */
 extern tSkid gSkids[CARMA_SKIDS]; /* skidmark.c */
 
 static unsigned gib_frames, gib_max, skid_frames, skid_max, wheel_frames, probe_frames;
@@ -452,8 +452,10 @@ void carma_snapshot_rules(void) {
     }
     carma_mark_ram(gPedestrian_array);
     for (i = 0; i < (int)(sizeof(gSkids) / sizeof(gSkids[0])); i++) {
-        mark_actor(gSkids[i].actor, 0, 1);
+        mark_actor(gSkids[i].actor, 0, 0);
     }
+    mark_res(gSkids[0].actor->model->prepared); /* the marks' one model: skidmark.c DrawSkid */
+    carma_mark_ram(gPowerup_live);
     for (i = 0; i < (int)(sizeof(gPed_gibs) / sizeof(gPed_gibs[0])); i++) {
         mark_actor(gPed_gibs[i].actor, 0, !CARMA_ONE_GIB_MODEL);
     }
@@ -464,14 +466,14 @@ void carma_snapshot_rules(void) {
     carma_mark_ram(gProgram_state.non_cars);
 #endif
     /* shrapnel (spark.c: 15 actors hung under gNon_track_actor when a crash throws debris, moved
-     * every frame, taken off again) and oil spills (oil.c: 15 actors there from the start, each
-     * with a model that grows): with the list they sit in, whose links change as they come and
+     * every frame, taken off again) and oil spills (oil.c: actors there from the start): with the list they sit in, whose links change as they come and
      * go. Found by make snapshot-check when a drive on the M4 threw debris the PC's had not. */
     for (i = 0; i < (int)(sizeof(gShrapnel) / sizeof(gShrapnel[0])); i++) {
         mark_actor(gShrapnel[i].actor, 0, 0);
     }
     for (i = 0; i < (int)(sizeof(gOily_spills) / sizeof(gOily_spills[0])); i++) {
-        mark_actor(gOily_spills[i].actor, 0, 1);
+        mark_actor(gOily_spills[i].actor, 0, 0);
+        mark_material(gOily_spills[i].actor->material); /* its texture changes */
     }
     if (gNon_track_actor != NULL) {
         br_actor* c;

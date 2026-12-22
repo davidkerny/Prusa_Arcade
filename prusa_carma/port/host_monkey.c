@@ -33,6 +33,7 @@
 extern tU8 gScan_code[123][2]; /* pc-all/allsys.c */
 extern int gKey_mapping[67];   /* input.c */
 
+extern int gFace_num__car;                  /* car.c */
 extern int gNumber_of_powerups;             /* powerup.c */
 extern tPedestrian_data* gPedestrian_array; /* pedestrn.c */
 extern int gPed_count;
@@ -41,6 +42,8 @@ extern int gCheckpoint, gCheckpoint_count, gLap, gTotal_laps; /* globvars.c */
 unsigned carma_monkey_seed;    /* 0: off */
 unsigned carma_monkey_frames = 3000;
 int carma_monkey_endless;
+unsigned carma_massacre; /* --massacre N, a scripted drive for looking at blood: 0 off, else the car is
+                            thrown at a pedestrian every N frames */
 
 static uint32_t state, start_frame;
 static int pedal, pedal_left, steer, steer_left, brake_left, repair_left;
@@ -68,6 +71,10 @@ static void put_car(const br_vector3* place, float up, const br_vector3* dir, fl
     br_vector3* v = (br_vector3*)&car->car_master_actor->t.t.mat.m[3][0];
     BrVector3Copy(v, place);
     v->v[1] += up;
+    /* where the physics takes the car from in the next frame (car.c InterpolateCars, controls.c) */
+    car->old_frame_mat = car->oldmat = car->car_master_actor->t.t.mat;
+    BrVector3Scale((br_vector3*)car->oldmat.m[3], v, WORLD_SCALE);
+    car->box_face_ref = gFace_num__car - 2; /* the faces around it: not these any more */
     BrVector3Set(&car->v, 0.f, 0.f, 0.f);
     BrVector3Set(&car->omega, 0.f, 0.f, 0.f);
     if (dir != NULL) {
@@ -96,8 +103,12 @@ static void throw_at_pedestrian(void) {
     int i;
     for (i = 0; i < 20 && gPed_count > 0; i++) {
         const tPedestrian_data* ped = &gPedestrian_array[rnd((unsigned)gPed_count)];
-        if (ped->actor != NULL && ped->hit_points > 0) {
+        if (ped->actor != NULL && ped->hit_points > 0 && ped->pos.v[1] < 500.f) { /* above: put away */
             throw_at(&ped->pos);
+            if (carma_massacre != 0) {
+                printf("massacre frame %u: pedestrian %d at %.2f %.2f %.2f\n", carma_frame_count, (int)(ped - gPedestrian_array),
+                    (double)ped->pos.v[0], (double)ped->pos.v[1], (double)ped->pos.v[2]);
+            }
             return;
         }
     }
@@ -215,6 +226,16 @@ static void event(void) {
     default:
         GotPowerup(&gProgram_state.current_car, (int)rnd((unsigned)gNumber_of_powerups));
         break;
+    }
+}
+
+void carma_massacre_frame(void) {
+    static unsigned n;
+    if (state == 0) {
+        state = 2654435761u;
+    }
+    if (n++ % carma_massacre == carma_massacre - 1) {
+        throw_at_pedestrian();
     }
 }
 

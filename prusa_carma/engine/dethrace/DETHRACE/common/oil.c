@@ -33,6 +33,22 @@ tOil_spill_info gOily_spills[CARMA_OIL_SPILLS]; /* port/carma_tune.h */
 tOil_spill_info gOily_spills[15];
 #endif
 
+#ifdef PRUSA_CARMA
+/* All spills draw one model of half size 1: a spill's size is in its actor's matrix (upstream: a
+ * model each, its corners moved and prepared again while the spill grows). */
+static void SizeOilSpill(tOil_spill_info* pOil, br_scalar pSize) {
+    br_vector3* rows = (br_vector3*)&pOil->actor->t.t.mat;
+    int i;
+
+    for (i = 0; i < 3; i += 2) {
+        const br_scalar len = BrVector3Length(&rows[i]);
+        if (len > BR_SCALAR_EPSILON) {
+            BrVector3Scale(&rows[i], &rows[i], pSize / len);
+        }
+    }
+}
+#endif
+
 // IDA: void __cdecl InitOilSpills()
 // FUNCTION: CARM95 0x00412510
 void InitOilSpills(void) {
@@ -72,6 +88,12 @@ void InitOilSpills(void) {
         GlorifyMaterial(&the_material, 1);
 #endif
         BrMaterialUpdate(the_material, BR_MATU_ALL);
+#ifdef PRUSA_CARMA
+        if (i != 0) {
+            the_model = gOily_spills[0].actor->model;
+            goto shared;
+        }
+#endif
         the_model = BrModelAllocate(NULL, 4, 2);
         the_model->flags |= BR_MODF_KEEP_ORIGINAL;
 
@@ -93,6 +115,14 @@ void InitOilSpills(void) {
         BrVector2Set(&the_model->vertices[2].map, 1.f, 0.f);
         BrVector3Set(&the_model->vertices[3].p, -1.f, 0.f, 1.f);
         BrVector2Set(&the_model->vertices[3].map, 1.f, 1.f);
+#ifdef PRUSA_CARMA
+        /* the corners as SetInitialOilStuff() has them */
+        BrVector3Set(&the_model->vertices[1].p, 1.f, 0.f, -1.f);
+        BrVector3Set(&the_model->vertices[2].p, 1.f, 0.f, 1.f);
+        the_model->flags &= ~BR_MODF_KEEP_ORIGINAL;
+        BrModelAdd(the_model);
+    shared:
+#endif
         gOily_spills[i].actor = BrActorAllocate(BR_ACTOR_MODEL, NULL);
         gOily_spills[i].actor->model = the_model;
         gOily_spills[i].actor->render_style = BR_RSTYLE_NONE;
@@ -280,6 +310,11 @@ void MungeIndexedOilsHeightAboveGround(int pIndex) {
 // FUNCTION: CARM95 0x004137ad
 void SetInitialOilStuff(tOil_spill_info* pOil, br_model* pModel) {
 
+#ifdef PRUSA_CARMA
+    SizeOilSpill(pOil, 0.1f);
+    pOil->actor->render_style = BR_RSTYLE_FACES;
+    BrMaterialUpdate(pOil->actor->material, BR_MATU_ALL);
+#else
     pModel->vertices[0].p.v[0] = -0.1f;
     pModel->vertices[0].p.v[2] = -0.1f;
     pModel->vertices[1].p.v[0] = 0.1f;
@@ -291,6 +326,7 @@ void SetInitialOilStuff(tOil_spill_info* pOil, br_model* pModel) {
     pOil->actor->render_style = BR_RSTYLE_FACES;
     BrMaterialUpdate(pOil->actor->material, BR_MATU_ALL);
     BrModelUpdate(pModel, BR_MODU_ALL);
+#endif
 }
 
 // IDA: void __usercall ProcessOilSpills(tU32 pFrame_period@<EAX>)
@@ -359,6 +395,13 @@ void ProcessOilSpills(tU32 pFrame_period) {
                         gOily_spills[i].actor->render_style = BR_RSTYLE_NONE;
                     } else {
                         gOily_spills[i].actor->render_style = BR_RSTYLE_FACES;
+#ifdef PRUSA_CARMA
+                        if (this_size > gOily_spills[i].full_size) {
+                            this_size = gOily_spills[i].full_size;
+                        }
+                        SizeOilSpill(&gOily_spills[i], this_size);
+                        gOily_spills[i].current_size = this_size;
+#else
                         if (this_size > gOily_spills[i].full_size) {
                             the_model->vertices[0].p.v[0] = -gOily_spills[i].full_size;
                             the_model->vertices[0].p.v[2] = -gOily_spills[i].full_size;
@@ -381,6 +424,7 @@ void ProcessOilSpills(tU32 pFrame_period) {
                             gOily_spills[i].current_size = this_size;
                         }
                         BrModelUpdate(the_model, BR_MODU_ALL);
+#endif
                     }
                 }
             }

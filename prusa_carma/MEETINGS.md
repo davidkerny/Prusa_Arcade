@@ -6,6 +6,35 @@ tightest budget). Each new version gets its own section on top. The plan stays i
 the measurements in DETAILS.md, the changes in CHANGELOG.md. Picture the minutes of a pub table where one
 bloke pays, the other one types and neither is allowed to go home.
 
+## 0.0.10 (Dec 2026, work in progress): blood, and a shitload of it
+
+**Kerny, 22 Dec 2026**: 360 KB of flash and 10 KB of RAM lying idle is "to je škody kurde"; spend them on
+blood and the like. And later the same day, for those at the back: "KREV kurde potřebujem! Hodně!" Noted.
+The minutes have never contained a clearer requirement.
+
+**The Christmas bonus** (Kerny: into the minutes with it, kurva cejl drak). Awarded by the CEO to **random
+driver no. 6** (`carmahost --monkey 6`), a monkey with no licence, no eyes and no plan, which is to say
+the average driver on the ring road by Tomkovo náměstí. It was hurled at pedestrians all over the štatl,
+missed one, went arse first into the corner of a house and thereby found **a genuine bug from 1997**:
+
+- `GetPlaneNormal()` (`car.c`), asked for the wall of a point that is *inside* the box, writes the fourth
+  coordinate of a vector that has three. On the last of the eight contact points that lands in whatever lives
+  next door on the stack. For 29 years every PC shrugged it off; a PC has so much memory that you can shit in
+  the corner and nobody finds it till spring. On the printer it is somebody's living room.
+- `GetBoundsEdge()`, found an hour later by the monkey's colleague **no. 44** while mating two cars at speed:
+  the same illness, coordinates numbered 3 and -1. Vectors come in x, y and z. The -1st dimension is where
+  Prague keeps its sense of humour.
+
+Both fixed under `PRUSA_CARMA`. The bonus: one škopek, one utopenec and the right to run over whoever it
+likes, which it was doing anyway. No. 44 gets the onion.
+
+**Why only now** (the CEO's own bollocking, also for the minutes): the random drivers of 0.0.9 were thrown
+"all over the track", except that the physics keeps its own copy of where the car is (`oldmat`) and dragged
+them back to the start line every time. So nine monkeys spent 0.0.9 driving round the same car park like
+teenagers in Bystrc, and the report said they had seen the world. `put_car()` (`port/host_monkey.c`) now moves
+the copy as well; the kills per drive went from 1 to 9-33. For Kerny this means: **0.0.9 was profiled around the
+start only**; far from it the firmware may do odd things ("no code" in the pause menu). Flash 0.0.10 instead.
+
 ## 0.0.9 (Dec 2026, work in progress): the first game firmware
 
 **Milestone: the 24-byte resource headers** (22 Dec 2026; Kerny: note it for the next versions).

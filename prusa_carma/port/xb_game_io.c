@@ -360,7 +360,57 @@ static void hud_put_message(const char* s) {
     hud_put(&hud_message[1], s + next, n - next);
 }
 
+/* Blood on the frame: the margins are drawn once, so what lands there stays for the whole race and
+ * costs nothing after. Only the parts no HUD field uses. */
+static uint32_t gore_random(uint32_t n) {
+    static uint32_t s = 0x9E3779B9u;
+    s ^= s << 13;
+    s ^= s >> 17;
+    s ^= s << 5;
+    return s % n;
+}
+
+static void gore_fill(int x, int y, int w, int h, int left, int bottom, uint32_t colour) {
+    /* within its 48 columns and above `bottom` */
+    if (x < left) {
+        w -= left - x;
+        x = left;
+    }
+    if (x + w > left + 48) {
+        w = left + 48 - x;
+    }
+    if (y + h > bottom) {
+        h = bottom - y;
+    }
+    if (w > 0 && h > 0) {
+        lcd_fill((uint16_t)x, (uint16_t)y, (uint16_t)w, (uint16_t)h, colour);
+    }
+}
+
+static void gore_splash(void) {
+    static const struct {
+        uint16_t left, top, bottom;
+    } areas[] = { { 0, 42, 278 }, { 432, 98, 164 }, { 432, 200, 278 }, { 0, 42, 278 } };
+    static const uint32_t reds[] = { 0x5D0303, 0x930202, 0xC90101, 0x930202 };
+    const uint32_t a = gore_random(4), red = reds[gore_random(4)];
+    const int left = areas[a].left, bottom = areas[a].bottom;
+    const int r = 3 + (int)gore_random(6), x = left + (int)gore_random(48);
+    const int y = areas[a].top + r + (int)gore_random((uint32_t)(bottom - areas[a].top - 2 * r));
+    int i;
+
+    /* a blot of three boxes, a run below it, drops around */
+    gore_fill(x - r, y - r / 2, 2 * r, r, left, bottom, red);
+    gore_fill(x - r / 2, y - r, r, 2 * r, left, bottom, red);
+    gore_fill(x - r * 3 / 4, y - r * 3 / 4, r * 3 / 2, r * 3 / 2, left, bottom, red);
+    gore_fill(x - 1, y, 2 + r / 4, r + (int)gore_random(36), left, bottom, red);
+    for (i = 0; i < 4; i++) {
+        const int d = 2 + (int)gore_random(3), dy = y + (int)gore_random((uint32_t)(5 * r)) - 2 * r;
+        gore_fill(x + (int)gore_random((uint32_t)(6 * r)) - 3 * r, dy < areas[a].top ? areas[a].top : dy, d, d, left, bottom, red);
+    }
+}
+
 void xgio_hud(const xgio_hud_t* hud) {
+    static uint32_t bled; /* for that many pedestrians */
     const bool message = hud->message != NULL
         && (hud->message_until == 0 || (int32_t)(hud->message_until - hud->now_ms) > 0);
     const bool debt = hud->credits < 0;
@@ -388,6 +438,13 @@ void xgio_hud(const xgio_hud_t* hud) {
 
     hud_put_ratio(&hud_laps, hud->laps, hud->laps_total);
     hud_put_ratio(&hud_peds, hud->peds, hud->peds_total);
+    if (hud->peds > bled) {
+        int n = 3; /* a frame shows one kill or two, rarely more */
+        while (n-- > 0) {
+            gore_splash();
+        }
+        bled = hud->peds;
+    }
     hud_put_number(&hud_speed, hud->speed > 999 ? 999 : hud->speed, "");
     hud_put_number(&hud_damage, hud->damage > 99 ? 99 : hud->damage, "%");
     hud_put_number(&hud_rivals, hud->rivals > 99 ? 99 : hud->rivals, "");

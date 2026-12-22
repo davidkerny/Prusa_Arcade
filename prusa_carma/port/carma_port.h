@@ -136,6 +136,10 @@ void carma_race_over(int reason);
 void carma_screen_wait(void);
 /* displays.c: a picture headup's text (index as in loading.c gHeadup_image_info). */
 void carma_headup_image(int index, int lifetime_ms);
+/* The commentator (port/comments.c): texts of the game's headups, its prat cam's events, a frame */
+void carma_headup_text(const char* text, int lifetime_ms);
+void carma_comment(int event);
+void carma_comment_frame(int time_left_ms, int mph, int on_roof);
 void carma_hud_update(void);
 
 #endif

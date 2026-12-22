@@ -80,6 +80,9 @@ typedef struct br_actor {
 	 * Type of actor
 	 */
 	br_uint_8 type;
+#ifdef PRUSA_CARMA
+	br_uint_8 render_style; /* from below: fills the hole here (92 B an actor instead of 100) */
+#endif
 
 	/*
 	 * Optional name of actor
@@ -101,7 +104,9 @@ typedef struct br_actor {
 	/*
 	 * Render style for actor, and all it's decendants if not BR_RSTYLE_DEFAULT
 	 */
+#ifndef PRUSA_CARMA
 	br_uint_8 render_style;
+#endif
 
 	/*
 	 * Reference to renderer specific data associated with this actor - NULL will
@@ -119,10 +124,12 @@ typedef struct br_actor {
 	 */
 	void *type_data;
 
+#ifndef PRUSA_CARMA /* unused */
 	/*
 	 * Reserved for user data
 	 */
 	void *user;
+#endif
 
 } br_actor;
 

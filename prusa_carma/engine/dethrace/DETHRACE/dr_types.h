@@ -1468,25 +1468,42 @@ typedef struct tWav_header {
 
 typedef struct tPowerup {          // size: 0x88
     tPowerup_type type;            // @0x0
+#ifndef PRUSA_CARMA /* else in tPowerup_live */
     tU32 got_time;                 // @0x4
+#endif
     tU32 duration;                 // @0x8
+#ifndef PRUSA_CARMA
     tU32 lose_time;                // @0xc
+#endif
     tU16 group_inclusion;          // @0x10
     br_pixelmap* icon;             // @0x14
     int fizzle_type;               // @0x18
     int number_of_float_params;    // @0x1c
     int number_of_integer_params;  // @0x20
     int* integer_params;           // @0x24
+#ifndef PRUSA_CARMA
     int current_value;             // @0x28
+#endif
     int prat_cam_event;            // @0x2c
     tNet_powerup_type net_type;    // @0x30
     tGot_proc* got_proc;           // @0x34
     tLose_proc* lose_proc;         // @0x38
     tPeriodic_proc* periodic_proc; // @0x3c
     float* float_params;           // @0x40
+#ifndef PRUSA_CARMA
     tCar_spec* car;                // @0x44
+#endif
     char message[64];              // @0x48
 } tPowerup;
+
+#ifdef PRUSA_CARMA
+typedef struct tPowerup_live { /* powerup.c POWERUP_LIVE() */
+    tU32 got_time;
+    tU32 lose_time;
+    int current_value;
+    tCar_spec* car;
+} tPowerup_live;
+#endif
 
 typedef struct tDepth_effect {
     tDepth_effect_type type;
@@ -3239,6 +3256,9 @@ typedef struct tSkid {
     br_actor* actor;
     br_vector3 normal;
     br_vector3 pos;
+#ifdef PRUSA_CARMA
+    br_scalar map_from, map_to; /* texture coordinates along the mark (skidmark.c DrawSkid) */
+#endif
 } tSkid;
 
 typedef struct tSpark {

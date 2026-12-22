@@ -10,6 +10,10 @@
 #include "oil.h"
 #include "piping.h"
 #include "utility.h"
+#ifdef PRUSA_CARMA
+#include "formats.h" /* struct v11model */
+#include "finteray.h" /* FindFace */
+#endif
 #include <float.h>
 #include <math.h>
 #include <stdlib.h>
@@ -18,6 +22,7 @@
 // GLOBAL: CARM95 0x00530190
 #ifdef PRUSA_CARMA
 tSkid gSkids[CARMA_SKIDS]; /* port/carma_tune.h */
+static tU16 gNext_skid;    /* the oldest mark, the next one's slot */
 #else
 tSkid gSkids[100];
 #endif
@@ -46,6 +51,124 @@ br_material* MaterialFromIndex(int pIndex) {
         return gCurrent_race.material_modifiers[pIndex].skid_mark_material;
     }
 }
+
+#ifdef PRUSA_CARMA
+/* Blood on the road: the wheels' trails and the splats */
+static br_material* gSplat_material;
+#define IS_BLOOD(MATERIAL) ((MATERIAL) == gMaterial[1] || (MATERIAL) == gSplat_material)
+
+/* The model all marks share (port/carma_tune.h CARMA_SKIDS): the mark's texture coordinates go
+ * into its prepared vertices, then it is drawn at once (z buffer, no order tables). */
+static void BR_CALLBACK DrawSkid(br_actor* actor, br_model* model, br_material* material, void* render_data, br_uint_8 style, int on_screen) {
+    const tSkid* mark = actor->type_data;
+    struct v11group* group = V11MODEL(model)->groups;
+    int i;
+
+    for (i = 0; i < group->nvertices; i++) {
+        group->map[i].v[0] = group->position[i].v[0] < 0.0f ? mark->map_from : mark->map_to;
+    }
+    BrZbModelRender(actor, model, material, style, on_screen, 0);
+}
+
+#if CARMA_BLOOD
+/* The splats' texture: a blot with drops around it, in the trails' colours */
+static void InitSplat(void) {
+    enum { SIZE = 32 };
+    static const signed char drops[][3] = { { 13, 3, 3 }, { -11, 9, 4 }, { 4, -13, 3 }, { -6, -12, 2 }, { 9, 11, 2 }, { -14, -3, 2 }, { 2, 14, 2 }, { 12, -8, 1 } };
+    br_pixelmap* pix;
+    int x, y, i;
+
+    gSplat_material = BrMaterialAllocate("GIBSPLAT.MAT");
+    pix = BrPixelmapAllocate(BR_PMT_INDEX_8, SIZE, SIZE, NULL, BR_PMAF_NORMAL);
+    pix->identifier = BrResStrDup(pix, "GIBSPLAT.PIX");
+    for (y = 0; y < SIZE; y++) {
+        for (x = 0; x < SIZE; x++) {
+            const float dx = x - 15.5f, dy = y - 15.5f, r2 = dx * dx + dy * dy;
+            const float a = atan2f(dy, dx);
+            const float edge = 9.0f + 1.6f * sinf(3.0f * a + 0.7f) + 1.3f * sinf(5.0f * a + 2.1f) + 0.9f * sinf(8.0f * a);
+            br_uint_8 c = r2 < (edge - 1.5f) * (edge - 1.5f) ? 2 : r2 < edge * edge ? 9 : 0;
+            for (i = 0; c == 0 && i < COUNT_OF(drops); i++) {
+                const float ex = dx - drops[i][0], ey = dy - drops[i][1];
+                if (ex * ex + ey * ey < drops[i][2] * (drops[i][2] + 0.5f) * 0.6f) {
+                    c = 2;
+                }
+            }
+            ((br_uint_8*)pix->pixels)[y * pix->row_bytes + x] = c;
+        }
+    }
+    BrMapAdd(pix);
+    gSplat_material->flags = gMaterial[1]->flags;
+    gSplat_material->ka = gMaterial[1]->ka;
+    gSplat_material->kd = gMaterial[1]->kd;
+    gSplat_material->ks = gMaterial[1]->ks;
+    gSplat_material->power = gMaterial[1]->power;
+    gSplat_material->index_base = gMaterial[1]->index_base;
+    gSplat_material->index_range = gMaterial[1]->index_range;
+    gSplat_material->index_shade = gMaterial[1]->index_shade;
+    gSplat_material->colour_map = pix;
+    BrMatrix23Identity(&gSplat_material->map_transform);
+    BrMaterialAdd(gSplat_material);
+}
+
+/* One splat, `size` across, in the plane through `pos`; it takes the oldest mark's slot */
+static void LaySplat(const br_vector3* pos, const br_vector3* normal, br_scalar size) {
+    tSkid* mark = &gSkids[gNext_skid];
+    br_vector3* rows = (br_vector3*)&mark->actor->t.t.mat;
+    const br_scalar angle = SRandomBetween(0.0f, 6.28f);
+    br_vector3 any;
+
+    gNext_skid = (gNext_skid + 1) % COUNT_OF(gSkids);
+    BrVector3Set(&any, cosf(angle), 0.0f, sinf(angle));
+    BrVector3Cross(&rows[2], &any, normal);
+    BrVector3Normalise(&rows[2], &rows[2]);
+    BrVector3Cross(&rows[0], normal, &rows[2]);
+    BrVector3Scale(&rows[0], &rows[0], size);
+    BrVector3Scale(&rows[2], &rows[2], size);
+    BrVector3Set(&rows[1], 0.0f, 0.01f, 0.0f);
+    rows[3] = *pos;
+    mark->pos = *pos;
+    mark->normal = *normal;
+    mark->map_from = 0.0f;
+    mark->map_to = 1.0f;
+    mark->actor->material = gSplat_material;
+    mark->actor->render_style = BR_RSTYLE_DEFAULT;
+}
+
+void BloodSplat(const br_vector3* pPos, const br_vector3* pCar_v, br_scalar pSize) {
+    br_vector3 from, down, floor, normal, drop, along;
+    br_scalar t, speed;
+    br_material* material;
+    int i;
+
+    if (gSplat_material == NULL) {
+        return;
+    }
+    BrVector3Set(&down, 0.0f, -1.0f, 0.0f);
+    from = *pPos;
+    from.v[1] += 0.1f;
+    FindFace(&from, &down, &normal, &t, &material);
+    if (t < 0.0f || t > 0.6f || normal.v[1] < 0.5f) {
+        return; /* in the air: the ground's turn comes when it lands */
+    }
+    BrVector3Set(&floor, from.v[0], from.v[1] - t, from.v[2]);
+    LaySplat(&floor, &normal, pSize);
+    /* two drops thrown the way the car goes, in the same plane */
+    along = *pCar_v;
+    speed = BrVector3Length(&along);
+    if (speed < BR_SCALAR_EPSILON) {
+        return;
+    }
+    BrVector3InvScale(&along, &along, speed);
+    for (i = 0; i < 2; i++) {
+        const br_scalar far = pSize * SRandomBetween(0.8f + i, 1.3f + i), side = pSize * SRandomBetween(-0.4f, 0.4f);
+        BrVector3Set(&drop, along.v[0] * far - along.v[2] * side, 0.0f, along.v[2] * far + along.v[0] * side);
+        drop.v[1] = -(drop.v[0] * normal.v[0] + drop.v[2] * normal.v[2]) / normal.v[1];
+        BrVector3Accumulate(&drop, &floor);
+        LaySplat(&drop, &normal, pSize * SRandomBetween(0.3f, 0.6f));
+    }
+}
+#endif
+#endif
 
 // IDA: void __cdecl InitSkids()
 // FUNCTION: CARM95 0x004010c8
@@ -110,11 +233,23 @@ void InitSkids(void) {
 #endif
     }
 
+#if defined(PRUSA_CARMA) && CARMA_BLOOD
+    if (!gProgram_state.sausage_eater_mode && gSplat_material == NULL) {
+        InitSplat();
+    }
+#endif
     for (skid = 0; skid < COUNT_OF(gSkids); skid++) {
         gSkids[skid].actor = BrActorAllocate(BR_ACTOR_MODEL, NULL);
         BrActorAdd(gNon_track_actor, gSkids[skid].actor);
         gSkids[skid].actor->t.t.mat.m[1][1] = 0.01f;
         gSkids[skid].actor->render_style = BR_RSTYLE_NONE;
+#ifdef PRUSA_CARMA
+        gSkids[skid].actor->type_data = &gSkids[skid];
+        if (skid != 0) {
+            gSkids[skid].actor->model = gSkids[0].actor->model;
+            continue;
+        }
+#endif
         square = BrModelAllocate(NULL, 4, 2);
         BrVector3Set(&square->vertices[0].p, -0.5f, 1.0f, -0.5f);
         BrVector3Set(&square->vertices[1].p, -0.5f, 1.0f, 0.5f);
@@ -132,7 +267,12 @@ void InitSkids(void) {
         square->faces[1].vertices[1] = 2;
         square->faces[1].vertices[2] = 3;
         square->faces[1].smoothing = 1;
+#ifdef PRUSA_CARMA
+        square->flags |= BR_MODF_CUSTOM;
+        square->custom = DrawSkid;
+#else
         square->flags |= BR_MODF_KEEP_ORIGINAL;
+#endif
         BrModelAdd(square);
         gSkids[skid].actor->model = square;
     }
@@ -241,7 +381,11 @@ void SkidMark(tCar_spec* pCar, int pWheel_num) {
 // FUNCTION: CARM95 0x00401a22
 void SkidSection(tCar_spec* pCar, int pWheel_num, br_vector3* pPos, int pMaterial_index) {
     // GLOBAL: CARM95 0x530c88
+#ifdef PRUSA_CARMA
+#define skid gNext_skid /* the splats take slots as well */
+#else
     static tU16 skid;
+#endif
     br_material* material;
 
     if (BrVector3Dot(&pCar->prev_nor[pWheel_num], &pCar->nor[pWheel_num]) < 0.99699998f
@@ -262,13 +406,13 @@ void SkidSection(tCar_spec* pCar, int pWheel_num, br_vector3* pPos, int pMateria
         pCar->skid_line_end[pWheel_num] = *pPos;
 #if defined(PRUSA_CARMA) && CARMA_SKIDS < 100
         /* with few skid marks (port/carma_tune.h) blood is kept longest: a plain mark takes the
-         * oldest slot that does not hold blood (GIBSMEAR, gMaterial[1]) if there is one, so the
+         * oldest slot that does not hold blood if there is one, so the
          * trail behind a pedestrian stays in sight while the car keeps skidding */
         if (material != gMaterial[1]) {
             int k;
             for (k = 0; k < COUNT_OF(gSkids); k++) {
                 int s = (skid + k) % COUNT_OF(gSkids);
-                if (gSkids[s].actor->material != gMaterial[1] || gSkids[s].actor->render_style == BR_RSTYLE_NONE) {
+                if (!IS_BLOOD(gSkids[s].actor->material) || gSkids[s].actor->render_style == BR_RSTYLE_NONE) {
                     skid = s;
                     break;
                 }
@@ -286,6 +430,9 @@ void SkidSection(tCar_spec* pCar, int pWheel_num, br_vector3* pPos, int pMateria
         StretchMark(&gSkids[pCar->old_skid[pWheel_num]], &pCar->skid_line_start[pWheel_num], pPos, pCar->total_length[pWheel_num]);
         PipeSingleSkidAdjustment(pCar->old_skid[pWheel_num], &gSkids[pCar->old_skid[pWheel_num]].actor->t.t.mat, pMaterial_index);
     }
+#ifdef PRUSA_CARMA
+#undef skid
+#endif
 }
 
 // IDA: void __usercall StretchMark(tSkid *pMark@<EAX>, br_vector3 *pFrom@<EDX>, br_vector3 *pTo@<EBX>, br_scalar pTexture_start)
@@ -317,12 +464,18 @@ void StretchMark(tSkid* pMark, br_vector3* pFrom, br_vector3* pTo, br_scalar pTe
         BrVector3Add(&temp, pTo, pFrom);
         BrVector3Scale(&pMark->pos, &temp, 0.5f);
         rows[3] = pMark->pos;
+#ifdef PRUSA_CARMA
+        (void)model;
+        pMark->map_from = pTexture_start / 0.05f;
+        pMark->map_to = (pTexture_start + len) / 0.05f;
+#else
         model = pMark->actor->model;
         model->vertices[1].map.v[0] = pTexture_start / 0.05f;
         model->vertices[0].map.v[0] = model->vertices[1].map.v[0];
         model->vertices[3].map.v[0] = (pTexture_start + len) / 0.05f;
         model->vertices[2].map.v[0] = model->vertices[3].map.v[0];
         BrModelUpdate(model, BR_MODU_ALL);
+#endif
     }
 }
 

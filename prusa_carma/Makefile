@@ -74,7 +74,7 @@ DR_SRC  := $(wildcard $(DR)/DETHRACE/common/*.c) $(DR)/DETHRACE/pc-all/allsys.c 
            $(wildcard $(DR)/S3/*.c) \
            $(DR)/harness/harness.c $(DR)/harness/harness_trace.c $(DR)/harness/audio/null.c \
            engine/inih/ini.c
-PORT_SRC := port/mem_track.c port/net_null.c port/smack_null.c port/script.c port/carma_rand.c port/printer_view.c
+PORT_SRC := port/mem_track.c port/net_null.c port/smack_null.c port/script.c port/carma_rand.c port/printer_view.c port/comments.c
 HOST_PORT_SRC := port/host_main.c port/plat_host.c port/os_host.c port/host_probe.c port/host_monkey.c port/func_trace.c
 
 # --- flags (as upstream's CMake build: compile_commands.json of dethrace 776c14c) -------------
@@ -291,7 +291,7 @@ FW_CPU     := -mcpu=cortex-m4 -mthumb -mfpu=fpv4-sp-d16 -mfloat-abi=hard
 # layer, emulator-only regions), the board layer and port/xb_*.c. The race's code and the
 # never-written variables come from a snapshot-check run in the same configuration
 # (PRINTER_SNAP): make printer-elf, then make game-bbf (build_image.py, pack_bbf.py).
-PRINTER_DEFS := -DCARMA_SKIDS=12 -DCARMA_PED_DIVISOR=4 -DCARMA_MAX_OPPONENTS=1 -DCARMA_SCRATCH_FLUSH=1 \
+PRINTER_DEFS := -DCARMA_SKIDS=40 -DCARMA_BLOOD=1 -DCARMA_GIBS=40 -DCARMA_GIBS_EACH=20 -DCARMA_GIB_MS=3000 -DCARMA_PED_DIVISOR=3 -DCARMA_MAX_OPPONENTS=1 -DCARMA_SCRATCH_FLUSH=1 \
                 -DCARMA_SOLID_SHADOW=1 -DCARMA_STATIC_NON_CARS=1 -DCARMA_OIL_SPILLS=4 -DCARMA_STATE_STACK=6 \
                 -DCARMA_STATE_LIGHTS=4 -DCARMA_GROUP_VERTICES=64 -DCARMA_FACE_LIST=100 -DCARMA_SHRAPNEL=8 \
                 -DCARMA_HEADUP_TEXT=64 -DCARMA_AI_COPS=1 -DCARMA_NO_COCKPIT=1 -DCARMA_NO_SKY=1 -DCARMA_PRINTER=1

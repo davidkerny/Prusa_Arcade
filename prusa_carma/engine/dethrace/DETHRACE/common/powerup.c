@@ -172,6 +172,14 @@ int gNumber_of_icons;
 tPowerup* gPowerup_array;
 
 #define GET_POWERUP_INDEX(POWERUP) ((POWERUP) - gPowerup_array)
+#ifdef PRUSA_CARMA
+/* What a race writes of a power-up, apart from the table that only loading sets (dr_types.h
+ * tPowerup_live): the snapshot keeps the table in flash, 120 B of a power-up's 136 */
+tPowerup_live* gPowerup_live;
+#define POWERUP_LIVE(POWERUP) (&gPowerup_live[GET_POWERUP_INDEX(POWERUP)])
+#else
+#define POWERUP_LIVE(POWERUP) (POWERUP)
+#endif
 
 #define MAX_POWER_UP_LEVEL 4
 
@@ -181,8 +189,8 @@ void LosePowerupX(tPowerup* pThe_powerup, int pTell_net_players) {
     int i;
     tNet_message* the_message;
 
-    if (pThe_powerup->got_time != 0 && pThe_powerup->lose_proc != NULL) {
-        pThe_powerup->lose_proc(pThe_powerup, pThe_powerup->car);
+    if (POWERUP_LIVE(pThe_powerup)->got_time != 0 && pThe_powerup->lose_proc != NULL) {
+        pThe_powerup->lose_proc(pThe_powerup, POWERUP_LIVE(pThe_powerup)->car);
     }
     if (gNet_mode != eNet_mode_none) {
         the_message = NetBuildMessage(NETMSGID_POWERUP, 0);
@@ -200,7 +208,7 @@ void LosePowerupX(tPowerup* pThe_powerup, int pTell_net_players) {
             break;
         }
     }
-    pThe_powerup->got_time = 0;
+    POWERUP_LIVE(pThe_powerup)->got_time = 0;
 }
 
 // IDA: void __usercall LosePowerup(tPowerup *pThe_powerup@<EAX>)
@@ -217,7 +225,7 @@ void LoseAllSimilarPowerups(tPowerup* pThe_powerup) {
     tPowerup* the_powerup;
 
     for (i = 0, the_powerup = gPowerup_array; i < gNumber_of_powerups; i++, the_powerup++) {
-        if (the_powerup != pThe_powerup && the_powerup->got_time != 0) {
+        if (the_powerup != pThe_powerup && POWERUP_LIVE(the_powerup)->got_time != 0) {
             if ((pThe_powerup->group_inclusion & the_powerup->group_inclusion) != 0) {
                 LosePowerup(the_powerup);
             }
@@ -257,7 +265,7 @@ int GotPowerupX(tCar_spec* pCar, int pIndex, int pTell_net_players, int pDisplay
         pIndex = 0;
         the_powerup = &gPowerup_array[pIndex];
     }
-    the_powerup->current_value = -1;
+    POWERUP_LIVE(the_powerup)->current_value = -1;
     LoseAllSimilarPowerups(the_powerup);
     ps_power = gNet_mode != eNet_mode_none && the_powerup->got_proc == GotTimeOrPower;
     if (the_powerup->message[0] != '\0' && pDisplay_headup && !ps_power) {
@@ -272,7 +280,7 @@ int GotPowerupX(tCar_spec* pCar, int pIndex, int pTell_net_players, int pDisplay
         NewTextHeadupSlot(eHeadupSlot_misc, 0, 3000, -kFont_MEDIUMHD, s2);
     }
     original_index = pIndex;
-    the_powerup->car = pCar;
+    POWERUP_LIVE(the_powerup)->car = pCar;
     if (the_powerup->got_proc != NULL) {
         pIndex = the_powerup->got_proc(the_powerup, pCar);
     }
@@ -283,16 +291,16 @@ int GotPowerupX(tCar_spec* pCar, int pIndex, int pTell_net_players, int pDisplay
     case ePowerup_instantaneous:
         break;
     case ePowerup_timed:
-        the_powerup->got_time = GetTotalTime();
+        POWERUP_LIVE(the_powerup)->got_time = GetTotalTime();
         if (pTell_net_players) {
-            the_powerup->lose_time = the_powerup->got_time + the_powerup->duration;
+            POWERUP_LIVE(the_powerup)->lose_time = POWERUP_LIVE(the_powerup)->got_time + the_powerup->duration;
         } else {
-            the_powerup->lose_time = the_powerup->got_time + pTime_left;
+            POWERUP_LIVE(the_powerup)->lose_time = POWERUP_LIVE(the_powerup)->got_time + pTime_left;
         }
-        gProgram_state.current_car.powerups[pIndex] = the_powerup->lose_time;
+        gProgram_state.current_car.powerups[pIndex] = POWERUP_LIVE(the_powerup)->lose_time;
         break;
     case ePowerup_whole_race:
-        the_powerup->got_time = GetTotalTime();
+        POWERUP_LIVE(the_powerup)->got_time = GetTotalTime();
         gProgram_state.current_car.powerups[pIndex] = -1;
         break;
 
@@ -367,6 +375,9 @@ void LoadPowerups(void) {
     }
     gNumber_of_powerups = GetAnInt(f);
     gPowerup_array = BrMemAllocate(sizeof(tPowerup) * gNumber_of_powerups, kMem_powerup_array);
+#ifdef PRUSA_CARMA
+    gPowerup_live = BrMemCalloc(gNumber_of_powerups, sizeof(tPowerup_live), kMem_powerup_array);
+#endif
     for (i = 0, the_powerup = gPowerup_array; i < gNumber_of_powerups; i++, the_powerup++) {
         GetALineAndDontArgue(f, the_powerup->message);
         if (strcmp(the_powerup->message, "dummy") == 0) {
@@ -424,8 +435,8 @@ void InitPowerups(void) {
     tPowerup* the_powerup;
 
     for (i = 0, the_powerup = gPowerup_array; i < gNumber_of_powerups; i++, the_powerup++) {
-        the_powerup->got_time = 0;
-        the_powerup->current_value = -1;
+        POWERUP_LIVE(the_powerup)->got_time = 0;
+        POWERUP_LIVE(the_powerup)->current_value = -1;
     }
     gNumber_of_icons = 0;
 }
@@ -437,7 +448,7 @@ void CloseDownPowerUps(void) {
     tPowerup* the_powerup;
 
     for (i = 0, the_powerup = gPowerup_array; i < gNumber_of_powerups; i++, the_powerup++) {
-        if (the_powerup->got_time != 0) {
+        if (POWERUP_LIVE(the_powerup)->got_time != 0) {
             LosePowerup(the_powerup);
         }
     }
@@ -493,14 +504,14 @@ void DrawPowerups(tU32 pTime) {
                 gCurrent_graf_data->power_up_icon_x, y,
                 the_powerup->icon, 0, 0, the_powerup->icon->width, the_powerup->icon->height);
             if (the_powerup->type == ePowerup_timed) {
-                timer = the_powerup->lose_time - pTime;
+                timer = POWERUP_LIVE(the_powerup)->lose_time - pTime;
                 TimerString(MAX(timer, 0), s, 0, 0);
                 TransDRPixelmapText(gBack_screen,
                     gCurrent_graf_data->power_up_icon_countdown_x,
                     y + gCurrent_graf_data->power_up_icon_countdown_y_offset,
                     &gFonts[kFont_ORANGHED], s, gCurrent_graf_data->power_up_icon_countdown_x + 30);
-            } else if (the_powerup->current_value > 0) {
-                sprintf(s, "%d", the_powerup->current_value);
+            } else if (POWERUP_LIVE(the_powerup)->current_value > 0) {
+                sprintf(s, "%d", POWERUP_LIVE(the_powerup)->current_value);
                 TransDRPixelmapText(gBack_screen,
                     gCurrent_graf_data->power_up_icon_countdown_x,
                     y + gCurrent_graf_data->power_up_icon_countdown_y_offset,
@@ -524,10 +535,10 @@ void DoPowerupPeriodics(tU32 pFrame_period) {
 
     the_time = GetTotalTime();
     for (i = 0, the_powerup = gPowerup_array; i < gNumber_of_powerups; i++, the_powerup++) {
-        if (the_powerup->got_time != 0) {
-            if (the_powerup->type == ePowerup_timed && the_powerup->lose_time <= the_time) {
+        if (POWERUP_LIVE(the_powerup)->got_time != 0) {
+            if (the_powerup->type == ePowerup_timed && POWERUP_LIVE(the_powerup)->lose_time <= the_time) {
                 LosePowerup(the_powerup);
-            } else if (the_powerup->current_value == 0) {
+            } else if (POWERUP_LIVE(the_powerup)->current_value == 0) {
                 LosePowerup(the_powerup);
             } else if (the_powerup->periodic_proc != NULL) {
                 the_powerup->periodic_proc(the_powerup, pFrame_period);
@@ -1125,7 +1136,7 @@ int GotVouchers(tPowerup* pPowerup, tCar_spec* pCar) {
 // FUNCTION: CARM95 0x0042e899
 void MungeVouchers(tPowerup* pPowerup, tU32 pPeriod) {
 
-    pPowerup->current_value = GetRecoverVoucherCount();
+    POWERUP_LIVE(pPowerup)->current_value = GetRecoverVoucherCount();
 }
 
 // IDA: int __usercall SetInstantHandbrake@<EAX>(tPowerup *pPowerup@<EAX>, tCar_spec *pCar@<EDX>)

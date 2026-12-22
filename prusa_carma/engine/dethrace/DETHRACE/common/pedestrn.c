@@ -23,6 +23,9 @@
 #include "raycast.h"
 #include "replay.h"
 #include "shortcut.h"
+#ifdef PRUSA_CARMA
+#include "skidmark.h" /* BloodSplat */
+#endif
 #include "sound.h"
 #include "spark.h"
 #include "structur.h"
@@ -152,7 +155,11 @@ int gPed_gib_counts[4][5];
 tPedestrian_instruction gPed_instrucs[100];
 
 // GLOBAL: CARM95 0x00537418
+#ifdef PRUSA_CARMA
+tPed_gib gPed_gibs[CARMA_GIBS]; /* port/carma_tune.h (upstream 30) */
+#else
 tPed_gib gPed_gibs[30];
+#endif
 
 // GLOBAL: CARM95 0x00536ab0
 tPed_gib_materials gPed_gib_materials[4];
@@ -506,6 +513,10 @@ void MungeModelSize(br_actor* pActor, br_scalar pScaling_factor) {
         half_width, -half_height);
 }
 
+#if defined(PRUSA_CARMA) && CARMA_BLOOD
+static br_vector3 gBurst_car_v; /* the way the car went that hit the last pedestrian (BloodSplat) */
+#endif
+
 // IDA: int __usercall BurstPedestrian@<EAX>(tPedestrian_data *pPedestrian@<EAX>, float pSplattitudinalitude, int pAllow_explosion)
 // FUNCTION: CARM95 0x00457ff5
 int BurstPedestrian(tPedestrian_data* pPedestrian, float pSplattitudinalitude, int pAllow_explosion) {
@@ -550,9 +561,18 @@ int BurstPedestrian(tPedestrian_data* pPedestrian, float pSplattitudinalitude, i
         max_size = 2;
     }
     gib_count = pSplattitudinalitude * 10000.f;
+#ifdef PRUSA_CARMA
+    if (gib_count > CARMA_GIBS_EACH) {
+        gib_count = CARMA_GIBS_EACH; /* port/carma_tune.h */
+    }
+#if CARMA_BLOOD
+    BloodSplat(&pPedestrian->actor->t.t.translate.t, &gBurst_car_v, SRandomBetween(0.2f, 0.32f) + (max_size == 1 ? 0.12f : 0.0f));
+#endif
+#else
     if (gib_count > 15) {
         gib_count = 15;
     }
+#endif
     if (max_size == 1) {
         while (the_ped_gib->size >= 0) {
             the_ped_gib++;
@@ -610,7 +630,11 @@ int BurstPedestrian(tPedestrian_data* pPedestrian, float pSplattitudinalitude, i
         }
         the_ped_gib->size = current_size;
         the_ped_gib->start_time = the_time + 150;
+#ifdef PRUSA_CARMA
+        the_ped_gib->end_time = the_time + CARMA_GIB_MS;
+#else
         the_ped_gib->end_time = the_time + 2000;
+#endif
         the_ped_gib->flip_period = IRandomBetween(50, 200);
         the_ped_gib->x_speed = SRandomBetween(min_speed, max_speed);
         the_ped_gib->y_speed = SRandomBetween(min_speed, max_speed);
@@ -629,7 +653,11 @@ int BurstPedestrian(tPedestrian_data* pPedestrian, float pSplattitudinalitude, i
         the_ped_gib->actor->t.t.translate.t.v[Y] += pPedestrian->actor->t.t.mat.m[1][1] / (pPedestrian->height2 * 2.f);
         do {
             gib_index = IRandomBetween(0, gPed_gib_materials[the_ped_gib->size].count - 1);
+#ifdef PRUSA_CARMA
+        } while (CARMA_GIBS_EACH <= 15 && gPed_gib_counts[the_ped_gib->size][gib_index] >= gPed_gib_maxes[the_ped_gib->size][gib_index]);
+#else
         } while (gPed_gib_counts[the_ped_gib->size][gib_index] >= gPed_gib_maxes[the_ped_gib->size][gib_index]);
+#endif
         gPed_gib_counts[the_ped_gib->size][gib_index]++;
         the_ped_gib->actor->material = gPed_gib_materials[the_ped_gib->size].materials[gib_index];
         the_ped_gib->gib_index = gib_index;
@@ -1718,6 +1746,9 @@ int BloodyWheels(tCar_spec* pCar, br_vector3* pPed_car, br_scalar pSize, br_vect
             dist_sqr = (BR_SQR(pCar->wpos[wheel].v[Z] - ped_m_z)) + BR_SQR(pCar->wpos[wheel].v[X] - ped_m_x);
             if (dist_sqr < size_sqr) {
                 pCar->blood_remaining[wheel] = SRandomBetween(2.f, 8.f) * pSize;
+#if defined(PRUSA_CARMA) && CARMA_BLOOD
+                pCar->blood_remaining[wheel] *= CARMA_BLOOD_TRAIL;
+#endif
                 BrVector3Copy(&pCar->special_start[wheel], pPed_glob);
                 squish = 1;
             }
@@ -1949,6 +1980,9 @@ void CheckPedestrianDeathScenario(tPedestrian_data* pPedestrian) {
                 }
                 pPedestrian->fate = NULL;
                 gPed_colliding = 'Y';
+#if defined(PRUSA_CARMA) && CARMA_BLOOD
+                gBurst_car_v = the_car->v;
+#endif
                 if (pPedestrian->current_action == PED_C(pPedestrian)->fatal_car_impact_action
                     || pPedestrian->current_action == PED_C(pPedestrian)->fatal_ground_impact_action) {
                     if (PED_C(pPedestrian)->ref_number < 100) {
