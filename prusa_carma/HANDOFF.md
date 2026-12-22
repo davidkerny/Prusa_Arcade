@@ -141,7 +141,8 @@ lottery winnings of 0.0.9 went where lottery winnings go in this town: meat, dri
   (`carma_snapshot_rules()`, `port/host_probe.c`).
 - Variables nobody set: `make HOST=build/pattern/host CARMA_DEFS="$(make -s print-printer-defs)
   -ftrivial-auto-var-init=pattern" build/pattern/host/carmahost` fills them with rubbish; the same drive must log the same
-  as in the build without it (`sed` the addresses out). The bug that sent two cars off at 1.7e11 m/s was one of those.
+  as in the build without it (`sed` the addresses out). Before 0.0.13's collision fixes 5 of 9 drives went elsewhere with
+  the rubbish, now 0 of 38. The bug that sent two cars off at 1.7e11 m/s was one of those.
 - Measuring aids: `-DCARMA_PREP_STATS` (prepared models), `-DCARMA_PIX_STATS` (pixelmaps),
   `-DCARMA_SCRATCH_STATS`, `carma_mem_seq()` (a pointer's block), `libreach.py --check`, the `pedfields`
   lines (which bytes of an array a race changes), `EMU_COUNT=1001-1010 ... emu-test` (instructions a frame).
