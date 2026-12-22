@@ -277,7 +277,7 @@ static void expect_text(const char *what, int x, int y, int scale, const char *w
 
 static void test_hud(void) {
     xgio_hud_t h = { .time_left_ms = 83456, .credits = 12500, .laps = 1, .laps_total = 4, .peds = 9, .peds_total = 135,
-                     .speed = 99, .damage = 7, .position = 3 };
+                     .speed = 99, .damage = 7, .rivals = 3 };
     static const char row40[] = "                                        ";
     screen_fill(UNTOUCHED);
     xgio_init();
@@ -294,8 +294,8 @@ static void test_hud(void) {
     expect_text("peds' label", 84, 5, 1, "PEDS");
     expect_text("credits", 318, 17, 2, "12500  ");
     expect_text("credits' label", 318, 5, 1, "CREDITS");
-    expect_text("position", 438, 17, 2, "3 ");
-    expect_text("position's label", 438, 5, 1, "PLACE");
+    expect_text("rivals", 438, 17, 2, "3 ");
+    expect_text("rivals's label", 438, 5, 1, "RIVALS");
     expect_text("speed", 438, 77, 2, " 99");
     expect_text("speed's label", 438, 65, 1, "KM/H");
     expect_text("damage", 438, 181, 2, " 7%");
@@ -344,8 +344,8 @@ static void test_hud(void) {
     STEP(h.peds_total = 1000, CHARS(4), "peds", 84, 17, 2, "999    ");
     STEP((h.peds = 65535, h.peds_total = 65535), CHARS(5), "peds", 84, 17, 2, "65535  ");
     STEP(h.laps_total = 100, CHARS(3), "laps", 8, 17, 2, "10   ");
-    STEP(h.position = 1, CHARS(1), "position", 438, 17, 2, "1 ");
-    STEP(h.position = 0, CHARS(1), "position", 438, 17, 2, "- ");
+    STEP(h.rivals = 1, CHARS(1), "rivals", 438, 17, 2, "1 ");
+    STEP(h.rivals = 0, CHARS(1), "rivals", 438, 17, 2, "0 ");
 
     // the message: centred, for a time or until replaced
     h.now_ms = 1000;
@@ -823,7 +823,7 @@ static void test_knob(void) {
 static void shot(const char *path) {
     static uint8_t p[120][192];
     xgio_hud_t h = { .time_left_ms = 83456, .credits = 12500, .laps = 1, .laps_total = 4, .peds = 17, .peds_total = 135,
-                     .speed = 124, .damage = 38, .position = 2, .message = "RECOVERY COSTS 500 CREDITS" };
+                     .speed = 124, .damage = 38, .rivals = 2, .message = "RECOVERY COSTS 500 CREDITS" };
     for (int y = 0; y < 120; y++)
         for (int x = 0; x < 192; x++) p[y][x] = (uint8_t)(x + y);
     xgio_init();

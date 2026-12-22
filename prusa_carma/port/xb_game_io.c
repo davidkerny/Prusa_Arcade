@@ -250,7 +250,7 @@ void xgio_present(const uint8_t* pixels, int width, int height, int pitch) {
 
 /* The characters on the display, 0: nothing drawn there yet */
 static struct {
-    char time[7], laps[5], peds[7], credits[7], position[2], speed[3], damage[3];
+    char time[7], laps[5], peds[7], credits[7], rivals[2], speed[3], damage[3];
     char message[2][MESSAGE_COLUMNS];
 } shown;
 
@@ -273,7 +273,7 @@ static const hud_field_t hud_laps = { 8, 17, 2, LEFT, 0xFFFFFF, "LAPS", ON_DISPL
 static const hud_field_t hud_peds = { 84, 17, 2, LEFT, 0xFFFFFF, "PEDS", ON_DISPLAY(peds) };
 static const hud_field_t hud_time = { 177, 9, 3, LEFT, 0xFFC000, NULL, ON_DISPLAY(time) };
 static const hud_field_t hud_credits = { 318, 17, 2, LEFT, 0xFFFFFF, "CREDITS", ON_DISPLAY(credits) };
-static const hud_field_t hud_position = { 438, 17, 2, LEFT, 0xFFFFFF, "PLACE", ON_DISPLAY(position) };
+static const hud_field_t hud_rivals = { 438, 17, 2, LEFT, 0xFFFFFF, "RIVALS", ON_DISPLAY(rivals) };
 static const hud_field_t hud_speed = { 438, 77, 2, RIGHT, 0xFFFFFF, "KM/H", ON_DISPLAY(speed) };
 static const hud_field_t hud_damage = { 438, 181, 2, RIGHT, 0xFFFFFF, "DAMAGE", ON_DISPLAY(damage) };
 static const hud_field_t hud_message[2] = {
@@ -390,11 +390,7 @@ void xgio_hud(const xgio_hud_t* hud) {
     hud_put_ratio(&hud_peds, hud->peds, hud->peds_total);
     hud_put_number(&hud_speed, hud->speed > 999 ? 999 : hud->speed, "");
     hud_put_number(&hud_damage, hud->damage > 99 ? 99 : hud->damage, "%");
-    if (hud->position != 0) {
-        hud_put_number(&hud_position, hud->position > 99 ? 99 : hud->position, "");
-    } else {
-        hud_put(&hud_position, "-", 1);
-    }
+    hud_put_number(&hud_rivals, hud->rivals > 99 ? 99 : hud->rivals, "");
     hud_put_message(message ? hud->message : "");
 }
 

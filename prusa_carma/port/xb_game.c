@@ -286,7 +286,7 @@ static void hud_frame(const carma_hud_t* h) {
     hud.peds_total = (uint16_t)h->peds_total;
     hud.speed = (uint16_t)(h->speed_mph * 1609 / 1000);
     hud.damage = h->wasted ? 99 : h->damage;
-    hud.position = 0; /* the game does not rank the cars during a race */
+    hud.rivals = (uint8_t)cars; /* the game does not rank them during a race */
     hud.message = g_ms < message_until ? message : cars == 0 && h->opponents ? "OPPONENTS WASTED" : NULL;
     hud.message_until = 0;
     hud.now_ms = g_ms;

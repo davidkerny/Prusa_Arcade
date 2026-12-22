@@ -711,7 +711,11 @@ void InitialiseProgramState(void) {
     gProgram_state.loaded = 0;
     gProgram_state.last_slot = 0;
     gProgram_state.frank_or_anniness = eFrankie;
+#if defined(PRUSA_CARMA) && CARMA_PRINTER
+    gProgram_state.skill_level = CARMA_SKILL;
+#else
     gProgram_state.skill_level = 1;
+#endif
     gProgram_state.view_type = eVT_Scene;
     gProgram_state.auto_parts_reply = eAP_auto;
     gProgram_state.racing = 0;

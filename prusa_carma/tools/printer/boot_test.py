@@ -15,6 +15,10 @@ handler runs for each. --play FILE: what the player does, one "MS ACTION..." a l
 
   touch X Y | lift | turn N (detents, + = right) | press | release | shot NAME | end
 
+--align N: checks every instruction from race frame N on (slow, ~10 s a frame): the chip faults at
+an address that is not a multiple of 4 in the instructions that move several words or FPU registers
+(LDRD, LDM, VLDR, ...), which the emulator lets through. Needs capstone.
+
 --monkey SEED: a player at random instead (pedals, recovery, repair, knob, handbrake; no menu).
 
 --shots DIR: the display as PNG, for "shot" lines and every --every N race frames. --frames N: stop
@@ -351,6 +355,7 @@ def main():
     every = int(opt("--every", "0"))
     shots = opt("--shots")
     play = opt("--play")
+    align = opt("--align")
     monkey = opt("--monkey")
     monkey = random.Random(int(monkey)) if monkey else None
     if len(args) != 2:
@@ -421,11 +426,47 @@ def main():
 
     uc.hook_add(UC_HOOK_MEM_UNMAPPED | UC_HOOK_MEM_WRITE_PROT, on_bad)
 
+    checked = {}
+
+    def on_instruction(uc, address, size, user):
+        insn = checked.get(address)
+        if insn is None:
+            insn = checked[address] = decode(address)
+        if insn and (uc.reg_read(insn[0]) + insn[1]) & 3:
+            board.problem("%s at 0x%08x (%s): unaligned address 0x%08x" % (
+                insn[2], address, where(address), uc.reg_read(insn[0]) + insn[1]))
+
+    def decode(address):
+        """(base register, offset, text) of an instruction that needs an aligned address, or False"""
+        insn = next(disassembler.disasm(bytes(uc.mem_read(address, 4)), address), None)
+        if insn is None or not insn.mnemonic.startswith(("ldrd", "strd", "ldm", "stm", "vldr", "vstr", "vldm", "vstm")):
+            return False
+        for op in insn.operands:
+            if op.type == capstone.arm.ARM_OP_MEM:
+                base, offset = op.mem.base, op.mem.disp
+                break
+        else:
+            base, offset = insn.operands[0].reg, 0
+        if insn.reg_name(base) in ("sp", "pc"):
+            return False
+        return registers[insn.reg_name(base)], offset, insn.mnemonic + " " + insn.op_str
+
+    def check_alignment():
+        uc.ctl_flush_tb()  # code translated so far has no hook in it
+        uc.hook_add(UC_HOOK_CODE, on_instruction, begin=IMAGE, end=IMAGE + len(image))
+
+    if align is not None:
+        import capstone
+        import capstone.arm
+        disassembler = capstone.Cs(capstone.CS_ARCH_ARM, capstone.CS_MODE_THUMB | capstone.CS_MODE_MCLASS)
+        disassembler.detail = True
+        registers = {"r%d" % i: UC_ARM_REG_R0 + i for i in range(13)}
+        registers.update(sb=UC_ARM_REG_R0 + 9, sl=UC_ARM_REG_R0 + 10, fp=UC_ARM_REG_R0 + 11, ip=UC_ARM_REG_R12, lr=UC_ARM_REG_LR)
     swap, delay, kick = (sym[n] & ~1 for n in ("P_Swap", "board_delay_ms", "board_kick_watchdog"))
     fatal = {sym[n] & ~1: n for n in ("xb_error_screen", "board_reboot", "board_reboot_to_bootloader") if n in sym}
 
     def on_stop(uc, address, size, user):
-        if state["in_tick"]:
+        if state["in_tick"] or address in during and not board.irq:
             return
         if state["skip"] == address:
             state["skip"] = None
@@ -590,6 +631,8 @@ def main():
             if monkey:
                 random_player(monkey)
             state["frames"] += 1
+            if align is not None and state["frames"] == int(align):
+                check_alignment()
             if every and state["frames"] % every == 1:
                 save("f%05d" % (state["frames"] - 1))
         state["skip"] = a
@@ -610,6 +653,8 @@ def main():
     print("registers written: " + ", ".join("%s %d" % e for e in sorted(board.written.items())))
     if missed:
         print("functions the image does not hold: " + ", ".join("%s (%d times)" % e for e in sorted(missed.items())))
+    if align is not None:
+        print("alignment checked at %d instructions" % sum(1 for e in checked.values() if e))
     if board.touch.config_writes:
         board.problems.append("GT911 configuration written")
     if crashed:

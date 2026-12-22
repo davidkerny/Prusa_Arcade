@@ -123,6 +123,12 @@
 #define CARMA_VIEW_H 120
 #endif
 
+/* The printer's race: the skill level the game's menu would ask for (0 the easiest: the most time on
+ * the clock; upstream starts at 1). */
+#ifndef CARMA_SKILL
+#define CARMA_SKILL 0
+#endif
+
 /* 1: BRender's resources (models, actors, materials, ... with their 24-byte headers in front) get
  * their headers in blocks of their own while loading, and none in the race (core/fw/resource.c):
  * the race frees nothing loaded and asks no loaded resource for its class or children, so the

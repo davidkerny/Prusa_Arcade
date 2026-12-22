@@ -129,7 +129,7 @@ typedef struct {
     uint16_t peds, peds_total; /* killed, of how many */
     uint16_t speed;            /* km/h */
     uint8_t damage;            /* 0-99 % */
-    uint8_t position;          /* 1 = first; 0 shows "-" */
+    uint8_t rivals;            /* cars still in the race */
     const char* message;       /* up to XGIO_MESSAGE_MAX characters; NULL or "": none */
     uint32_t message_until;    /* the time (now_ms) it goes; 0: stays until replaced */
     uint32_t now_ms;           /* for message_until */
