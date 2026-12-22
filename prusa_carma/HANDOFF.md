@@ -49,12 +49,19 @@ make EMU_PYTHON=/tmp/venv/bin/python boot-test # pictures of the display in buil
 # the XL: XL=1 on each of the last three
 ```
 
-The same source gives the same file to the byte, from whatever folder (0.0.14, built again from a clean copy elsewhere
-and compared: MEETINGS.md). Up to 0.0.13 the image held the path of the game's data, like a drunk's address on a slip
-in his pocket; now `tools/emu/run.py` tells the game it lives in `/game`, and `build_image.py` throws out whoever
-remembers more. One thing still moves the addresses that the image holds, and with them a few hundred bytes: **the PC
-test's code**. `port/host_monkey.c` and `host_probe.c` sit in the ELF's builder half, so a changed test is a changed
-firmware. Hence the `#ifndef __arm__` in `play_chase()`; keeping the plays out of that ELF altogether would be better.
+The same source gives the same file to the byte in the same folder of the same computer, and nearly the same
+elsewhere. Up to 0.0.13 the image held the path of the game's data, like a drunk's address on a slip in his pocket;
+now `tools/emu/run.py` tells the game it lives in `/game`, and `build_image.py` throws out whoever remembers more.
+Three things still move bytes. All of them are for the next build, as every cure changes the image:
+- **The length of the folder's path.** A pointer into the command line stays behind on `main()`'s stack, and that
+  stack is in the image: one word, and the checksum over it. Cure: fixed names for `--script`, `--shots` and
+  `--alloc-profile` too, not only for `--dir` (`run.py` `main()`, translated back in `Semihost.path()`).
+- **The order in which the disk lists a folder.** The game loads `DATA/REG/*` as they come, and what comes first
+  lies first: on another file system tens of thousands of bytes move. Cure: sorted names in `run.py`'s `opendir` and
+  in `port/os_host.c`, in both at once, because `make_profile.py` knows a block by the number of its allocation.
+- **The PC test's code.** `port/host_monkey.c` and `host_probe.c` sit in the ELF's builder half, so a changed test
+  is a changed firmware. Hence the `#ifndef __arm__` in `play_chase()`; keeping the plays out of that ELF altogether
+  would be better.
 
 | `port/` file | What |
 |---|---|
@@ -73,7 +80,7 @@ firmware. Hence the `#ifndef __arm__` in `play_chase()`; keeping the plays out o
 | static variables a race only reads | 27 656 | the 3D window, 192x120 | 23 040 |
 | the race's data (textures, track, cars) | 1 235 588 | blocks made while loading that a race writes | 111 592 |
 | the race's RAM, packed | 27 064 | **free for the race's own blocks** (7 920 used, all from the start) | **9 736** |
-| **image** (**99 440 free** of 1 965 056) | **1 865 616** | CCM: depth buffer 46 080, stack 19 456 (@STACK@ used at most) | 65 536 |
+| **image** (**99 440 free** of 1 965 056) | **1 865 616** | CCM: depth buffer 46 080, stack 19 456 (12 752 used at most) | 65 536 |
 
 The XL has 100 256 B of flash free and 9 720 B for the race. So ~1.8 KB of RAM and ~100 KB of flash are left. The
 lottery winnings of 0.0.9 went where lottery winnings go in this town: meat, drink and a red carpet.
@@ -133,14 +140,16 @@ lottery winnings of 0.0.9 went where lottery winnings go in this town: meat, dri
   black, do not zoom in hoping. Less hokna, more škopek.
 - One change at a time against the same pictures: a change to what a race reads in collision changes
   the scripted races (judge those by plausibility, not by equal kill counts).
-- Before a firmware goes out: `boot-test` as it is, with `--monkey` seeds, with `--play tools/printer/time_limit.txt
-  --finish clock --restarts 2 --frame-ms 200 --frames 700` (the player switches the original time limit and the stripes on,
-  starts again, still has them, runs out of time, starts again, presses the reset button: the defaults are back), `--finish laps`, `peds` and `cars` (`--restarts 1`: and once more, with the
-  RAM as the first race left it), `--powerups --frames 800`, `--water`, `--chase`,
-  a long one (`--endless --frames 2400`) and `--align` (`BOOT_ARGS`); they can run side by side. And
-  `tools/emu/more_drives.py build/data/carmdemo 200 250`: fifty random drives the image has never heard of, 15 seconds a
-  piece on one core (`--play chase`, `--play water`: hunts and baths instead). Take fresh numbers each time; a monkey that
-  has been there before finds nothing new.
+- Before a firmware goes out: `boot-test` as it is, with `--play tools/printer/menu.txt`, with `--monkey` seeds,
+  with `--play tools/printer/time_limit.txt --finish clock --restarts 2 --frame-ms 200 --frames 700` (the player
+  switches the original time limit and the stripes on, starts again, still has them, runs out of time, starts again,
+  presses the reset button: the defaults are back), `--finish laps`, `peds` and `cars` (`--restarts 1`: and once
+  more, with the RAM as the first race left it), `--powerups --frames 800`, `--water`, `--chase`, a long one
+  (`--endless --frames 2400`) and `--align` (`BOOT_ARGS`); they can run side by side, one per core (a frame takes a
+  fifth of a second of processor time, since 0.0.14 stopped hiring a new nightwatchman hundreds of times a frame).
+  And `tools/emu/more_drives.py build/data/carmdemo 200 250`: fifty random drives the image has never heard of, 15
+  seconds a piece on one core (`--play chase`, `--play water`: hunts and baths instead). Take fresh numbers each
+  time; a monkey that has been there before finds nothing new.
 - **A test that has never failed is a rumour.** Show it a firmware known to be bad first: the first chase test said "ok" to
   the very bug it was written for (0.0.13, MEETINGS.md).
 - **Releases are Kerny's to publish.** A cloud session may push, but GitHub's API answers it 403 when it wants to create a

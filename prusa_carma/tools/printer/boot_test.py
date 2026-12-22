@@ -27,7 +27,7 @@ file as well, without a line for it.)
 
 --restarts N: the first N restarts do not end the test: the board starts again with its RAM as the last race
 left it, but for the parts a bootloader may have used, and the choices of the pause menu must still be there.
-After "reset" all of the RAM is left, and the choices must be the defaults.
+After "reset" all of the RAM is left, and the choices must be the defaults. A start that leads to no race fails.
 
 --endless: the race's clock never runs out, and every 100 frames the race's heap use is printed. A real
 player drives for minutes: what only builds up slowly shows in a few thousand frames, not in 400.
@@ -35,6 +35,7 @@ player drives for minutes: what only builds up slowly shows in a few thousand fr
 --finish laps|peds|cars: the race is won: from frame 60 on the engine's own functions are called as the game
 calls them: a checkpoint every 30 frames until the laps are done, or the opponent's engine is beaten to
 death, or there is one pedestrian in the whole town and he dies. Then the bonuses and the result must come.
+With --restarts every race is won, and each must end so.
 --finish clock: a race must run out of time, once the player (--play tools/printer/time_limit.txt --restarts 2) has
 switched the time limit on in the pause menu and started again; without it no race may.
 
@@ -68,6 +69,7 @@ import os
 import random
 import struct
 import sys
+import threading
 import time
 import zlib
 
@@ -415,6 +417,7 @@ class Board:
 
 # engine: tRace_over_reason
 RACE_OVER = ("all laps done", "every pedestrian dead", "all opponents wasted", "abandoned", "out of time", "demo over")
+FINISH = {"laps": "all laps done", "peds": "every pedestrian dead", "cars": "all opponents wasted", "clock": "out of time"}
 
 
 def main():
@@ -447,7 +450,7 @@ def main():
     water, chase = "--water" in args, "--chase" in args
     args = [a for a in args if a not in ("--water", "--chase")]
     finish = opt("--finish")
-    if finish not in (None, "laps", "peds", "cars", "clock"):
+    if finish is not None and finish not in FINISH:
         raise SystemExit("--finish: laps, peds, cars or clock")
     if len(args) != 2:
         print(__doc__)
@@ -644,7 +647,7 @@ def main():
             n -= 1
             board.irq = False
             uc.reg_write(UC_ARM_REG_LR, RETURN | 1)
-            uc.emu_start(irq, RETURN, timeout=HANG_S * 1000000)
+            uc.emu_start(irq, RETURN)
             returned("the display's interrupt")
             uc.context_restore(ctx)
             state["irqs"] = state.get("irqs", 0) + 1
@@ -662,7 +665,7 @@ def main():
                 board.phase = (board.phase - board.turns.pop(0)) % 4
                 board.knob_a, board.knob_b = quarters[board.phase]
             uc.reg_write(UC_ARM_REG_LR, RETURN | 1)
-            uc.emu_start(tick, RETURN, timeout=HANG_S * 1000000)
+            uc.emu_start(tick, RETURN)
             returned("the clock's interrupt")
             uc.context_restore(ctx)
         state["in_tick"] = False
@@ -676,7 +679,7 @@ def main():
             uc.reg_write(r, v)
         uc.reg_write(UC_ARM_REG_LR, RETURN | 1)
         try:
-            uc.emu_start(sym[name] | 1, RETURN, timeout=HANG_S * 1000000)
+            uc.emu_start(sym[name] | 1, RETURN)
         except UcError as e:
             raise SystemExit("boot test: failed: %s: %s" % (name, state["why"] or "%s at 0x%08x (%s), from %s" % (
                 e, uc.reg_read(UC_ARM_REG_PC), where(uc.reg_read(UC_ARM_REG_PC)), callers())))
@@ -710,7 +713,7 @@ def main():
                     call("KillPedestrian", first + i * size)
                     call("CheckLastPed")
         if reason() >= 0:
-            print("frame %d: %s" % (frame, RACE_OVER[reason()]), flush=True)
+            print("frame %d of the race: %s" % (frame, RACE_OVER[reason()]), flush=True)
 
     def next_powerup(frame):
         """--powerups"""
@@ -804,17 +807,26 @@ def main():
         """What the pause menu chooses (from 0.0.14 on): no time limit, the picture in stripes"""
         return (word(sym["carma_no_time_limit"]) != 0, uc.mem_read(sym["interlace"], 1)[0] != 0)
 
+    def judge():
+        """A race is over, or the run: how it ended"""
+        over = reason()
+        ends.append(over)
+        if over == RACE_OVER.index("out of time") and remembers and choices()[0]:
+            board.problem("out of time without a time limit")
+        if finish not in (None, "clock") and over != RACE_OVER.index(FINISH[finish]):
+            board.problem("--finish %s: race %d did not end so" % (finish, len(ends)))
+
     def restart(button):
         """The chip resets: its registers forget, its RAM does not, but the bootloader uses some of it"""
         print("%s after %d frames, %d ms" % ("the reset button" if button else "restart", state["frames"], board.ms), flush=True)
         if button:
             state["chosen"] = DEFAULTS
         else:
-            ends.append(reason())
+            judge()
             state["chosen"] = choices()
             for a, n in (SRAM + 0x100, 0x10000), (SRAM + SRAM_SIZE - 0x2000, 0x2000), (CCM, 0x4000):
                 uc.mem_write(a, rubbish * (n // 4))
-        state["waits"], state["skip"] = False, None
+        state["waits"], state["skip"], state["from"] = False, None, state["frames"]
         board.regs, board.irq = {}, False
         uc.mem_write(0xE0000000, bytes(0x100000))
         uc.reg_write(UC_ARM_REG_PRIMASK, 0)
@@ -822,19 +834,30 @@ def main():
         state["frame_ms"], state["frame_t"], state["asked"] = board.ms, time.process_time(), 0
         return struct.unpack_from("<I", image, 4)[0] | 1
 
-    ends = []  # how the races before the last one ended
-    state["chosen"] = DEFAULTS
+    ends = []  # how the races ended
+    remembers = "interlace" in sym and "carma_no_time_limit" in sym  # from 0.0.14 on
+    state["chosen"], state["from"] = DEFAULTS if remembers else None, 0  # what the next race must start with; its first frame
     sp, pc = struct.unpack_from("<II", image, 0)
     uc.reg_write(UC_ARM_REG_SP, sp)
     t0 = time.time()
     crashed = None
     pc |= 1
+
+    def watch():
+        """Stops a frame that takes too long. (Unicorn's own time limit starts a thread at every emu_start(), and a frame
+        has hundreds of them: two thirds of a run went into waiting for those.)"""
+        while True:
+            time.sleep(1)
+            if time.process_time() - state["frame_t"] > HANG_S:
+                uc.emu_stop()
+
+    threading.Thread(target=watch, daemon=True).start()
     while not crashed and not state["end"] and state["frames"] < frames:
         if state.pop("reset", False):
             pc = restart(True)
         state["at"] = None
         try:
-            uc.emu_start(pc, 0xFFFFFFFE, timeout=HANG_S * 1000000)
+            uc.emu_start(pc, 0xFFFFFFFE)
         except UcError as e:
             at = uc.reg_read(UC_ARM_REG_PC)
             if loader[0] <= at < loader[1]:
@@ -865,7 +888,7 @@ def main():
             elif fatal[a] == "board_reboot" and len(ends) < restarts:
                 pc = restart(False)
                 continue
-            elif fatal[a] == "board_reboot" and (state.get("waits") or restarts):
+            elif fatal[a] == "board_reboot" and state.get("waits"):
                 print("a click on the last screen (waits.png) restarts the printer, after %d frames" % state["frames"])
             else:
                 crashed = fatal[a]
@@ -889,13 +912,13 @@ def main():
             if monkey:
                 random_player(monkey)
             state["frames"] += 1
-            if state["chosen"] is not None and "interlace" in sym and "carma_no_time_limit" in sym:
+            if state["chosen"] is not None:
                 print("a race starts: (no time limit, stripes) = %s" % (choices(),), flush=True)
                 if choices() != state["chosen"]:
                     board.problem("that should be %s" % (state["chosen"],))
                 state["chosen"] = None
             if finish and finish != "clock":
-                win(state["frames"])
+                win(state["frames"] - state["from"])
             if powerups:
                 next_powerup(state["frames"])
             if water:
@@ -947,16 +970,14 @@ def main():
         if off:
             board.problems.append("not driven to its safe level: " + " ".join("P%s%d" % k for k in off))
     print("registers written: " + ", ".join("%s %d" % e for e in sorted(board.written.items())))
-    # how the race ended; the demo's own limit of 4 minutes must stay off (harness.c demo_timeout)
-    ends.append(reason())
-    if finish and RACE_OVER.index({"laps": "all laps done", "peds": "every pedestrian dead", "cars": "all opponents wasted",
-                                   "clock": "out of time"}[finish]) not in ends:
-        board.problems.append("--finish %s: the race did not end so" % finish)
-    if "carma_no_time_limit" in sym:  # from 0.0.14 on
-        free = word(sym["carma_no_time_limit"])
-        print("raced %.1f s, time limit: %s" % (word(sym["carma_race_ms"]) / 1000, "none" if free else "original"))
-        if free and ends[-1] == RACE_OVER.index("out of time"):
-            board.problems.append("out of time without a time limit")
+    # how the races ended; the demo's own limit of 4 minutes must stay off (harness.c demo_timeout)
+    judge()
+    if finish == "clock" and RACE_OVER.index("out of time") not in ends:
+        board.problems.append("--finish clock: no race ran out of time")
+    if remembers:
+        print("raced %.1f s, time limit: %s" % (word(sym["carma_race_ms"]) / 1000, "none" if choices()[0] else "original"))
+    if state["chosen"] is not None:
+        board.problems.append("no race started after the last start")
     if len(ends) <= restarts:
         board.problems.append("--restarts %d: only %d" % (restarts, len(ends) - 1))
     for over in ends:

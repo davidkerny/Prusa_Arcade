@@ -1,0 +1,30 @@
+# The boot test's player drives, switches the picture to stripes in the pause menu, drives on, switches it back and drives on
+# tools/printer/boot_test.py --play this --frames 420
+2500 shot a_start
+3000 touch 100 60
+9000 lift
+9500 press
+13800 shot b_menu
+14000 release
+14300 turn 3
+14700 shot c_sel
+15000 press
+15200 release
+15600 shot d_striped
+15900 turn -3
+16300 press
+16500 release
+17500 touch 100 60
+20000 shot e_drive
+22000 lift
+22500 press
+26900 release
+27100 shot f_menu
+27500 turn 3
+27800 press
+28000 release
+28300 shot g_whole
+28600 turn -3
+29000 press
+29200 release
+30500 shot h_drive

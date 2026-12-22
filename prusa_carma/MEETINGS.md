@@ -33,11 +33,11 @@ car is the front.
   second instead, which is what the game itself gives for the seconds left over after a win. After a win it still counts the
   45 seconds that never ran, and pays for those too. No complaints so far.
 - What ends a race now: the lap, 184 funerals, the opponent's own, or the menu.
-- **The menu's choices go with you into the next race**, this one and the picture's. A restart is a reset of the chip, which
-  leaves the RAM alone, but in between comes the bootloader, and how much of the RAM it uses nobody here knows. So on the way
-  out the firmware papers all the RAM that the dead race needs no more, 186 KB, with the choices, like the štatl before an
-  election, and on the way in it looks for a poster that is still hanging and tears down the rest. So the reset button and the
-  power switch bring back the defaults.
+- **The menu's choices go with you into the next race**, this one and the picture's. A restart is a reset of the
+  chip, which leaves the RAM alone, but in between comes the bootloader, and how much of the RAM it uses nobody here
+  knows. So on the way out the firmware papers all the RAM that the dead race needs no more, 186 KB, with the
+  choices, like the štatl before an election, and on the way in it looks for a poster that is still hanging and
+  tears down the rest. So the reset button, the power switch and a red screen bring back the defaults.
 
 **What the CORE One says** (0.0.13, the pause menu in Kerny's photo):
 
@@ -88,6 +88,31 @@ Left as it is: there is a barrel that raises the dead ("Pedestrian respawn!"), a
 again. It counts killings, not corpses, so the race can be won while a good part of them is out for a second walk. That is how
 it was in 1997, and the registry office has seen stranger lists.
 
+And with the original limit on, the commentator goes on yelling "Tick tock. Kill somebody!" while the bonus of a
+race already won is being counted out, like a landlord calling last orders at a man who has just bought the pub. One
+condition in `printer_view.c`, for the next build: the default, without the limit, does not know it.
+
+**The last night before.** The XL's check stopped at the last hurdle: a number in the RAM happened to look like the
+address of BRender's table of file readers, so the table moved into the firmware, and twenty of its readers were
+missing there. A race reads no files, so the table got its line in the book of excuses (`not_called.txt`) and the
+image stayed as it was. The new test then pronounced a healthy MK4 dead: it allowed a frame 20 seconds by the clock
+on the wall, while seven others were queueing for the same four cores. Now it counts its own working hours, as any
+union would have told us. And while we were staring at the clock: the emulator had been hiring a new nightwatchman
+for every single errand, hundreds a frame, and then waiting for him to put his coat on. One for the whole night will
+do, and a board test takes less than a third of the time (25 frames: 43 s before, 12 s now, side by side, not a
+letter of the log different). And somebody finally read the release's text aloud: we were advertising 19.7 fps
+without a word about the car being parked. It says so now.
+
+**The auditor.** The last of the readers went through the tests, and that one earned the svařák. The new test was a
+doorman who counts heads and never looks whether they are attached: a firmware that does nothing but reboot after
+*Restart the race* would have been waved through as "ok", and in the second race of the two that are to be won
+nobody had ever tried to win. The auditor built such a firmware to prove it. Now every start has to lead to a race,
+every race of a test has to end the way it was asked to, and the dud is thrown out. They also took apart our
+proudest line, "the same firmware from any folder": the folder's name is out of the image, but how long it is still
+moves one pointer, and in what order the disk hands out the files moves a good deal more. Harmless to drive with, a
+lie to write down; the line is gone and the cure is in HANDOFF.md for the next build. **0.0.14 itself came out of it
+without a scratch**: not one of the finds is in the firmware.
+
 **RAM**: the menu's new lines and the whole race's averages cost 16 B of the board's, the clock 8 of the game's. The
 race still takes 7 920 B from the first second to the last, and that is where a race without an end could have
 bitten us: what leaks a little in four minutes drowns you in forty. It does not leak. Free for it are 9 720 B on the
@@ -100,7 +125,20 @@ splashes instead of 12: 480 B), and so does the old one with the stack: it has n
   to save the display work, and the display is not who we are waiting for. If `wait` stays 0 while driving, its 960
   B are free without anybody noticing.
 
-@TESTED@
+**Tested**, on the PC and on emulated boards of an XL and an MK4, with the very images that sit in the files for the
+release:
+
+| What | How much | Result |
+|---|---|---|
+| the image against the drives it is made from (`snapshot-check`), XL and MK4 | 19 drives, 298 materials, 292 pictures | 0 misses, every picture the same |
+| drives it has never met (`more_drives.py`) | 12 random ones, 2 hunts, 2 baths | nothing missing |
+| each board, from reset: no limit, the limit switched on in the menu, two restarts, out of time, the reset button; a win in all three ways and once more after a restart; all 46 power-ups, the river, the hunt, menu, touch and knob, stripes there and back, the chip's alignment rules | 13 runs a board, 15 202 frames in all | all through; stack at most 12 752 of 19 456 B |
+| one long race on each board, by the printer's clock | XL 12 min 55 s, MK4 5 min 17 s | no leak, the clock counts on |
+| the test itself, on firmware known to be bad: the first 0.0.14, which forgot the choices; one that does nothing but reboot after a restart; one stuck in the HUD, one in the clock's interrupt | 4 | all four thrown out |
+| the same source built again from a clean copy, in a folder with a longer name | XL and MK4 family | the same but for one word, the auditor's pointer, and the checksum over it |
+
+**What no emulator can tell** has not changed: how fast it runs, how it feels, and what a real bootloader does to
+our posters. No real printer had met 0.0.14 when this was written.
 
 **Test plan**, when Kerny next gets to a printer, whichever:
 1. Drive for a few minutes, no limit, right through the middle. Then hold the knob and photograph the menu: `fps ...

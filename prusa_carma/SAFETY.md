@@ -87,11 +87,13 @@ warranty.
 
 ## Not trusting the binary
 
-Build it yourself: `make bbf` (the render demo), `make snapshot-check game-bbf` (the game). Two builds from
-the same commit and toolchain (arm-none-eabi-gcc 13.2.1 from Ubuntu 24.04, Python 3) give byte-identical
-`.bbf` files, from 0.0.14 on in whatever folder
-(checked for the render demo 0.0.2 to 0.0.7 and the game 0.0.13 and 0.0.14). No game data goes into the render
-demo; the game's image holds the race's data from the freeware demo.
+Build it yourself: `make bbf` (the render demo), `make snapshot-check game-bbf` (the game). Two
+builds from the same commit and toolchain (arm-none-eabi-gcc 13.2.1 from Ubuntu 24.04, Python 3) in
+the same folder give byte-identical `.bbf` files. (Checked for the render demo 0.0.2 to 0.0.7 and
+the game 0.0.13. In a folder with a longer name the game 0.0.14 differs in one word, a pointer left
+on the stack, and in the checksums over it; on another disk the race's data may lie in another
+order: HANDOFF.md.) No game data goes into the render demo; the game's image holds the race's data
+from the freeware demo.
 
 Trusting a stranger's binary is like accepting an open škopek from a bloke behind the main station: usually
 only beer, occasionally you wake up without a kidney.

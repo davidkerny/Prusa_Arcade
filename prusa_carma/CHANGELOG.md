@@ -16,16 +16,20 @@
   32), and `game`, `wait`, `draw` over the whole race. Switching the picture starts them again, or nobody could
   compare the two. The box at the end of a race has its time and these fps. The version sits in the menu's title.
 - The clock goes on after 99:59.9, as 100:00 and so on up to 9999:59.
-- **The same firmware from any folder.** The path of the game's data on the PC that built it was in the image, twice;
-  `tools/emu/run.py` now tells the game it lives in `/game`, and `build_image.py` refuses an image that knows better.
+- **No address in the firmware's pockets.** The path of the game's data on the PC that built it was in the image,
+  twice; `tools/emu/run.py` now tells the game it lives in `/game`, and `build_image.py` refuses an image that knows
+  better. (How long that path is still moves one word of the image, and how the disk sorts its files moves more:
+  HANDOFF.md, for the next build.)
 - Behind the result of a striped race stands one picture, not two halves of two.
 - Tests: `boot_test.py --restarts N` starts the emulated printer again with the RAM the last race left behind,
   messed up in places as by a bootloader, and checks that the menu's choices are still there; `--finish clock` with
   `tools/printer/time_limit.txt` switches the original limit on, restarts, runs out of it, races again and presses
   the reset button, after which the defaults must be back. Every run checks that a race starts without a limit.
   `carmahost --no-time-limit` for the PC, in a build with the printer's switches (`build/snapcheck/host/carmahost`
-  is one). A frame that never ends is now counted in the test's own processor time: on a busy PC a good firmware was
-  pronounced dead. `not_called.txt` knows BRender's tables of file readers.
+  is one). A frame that never ends is now counted in the test's own processor time (on a busy PC a good firmware was
+  pronounced dead), and by one watchdog for the whole run: Unicorn's own limit starts a thread at every start of the
+  emulator, hundreds of times a frame, and without it the board test takes a third of the time. `not_called.txt`
+  knows BRender's tables of file readers.
 - README: checkpoints pay credits, they never added any time. The CORE One's first numbers: MEETINGS.md.
 
 ## 0.0.13 (Dec 2026, alpha): nobody rings last orders
