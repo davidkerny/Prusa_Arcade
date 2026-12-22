@@ -168,6 +168,6 @@ grep -h "^libreach check\|^libmiss" $OUT/libreach_check.txt | head -5
 step "sizes"
 grep "^pack_flash: [0-9]" $OUT/emu-${SCRIPTS%% *}/pack.log || true
 arm-none-eabi-size -A $ELF | grep -E "^\.(text|rodata|flashdata|data|bss|board_data|board_bss|window_colour|window_depth|ccm) "
-grep -h "^mem .*loading's blocks" $OUT/emu-*-restored/run.log | sort -u || true
+grep -h "^mem end: loading's blocks" $OUT/emu-*-restored/run.log | sort -u || true
 echo "misses in all drives: $misses"
 [ "$misses" = 0 ]

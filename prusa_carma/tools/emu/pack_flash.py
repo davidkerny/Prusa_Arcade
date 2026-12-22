@@ -2,7 +2,7 @@
 """Pack a race snapshot's flash data (HANDOFF.md, phase C: the printer's image).
 
   python3 tools/emu/pack_flash.py ELF PROFILE PC.LOG A.SNAP B.SNAP OUT.SNAP [--list FILE]
-      [--code SECTION,...] [--no-merge] [--keep-dead]
+      [--units FILE] [--code SECTION,...] [--no-merge] [--keep-dead]
 
 A.SNAP and B.SNAP: the same race loaded twice by the snapshot builder ELF (tools/emu/run.py
 --snapshot-at-start), B with the arenas starting a little later (--arena-shift 65536
@@ -39,7 +39,9 @@ it is, and so are, but for pointers into the flash data, the variables and the h
 printer's ELF's builder (.emu_data): the printer has neither.
 
 Prints the flash data's size by class before and after. --list FILE: one line per block (what
-became of it and through what the race reaches it). --code: more output sections whose code runs
+became of it and through what the race reaches it). --units FILE: one line per static variable and
+constant, "used" or "unused" (nothing in the race reaches it; string constants only by the code's
+references, a pointer in memory to one is not followed). --code: more output sections whose code runs
 after a restore and must find what it reads (.emu_text: the snapshot builder's platform in the
 printer's ELF, for a restored run whose platform reads what no race does). --no-merge,
 --keep-dead: without that step (to look for a culprit).
@@ -132,7 +134,7 @@ def differing_words(a, b):
 def main():
     args = sys.argv[1:]
     opts = {}
-    for o in ("--list", "--code"):
+    for o in ("--list", "--units", "--code"):
         if o in args:
             i = args.index(o)
             opts[o] = args[i + 1]
@@ -437,6 +439,12 @@ def main():
     for c, z in before.most_common():
         if z >= 1000:
             print("pack_flash:   %-28s %8d -> %8d B" % (c, z, after[c]))
+    if "--units" in opts:
+        with open(opts["--units"], "w") as f:
+            for u in graph.all:
+                if u.out in (".rodata", ".flashdata", ".data", ".bss") and u.size:
+                    f.write("%s %s %d %s %s\n" % ("used" if ("u", u) in seen else "unused", u.out, u.size,
+                                                 u.name, u.obj))
     if "--list" in opts:
         with open(opts["--list"], "w") as f:
             for i, (a, z) in enumerate(blocks):
