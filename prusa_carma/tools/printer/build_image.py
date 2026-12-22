@@ -191,13 +191,14 @@ def main():
     start, limit = sym["g_vectors"], sym["__flash_end"]
     data_start, arena = sym["__flashdata_start__"], sym["__fd_arena_start"]
     core, fpu = snap.head["core"], snap.head["fpu"]
+    if snap.head.get("elf") != zlib.crc32(elf.data):
+        fail("the snapshot comes from another build of the ELF")
 
     image = bytearray(b"\xff" * (arena - start))
     for a, d in elf.segments:
-        if start <= a < arena:
-            image[a - start:a - start + len(d)] = d
-    if len(image) != arena - start:
-        fail("a section runs over the flash data")
+        lo, hi = max(a, start), min(a + len(d), arena)
+        if lo < hi:
+            image[lo - start:hi - start] = d[lo - a:hi - a]
 
     def put(a, words):
         struct.pack_into("<%dI" % len(words), image, a - start, *words)

@@ -39,13 +39,15 @@ const volatile carma_image_hdr_t carma_image_hdr __attribute__((used)) = { 0x474
 
 /* A packed region: {destination, raw length, packed length} then one LZ4 block */
 typedef struct {
-    uint32_t dest, raw, packed;
+    uint32_t dest, raw, packed; /* the block is padded to 4 bytes */
 } region_hdr_t;
 
 int xb_printf(const char* fmt, ...);
 void xb_fatal(const char* what) __attribute__((noreturn));
 void xb_fault(void);
-void xb_game_start(uint32_t image_end); /* xb_game.c: the printer's platform, display, controls */
+/* xb_game.c: the display and the controls (xb_fatal() needs them); the game's platform */
+void xb_game_board(void);
+void xb_game_start(uint32_t image_end);
 
 /* ---- the builder's start ---------------------------------------------------------------- */
 extern uint32_t __stack_top[]; /* tools/printer/printer.ld: the game's stack, top of CCM */
@@ -196,6 +198,7 @@ int main(void) {
     uint32_t i;
 
     fault_enable();
+    xb_game_board();
     for (i = 0; i < sizeof(h) / 4; i++) {
         ((uint32_t*)&h)[i] = ((const volatile uint32_t*)&carma_image_hdr)[i];
     }
@@ -213,7 +216,7 @@ int main(void) {
         if (lz4_unpack(p, r.packed, (uint8_t*)r.dest, r.raw) != r.raw) {
             xb_fatal("the image does not unpack: flash it again");
         }
-        p += r.packed;
+        p += (r.packed + 3) & ~3u;
     }
     xb_game_start(h.image_end);
     resume(&h);

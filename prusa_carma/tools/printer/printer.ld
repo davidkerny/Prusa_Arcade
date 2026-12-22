@@ -20,6 +20,7 @@
  * The first matching rule takes an input section: the emulator-only sections come first.
  */
 ENTRY(carma_builder_start)
+EXTERN(xb_fault) /* tools/printer/build_image.py points the fault vectors at it */
 
 MEMORY
 {
@@ -34,6 +35,9 @@ MEMORY
 _estack = ORIGIN(SRAM) + LENGTH(SRAM);
 /* the game's stack: the top of CCM, above the depth window */
 __stack_top = ORIGIN(CCM) + LENGTH(CCM);
+/* code addresses outside the image (port/xb_log.c missing_function()) */
+__loader_start = ORIGIN(LOADER);
+__loader_end = ORIGIN(LOADER) + LENGTH(LOADER);
 
 SECTIONS
 {

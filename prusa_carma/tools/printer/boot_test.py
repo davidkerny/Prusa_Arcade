@@ -33,6 +33,7 @@ import zlib
 from unicorn import Uc, UcError, UC_ARCH_ARM, UC_MODE_THUMB, UC_MODE_MCLASS, UC_HOOK_CODE
 from unicorn import UC_HOOK_MEM_UNMAPPED, UC_HOOK_MEM_WRITE_PROT, UC_PROT_READ, UC_PROT_EXEC
 from unicorn.arm_const import UC_ARM_REG_LR, UC_ARM_REG_PC, UC_ARM_REG_SP, UC_CPU_ARM_CORTEX_M4
+from unicorn.arm_const import UC_ARM_REG_R0, UC_ARM_REG_R1, UC_ARM_REG_R2, UC_ARM_REG_R3, UC_ARM_REG_R12
 
 sys.path.insert(0, os.path.dirname(os.path.abspath(__file__)))
 from build_image import Elf  # noqa: E402
@@ -396,19 +397,20 @@ def main():
 
     uc.hook_add(UC_HOOK_MEM_UNMAPPED | UC_HOOK_MEM_WRITE_PROT, on_bad)
 
-    kick, swap = sym["board_kick_watchdog"] & ~1, sym["P_Swap"] & ~1
+    swap, delay, kick = (sym[n] & ~1 for n in ("P_Swap", "board_delay_ms", "board_kick_watchdog"))
     fatal = {sym[n] & ~1: n for n in ("xb_error_screen", "board_reboot", "board_reboot_to_bootloader") if n in sym}
-    waits = {kick: 1, swap: frame_ms}
 
     def on_stop(uc, address, size, user):
-        if state["in_tick"] or state["skip"] == address:
-            state["skip"] = None if not state["in_tick"] else state["skip"]
+        if state["in_tick"]:
+            return
+        if state["skip"] == address:
+            state["skip"] = None
             return
         state["at"] = address
         uc.emu_stop()
 
     state["in_tick"] = False
-    for a in list(waits) + list(fatal):
+    for a in [swap, delay, kick] + list(fatal):  # every waiting loop kicks the watchdog
         uc.hook_add(UC_HOOK_CODE, on_stop, begin=a, end=a)
 
     tick = sym["SysTick_Handler"] | 1
@@ -454,6 +456,33 @@ def main():
             uc.context_restore(ctx)
         state["in_tick"] = False
 
+    loader = sym["__loader_start"], sym["__loader_end"]
+    missed = {}
+
+    def missing(at):
+        """A jump to code outside the image: the bus fault and port/xb_log.c's way out of it"""
+        missed[where(at)] = missed.get(where(at), 0) + 1
+        if missed[where(at)] == 1:
+            print("no code: %s 0x%08x, from 0x%08x (%s), frame %d" % (where(at), at, uc.reg_read(
+                UC_ARM_REG_LR), where(uc.reg_read(UC_ARM_REG_LR)), state["frames"]), flush=True)
+        ctx = uc.context_save()
+        sp = (uc.reg_read(UC_ARM_REG_SP) - 104) & ~7
+        frame = [uc.reg_read(r) for r in (UC_ARM_REG_R0, UC_ARM_REG_R1, UC_ARM_REG_R2, UC_ARM_REG_R3,
+                                          UC_ARM_REG_R12, UC_ARM_REG_LR)] + [at, 0x01000000]
+        uc.mem_write(sp, struct.pack("<8I", *frame))
+        uc.mem_write(0xE000ED28, struct.pack("<I", 1 << 8))  # CFSR: IBUSERR
+        uc.reg_write(UC_ARM_REG_SP, sp)
+        uc.reg_write(UC_ARM_REG_R0, sp)
+        uc.reg_write(UC_ARM_REG_R1, 5)
+        uc.reg_write(UC_ARM_REG_LR, RETURN | 1)
+        state["in_tick"] = True
+        uc.emu_start(sym["xb_fault_c"] | 1, RETURN)
+        state["in_tick"] = False
+        frame = struct.unpack("<8I", uc.mem_read(sp, 32))
+        uc.context_restore(ctx)
+        uc.reg_write(UC_ARM_REG_R0, frame[0])
+        return frame[6] | 1
+
     sp, pc = struct.unpack_from("<II", image, 0)
     uc.reg_write(UC_ARM_REG_SP, sp)
     t0 = time.time()
@@ -464,6 +493,11 @@ def main():
         try:
             uc.emu_start(pc, 0xFFFFFFFE)
         except UcError as e:
+            at = uc.reg_read(UC_ARM_REG_PC)
+            if loader[0] <= at < loader[1]:
+                pc = missing(at)
+                if pc:
+                    continue
             crashed = state["why"] or "%s at pc 0x%08x (%s), lr 0x%08x (%s)" % (
                 e, uc.reg_read(UC_ARM_REG_PC), where(uc.reg_read(UC_ARM_REG_PC)),
                 uc.reg_read(UC_ARM_REG_LR), where(uc.reg_read(UC_ARM_REG_LR)))
@@ -476,7 +510,6 @@ def main():
             if fatal[a] == "xb_error_screen":
                 def text(p):
                     return bytes(uc.mem_read(p, 200)).split(b"\0")[0].decode("latin-1") if p else ""
-                from unicorn.arm_const import UC_ARM_REG_R0, UC_ARM_REG_R1
                 crashed = "error screen: %s: %s" % (text(uc.reg_read(UC_ARM_REG_R0)), text(uc.reg_read(UC_ARM_REG_R1)))
                 # let it draw the screen for the picture
                 state["in_tick"] = True
@@ -488,13 +521,17 @@ def main():
             else:
                 crashed = fatal[a]
             break
+        if a == delay:
+            run_ticks(uc.reg_read(UC_ARM_REG_R0))
+            pc = uc.reg_read(UC_ARM_REG_LR) | 1
+            continue
         if a == swap:
             state["frames"] += 1
             if every and state["frames"] % every == 1:
                 save("f%05d" % (state["frames"] - 1))
-        run_ticks(waits[a])
         state["skip"] = a
         pc = a | 1
+        run_ticks(frame_ms if a == swap else 1)
 
     save("last")
     log = bytes(uc.mem_read(sym["log_buf"], 1024)).split(b"\0")[0].decode("latin-1") if "log_buf" in sym else ""
@@ -507,6 +544,8 @@ def main():
         state["frames"], board.ms, time.time() - t0, board.leds))
     print("stack: at most %d B of %d" % (len(ccm) - k, len(ccm)))
     print("registers written: " + ", ".join("%s %d" % e for e in sorted(board.written.items())))
+    if missed:
+        print("functions the image does not hold: " + ", ".join("%s (%d times)" % e for e in sorted(missed.items())))
     if board.touch.config_writes:
         board.problems.append("GT911 configuration written")
     if crashed:

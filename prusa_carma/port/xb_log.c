@@ -115,8 +115,34 @@ void fatal_fault(const char* what) {
     xb_error_screen("prusa_carma " XB_VERSION ": crash", what, NULL);
 }
 
-__attribute__((used, noreturn)) void xb_fault_c(const uint32_t* frame, uint32_t vector) {
+/* The jump that faulted went to a function the image does not hold: no drive of the PC test ever
+ * entered it (tools/emu/racecode.py), so tools/printer/printer.ld gave it an address outside the
+ * chip's flash. Go on as if it had returned 0: most often it is something that happens rarely and
+ * that the race can do without; the log and the pause menu say where it was. */
+unsigned xb_missing;
+uint32_t xb_missing_pc;
+
+static int missing_function(uint32_t* frame) {
+    extern const uint8_t __loader_start[], __loader_end[]; /* printer.ld */
+    const uint32_t pc = frame[6];
+    if (pc < (uint32_t)__loader_start || pc >= (uint32_t)__loader_end
+        || !(SCB->CFSR & (SCB_CFSR_IBUSERR_Msk | SCB_CFSR_IACCVIOL_Msk))) {
+        return 0;
+    }
+    SCB->CFSR = SCB->CFSR; /* write 1 to clear */
+    xb_missing++;
+    xb_missing_pc = pc;
+    frame[0] = 0;                                      /* r0 */
+    frame[6] = frame[5] & ~1u;                         /* pc = lr */
+    frame[7] = (frame[7] & ~0x0600FC00u) | 0x01000000u; /* no IT block, Thumb */
+    return 1;
+}
+
+__attribute__((used)) void xb_fault_c(uint32_t* frame, uint32_t vector) {
     static const char* const names[] = { "NMI", "HardFault", "MemManage", "BusFault", "UsageFault" };
+    if (missing_function(frame)) {
+        return;
+    }
     xb_error_screen("prusa_carma " XB_VERSION ": crash", vector >= 2 && vector <= 6 ? names[vector - 2] : "fault",
         frame);
 }

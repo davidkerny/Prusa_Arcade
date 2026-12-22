@@ -340,6 +340,8 @@ def main():
         a, b = opts[opts.index("--count-frames") + 1].split("-")
         count = (int(a), int(b))
     entry, segs = elf_segments(elf)
+    with open(elf, "rb") as f:
+        elf_crc = zlib.crc32(f.read())
     syms = symbols(elf)
 
     printer = "carma_builder_flag" in syms
@@ -397,7 +399,7 @@ def main():
             fpu = {n: uc.reg_read(reg(n)) for n in FPU_REGS}
             with open(snap_at[1], "wb") as f:
                 head = json.dumps({"core": core, "fpu": fpu, "semihost": sh.save(),
-                                   "frame": frame + 1}).encode()
+                                   "frame": frame + 1, "elf": elf_crc}).encode()
                 f.write(struct.pack("<I", len(head)) + head)
                 for base_, size_ in regions:
                     blob = zlib.compress(bytes(uc.mem_read(base_, size_)), 1)
@@ -502,6 +504,9 @@ def main():
         with open(restore, "rb") as f:
             (n,) = struct.unpack("<I", f.read(4))
             head = json.loads(f.read(n))
+            if head.get("elf", elf_crc) != elf_crc:
+                print("emu: %s comes from another build of the ELF" % restore, file=sys.stderr)
+                return 2
             while True:
                 hdr = f.read(8)
                 if len(hdr) < 8:

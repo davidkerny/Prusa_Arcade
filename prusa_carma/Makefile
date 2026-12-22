@@ -332,14 +332,17 @@ $(PR)/flashdata.ld: $(PRINTER_SNAP)/statics_ro.txt tools/emu/flashdata.py tools/
 	@$(PYTHON) tools/emu/flashdata.py $(PR)/statics_ro.txt $@
 # Two links: with the C library whole in the image, to find what the race and the board layer
 # (every function of platform/xbuddy and port/xb_*.c) can reach of it, then with only that.
-$(PR)/plain/racecode.ld: $(PRINTER_SNAP)/racecode.txt tools/emu/racecode.py
+$(PR)/racecode.txt: $(PRINTER_SNAP)/racecode.txt tools/printer/printer_code.txt
 	@mkdir -p $(PR)/plain
-	@$(PYTHON) tools/emu/racecode.py $(PRINTER_SNAP)/racecode.txt $@ > /dev/null
-$(PR)/racecode.ld: $(PRINTER_SNAP)/racecode.txt $(PR)/plain/carma.elf tools/emu/racecode.py tools/emu/libreach.py
-	@$(PYTHON) tools/emu/libreach.py $(PR)/plain/carma.elf $(PR)/plain/carma.map $(PRINTER_SNAP)/racecode.txt \
+	@sort -u $^ > $@
+$(PR)/plain/racecode.ld: $(PR)/racecode.txt tools/emu/racecode.py
+	@mkdir -p $(PR)/plain
+	@$(PYTHON) tools/emu/racecode.py $(PR)/racecode.txt $@ > /dev/null
+$(PR)/racecode.ld: $(PR)/racecode.txt $(PR)/plain/carma.elf tools/emu/racecode.py tools/emu/libreach.py
+	@$(PYTHON) tools/emu/libreach.py $(PR)/plain/carma.elf $(PR)/plain/carma.map $(PR)/racecode.txt \
 	    $(PR)/libcode.txt --whole '(^|/)(platform/xbuddy/|port/xb_)' > $(PR)/libreach.txt
 	@head -1 $(PR)/libreach.txt
-	@$(PYTHON) tools/emu/racecode.py $(PRINTER_SNAP)/racecode.txt $@ $(PR)/libcode.txt
+	@$(PYTHON) tools/emu/racecode.py $(PR)/racecode.txt $@ $(PR)/libcode.txt
 $(PR)/plain/carma.elf: $(PR)/plain/racecode.ld
 $(PR)/carma.elf: $(PR)/racecode.ld
 $(PR)/plain/carma.elf $(PR)/carma.elf: $(PR_GAME) $(PR_BUILDER) $(PR_BOARD) tools/printer/printer.ld $(PR)/flashdata.ld
