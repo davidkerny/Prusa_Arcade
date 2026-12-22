@@ -53,14 +53,20 @@ home **another genuine bug from 1997**:
   (345 m). Between the two, for 35 m, he comes sliding down the straight line between you like a drunk down the banister at
   Špilas, and at the end of it he asks for the next section. The line has one. He gets section number **-1**, and one
   frame later the game gives up and calls the debugger.
-- What a PC of 1997 did then nobody here knows. Dethrace calls `abort()`, which on the printer is **the red screen**. In our
-  extra drives it came once in 52, and since 0.0.13 a race may take all night.
+- What a PC of 1997 did then nobody here knows. Dethrace calls `abort()`, and that is that. Our printers up to 0.0.12 did
+  something better: the firmware has no debugger, so it skipped the call, and the opponent read his orders from address 0,
+  where this chip keeps the bootloader. The bootloader told him: due east. So off he went, at 500 km/h, straight through the
+  houses, until something else occurred to him. He only ever does it where nobody looks, so nobody ever saw it. (These
+  minutes first said *red screen* here. Tried afterwards on the emulated XL: no red screen, just one more bloke in Brno who
+  asked the wrong person for the way.) In our extra drives it came once in 52, and since 0.0.13 a race may take all night.
 - Fixed in `oppoproc.c`: the line is drawn anew every frame, so its end is not the end of anything. Behind that
   stands a bouncer (`OpponentsSectionExists()`): whoever turns up with a section that does not exist is sent to do something
   else. And should the engine ever shout for its debugger again, the printer counts it, shows it in the pause
   menu and drives on; only our tests still drop dead, because that is what they are paid for.
-- `carmahost --play chase` does it on purpose, 1 500 frames long. The old code dies at frame 930, the new one gets
-  to the end.
+- `carmahost --play chase` does it on purpose, `boot_test.py --chase` does it on the emulated board. The first version of both
+  did not: the opponent's grudge was too small, he forgave us within a frame and went for a drive. Now it never cools, like
+  that of a lady at the counter of the úřad. He gets to the end of his line again and again; the old code dies two
+  frames after the start, the old XL firmware after 69, the new ones drive on.
 
 | Who | Gets | Why |
 |---|---|---|

@@ -1,5 +1,5 @@
 #!/usr/bin/env python3
-"""more_drives.py DATA_DIR FROM TO [JOBS]: random drives the image was not profiled with.
+"""more_drives.py DATA_DIR FROM TO [JOBS] [--play NAME]: random drives the image was not profiled with.
 
 After `make snapshot-check` (its programs and lists are used). The image holds the code, the writable
 variables and the writable heap blocks that the profile's drives needed; a drive that needs more
@@ -12,6 +12,8 @@ its three runs are compared with the image's lists. A miss:
   block  a heap block written or freed which the image keeps in flash
   heap   an allocation the printer's race heap refuses, or one late in the race
   error  a sanitizer's find, a crash
+
+--play: the seeds play one of port/host_monkey.c's plays (water, chase, ...) instead of just driving.
 
 A miss's cure: the seed into snapshot_check.sh's $MONKEYS. Exit code 1 if there is one.
 """
@@ -44,13 +46,14 @@ def run(cmd, log):
         return subprocess.run(cmd, stdout=f, stderr=subprocess.STDOUT, timeout=900).returncode
 
 
-def drive(data, seed, image_code, flash_statics, profile, heap):
-    d = "%s/%d" % (OUT, seed)
+def drive(data, seed, play, image_code, flash_statics, profile, heap):
+    d = "%s/%s%d" % (OUT, play, seed)
     os.makedirs(d, exist_ok=True)
     args = ["--dir", data, "--script", "tools/host_test/lomem.txt", "--shots", os.path.abspath(d),
             "--freeze-at-start", "--monkey", str(seed), "--race-frames", str(FRAMES)]
     args += ["--endless"] if seed % 2 else []
     args += ["--frame-ms", "70"] if seed % 4 >= 2 else []
+    args += ["--play", play] if play else []
     miss = []
     if run([HOST, "--write-track", "--alloc-log"] + args, d + "/run.log"):
         miss.append("error exit code (%s/run.log)" % d)
@@ -89,10 +92,15 @@ def drive(data, seed, image_code, flash_statics, profile, heap):
 
 
 def main():
-    if len(sys.argv) < 4:
+    argv, play = sys.argv[1:], ""
+    if "--play" in argv[:-1]:
+        i = argv.index("--play")
+        play = argv[i + 1]
+        del argv[i:i + 2]
+    if len(argv) < 3:
         sys.exit(__doc__)
-    data, first, last = os.path.abspath(sys.argv[1]), int(sys.argv[2]), int(sys.argv[3])
-    jobs = int(sys.argv[4]) if len(sys.argv) > 4 else 4
+    data, first, last = os.path.abspath(argv[0]), int(argv[1]), int(argv[2])
+    jobs = int(argv[3]) if len(argv) > 3 else 4
     os.environ["ASAN_OPTIONS"] = "detect_leaks=0:allow_user_segv_handler=1"
     code = {x[0] for x in lines("build/printer/racecode.txt")}
     # the smaller ones stay in RAM (tools/emu/flashdata.py, as the Makefile calls it)
@@ -102,11 +110,11 @@ def main():
     heap = int(end[-1])
     bad = {}
     with concurrent.futures.ThreadPoolExecutor(jobs) as pool:
-        todo = [pool.submit(drive, data, s, code, statics, profile, heap) for s in range(first, last + 1)]
+        todo = [pool.submit(drive, data, s, play, code, statics, profile, heap) for s in range(first, last + 1)]
         for t in concurrent.futures.as_completed(todo):
             seed, miss, race, _ = t.result()
             kinds = sorted({re.sub(r"block \d+", "block", m) for m in miss})
-            print("seed %d: %s | %s" % (seed, "; ".join(kinds[:8]) or "ok", race), flush=True)
+            print("%s %d: %s | %s" % (play or "seed", seed, "; ".join(kinds[:8]) or "ok", race), flush=True)
             for m in miss:
                 bad.setdefault(m, []).append(seed)
     for m, seeds in sorted(bad.items())[:40]:

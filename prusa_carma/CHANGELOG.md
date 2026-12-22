@@ -19,11 +19,11 @@
   they lay in flash, where nobody can hang anything. No splash, and whatever came after them in the same list was gone
   from the picture too: a car, a pedestrian. Now 12 of them live in RAM (`CARMA_SPLASHES`, port/carma_tune.h, 0.5 KB;
   a car makes about ten).
-- **One red screen less, vintage 1997.** An opponent who hunts you from 45 to 50 units away, too far to be seen and near enough to
-  see you, drove to the end of his line of sight, asked for the section behind it, got number -1, and the game called its debugger:
-  on the printer a red screen. Found by random driver no. 107 (its škopek: MEETINGS.md). Fixed in `oppoproc.c`, with a guard for
-  every other section that does not exist, and the debugger call no longer kills a race on the printer: it is counted and shown in
-  the pause menu, like missing code.
+- **An opponent's blackout, vintage 1997.** An opponent who hunts you from 45 to 50 units away, too far to be seen and near enough
+  to see you, drove to the end of his line of sight, asked for the section behind it and got number -1. On a PC the game calls
+  its debugger there and is dead; the printer has no debugger, so he took the bootloader for a map and slid off through the
+  houses. Found by random driver no. 107 (its škopek: MEETINGS.md). Fixed in `oppoproc.c`, with a guard for every other section
+  that does not exist. Should the engine call its debugger again, the pause menu counts it, like missing code.
 - **Cars no longer leave the solar system.** Two ways to do it, both in `car.c`, both gone:
   - an edge of one car through the other's roof and floor: `GetBoundsEdge()` set one coordinate of the contact point and left
     two to the stack, and the cars parted at 1.7e11 m/s. It now takes the box's nearest point. The same for contact points that
@@ -39,11 +39,11 @@
   three that win the race (laps, pedestrians, opponent), one that keeps falling into the water, and one with an opponent that
   hunts without ever being seen. And a run that draws each of the race's 298 materials once (`--draw-materials`). Random
   driver 107 joined the standing crew.
-- **`tools/emu/more_drives.py`**: random drivers the image was not made with, and what they needed that it does not have: code,
-  variables, heap blocks, memory. Every random drive also stops now when a car's place, speed or spin is no longer a number.
+- **`tools/emu/more_drives.py`**: random drivers the image was not made with (or, with `--play`, one of the drives above with
+  other dice), and what they needed that it does not have: code, variables, heap blocks, memory. Every random drive also stops now when a car's place, speed or spin is no longer a number.
 - `boot_test.py`: `--finish laps|peds|cars` wins the race on the emulated printer, `--powerups` goes through the whole
-  list there, `--water` throws the cars in, `--chase` sends the unseen opponent after you and then to places that do not exist; a race that ends with DEMO OVER
-  fails, and so does any call of code that is not in the image.
+  list there, `--water` throws the cars in, `--chase` sends the unseen opponent after you and then to places that do not
+  exist; a race that ends with DEMO OVER fails, and so does any call of code that is not in the image.
 - `snapshot_check.sh` no longer calls a finished step a failed one when Linux runs out of process numbers and
   starts again from the bottom.
 

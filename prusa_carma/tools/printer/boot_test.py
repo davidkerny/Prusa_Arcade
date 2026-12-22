@@ -78,6 +78,7 @@ LAYOUT = ("magic", "current_car", "opponents", "car_spec", "player_to_oppo_d", "
 WATER = (-70.74, -10.18, 229.46)  # found by carmahost --play water
 FINISHED, CHEATING = 0x2, 0x20  # tOpponent_spec's flags
 SECTION_NO = 0x30  # its follow_path_data.section_no, from the flags
+LIVE, GRUDGE = 8, 4  # sizeof(tOppo_live), its psyche.grudge_against_player
 NOWHERE = -1, 0, 9999, 14999, 15024, 19999, 20009, 32767  # as port/host_monkey.c's play_chase()
 
 IMAGE = 0x08020200
@@ -744,12 +745,14 @@ def main():
         flags = word(oppo + place["flags"])
         uc.mem_write(sym["gIn_view_distance"], bytes(4))
         uc.mem_write(oppo + place["flags"], struct.pack("<I", flags & ~FINISHED))
+        uc.mem_write(word(sym["gOppo_live"]) + LIVE * word(oppo) + GRUDGE, bytes([100]))  # below 15 it gives up
         if frame % 100 == 60:
             call("NewObjective", oppo, 2, sym["gProgram_state"] + place["current_car"])  # eOOT_pursue_and_twat
         near = struct.unpack("<f", uc.mem_read(oppo + place["player_to_oppo_d"], 4))[0] < 5
         state["near"] = state.get("near", 0) + (near and flags & CHEATING != 0)
         section = oppo + place["flags"] + SECTION_NO
         n = struct.unpack("<h", uc.mem_read(section, 2))[0]
+        state["line"] = state.get("line", 0) + (n == 10000 and flags & CHEATING != 0)
         state["sections"] = state.get("sections", 0) + (n == 10000 or n >= 15000)
         if frame > 300 and frame % 40 == 0 and state["sections"] > 20:
             uc.mem_write(section, struct.pack("<h", NOWHERE[state.get("lost", 0) % len(NOWHERE)]))
@@ -908,6 +911,7 @@ def main():
         board.problems.append("--powerups: not all of them came (more --frames)")
     for on, what, n in (water, "splashes in the water", state.get("wet", 0)), (
             chase, "an opponent without physics near the player", state.get("near", 0)), (
+            chase, "it slides along the line of sight", state.get("line", 0)), (
             chase, "its path leads nowhere", state.get("lost", 0)):
         if on:
             print("%s: %d frames" % (what, n))

@@ -315,29 +315,39 @@ static void play_water(unsigned frame) {
     }
 }
 
-/* An opponent far away drives without physics (opponent.c, "cheating"); with nothing counting as seen it does so
- * next to the player too, and gets to the end of its line of sight again and again. */
+/* An opponent far away drives without physics (opponent.c, "cheating"). With nothing counting as seen it does so next
+ * to the player too, and as its grudge never cools it hunts along the line of sight and gets to its end again and
+ * again: where the original has no next section and calls its debugger. */
 static void play_chase(unsigned frame) {
     extern br_scalar gIn_view_distance; /* opponent.c */
     static const tS16 nowhere[] = { -1, 0, 9999, 14999, 15024, 19999, 20009, 32767 };
     tOpponent_spec* oppo = &gProgram_state.AI_vehicles.opponents[0];
-    static int near, lost;
+    static int near, line, lost;
     if (gProgram_state.AI_vehicles.number_of_opponents == 0 || oppo->car_spec == NULL) {
         return;
     }
     gIn_view_distance = 0.f;
     oppo->finished_for_this_race = 0;
+    OPPO_LIVE(oppo->index).psyche.grudge_against_player = 100;
     if (frame % 100 == 50) {
         NewObjective(oppo, eOOT_pursue_and_twat, &gProgram_state.current_car);
     }
     if (oppo->cheating && oppo->player_to_oppo_d < 5.f) {
         near++;
     }
+    if (oppo->cheating && oppo->follow_path_data.section_no == 10000) {
+        line++;
+    }
     if (frame > 300 && frame % 40 == 0) {
         oppo->follow_path_data.section_no = nowhere[lost++ % (int)COUNT_OF(nowhere)];
     }
     if (frame + 1 == carma_monkey_frames) {
-        printf("chase: %d frames without physics near the player, %d paths to nowhere\n", near, lost);
+        printf("chase: %d frames without physics near the player, %d along the line of sight, %d paths to nowhere\n",
+            near, line, lost);
+        if (line == 0) {
+            printf("*** chase: no line of sight\n");
+            exit(1);
+        }
     }
 }
 
