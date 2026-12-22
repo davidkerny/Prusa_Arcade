@@ -19,6 +19,22 @@
 void* carma_alloc(size_t size, unsigned type);
 void carma_free(void* p);
 
+/* With CARMA_RES_APART the headers of BRender's resources (core/fw/resource.c), blocks of their own
+ * while loading; the printer's image (port/xb_heap.c) tells by the address whether the race
+ * itself allocated a block */
+#define CARMA_MEM_RES_HEADER 126u
+int carma_mem_is_race(const void* p);
+/* set when the race starts, by carma_race_starting() after the placement rules (host_probe.c walks
+ * the resources' children) and before the snapshot (defined in port/printer_view.c) */
+extern int carma_race_on;
+/* What the race still asks of a loaded resource's header (PC test: "res" lines, once a caller) */
+#if defined(CARMA_MEM_CLASSES)
+void carma_res_note(const char* what, const void* res, const void* caller);
+#define CARMA_RES_NOTE(what, res) carma_res_note(what, res, __builtin_return_address(0))
+#else
+#define CARMA_RES_NOTE(what, res) ((void)0)
+#endif
+
 /* Statistics. "mem" lines on stdout: current, peak, per type. */
 void carma_mem_report(const char* tag);
 void carma_mem_reset_peak(void);

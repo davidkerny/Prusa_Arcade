@@ -37,6 +37,14 @@
 #define CARMA_GROUP_VERTICES 0
 #endif
 
+/* 1: the 30 pieces a pedestrian bursts into (pedestrn.c gPed_gibs) share one small model that
+ * stays as loaded, their sizes go into their actors' matrices; upstream gives each a model of
+ * its own (~900 B with its prepared form) and rewrites its corners. The picture is the same but
+ * for the order of the multiplications (rounding). -21 KB of RAM. */
+#ifndef CARMA_ONE_GIB_MODEL
+#define CARMA_ONE_GIB_MODEL CARMA_PRINTER
+#endif
+
 /* Pieces of debris a crash throws at once (spark.c gShrapnel; upstream 15): each an actor kept in
  * RAM with its state (~170 B). */
 #ifndef CARMA_SHRAPNEL
@@ -93,6 +101,15 @@
 #ifndef CARMA_VIEW_W
 #define CARMA_VIEW_W 192
 #define CARMA_VIEW_H 120
+#endif
+
+/* 1: BRender's resources (models, actors, materials, ... with their 24-byte headers in front) get
+ * their headers in blocks of their own while loading, and none in the race (core/fw/resource.c):
+ * the race frees nothing loaded and asks no loaded resource for its class or children, so the
+ * image holds ~5000 headers less (RAM -12 KB, flash -92 KB). Only with CARMA_PRINTER, whose race
+ * is the program's end. */
+#ifndef CARMA_RES_APART
+#define CARMA_RES_APART CARMA_PRINTER
 #endif
 
 /* At most this many opponents in a race (structur.c SelectOpponents; 0: as upstream, 5). A

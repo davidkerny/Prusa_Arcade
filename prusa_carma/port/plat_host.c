@@ -16,6 +16,15 @@
 
 #include "carma_port.h"
 #include "carma_tune.h" /* CARMA_STATE_STACK, CARMA_STATE_LIGHTS */
+#ifdef CARMA_BUILDER_PLAT
+/* The printer's image (port/xb_plat.h) reaches these through its table: one set per life */
+#include "xb_plat.h"
+#define carma_race_starting builder_race_starting
+#define carma_hud_frame builder_hud_frame
+#define carma_hud_message builder_hud_message
+#define carma_race_over builder_race_over
+#define carma_seed builder_seed
+#endif
 #include "script.h"
 
 #include <stdio.h>
@@ -48,8 +57,14 @@ void carma_race_starting(void) {
     if (carma_freeze_at_start && carma_write_track) {
         extern void carma_snapshot_rules(void); /* host_probe.c */
         carma_snapshot_rules();
+#if CARMA_PRINTER
+        carma_race_on = 1; /* before the freeze: the race's own state */
+#endif
         carma_mem_freeze();
     }
+#endif
+#if CARMA_PRINTER
+    carma_race_on = 1; /* BRender's loaded resources have no headers from now on (resource.c) */
 #endif
 #ifdef CARMA_EMU
     {
@@ -279,6 +294,9 @@ static void Host_ProcessWindowMessages(void) {
 
 static void Host_SetKeyHandler(void (*handler_func)(void)) {
     key_handler = handler_func;
+#ifdef CARMA_BUILDER_PLAT
+    carma_key_handler = handler_func; /* the printer's platform calls it after the snapshot */
+#endif
 }
 
 static void Host_GetKeyboardState(br_uint_32* buffer) {
@@ -305,6 +323,9 @@ static br_uint_32 Host_GetTicks(void) {
     if (++idle_polls > 1000) {
         vtime++;
     }
+#ifdef CARMA_BUILDER_PLAT
+    carma_snapshot_ticks = vtime; /* the last time the game read: the printer's clock goes on */
+#endif
     return vtime;
 }
 
@@ -379,3 +400,18 @@ const tPlatform_bootstrap CARMA_bootstrap = {
     ePlatform_cap_software,
     Host_Platform_Init,
 };
+
+#ifdef CARMA_BUILDER_PLAT
+#undef carma_race_starting
+#undef carma_hud_frame
+#undef carma_hud_message
+#undef carma_race_over
+#undef carma_seed
+const carma_plat_t carma_builder_plat = {
+    builder_race_starting,
+    builder_hud_frame,
+    builder_hud_message,
+    builder_race_over,
+    builder_seed,
+};
+#endif

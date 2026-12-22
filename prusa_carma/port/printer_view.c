@@ -45,6 +45,7 @@ extern tGraf_spec gGraf_specs[2]; /* pc-all/allsys.c */
 
 uint8_t carma_window_colour[VW * VH] __attribute__((section(".window_colour"), aligned(8)));
 uint16_t carma_window_depth[VW * VH] __attribute__((section(".window_depth"), aligned(8)));
+int carma_race_on; /* carma_port.h */
 int carma_window_active;
 /* the 320x200 screens the menus drew in: not touched by the race (host_probe.c's rules) */
 void* carma_old_back_pixels, * carma_old_depth_pixels;

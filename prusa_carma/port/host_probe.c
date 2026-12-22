@@ -455,7 +455,7 @@ void carma_snapshot_rules(void) {
         mark_actor(gSkids[i].actor, 0, 1);
     }
     for (i = 0; i < (int)(sizeof(gPed_gibs) / sizeof(gPed_gibs[0])); i++) {
-        mark_actor(gPed_gibs[i].actor, 0, 1);
+        mark_actor(gPed_gibs[i].actor, 0, !CARMA_ONE_GIB_MODEL);
     }
 #if !CARMA_STATIC_NON_CARS /* else nothing knocks them loose: their specs stay as loaded */
     for (i = 0; i < gProgram_state.num_non_car_spaces; i++) {

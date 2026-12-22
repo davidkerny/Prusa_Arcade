@@ -1769,9 +1769,19 @@ void ProcessShadow(tCar_spec* pCar, br_actor* pWorld, tTrack_spec* pTrack_spec, 
             gShadow_model->nfaces = f_num;
             gShadow_model->nvertices = 3 * f_num;
             gShadow_actor->render_style = BR_RSTYLE_FACES;
+#if defined(PRUSA_CARMA) && CARMA_PRINTER
+            /* without its entry in the models' registry, which nobody searches in a race */
+            {
+                br_model* BR_PUBLIC_ENTRY BrModelClear(br_model * model);
+                BrModelUpdate(gShadow_model, BR_MODU_ALL);
+                BrZbSceneRenderAdd(gShadow_actor);
+                BrModelClear(gShadow_model);
+            }
+#else
             BrModelAdd(gShadow_model);
             BrZbSceneRenderAdd(gShadow_actor);
             BrModelRemove(gShadow_model);
+#endif
             if (pCar->shadow_intersection_flags) {
                 oily_count = GetOilSpillCount();
                 for (i = 0; i < oily_count; i++) {
