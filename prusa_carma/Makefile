@@ -70,7 +70,7 @@ DR_SRC  := $(wildcard $(DR)/DETHRACE/common/*.c) $(DR)/DETHRACE/pc-all/allsys.c 
            $(DR)/harness/harness.c $(DR)/harness/harness_trace.c $(DR)/harness/audio/null.c \
            engine/inih/ini.c
 PORT_SRC := port/mem_track.c port/net_null.c port/smack_null.c port/script.c port/carma_rand.c port/printer_view.c
-HOST_PORT_SRC := port/host_main.c port/plat_host.c port/os_host.c port/host_probe.c port/func_trace.c
+HOST_PORT_SRC := port/host_main.c port/plat_host.c port/os_host.c port/host_probe.c port/host_monkey.c port/func_trace.c
 
 # --- flags (as upstream's CMake build: compile_commands.json of dethrace 776c14c) -------------
 BR_INC  := $(addprefix -I$(BR)/core/,include inc host/include fw/include fmt/include math/include \
@@ -329,7 +329,7 @@ $(PR_GAME) $(PR_BUILDER) $(PR_BOARD): $(PR)/.flags
 $(PR)/flashdata.ld: $(PRINTER_SNAP)/statics_ro.txt tools/emu/flashdata.py tools/printer/printer_ram.txt
 	@mkdir -p $(PR)
 	@grep -v -w -F -f tools/printer/printer_ram.txt $(PRINTER_SNAP)/statics_ro.txt > $(PR)/statics_ro.txt
-	@$(PYTHON) tools/emu/flashdata.py $(PR)/statics_ro.txt $@
+	@$(PYTHON) tools/emu/flashdata.py $(PR)/statics_ro.txt $@ --min 129
 # Two links: with the C library whole in the image, to find what the race and the board layer
 # (every function of platform/xbuddy and port/xb_*.c) can reach of it, then with only that.
 $(PR)/racecode.txt: $(PRINTER_SNAP)/racecode.txt tools/printer/printer_code.txt

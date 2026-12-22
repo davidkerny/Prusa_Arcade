@@ -1,7 +1,7 @@
 #!/usr/bin/env python3
-"""The snapshot builder's placement profile from a PC test run (HANDOFF.md, phase C).
+"""The snapshot builder's placement profile from PC test runs (HANDOFF.md, phase C).
 
-  python3 tools/emu/make_profile.py RUN.LOG PROFILE [--ram CLASS,...] [--temp CLASS,...]
+  python3 tools/emu/make_profile.py RUN.LOG... PROFILE [--ram CLASS,...] [--temp CLASS,...]
 
 RUN.LOG: build/host/carmahost with --write-track --alloc-log and a script with a freeze step
 and a final mem ... quit (the "alloc", "free", "write freeze" and "wblk" lines). PROFILE gets one
@@ -12,29 +12,15 @@ written (an emulator-only arena), 'R' if the race wrote it afterwards, the rules
 neighbours, the shadow, the cars), freed it afterwards (a block that
 comes and goes moves: on the M4 the same model may be prepared again in place, floats round
 differently) or its class is listed with --ram (the printer's RAM), else 'O' (the flash data
-region: read-only once the race runs). The PC
+region: read-only once the race runs). Several logs: different drives of the same race (loading
+is the same in all); what any of them wrote or freed is RAM. The PC
 test and the M4 build allocate in the same order (port/carma_rand.c), so the numbers fit both.
 """
 import collections
 import sys
 
 
-def main():
-    args = [a for a in sys.argv[1:]]
-    ram_classes = set()
-    if "--ram" in args:
-        i = args.index("--ram")
-        ram_classes = set(args[i + 1].split(","))
-        del args[i:i + 2]
-    temp_classes = set()  # --temp: classes a race should not use at all (a try: misses tell)
-    if "--temp" in args:
-        i = args.index("--temp")
-        temp_classes = set(args[i + 1].split(","))
-        del args[i:i + 2]
-    if len(args) != 2:
-        print(__doc__)
-        return 2
-    log, out = args
+def read(log):
     cls, freed, freed_later, written, frozen_at = {}, set(), set(), set(), None
     temp = set()
     keep = set()
@@ -59,7 +45,41 @@ def main():
                 keep.add(int(p[1]))  # the rules: read by a race though its class is --temp
     if frozen_at is None:
         print("no freeze in %s (--write-track, a script with freeze)" % log)
+        return None
+    return cls, freed, freed_later, written, frozen_at, temp, keep
+
+
+def main():
+    args = [a for a in sys.argv[1:]]
+    ram_classes = set()
+    if "--ram" in args:
+        i = args.index("--ram")
+        ram_classes = set(args[i + 1].split(","))
+        del args[i:i + 2]
+    temp_classes = set()  # --temp: classes a race should not use at all (a try: misses tell)
+    if "--temp" in args:
+        i = args.index("--temp")
+        temp_classes = set(args[i + 1].split(","))
+        del args[i:i + 2]
+    if len(args) < 2:
+        print(__doc__)
+        return 2
+    logs, out = args[:-1], args[-1]
+    runs = [read(log) for log in logs]
+    if None in runs:
         return 1
+    log = logs[0]
+    cls, freed, freed_later, written, frozen_at, temp, keep = runs[0]
+    for l, r in zip(logs[1:], runs[1:]):
+        if r[4] != frozen_at or r[0] != cls or r[1] != freed:
+            print("%s and %s did not load the same race" % (log, l))
+            return 1
+        more = (r[3] | r[2]) - (written | freed_later)
+        print("%s: %d more blocks written" % (l, sum(1 for q in more if q <= frozen_at)))
+        freed_later |= r[2]
+        written |= r[3]
+        temp |= r[5]
+        keep |= r[6]
     prof = bytearray()
     counts = collections.Counter()
     temp |= set(q for q, c in cls.items() if c in temp_classes and q not in keep)
