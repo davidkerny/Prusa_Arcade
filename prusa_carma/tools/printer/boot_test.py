@@ -36,6 +36,7 @@ death, or there is one pedestrian in the whole town and he dies. Then the bonuse
 
 --chase: the opponent never counts as seen and pursues the player: it drives without physics, as those far
 away do, right up to the player, to the end of its line of sight, where upstream's game ends (oppoproc.c).
+From frame 300 on its path leads to a section that does not exist, every 40 frames.
 
 --xl BOM: the board is an XLBuddy (XL) of that revision (its BOM id, e.g. 9, or 5 for an old one with
 the buzzer elsewhere; the buzzer's interrupt of those is not run). Its own safe levels, no ADC, and no
@@ -76,6 +77,8 @@ LAYOUT = ("magic", "current_car", "opponents", "car_spec", "player_to_oppo_d", "
           "old_frame_mat", "oldmat", "box_face_ref", "v", "omega", "mat")
 WATER = (-70.74, -10.18, 229.46)  # found by carmahost --play water
 FINISHED, CHEATING = 0x2, 0x20  # tOpponent_spec's flags
+SECTION_NO = 0x30  # its follow_path_data.section_no, from the flags
+NOWHERE = -1, 0, 9999, 14999, 15024, 19999, 20009, 32767  # as port/host_monkey.c's play_chase()
 
 IMAGE = 0x08020200
 FLASH_END = 0x08200000
@@ -745,6 +748,12 @@ def main():
             call("NewObjective", oppo, 2, sym["gProgram_state"] + place["current_car"])  # eOOT_pursue_and_twat
         near = struct.unpack("<f", uc.mem_read(oppo + place["player_to_oppo_d"], 4))[0] < 5
         state["near"] = state.get("near", 0) + (near and flags & CHEATING != 0)
+        section = oppo + place["flags"] + SECTION_NO
+        n = struct.unpack("<h", uc.mem_read(section, 2))[0]
+        state["sections"] = state.get("sections", 0) + (n == 10000 or n >= 15000)
+        if frame > 300 and frame % 40 == 0 and state["sections"] > 20:
+            uc.mem_write(section, struct.pack("<h", NOWHERE[state.get("lost", 0) % len(NOWHERE)]))
+            state["lost"] = state.get("lost", 0) + 1
 
     loader = sym["__loader_start"], sym["__loader_end"]
     missed = {}
@@ -898,7 +907,8 @@ def main():
     if powerups and not state.get("powerups"):
         board.problems.append("--powerups: not all of them came (more --frames)")
     for on, what, n in (water, "splashes in the water", state.get("wet", 0)), (
-            chase, "an opponent without physics near the player", state.get("near", 0)):
+            chase, "an opponent without physics near the player", state.get("near", 0)), (
+            chase, "its path leads nowhere", state.get("lost", 0)):
         if on:
             print("%s: %d frames" % (what, n))
             if not n:

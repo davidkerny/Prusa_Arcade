@@ -42,7 +42,7 @@
 - **`tools/emu/more_drives.py`**: random drivers the image was not made with, and what they needed that it does not have: code,
   variables, heap blocks, memory. Every random drive also stops now when a car's place, speed or spin is no longer a number.
 - `boot_test.py`: `--finish laps|peds|cars` wins the race on the emulated printer, `--powerups` goes through the whole
-  list there, `--water` throws the cars in, `--chase` sends the unseen opponent after you; a race that ends with DEMO OVER
+  list there, `--water` throws the cars in, `--chase` sends the unseen opponent after you and then to places that do not exist; a race that ends with DEMO OVER
   fails, and so does any call of code that is not in the image.
 - `snapshot_check.sh` no longer calls a finished step a failed one when Linux runs out of process numbers and
   starts again from the bottom.

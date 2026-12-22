@@ -66,7 +66,7 @@ make EMU_PYTHON=/tmp/venv/bin/python boot-test # pictures of the display in buil
 | static variables a race only reads | 28 088 | the 3D window, 192x120 | 23 040 |
 | the race's data (textures, track, cars) | 1 235 588 | blocks made while loading that a race writes | 111 592 |
 | the race's RAM, packed | 27 092 | **free for the race's own blocks** (7 920 used, all from the start) | **9 728** |
-| **image** (**100 940 free** of 1 965 056) | **1 864 116** | CCM: depth buffer 46 080, stack 19 456 (12 400 used at most) | 65 536 |
+| **image** (**100 940 free** of 1 965 056) | **1 864 116** | CCM: depth buffer 46 080, stack 19 456 (12 752 used at most) | 65 536 |
 
 The XL has 101 264 B of flash free and 9 744 B for the race. So ~1.8 KB of RAM and ~100 KB of flash are left. The
 lottery winnings of 0.0.9 went where lottery winnings go in this town: meat, drink and a red carpet.
@@ -130,10 +130,18 @@ lottery winnings of 0.0.9 went where lottery winnings go in this town: meat, dri
   a long one (`--endless --frames 2400`) and `--align` (`BOOT_ARGS`); they can run side by side. And
   `tools/emu/more_drives.py build/data/carmdemo 200 250`: fifty random drives the image has never heard of, 2 minutes a
   piece on one core. Take fresh numbers each time; a monkey that has been there before finds nothing new.
+- **Releases are Kerny's to publish.** A cloud session may push, but GitHub's API answers it 403 when it wants to create a
+  release (tried with 0.0.13). So hand over the five `.bbf` of `make game-bbf` (four) and `make XL=1 game-bbf` (one), the
+  text, and the form filled in: `https://github.com/davidkerny/Prusa_Arcade/releases/new?tag=...&title=...&prerelease=1&body=...`.
+  First compare the images inside with the ones that were tested (`cmp`; the `.bbf` header is 576 B). The CEO builds,
+  tests and types; the ribbon is cut by the investor, as is the custom with investors.
 - A miss in the check or the boot test names the variable or function; the cure is mostly another
   random drive (`MONKEYS="1 2 ... 12"`), that is, more drunk monkeys at the wheel, the proven D1 method; an
   entry in `tools/printer/printer_code.txt` or `printer_ram.txt`; for heap blocks a rule by kind
   (`carma_snapshot_rules()`, `port/host_probe.c`).
+- Variables nobody set: `make HOST=build/pattern/host CARMA_DEFS="$(make -s print-printer-defs)
+  -ftrivial-auto-var-init=pattern" build/pattern/host/carmahost` fills them with rubbish; the same drive must log the same
+  as in the build without it (`sed` the addresses out). The bug that sent two cars off at 1.7e11 m/s was one of those.
 - Measuring aids: `-DCARMA_PREP_STATS` (prepared models), `-DCARMA_PIX_STATS` (pixelmaps),
   `-DCARMA_SCRATCH_STATS`, `carma_mem_seq()` (a pointer's block), `libreach.py --check`, the `pedfields`
   lines (which bytes of an array a race changes), `EMU_COUNT=1001-1010 ... emu-test` (instructions a frame).
