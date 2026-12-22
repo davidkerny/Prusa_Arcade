@@ -8,7 +8,8 @@ alone). Start with
 HANDOFF.md (state, plan), DETAILS.md (numbers), MEETINGS.md (decisions and RAM options per
 version), SAFETY.md (claims of the firmware); HISTORY.md holds the plan up to 0.0.8. A new
 session: HANDOFF.md's "Resume here" first (one page: state, next steps, commands, how to keep a
-session cheap); the rest only where the task needs it.
+session cheap); the rest only where the task needs it. Reading the lot first is how you burn the investor's
+money before touching a single line, you animal.
 
 ## Layout
 
@@ -33,6 +34,9 @@ session cheap); the rest only where the task needs it.
 | `tools/data/` | data steps for the printer's budget: `pixfile.py` (pixelmap files), `halve_textures.py` (`make demo-data-half`) |
 | `tools/gen/` | generators of committed engine tables (`pretok_index.py` -> `engine/brender/core/inc/pretok_index.c`) |
 | `tools/host_test/`, `tools/unit_test/`, `tools/pack_bbf.py` | game test scripts (`boot`, `peds`, `lomem`, `lomem_crash`), contact sheet, write and code reports (`write_report.py`, `code_report.py`), `page_align.py`; unit tests; `.bbf` packer |
+
+If you cannot find something, it is in this table; if it is not in the table, you have probably invented it,
+you pisshead.
 
 ## Commands
 
@@ -60,14 +64,15 @@ make EMU_PYTHON=... boot-test     # ... on an emulated board; BOOT_ARGS="--monke
 ```
 
 Needs gcc with 32-bit support (gcc-multilib), arm-none-eabi-gcc + newlib; for
-`qemu-render-test` gcc-arm-linux-gnueabihf and qemu-user (HANDOFF.md, Environment).
+`qemu-render-test` gcc-arm-linux-gnueabihf and qemu-user (HANDOFF.md, Environment). If a command is missing,
+install it; crying into your škopek has never compiled anything.
 
 ## Hard rules
 
 - Game data may be in the repository while the game is developed (Kerny's decision, Dec 2026;
   HANDOFF.md, Decisions): `data/` (`data/carmdemo.zip` as downloaded, unpacked by
   `make demo-data` into `build/`). No `.bbf` or other build output in git (firmware goes to
-  Releases).
+  Releases). A binary committed to git stays there for ever, like a tattoo of your ex on your arse.
 - Engine edits only under `#ifdef PRUSA_CARMA` (or the `CARMA_CONST` / `BR_CARMA_CONST` /
   `X86_LOCAL_REGS` macros, empty without it), so upstream behaviour stays readable; list
   bigger ones in CHANGELOG.md. A table made `const` needs proof that nothing writes it: the
@@ -89,20 +94,22 @@ Needs gcc with 32-bit support (gcc-multilib), arm-none-eabi-gcc + newlib; for
   sequence rewritten in C stays bit-exact and keeps the original in `#else` behind a switch
   (`CARMA_X86_SPANS`, `CARMA_X87_SETUP`): compare both builds over many frames (HANDOFF.md,
   phase E); a scene for every rasteriser path changed (new scenes' golden CRCs come from the
-  original code).
+  original code). "Looks fine to me" is not a test, it is what a man says about his rash.
 - Every new static buffer or table in RAM costs: rerun `make arm-probe` (game) and check
   the firmware's `--print-memory-usage` (demo); update DETAILS.md's numbers.
 - Board rules (as prusa_duke3d's AGENTS.md and SAFETY.md): never touch I2C2 EEPROM, SPI5
   xFLASH, flash erase/program, OTP writes, backup SRAM, GT911 config; heaters off and steppers
   disabled first thing; fans as the idle official firmware; USB host for mice and keyboards
   only. `platform/xbuddy/` stays unchanged (copy fixes from the other games, don't fork).
-  Every claim in SAFETY.md has a grep or test over everything compiled; rerun after a change.
+  Every claim in SAFETY.md has a grep or test over everything compiled; rerun after a change. Heaters before
+  jokes: a game may kill pedestrians, not the household.
 - No file writes on the printer (`_open()` refuses); the PC test refuses them too.
 - VERSION < 1.0. Reproducible builds (no `__DATE__`).
 - One folder per game: never edit other game folders from this folder's work.
 - Docs: English, terse; update CHANGELOG.md, DETAILS.md, HANDOFF.md. Every development version
   gets its section in MEETINGS.md (Kerny's decisions, printer results, open questions and the RAM
-  saving options with their sizes and status).
+  saving options with their sizes and status). Terse means terse: nobody wants your life story, save it for
+  the night bus.
 
 ## The docs' voice (Kerny, 22 Dec 2026)
 

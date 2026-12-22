@@ -3,8 +3,10 @@
 Version 0.0.9 (`VERSION`), Dec 2026. Carmageddon (Dethrace engine, BRender software renderer) as a
 standalone firmware for the xBuddy printers. **The first game firmware exists**: one race of the
 freeware demo, booted and played on an emulated printer board; it waits for its first run on a real
-printer. Read AGENTS.md (rules, layout, commands) and SAFETY.md (claims) too; DETAILS.md for a number,
-MEETINGS.md for a decision, HISTORY.md only when a step of 0.0.1-0.0.8 gets reopened.
+printer. It waits the way Brno waits for its new main station: with great confidence, detailed drawings and
+not one thing to show your mother. Read AGENTS.md (rules, layout, commands) and SAFETY.md (claims) too;
+DETAILS.md for a number, MEETINGS.md for a decision, HISTORY.md only when a step of 0.0.1-0.0.8 gets reopened.
+Digging in there for fun is grave robbing, and the bodies are not even pretty.
 
 ## Resume here
 
@@ -13,19 +15,25 @@ MEETINGS.md for a decision, HISTORY.md only when a step of 0.0.1-0.0.8 gets reop
 1. *The builder*: on a PC, `tools/emu/run.py` runs the ELF on an emulated Cortex-M4 (Unicorn), where it
    loads the demo's race through its menus. What the race will write goes to the printer's RAM, what
    it only reads to the flash data arena, what only loading needs to addresses outside the chip. At
-   the race's start the machine is saved (a snapshot).
+   the race's start the machine is saved (a snapshot). Think of it as knocking somebody out at the exact
+   second the party gets good.
 2. *The printer*: `tools/printer/build_image.py` puts code, flash data and the packed RAM into a `.bin`;
    `port/xb_boot.c` sets up the board, unpacks the RAM, loads the registers and is in the race. A
-   restart is a reset.
+   restart is a reset. No menus, no foreplay: trousers down, straight into the race. Reincarnation, only the
+   second flat is a lot smaller and has one knob.
 
 What goes where comes from profiles of the PC test (`carmahost`): two scripted drives and nine random
 ones (`--monkey`, `port/host_monkey.c`, which also throws the car at pedestrians and opponents and hands
 it power-ups), a union of what any of them wrote, entered or freed. Code: what they entered plus what
 that could call (`tools/printer/callees.py`, but for `not_in_race.txt`: network, sound, menus). A jump to
 code left out is a bus fault that `port/xb_log.c` turns into "returned 0" (the pause menu shows "no code
-N: address"); a write to a variable wrongly taken for read-only is ignored by the flash.
+N: address"); the printer shits itself, wipes, says "nothing happened, boss" and carries on, which is also how
+the štatl runs its roadworks. A write to
+a variable wrongly taken for read-only is ignored by the flash. Like telling your mate at closing time to go
+home: he nods warmly and absolutely nothing changes.
 
-**The whole path** (a fresh container; the check takes 3-5 min on 4 cores):
+**The whole path** (a fresh container; the check takes 3-5 min on 4 cores, long enough to have a
+piss, light up and reconsider every life choice that led you to emulating a printer):
 
 ```bash
 apt-get install gcc-multilib gcc-arm-none-eabi libnewlib-arm-none-eabi
@@ -55,25 +63,30 @@ make EMU_PYTHON=/tmp/venv/bin/python boot-test # pictures of the display in buil
 | the race's RAM, packed | 27 152 | **free for the race's own blocks** (5 536 used at most) | **15 760** |
 | **image** (**360 032 free** of 1 965 056) | **1 605 024** | CCM: depth buffer 46 080, stack 19 456 (12 400 used at most) | 65 536 |
 
-So ~10 KB of RAM and ~350 KB of flash are left to spend.
+So ~10 KB of RAM and ~350 KB of flash are left to spend. In this house that is betálné riches, lottery-winner
+stuff: the flash has room to drown the pavements in offal, while the RAM leftovers would barely wipe your
+arse, one side.
 
 ## Next steps
 
 1. **Kerny flashes 0.0.9** (test plan: MEETINGS.md, 0.0.9): does it boot, frame rate, colours, touch
-   zones, knob; photos of any error screen.
+   zones, knob; photos of any error screen. (The investor finally gets his hands dirty. If the screen stays
+   black, that is the firmware silently judging his investment.)
 2. After that, by what he finds: controls and layout (the scale and interlacing are switches:
    `XGIO_SCALE`, `XGIO_INTERLACE`), speed.
 3. Spend the room that is left (MEETINGS.md, "What to spend saved room on"): more pedestrians, a second
    opponent, more blood, then textures. RAM decides about the first three, flash about the last.
 4. Sound: the firmware is silent (`S3/` runs without a driver); the other games' speaker code is in
-   `platform/xbuddy/audio.c`.
+   `platform/xbuddy/audio.c`. Until then pedestrians burst discreetly, like a fart at a funeral that nobody
+   will own up to.
 5. More races: a snapshot is a race; a second one costs its flash data (~1 MB), so a choice of races
    means one firmware each, or the full game's data in place of the demo's.
 
 ## Decisions (Kerny)
 
-- **Pedestrians stay, and running them over must show blood** (Dec 2026). The game's gore mode
-  stays on: `gProgram_state.sausage_eater_mode` 0 (the harness's `gore_check` stays 0, no
+- **Pedestrians stay, and running them over must show blood** (Dec 2026). No blood, no love: the investor
+  wants his guts, and a paying man gets his guts. The game's gore mode stays on:
+  `gProgram_state.sausage_eater_mode` 0 (the harness's `gore_check` stays 0, no
   `-sausage`). Dethrace's "zombie version" would load `BORING.TXT` instead of `PEDESTRN.TXT`,
   the "geb" instead of the "gib" pixelmaps, plain skid materials instead of blood and no
   cursor giblets. Keep: pedestrians (`pedestrn.c`, sprites from the data), their gibs
@@ -83,15 +96,16 @@ So ~10 KB of RAM and ~350 KB of flash are left to spend.
   needs it, none is not. Checked on the PC (Dec 2026): the demo runs in the gore mode
   (`PEDESTRN.TXT`, `BIGGIBS*.PIX`, `GIBSMEAR` read); the PC test's `game` lines count kills,
   frames with gibs in the air, frames with blood trails and with bloody tyres
-  (`port/host_probe.c`): `peds.txt` 4 kills, gibs in 317 frames, blood trails in 399, bloody
-  tyres in 194; `lomem.txt` (the low memory mode, phase C) 1 kill, gibs in 78 frames, blood
+  (`port/host_probe.c`): `peds.txt` 4 kills, gibs in 317 frames, blood trails in 399, bloody tyres in 194
+  (four poor sods, and their insides stay airborne longer than some budget flights: the butchers on Zelný trh
+  would refuse to clean that up); `lomem.txt` (the low memory mode, phase C) 1 kill, gibs in 78 frames, blood
   trails in its last 100 (`build/host/<script>-sheet.png` for the pictures; numbers since the
   shared `rand()`, `port/carma_rand.c`: before it, 10 and 5 kills).
 - **No XL builds at the start** (Dec 2026): `make bbf` packs MK4, MK3.5, CORE One and CORE One
   L only; `make bbf-xl` still builds the XLBuddy image, the board code keeps it
   (`platform/xbuddy`, unchanged) and `make unit-test` its safe state.
 - **The rear-view mirror can go** (Dec 2026): no second render, no mirror buffers
-  (`graphics.c`, `gMirror_on__graphics`).
+  (`graphics.c`, `gMirror_on__graphics`). Nobody needs to look back: whatever is behind you is jam.
 - **Game data may be kept in the repository while the game is developed** (Dec 2026):
   `data/carmdemo.zip` as downloaded (`data/README.md`). The repository-wide rule in the top
   README (no licensed game data) stays as it is for now; Kerny settles it before the final
@@ -100,13 +114,15 @@ So ~10 KB of RAM and ~350 KB of flash are left to spend.
 ## Cheaper sessions
 
 - Run `snapshot-check` in the background and read only its last lines; judge a drive by its contact
-  sheet, not by single pictures.
+  sheet, not by single pictures. Same as a dating app: if the thumbnails are all
+  black, do not zoom in hoping. Less hokna, more škopek.
 - One change at a time against the same pictures: a change to what a race reads in collision changes
   the scripted races (judge those by plausibility, not by equal kill counts).
 - Before a firmware goes out: `boot-test` as it is, with `--monkey` seeds, with `--frame-ms 400 --monkey 23`
   (the race ends, a click restarts) and `--align` (`BOOT_ARGS`); they can run side by side.
 - A miss in the check or the boot test names the variable or function; the cure is mostly another
-  random drive (`MONKEYS="1 2 ... 12"`), an entry in `tools/printer/printer_code.txt` or `printer_ram.txt`.
+  random drive (`MONKEYS="1 2 ... 12"`), that is, more drunk monkeys at the wheel, the proven D1 method; an
+  entry in `tools/printer/printer_code.txt` or `printer_ram.txt`.
 - Measuring aids: `-DCARMA_PREP_STATS` (prepared models), `-DCARMA_PIX_STATS` (pixelmaps),
   `-DCARMA_SCRATCH_STATS`, `carma_mem_seq()` (a pointer's block), `libreach.py --check`, the `pedfields`
   lines (which bytes of an array a race changes), `EMU_COUNT=1001-1010 ... emu-test` (instructions a frame).
@@ -144,18 +160,21 @@ apt-get install gcc-multilib gcc-arm-none-eabi libnewlib-arm-none-eabi \
 
 Ubuntu 24.04: arm-none-eabi-gcc 13.2.1 (the other games used 16.2.0; nothing here depends on
 it), qemu-arm 8.2 (no TCG plugins in Ubuntu's build: `make m4-count` counts instructions from
-its `-d in_asm,exec,nochain` log instead, streamed, never stored: it is gigabytes). valgrind
+its `-d in_asm,exec,nochain` log instead, streamed, never stored: it is gigabytes). Store it once and your
+disk is as full as the Prýgl in August, and smells about the same. valgrind
 (callgrind) works on the 32-bit PC builds for profiles; memcheck would need `libc6-dbg:i386`. On Ubuntu
 `gcc-multilib` and `gcc-arm-linux-gnueabihf` conflict: installing the second removes the first
 and its `/usr/include/asm` link; the Makefile then adds `-idirafter /usr/include/x86_64-linux-gnu`
 to the 32-bit flags (gcc-13-multilib and libc6-dev-i386 stay). Pillow for the
 contact sheets is preinstalled. Don't put `rm` in a shell command the session's safety check
 can't parse (it blocked heredocs that only contained the Makefile's `clean` text): edit
-files with the editor tool instead.
+files with the editor tool instead. The poor check sees those two letters, assumes you are about to wipe the
+štatl off the map and soils itself.
 
 ## Open questions
 
 - Licence: Dethrace's LICENSE is GPL v3, its README adds "non-commercial use only" and "only
   with assets from an owned copy of Carmageddon". Nothing is sold. Game data in the repository
-  and in Releases: Kerny decides before the final release (Decisions).
+  and in Releases: Kerny decides before the final release (Decisions). Until then nobody sells a thing; we do
+  this purely for čurina, like men who reverse into bollards for the noise.
 - The 3D window size: decide in phase E with the demo's numbers.

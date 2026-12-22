@@ -5,6 +5,9 @@ printer's settings. This page lists what could go wrong, what this firmware does
 **where in the code that happens**, and how to check it yourself. Paths are relative to this
 folder.
 
+Somewhere there is a man who flashed a stranger's game into his printer without reading this page, and he is
+now explaining the smell to his wife.
+
 **State 0.0.9: two firmwares.** The **game** (`make game-bbf` ->
 `build/prusa_carma-<printer>-<version>.bbf`): one race of the freeware demo, unpacked from a snapshot
 in the image. And the **render demo** (`make bbf` -> `...-renderdemo.bbf`, `...-x87double.bbf`):
@@ -45,7 +48,12 @@ to the flash controller but for its wait states, to the heater and stepper pins 
 | Status LEDs and backlight | four WS2811-type drivers behind the display (colours only) | nothing permanent |
 | XL: toolheads and modular bed | their own MCUs and firmware, behind RS485 | flashing or commanding them |
 
+Think of this table as the list of things in your flat that the plumber is not allowed to piss on.
+
 ## The claims, one by one
+
+Do not take our word for any of it; we are people who spend our evenings running over pixels, and our
+character references are shit.
 
 | # | Claim | Where | Check it |
 |---|---|---|---|
@@ -85,6 +93,9 @@ Build it yourself: `make bbf` (the render demo), `make snapshot-check game-bbf` 
 (checked for 0.0.2 to 0.0.7, both variants). No game data goes into the render
 demo; the game's image holds the race's data from the freeware demo.
 
+Trusting a stranger's binary is like accepting an open škopek from a bloke behind the main station: usually
+only beer, occasionally you wake up without a kidney.
+
 ## Tests
 
 | Command | What it runs |
@@ -97,3 +108,5 @@ demo; the game's image holds the race's data from the freeware demo.
 
 What a PC cannot test: the display, touch, speaker, LED and USB hardware, the bootloader
 hand-over and the frame rate (the demo's purpose).
+
+Those parts get tested the traditional way: a human presses the button while clenching his arse.

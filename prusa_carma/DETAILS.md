@@ -16,7 +16,8 @@ with the demo data below).
 | Sound | Sound Blaster | beeper |
 
 Display time per frame (push only, the drawing comes on top): 320x200 = 192 000 B = 37 ms
-(at most 27 fps); 480x300 (x1.5) = 82 ms (12 fps); a 320x152 3D window = 28 ms.
+(at most 27 fps); 480x300 (x1.5) = 82 ms (12 fps); a 320x152 3D window = 28 ms. At 12 fps you do not so much
+drive as receive postcards from your own crash.
 
 ## Engine
 
@@ -34,12 +35,14 @@ Display time per frame (push only, the drawing comes on top): 320x200 = 192 000 
   (`graphics.c`); pratcam and the 2D overlays render with a 2D camera.
 - Screens allocated by `PDAllocateScreenAndBack()` (`pc-all/allsys.c`): the virtual frame
   buffer, a back screen (matching) and `gTemp_screen`, each 320x200 8-bit = 64 000 B, plus the
-  depth buffer 320x200x2 = 128 000 B: 320 KB before anything else at 320x200.
+  depth buffer 320x200x2 = 128 000 B: 320 KB before anything else at 320x200. That is more than the whole chip
+  has: we have not switched the engine on and it is already sitting on the printer's face.
 - Memory: every allocation goes through `DRStdlibAllocate(size, type)` (`common/drmem.c`);
   BRender uses it too once `InstallDRMemCalls()` ran. `type` = BR_MEMORY_* (1-45) or the
   game's kMem_* (129-245), names in `gMem_names[]`. The PC test counts per type.
 - The action replay buffer is 15 MB minus 300 KB (`PDAllocateActionReplayBuffer`); every
-  prusa_carma build passes `-noreplay`.
+  prusa_carma build passes `-noreplay`. Fifteen megabytes to watch yourself crash again, on a chip that can
+  barely remember it happened once.
 
 ## Static RAM (ARM probe, `make arm-probe`)
 
@@ -93,7 +96,8 @@ into tokens at run time) or `BRTV_CONV_CUSTOM` entries (`pstate.c` custom conver
 
 Not linked: BRender `core/pixelmap/quantize.c` (1 MB of colour quantiser tables, a tool),
 `core/fmt/*` (3DS/ASC/BMP/GIF/IFF/NFF/TGA/VUE loaders: the game loads only BRender datafiles),
-the OpenGL, 3dfx, DirectDraw and VESA drivers, Smacker, miniaudio, sockets.
+the OpenGL, 3dfx, DirectDraw and VESA drivers, Smacker, miniaudio, sockets. A megabyte of colour quantiser on
+this board would be a grand piano in a Bohunice lift.
 
 ## BRender heap (render tests, 32-bit PC, `port/mem_track.c`)
 
@@ -174,7 +178,8 @@ the static RAM and a 3D window. The ~6.3 MB of read-only data must stay out of R
 flash has ~1 MB left after the code, so an external store (an xFLASH cache as prusa_quake's
 `-xflash`, or reads from the USB stick) and/or smaller data (64x64 textures at 32x32 are a
 quarter; no pratcam saves 0.63 MB). The ~2.2 MB of state must shrink about twentyfold: fewer
-pedestrians at a time, actors, renderer objects, strings (HANDOFF.md, phase C).
+pedestrians at a time, actors, renderer objects, strings (HANDOFF.md, phase C). Eighty-five sacks of shit into
+a one-sack bag, and the customer wants blood in it too.
 
 ## The low memory mode and what a race writes (PC, `lomem.txt`, write tracking)
 
@@ -249,7 +254,8 @@ BRender no longer saving caches into read-only stored states (`carma_mem_is_read
 softrend `v1model.c`: the cache is redone at each draw there instead): 30 blocks, 5 088 B, all
 of kinds that move (pedestrians, skid marks, non-car objects). So the split should follow the
 kind of object (everything a pedestrian, skid mark, gib, non-car object or car owns in RAM),
-with the profile on top, not one run's profile alone.
+with the profile on top, not one run's profile alone. Mendel counted his peas for years to learn what goes
+where; we count pedestrians' bytes, which is the same science with more screaming.
 
 **Static variables** (`--write-statics`: the freeze also makes the executable's `.data` and
 `.bss` read-only; `make host-pages` links the PC test with every variable on pages of its own
@@ -273,7 +279,8 @@ screens (`racestrt.o` 14 KB, `racesumm.o`, `newgame.o`, `options.o`, `intrface.o
 network play, save/load, replay, BRender's 24-bit lighting (`light24.o` 26 KB), rasterisers the
 race does not use (`perspz.o`, `zb8p2ulb.o`, `l_piz.o`), sound (S3), most of the C library (101 KB
 without an object in the map). One run is not every path (race end, wasted, the pause menu),
-so a printer image needs a margin over the 332 KB.
+so a printer image needs a margin over the 332 KB. The rest of the code just lies there, seeing about as much
+action as a lifer in the Špilberk dungeons.
 
 **Data reduction: textures at half size** (`tools/data/halve_textures.py`, `make
 demo-data-half` -> `build/data/carmdemo-half`: every power-of-two material texture of at
@@ -282,7 +289,8 @@ least 64x64 halved by keeping the top-left pixel of each 2x2 block; 327 textures
 the textures do not touch the game's logic), the race heap 3 961 808 B instead of 4 508 624
 (pixels 1 251 456 instead of 1 798 272); the pictures barely change (buildings the same,
 the road a little blockier). A quarter (`--min 16` on the halved data) saves another 138 KB
-(3 823 568 B) and shows: blurred buildings, striped roads.
+(3 823 568 B) and shows: blurred buildings, striped roads. The štatl as seen after the eleventh škopek, which
+some of us would call authentic.
 
 **The printer's cuts as switches** (`port/carma_tune.h`, compile time, upstream defaults):
 `CARMA_SKIDS` (skid marks), `CARMA_PED_DIVISOR` (the low memory mode keeps one pedestrian in
@@ -387,7 +395,8 @@ and constants 232 -> 229 KB (`make snapshot-check`, 0 misses); a race frame 8 80
   and `psyche.grudge_against_player` (opponent.c), so those two moved to `gOppo_live`
   (`OPPO_LIVE()`, 32 accesses rewritten) and the table goes to flash: -5.1 KB of RAM.
 - *Headup texts.* 15 headups with a 250-character text each and 4 queued with 256: with 64
-  characters (bounded copies in `displays.c`) 3.6 KB less; no message of the drives is longer.
+  characters (bounded copies in `displays.c`) 3.6 KB less; no message of the drives is longer. Anyone who
+  needs more than that to say "you flattened him" should be writing for the Brno tourist office.
 - *The budget, computed.* `tools/emu/ram_budget.py` (the end of `make snapshot-check`) adds the
   profile's RAM blocks without the PC's screens (130.1 KB), the race's own allocations at their
   peak (5.3 KB), the split build's written statics from its map (game 42.4 KB, C library 3.1 KB;
@@ -404,7 +413,8 @@ addresses on the dead stack are not pointers: a stale one equal to `_strtol_r`'s
 after a call that does not return, was the one false alarm). Out of the image: the scanf family
 (main's argument parsing calls it, and main is only on the stack at the snapshot point),
 `strtod`, `qsort`, time and locale, `pow`/`exp`/`log`, the unwinder, 64-bit division: `.text`
-410 336 -> 363 240 B. The printf family stays: the headups' `sprintf` and `dr_dprintf`.
+410 336 -> 363 240 B. The printf family stays: the headups' `sprintf` and `dr_dprintf`. `printf` survives
+everything, like a cockroach in a Cejl basement.
 
 **Pixels in flash** (Dec 2026, cut configuration, `-DCARMA_PIX_STATS` "pix" lines joined with
 `build/snapcheck/alloc.profile` and the run's "file" lines): 342 blocks, 870 KB before the
@@ -435,13 +445,16 @@ A face costs 3 B (was 23), a vertex 10 B (6 position, 4 UV; was 14), a group 28 
 for collision). Collision works a face's plane out of its gridded vertices, so the cars settle ~1/1000
 of a unit differently and the scripted drives go elsewhere: of 2 000 faces near a car 0 were decided
 differently, the worst normal's dot product was 0.9999955; two sliver faces (areas 0.002 and 0.00017)
-flip. Cost: +1.1 % instructions for the same scene (6 211 383 -> 6 280 632). Such a model has
+flip. Cost: +1.1 % instructions for the same scene (6 211 383 -> 6 280 632). Two slivers change their minds,
+which is still a better record than any city council. Such a model has
 `groups == NULL`: race code reads it through `carma_group()` only. Left: 8-bit or constant axes per
 group, ~28 KB.
 
 **Instructions a frame** in the printer configuration (192x120, no cockpit, no sky): 3.9 million at frames
 1001-1003 of the boot script, 6.3 million at frames 760-762 (a busy scene): ~30-50 ms by the model of
 "Speed of the game on the M4", and a picture takes ~27 ms to send, part of it while the game computes.
+Instruction counts do not lie, which is more than can be said for the clock on náměstí Svobody, a black
+granite marital aid that has yet to tell a living soul the time.
 
 ## Render demo (0.0.2-0.0.7)
 
@@ -466,7 +479,8 @@ between the frame marks, i.e. one `BrZbSceneRender()` of a 320x200 frame with ~2
 (1 cycle per instruction, +1 per load, +1 per block for its branch, no flash wait states):
 compare versions by instructions, take the ms as +-30 % until the demo is timed on a printer.
 Each version measured from its own commit with the same test (0.0.3: 6b75cba, 0.0.4:
-c2311d7, `git worktree` + the current `render_test.c`/`m4_linux.c`).
+c2311d7, `git worktree` + the current `render_test.c`/`m4_linux.c`). An estimate with +-30 % on it is what a
+bloke says about his own length, so trust the instruction counts.
 
 | Scene | 0.0.3 instructions / est. ms | 0.0.4 | 0.0.7 (0.0.5 but perspective) | 0.0.7 against 0.0.3 |
 |---|---|---|---|---|
@@ -558,7 +572,8 @@ What follows:
   frame, shrinks with the pixels: ~35 ms + 13 ms of push, ~20 fps), the push overlapped with the
   next frame (DMA from a second 8-bit frame: 23 KB at 192x120, RAM the budget does not have yet:
   ~28 fps) and only what changed pushed (the 3D window every frame, a headup when it changes).
-- The demo's heap peak of 74 KB and 26 KB of free stack: the board layer and BRender leave room.
+- The demo's heap peak of 74 KB and 26 KB of free stack: the board layer and BRender leave room. Room! In this
+  project! Somebody ring the bells of Petrov, at eleven as usual, and fool another Swede.
 
 ## Speed of the game on the M4 (emulated: `make emu`, `tools/emu/run.py`)
 
@@ -597,12 +612,14 @@ and walls near the camera cover most pixels), fog `DoDepthByShadeTable` 6.5 %, l
 operations a frame before the float version; then `sqrt`, `sin`/`cos`, the collision ray picks
 `MultiRayCheckSingleFace` and `DRModelPick2D`, `CalcForce`, `ActiveLightsUpdate`), triangle
 setup ~6 %. The ms column is the render test's model (DETAILS.md, Speed), not a measurement:
-the display push (37 ms for 320x200) comes on top unless it overlaps the next frame.
+the display push (37 ms for 320x200) comes on top unless it overlaps the next frame. Nearly half the CPU goes
+on tarmac and walls, so it spends its life staring at the road like the only sober man on the night bus.
 
 ## Double precision
 
 Hardware floating point on the M4F is single precision only; `double` arithmetic is
-software (`__aeabi_dmul` & co., tens of cycles each, division hundreds).
+software (`__aeabi_dmul` & co., tens of cycles each, division hundreds). Every stray `double` is a clerk at
+the magistrate: hundreds of cycles, three stamps and then lunch.
 
 **BRender's rasterisers (fixed in 0.0.3).** pentprim's triangle setup is the original x87
 assembly transliterated over an emulated FPU stack of `long double`: software double on the

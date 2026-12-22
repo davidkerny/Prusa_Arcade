@@ -2,7 +2,9 @@
 
 How the game came to fit the printer, phase by phase, as HANDOFF.md held it until 0.0.9 (Dec 2026):
 the reasoning and the measurements behind each step. Numbers here are of their time; the current
-state is in HANDOFF.md, the current numbers in DETAILS.md. Only needed when a step gets reopened.
+state is in HANDOFF.md, the current numbers in DETAILS.md. Only needed when a step gets reopened. Like the
+dragon in the Old Town Hall: it looked terrifying once, it turned out to be a stuffed crocodile, and we still
+hang it up for visitors.
 
 ## State at the end of 0.0.8 (20 Dec 2026)
 
@@ -14,7 +16,7 @@ statics 153 KB) against 1 965 KB (1919 KiB): ~780 KB over; RAM 265.5 KB (game he
 race start + 5.3 KB allocated in it, written statics 42.4 KB + 3.1 KB of the C library, 3D buffers
 67.5 KB at 192x120, stack 14.1 KB (12.1 KB measured), board 3.1 KB) against 255.75 KB: 9.8 KB over
 (`tools/emu/ram_budget.py`, the end of `make snapshot-check`; MEETINGS.md has the table). A race frame on the M4 ~8.8 M instructions (~68 ms by the model). PC races, the emulated
-M4 and the render tests all run.
+M4 and the render tests all run. Everything runs except the one thing anybody paid for.
 
 **Milestones of 0.0.8** (phase C, Dec 2026; CHANGELOG.md): the snapshot builder (machine
 snapshot of a loaded race, heap/statics/code split into RAM, flash and left out, `make
@@ -29,7 +31,8 @@ renderer's scratch 17.3 -> 8.7 KB and bounded), the face list at 100 entries and
 table in flash (-5.1 KB), the AI tables sized for 2 opponents and no cops (-4.9 KB), headup texts of
 64 characters (-3.6 KB), groups of 64 vertices (-4.3 KB), the C library's
 unreachable code out of the image (-47 KB of flash, `libreach.py`), the race's stack measured
-(`run.py --stack-mark`: 12.1 KB).
+(`run.py --stack-mark`: 12.1 KB). Eleven cuts and then some: by the end the flash data had less left on it
+than a pork knuckle after a Moravian funeral.
 
 **Printer numbers (Dec 2026, DETAILS.md, The render demo on a printer):** the demo renders a
 256x128 frame in 5.1-16 ms (float) and pushes it in 18.8 ms, one after the other; the model is
@@ -171,7 +174,8 @@ Done:
    `python3 -m venv <dir>; <dir>/bin/pip install unicorn capstone`.
 3. Phase B leftovers: a script for a race end (the demo's timer) and a crash. The demo is in git
    (`data/carmdemo.zip`, added by Kerny: a session cannot fetch it, the site's bot protection
-   answers 403).
+   answers 403). The bouncer took one look at the AI, saw no shoes and told it to fuck off, so the investor
+   carried the crate in himself.
 
 ## The plan
 
@@ -214,10 +218,10 @@ So two budgets:
    printer: ~60 KB of written statics + the written heap + 3D buffers (256x128: 96 KB; 160x100:
    48 KB) + 16 KB stack must fit 255.75 KB, so the written heap has to come down to ~100 KB:
    fewer pedestrians (60-100) in a compact state, ~20 skid marks, 2 opponents, no shadow, a
-   smaller 3D window (the game can shrink its view; the depth buffer then follows the window).
-   Measured with switches (`port/carma_tune.h`; DETAILS.md): half-size textures, 24 skid
-   marks, one pedestrian in 4, 2 opponents, the scratch freed at the start: ~170 KB of written
-   game heap. Sum: ~50 KB statics + ~170 KB heap + 3D buffers + 16 KB stack: still ~50-75 KB
+   smaller 3D window (the game can shrink its view; the depth buffer then follows the window). Nobody gets up from this diet with all his
+   limbs. Measured with switches (`port/carma_tune.h`; DETAILS.md):
+   half-size textures, 24 skid marks, one pedestrian in 4, 2 opponents, the scratch freed at the start: ~170
+   KB of written game heap. Sum: ~50 KB statics + ~170 KB heap + 3D buffers + 16 KB stack: still ~50-75 KB
    over with a 192x120 window (colour 23 KB, depth 46 KB) and nothing for the 320x200 back
    screen (64 KB) the HUD is drawn into. Open question for phase D: a screen the size of the
    3D window (a third graf spec next to 320x200 and 640x480, the HUD laid over the 3D view,
@@ -261,7 +265,8 @@ binary:
   copies the RAM image, loads the registers and resumes inside the frame function: the game
   goes on with the printer's platform functions (`gHarness_platform` pointers set again, the
   C library's file and console calls routed to the board instead of semihosting, the game
-  clock continued from the saved time). A new race is the image copied again.
+  clock continued from the saved time). A new race is the image copied again. Frankenstein with a `.bbf`
+  extension: stitched up on a PC, jolted awake on your desk and asking where the pedestrians are.
 Shown in the emulator with the split too (Dec 2026): a PC profile (`--write-track
 --alloc-log`, `tools/emu/make_profile.py`: 565 blocks RAM, 8 766 flash, 3 206 freed while
 loading) places the M4 build's blocks (`--alloc-profile`; the PC test and the M4 build allocate
@@ -300,8 +305,8 @@ stack with 4 lights, against the shrapnel and oil spill rules). A printer sum: ~
 pedestrian in 8 (-20 KB), 16 skid marks, a compact pedestrian state, the 3D window, the back
 screen (64 KB, open). Better than static non-cars, later: a hit copies the actor into a small
 RAM pool and hides the flash one through a RAM table (`DoPullActorFromWorld`, BRender's actor
-walk, the track's column lists).
-Static variables split the same way (Dec 2026): `make host-pages` with `--write-statics
+walk, the track's column lists). Until then every lamp post in the game is as immovable as the queue at the
+Czech post. Static variables split the same way (Dec 2026): `make host-pages` with `--write-statics
 --freeze-at-start` over two drives (`write_report.py --statics-list`, the variables neither
 wrote), `tools/emu/flashdata.py` (those of 32 B and more: small scalars are set by events a run
 may not have, a kill sets three of them) generates `flashdata.ld` for the emulator's linker
@@ -341,7 +346,8 @@ with its one-face line model): flash data 3.01 -> 2.94 MB, the PC race heap 8.47
 prepared vertex normals packed into bytes (`formats.h` `carma_normal8`, 4 B instead of 12 a
 vertex; `prepmesh.c` packs, softrend's vertex loops unpack; `-DCARMA_FLOAT_NORMALS` keeps the
 floats): 2.83 -> 2.67 MB; the smooth-lit render-test scenes change by one shade step in
-0.08-0.26 % of their pixels (golden.txt updated), the games stay the same. Fifth, done: the
+0.08-0.26 % of their pixels (golden.txt updated), the games stay the same. Spot that with the naked eye and
+you can read the clock on náměstí Svobody too, you lying sod. Fifth, done: the
 track's prepared models compacted once Dethrace has freed their originals (`world.c`
 `DodgyModelUpdate` -> `prepmesh.c` `BrModelCompactPrepared`: a new block without the user words,
 which only map prepared vertices and faces back to originals that are gone, and with all-zero
@@ -397,7 +403,8 @@ gridded track, so the scripted drives go elsewhere after a few hundred frames (`
 instead of 7, the car held at a wall longer; a build with the grown bounds alone plays the old
 race exactly): the game looks and plays as before in the screenshots. The PC and M4 drives of
 `lomem_crash` parted too, and `make snapshot-check` caught a write the profile had not seen:
-debris (`gShrapnel`, spark.c) hung under `gNon_track_actor` in a crash. New rules (by kind,
+debris (`gShrapnel`, spark.c) hung under `gNon_track_actor` in a crash. Flying scrap metal, the sneaky
+bastard, the one thing in a Carmageddon crash nobody thought to watch. New rules (by kind,
 `port/host_probe.c`): the 15 shrapnel actors, the 15 oil spills with their models and materials
 (oil.c updates both when a wrecked car spills) and `gNon_track_actor` with its children: the RAM
 set +15 KB, won back by `CARMA_OIL_SPILLS` (`port/carma_tune.h`, upstream 15; the cut
@@ -432,7 +439,8 @@ Risks: a write into a "never written" block the profile and the rules missed is 
 printer (more and varied profile runs, the PC test's `--write-enforce`); a call into code left
 out (the same, a fault handler that names it). Alternatives: a converter writing
 BRender structures (much per-format code), or prusa_quake's way (data from the USB stick into
-an internal flash cache at race start: loaders and their RAM peak on the printer).
+an internal flash cache at race start: loaders and their RAM peak on the printer). Either way you pay; the
+only choice is which end the Starobrno comes out of.
 
 Steps: (1) done: low memory mode measured, write tracking, BRender's per-frame cache
 invalidation removed; (2) done on the PC: a profile enforced against another race
@@ -448,7 +456,8 @@ checked by restoring two drives with everything read-only or inaccessible that t
 will not have writable); next the flash data budget (above), the printer's real memory map
 (SRAM 192 KB and CCM 64 KB) and the printer's restore (phase D). The snapshot point: `DoGame` (`structur.c`) right before
 `DoRace()`, after `InitRace`, the grid and `InitialiseCarsEtc`: the printer then calls
-`DoRace()` itself, and a new race is the snapshot restored again.
+`DoRace()` itself, and a new race is the snapshot restored again. Groundhog Day with casualties: the same
+pensioner, the same crossing, the same splat, for ever.
 
 **D0. The game on an emulated M4: done (Dec 2026).** `make emu` builds the whole game with the
 PC test's platform layer for the Cortex-M4F (newlib, ARM semihosting); `tools/emu/run.py`
@@ -464,7 +473,8 @@ For the game: `port/xb_main.c` with the game; the game's 8-bit back buffer pushe
 (`tools/attach_data.py`, the user builds the `.bbf` from their own data) or from the USB stick
 into a flash cache like prusa_quake (Releases could then carry the firmware alone). Dethrace's
 `DETHRACE/common/input.h` hides `platform/xbuddy/input.h` on the include path (the demo builds
-without Dethrace's paths): rename or include by path. SAFETY.md gets the game's claims first.
+without Dethrace's paths): rename or include by path. SAFETY.md gets the game's claims first. Two files with
+one name on one include path: two husbands coming home to one wife, somebody is getting punched.
 
 **E. Speed.** The game's own frame (D0, DETAILS.md): the perspective rasteriser is half of it;
 the game's option `WallTexturingLevel 1` (affine walls) saves 25 %, `DepthCueingOn 0` 7 % more;

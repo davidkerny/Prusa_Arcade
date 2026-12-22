@@ -3,23 +3,28 @@
 Running notes per development version: what Kerny decided, what came back from the printer,
 what is open, and **the options for saving RAM** with their sizes (the printer's RAM is the
 tightest budget). Each new version gets its own section on top. The plan stays in HANDOFF.md,
-the measurements in DETAILS.md, the changes in CHANGELOG.md.
+the measurements in DETAILS.md, the changes in CHANGELOG.md. Picture the minutes of a pub table where one
+bloke pays, the other one types and neither is allowed to go home.
 
 ## 0.0.9 (Dec 2026, work in progress): the first game firmware
 
 **Milestone: the 24-byte resource headers** (22 Dec 2026; Kerny: note it for the next versions).
 BRender puts a 24-byte header in front of every block it allocates (list links, class, size, a check
-value). Only loading and freeing read them, and a race of the snapshot frees none of what loading
+value). That is every gherkin in the jar carrying its own passport, marriage certificate and last year's tax
+return. Only loading and freeing read them, and a race of the snapshot frees none of what loading
 made: so the headers live in blocks of their own while a race loads and do not exist in the race
-(`CARMA_RES_APART`, `engine/brender/core/fw/resource.c`). With the 30 flying pieces of a pedestrian
+(`CARMA_RES_APART`, `engine/brender/core/fw/resource.c`). Once loading is done they are taken round the back
+and shot, and not one of them is missed. With the 30 flying pieces of a pedestrian
 sharing one model (`CARMA_ONE_GIB_MODEL`): blocks in RAM **125.3 -> 91.9 KB**, flash data -100 KB,
 the same pictures. RAM went from the tightest budget to room to spare (~10 KB in the 0.0.9 firmware, after
-flames, splashes and oil got their place in RAM; ~350 KB of flash). The lesson for later
+flames, splashes and oil got their place in RAM; ~350 KB of flash). From licking crumbs off the floor to
+leftovers in the fridge in one go. Betálné. The lesson for later
 savings: look for what is stored per block or per object, not only for big blocks.
 
 **What to spend saved room on** (Kerny's order of wishes, once the game runs on the printer): more
 blood, more pedestrians to run over, more opponents to crash into, more of the ironic messages;
-then better textures and more models. What each costs, about:
+then better textures and more models. (A shopping list that must never, ever reach a court-appointed
+psychiatrist.) What each costs, about:
 
 | More of | RAM | Flash | Switch |
 |---|---|---|---|
@@ -32,32 +37,39 @@ then better textures and more models. What each costs, about:
 
 RAM still to be had for these: the ~10 KB free, ~7 KB of the stack never used (19 KB, 12.4 KB at most), one
 model shared by all skid marks and oil spills (~10 KB, as the gibs have). So 1 pedestrian in 3 *or* a
-second opponent are within reach, both need the shared models.
+second opponent are within reach, both need the shared models. Choose, investor: more meat on the pavement, or
+one more arsehole in a car. Brno rush hour offers both for free.
 
 **Decided** (Claude, on Kerny's mandate of 21 Dec 2026 to decide as a senior game developer and get a
 working game first; all of it can be changed after the first test on the printer):
 - no external flash: the data is cut to fit the internal one (the external flash holds the official
   firmware's files, and nothing here may write it);
 - 1 opponent, 1 pedestrian in 4, the demo's textures at half size; no cockpit view, no sky dome (the
-  low memory mode shows none), no in-game menus;
+  low memory mode shows none), no in-game menus (what survived the clear-out is basically a windscreen, a
+  corpse and a stopwatch);
 - the printer draws its own HUD around the picture (time, credits, laps, pedestrians, speed, damage)
   and the game's messages under it; its own pause menu (continue, restart) and race-over screen;
 - the 192x120 view at 2x (384x240), every other display row a frame (~27 ms a push);
 - no USB in the game firmware (2 KB of RAM, 17 KB of flash);
 - a restart of the race is a restart of the printer: the snapshot is unpacked again (< 1 s after the
-  bootloader).
+  bootloader). "Have you tried turning it off and on again", promoted from IT helpdesk excuse to game design.
 
 **Test plan for the first run on a printer** (Kerny; a photo of the screen says most):
 1. Flash `prusa_carma-<printer>-0.0.9.bbf` as the other games. Within about a second after the
-   bootloader the race should be there. An error screen (red): photograph it, a click restarts.
+   bootloader the race should be there. An error screen (red): photograph it, a click restarts. Photograph first, swear second; the other way round the
+   screen is gone and all you have left is the swearing. (Yes, you have to rožnout the printer first, we
+   checked.)
 2. Colours right (red car, yellow HUD)? Do the interlaced rows (every other one a frame) bother?
 3. Drive: left part of the touchscreen, upper half = throttle, lower half = brake/reverse; knob = steering.
-   Does it steer too much, too little, too late? Is the thumb in the way of the picture?
-4. Run over a pedestrian: blood, pieces, trail? Hit the opponent.
+   Does it steer too much, too little, too late? Is the thumb in the way of the picture? (Your thumb, Kerny.
+   Nobody here has measured it and nobody wants to know where it has been.)
+4. Run over a pedestrian: blood, pieces, trail? Hit the opponent. Do it tenderly and with full concentration,
+   this is science and somebody's pixel auntie.
 5. Knob held for a moment = handbrake; 4 s = menu. **The menu's last line shows the frames per second**:
    please report it at the start, in the open and among buildings, and any "no code" line.
 6. Let the time run out: "RACE OVER", a click starts again.
-7. Five minutes of play: does it hang, restart or slow down?
+7. Five minutes of play: does it hang, restart or slow down? The same three questions your urologist asks,
+   except here there is a reset button.
 
 ## 0.0.8 (Dec 2026)
 
@@ -68,34 +80,39 @@ working game first; all of it can be changed after the first test on the printer
 - Skid marks are not important and may be cut (20 Dec 2026): the cut configuration keeps 12
   (`CARMA_SKIDS`, was 24), and with few of them a plain mark no longer takes a slot holding
   blood (`skidmark.c`), so the blood trail stays in sight longer (the low memory drive: blood
-  trails in 100 frames instead of 16).
+  trails in 100 frames instead of 16). So Kerny holds that skid marks do not matter, which tells you exactly
+  who does not do the laundry at his place.
 - USB is probably not needed (20 Dec 2026): driving as in prusa_doom, forward and back on the
   touchscreen, steering on the knob (controls below).
 - No knob-held-10-s jump to the bootloader in the game (20 Dec 2026): the reset button by the
   display restarts the printer at once, and the bootloader that runs on every start flashes a
   `.bbf` from the USB stick (the way back to the official firmware), so no such failsafe is
-  needed; holding the knob is free for the handbrake. (The render demo keeps its 10 s hold.)
-  Instead, the knob held 4 s opens the game's menu (pause), Kerny 20 Dec 2026: the handbrake
-  works while the knob is held, at 4 s it lets go and the menu opens (a handbrake is rarely held
-  that long), so no pause button on the touchscreen is needed.
+  needed; holding the knob is free for the handbrake. (The render demo keeps its 10 s hold.) The reset button
+  is the defibrillator and it sits right under your nose. Instead, the knob held 4 s opens the game's menu
+  (pause), Kerny 20 Dec 2026: the handbrake works while the knob is held, at 4 s it lets go and the menu opens
+  (a handbrake is rarely held that long), so no pause button on the touchscreen is needed. Anyone yanking it
+  longer is not driving, he is parked behind the Modřice shopping sheds with the windows steamed up.
 - The touchscreen (Kerny, 20 Dec 2026): its **left part** drives, the upper half the throttle,
   the lower half the brake and reverse at a standstill, which is exactly what the PC's up and
   down arrows do (the car's key slots 48 and 49, accelerate and brake, `controls.c`; the key map
   puts the arrows or the keypad's 8 and 2 on them); its
   **right part** holds recovery and repair for now. Both get refined once the game is playable
-  and the ergonomics are tried on the printer.
+  and the ergonomics are tried on the printer. Ergonomics here meaning one man swearing at a tiny screen with
+  a greasy finger.
 - Standing decisions from before (HANDOFF.md, Decisions): pedestrians stay and running them over
   shows blood (fewer at a time is fine, none is not); no XL builds for now; the rear-view mirror
   may go; game data may live in the repository while the game is developed.
 
 **From the printer** (Kerny, the 0.0.8 render demo; DETAILS.md, The render demo on a printer):
 float render 5.1-16 ms per 256x128 frame, x87double 10.5-21.6 ms, the display push 18.8 ms in
-every scene and not overlapped; the emulator's estimates hold to about +-20 %.
+every scene and not overlapped; the emulator's estimates hold to about +-20 %. By the standards of arrival
+times on the D1 that is not an estimate, it is witchcraft, and they should burn us.
 
 **State** (cut configuration, `make snapshot-check`, 0 misses; 20 Dec 2026): the printer image
 would be ~2.76 MB against 1 965 KB of flash (data 2.01 MB, code 362 KB, constants 229 KB, flash
 statics 153 KB): ~780 KB over; RAM 265.5 KB against 255.75 KB: **9.8 KB over** (was ~45-60;
-`tools/emu/ram_budget.py`, which `make snapshot-check` now ends with).
+`tools/emu/ram_budget.py`, which `make snapshot-check` now ends with). We were not "a bit over", we were an
+entire Moravian wedding buffet trying to squeeze into one condom.
 
 **RAM budget** (255.75 KB: 192 KB SRAM + 64 KB CCM; `tools/emu/ram_budget.py` from `make
 snapshot-check`, 20 Dec 2026, after the cuts below):
@@ -112,7 +129,8 @@ snapshot-check`, 20 Dec 2026, after the cuts below):
 | **sum** | **265.5: 9.8 KB over** |
 
 The earlier estimates (~36-42 KB of statics) were low: the split build's map puts 48 KB of the
-game's written statics in RAM before the last cuts; the tool counts them from the map now.
+game's written statics in RAM before the last cuts; the tool counts them from the map now. The old guesses
+were evidently made by a bloke who also tells women it is "about this big".
 
 **Done for RAM in 0.0.8**: the AI tables sized for the race (`gProgram_state.AI_vehicles`: 2
 opponents instead of 5, 1 cop slot instead of 10, `CARMA_AI_COPS`; the low memory mode has no cops:
@@ -136,7 +154,8 @@ more than the hits saved), 4 oil spills instead of 15 (-12 KB), a 6-deep state s
 light slots (-7 KB), the PC's front screen no longer written (-64 KB of the PC set), shorter
 stored primitive states (-1.8 KB), prepared arrays aligned to a pointer (~-11 KB of RAM models).
 Checked and dropped: shrinking the pedestrian array (it is full: 177 pedestrians load, 135 of
-them count for kills).
+them count for kills). The leftover ones are worth as much as a fart in a crowded šalina: present, noticeable,
+credited to nobody.
 
 **Options** (open: engineering, to do; Kerny: content, his decision):
 
@@ -185,14 +204,17 @@ held.
 **Found and fixed in 0.0.8**: perspective textures of 128x128 (half-size data turns 256x256 walls
 and roads into 128x128 ones): upstream had no unlit 128x128 perspective rasteriser (`BrAbort()`:
 a full-detail race crashed) and its 128x128 scanline parameters had the wrong shift (the
-texture read wrong texels, the road black). Both fixed in `fti8pizp.c`.
+texture read wrong texels, the road black). Both fixed in `fti8pizp.c`. Black as a Špilberk dungeon after
+somebody čórnout the candle, and roughly as much fun to drive in.
 
 **Flash in 0.0.8** (20 Dec 2026): the C library's code a race cannot reach left the image
 (`tools/emu/libreach.py`: from the race's code, its data and the snapshot's RAM; the scanf family,
-`strtod`, `qsort`, time, `pow`/`exp`/`log`, unwinding: the image's code 410 -> 363 KB, `make
-snapshot-check` checks that nothing reachable is out). A small `printf` saves less now: the
+`strtod`, `qsort`, time, `pow`/`exp`/`log`, unwinding: the image's code 410 -> 363 KB, `make snapshot-check`
+checks that nothing reachable is out). Out went the whole inbred scanf family, cousins and all, and not a
+single wet eye at the funeral. A small `printf` saves less now: the
 race's own `sprintf` (headups) and debug prints keep the printf family.
 
 **Open for Kerny**: the last 9.8 KB of RAM (one pedestrian in 5, or one opponent, and USB left
 out: his options above); the external flash or data cuts for the last ~780 KB of flash
-(HANDOFF.md, the budget table).
+(HANDOFF.md, the budget table). Pick who dies, boss; the knife is warm and the pedestrians are not getting any
+younger.

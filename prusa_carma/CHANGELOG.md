@@ -6,14 +6,15 @@
   emulated M4) and the printer's program (`port/xb_boot.c`, `xb_plat.h`, `xb_dispatch.c`, `xb_heap.c`,
   `xb_syscalls.c`, `xb_log.c`, `xb_game.c`; `tools/printer/printer.ld`); `tools/printer/build_image.py` packs
   code, flash data and the race's RAM (LZ4 blocks with checksums); the printer unpacks and jumps into
-  the race.
+  the race. After eight versions of foreplay, the thing finally goes in.
 - `make boot-test` (`tools/printer/boot_test.py`): the finished image on an emulated xBuddy (display,
   touch, knob, interrupts): pictures, scripted and random players, forbidden registers and pins, stack,
   writes to flash, missing code, `--align` for unaligned accesses that fault only on the chip.
 - Display (`port/xb_game_io.c`): 192x120 at 2x, every other row a frame, sent by the DMA's interrupt
   while the game computes; own HUD, message lines, pause menu, race-over screen, touch pedals, knob.
 - RAM: BRender's 24-byte resource headers exist only while a race loads (`CARMA_RES_APART`) and the
-  gibs share a model (`CARMA_ONE_GIB_MODEL`): -33 KB of RAM, -100 KB of flash.
+  gibs share a model (`CARMA_ONE_GIB_MODEL`): -33 KB of RAM, -100 KB of flash. Thirty flying lumps of one poor
+  bastard now share a single model: communism works, but only for offal.
 - Flash: the track's compacted models without planes (worked out when needed), without normals and UVs
   nobody reads, vertices welded again, byte indices, short group records (`CARMA_COMPACT_*`):
   716 -> 342 KB of prepared models; the flash data laid out again with only what the race reaches and
@@ -27,9 +28,11 @@
   192x120 pixels exist): smoke read the depth beside the pixels it drew (`SmokeLine()`); a puff ending
   right at the top edge was drawn a row above the picture (`SmokeCircle()`); a spark close to the
   camera's plane overflowed the clipping (`DrawLine2D()`). The PC test has guards around the window's
-  buffers and the random driver draws smoke and sparks across the edges.
+  buffers and the random driver draws smoke and sparks across the edges. Anything painted outside those lines
+  was scribbling over somebody else's memory, like a drunk who mistakes the wardrobe for the bog.
 - One opponent, no cockpit, no sky, the easiest skill level (the most time) in the printer's race.
-- The render demo sent red and blue swapped.
+- The render demo sent red and blue swapped. Nobody noticed, which is what you get when testers last saw
+  natural colours before the zoncna went in.
 
 ## 0.0.8 (Dec 2026): phase C, the snapshot builder and the flash budget
 
@@ -42,8 +45,8 @@
   `gOppo_live` (`OPPO_LIVE()`, `CARMA_OPPO_CONST`, default on): -5.1 KB of RAM, the table in flash.
   Headup texts of `CARMA_HEADUP_TEXT` characters (64 in the cut configuration, cut with a bounded
   copy): -3.6 KB. Groups of 64 vertices in the cut configuration: the scratch 4.4 KB. Every one
-  checked with the drives' screenshots (the same; groups of 64: one pixel in one shot) and `make
-  snapshot-check` (0 misses).
+  checked with the drives' screenshots (the same; groups of 64: one pixel in one shot) and
+  `make snapshot-check` (0 misses). One pixel. Some bloke will still ask for his love back.
 - RAM: a car spec's headup slots and parts shop data (`tCar_spec`, 2.3 KB, loaded for the
   player's car only and only read in a race) in blocks of their own, NULL in the opponents' specs
   (`CARMA_CAR_CONST`, default on; `dr_types.h`, `loading.c`): -7.0 KB of RAM (the opponents' specs
@@ -67,7 +70,8 @@
   calls, branches and literal-pool words from the race's code, library entries in the image's
   data and the live part of a snapshot's RAM; `racecode.py` keeps only the reachable members,
   `EMU_LIB_CODE`): the image's code 410 -> 363 KB; `make snapshot-check` checks the split build
-  against its snapshots ("libmiss" lines) and passes with 0 misses.
+  against its snapshots ("libmiss" lines) and passes with 0 misses. Half the C library was lying
+  there unused, like the lodger who never pays and never leaves.
 - Controls (Kerny, MEETINGS.md): the touchscreen's left part as the PC's up and down arrows
   (throttle above, brake and reverse below), its right part recovery and repair for now; the
   knob held 4 s for the game's menu; no knob-held bootloader jump in the game.
@@ -75,7 +79,8 @@
 - BRender (`#ifdef PRUSA_CARMA`, pentprim `fti8pizp.c`): the unlit perspective rasteriser for
   128x128 textures, which upstream left as `BrAbort()` (half-size textures made a full-detail race
   reach it), built from the 64x64 one with the size parts of the lit 128x128 one; and the 128x128
-  scanline parameters' shift (`post1` 1, upstream 2: wrong texels, a black road). The road with
+  scanline parameters' shift (`post1` 1, upstream 2: wrong texels, a black road). Somebody in 1997 shipped
+  that and went home to his dinner with a clear conscience, the swine. The road with
   half-size textures now looks like the full-size one; render tests the same.
 - Skid marks (Kerny: not important): the cut configuration keeps 12 (`CARMA_SKIDS`, was 24), and
   with fewer than upstream's 100 a plain mark takes the oldest slot not holding blood
@@ -92,7 +97,8 @@
   (`EMU_DR_OPT`, Makefile; BRender and the platform stay at `-O2`; a change of it now rebuilds,
   it is in the flags file): the printer image's code 434 -> 409 KB, constants -3 KB, a race frame
   -0.4 % instructions, the same race; `make snapshot-check` 0 misses. The pedestrian array turned
-  out full (177 pedestrians, 135 of them counted for kills): HANDOFF.md's next step corrected.
+  out full (177 pedestrians, 135 of them counted for kills): HANDOFF.md's next step corrected. No spare seats:
+  it is the last night bus, except everyone on it is going to be run over.
 
 - PC test scripts: `screen N` (the game's screen size step: `SetScreenSize`, 3D view 320x200
   less 32x20 a step); `tools/host_test/view192.txt` (the low memory drive with the printer's
@@ -312,7 +318,8 @@ the game heap in RAM 165 KB; still ~0.8 MB of flash and ~30-45 KB of RAM over th
 - Dethrace (`#ifdef PRUSA_CARMA`): `gCosine_array` has a 65th entry, cos(pi/2): the
   instruments (`displays.c` `DoInstruments`) index it with angle / pi * 128, and an angle of
   exactly pi/2 passes the `< DR_PI_OVER_2` tests (the literal rounds up): index 64, read out
-  of bounds upstream (ASan stopped the first drive).
+  of bounds upstream (ASan stopped the first drive). A bug that sat there since before some of our readers
+  were conceived, probably in the back of a Favorit.
 - PC test: `tools/host_test/peds.txt` runs over pedestrians (script command `attract` sets the
   game's `gAttracted_pedestrians`, its power-up effect): red blood and gibs on the shots, the
   demo runs in the gore mode (Decisions).
@@ -333,7 +340,8 @@ the game heap in RAM 165 KB; still ~0.8 MB of flash and ~30-45 KB of RAM over th
   byte steps as byte arithmetic, rotated z with add-with-carry; inlined at each call with
   constant scan direction and u/v stepping mode (`CARMA_SPAN_INLINE`). Bit-exact: CRCs = the
   transliteration over 2560 frames. M4 build: perspective scenes -17/-18 % per frame (0.0.3 ->
-  0.0.7: -49 %). Flash +10 KB (the copies).
+  0.0.7: -49 %). Flash +10 KB (the copies). Walls at half price; show us one road on the D1
+  that ever managed that.
 
 ## 0.0.6 (Dec 2026): static RAM 179 -> 136 KB
 
@@ -353,7 +361,8 @@ the game heap in RAM 165 KB; still ~0.8 MB of flash and ~30-45 KB of RAM over th
   areas (`memcpy` into it, found by `-Wdiscarded-qualifiers`), `br_font` itself, templates with
   `DEV()` or custom-converter entries (custom converters write `tep->mask`: found by `make
   render-test`).
-- Render demo: SRAM static 91 432 -> 88 000 B (xBuddy), the heap gets the 3.4 KB.
+- Render demo: SRAM static 91 432 -> 88 000 B (xBuddy), the heap gets the 3.4 KB. Small change, the sort you
+  find in the Svratka next to somebody's false teeth.
 
 ## 0.0.5 (Dec 2026): span loops and triangle setup in plain C
 
@@ -378,7 +387,8 @@ the game heap in RAM 165 KB; still ~0.8 MB of flash and ~30-45 KB of RAM over th
   transliterated loops).
 - `m4_count.py` read only the first 32 bytes of each code block (qemu prints longer blocks
   over several lines): every count was low, and 0.0.4's quoted savings (-23 to -34 %) were
-  really -34 to -41 %. Fixed; DETAILS.md's table measured again from each version's commit.
+  really -34 to -41 %. Fixed; DETAILS.md's table measured again from each version's commit. Probably the only
+  man in history to measure himself and come out shorter than the truth.
 
 ## 0.0.4 (Dec 2026): faster rasterisers, one picture on every build
 
@@ -400,7 +410,8 @@ the game heap in RAM 165 KB; still ~0.8 MB of flash and ~30-45 KB of RAM over th
   `golden.txt` exactly.
 - **`golden.txt` was wrong before 0.0.4**: one object of the PC build (`softrend/genrend.o`,
   vertex projection) was older than `-msse2 -mfpmath=sse` and computed with x87 80-bit
-  precision; make does not rebuild on flag changes. The "few edge pixels" the ARM builds drew
+  precision; make does not rebuild on flag changes. One stale object file, festering at the back like a
+  forgotten utopenec, and everyone blamed ARM. The "few edge pixels" the ARM builds drew
   differently were this. The Makefile now makes every object set depend on its compile
   command (`build/*/.flags`); `golden.txt` regenerated from a clean build, plus the blended
   texture scene (`tex_blend`, 8 scenes, 64 frames).
@@ -416,7 +427,8 @@ the game heap in RAM 165 KB; still ~0.8 MB of flash and ~30-45 KB of RAM over th
   fixed point is a tag on the register, `FSTP64` builds the exact double with integers; tagged
   plus or minus plain stays tagged. `SETUP_FLOAT_PARAM` in plain float C. Double helper calls
   in the render test on the M4 code: 36 000-75 000 -> ~860 per frame (about 10-21 ms -> 0.2 ms
-  at 168 MHz); pictures within 3 (PC) / 15 (M4) pixels of upstream's. `-DCARMA_X87_DOUBLE`
+  at 168 MHz); pictures within 3 (PC) / 15 (M4) pixels of upstream's. The software doubles had been chewing
+  that frame like termites in a brothel's bedposts, noisily and on every shift. `-DCARMA_X87_DOUBLE`
   (`make CARMA_DEFS=...`) builds upstream's version.
 - Render demo in two variants: `-renderdemo` (float) and `-renderdemo-x87double` (upstream), to
   measure the difference on a printer; the screen names the variant.
@@ -436,7 +448,8 @@ the game heap in RAM 165 KB; still ~0.8 MB of flash and ~30-45 KB of RAM over th
   SAFETY.md claims and greps for it.
 - BRender (`#ifdef PRUSA_CARMA`): renderer state stack 32 -> 8 and lights 48 -> 8 per state
   (the renderer object 199 KB -> 17 KB; peaks printed by the PC test); no dense token -> entry
-  maps (11.8 KB of heap; entries searched with the same result).
+  maps (11.8 KB of heap; entries searched with the same result). The renderer had been hauling forty-eight
+  lights around for a game that wants one, like a bloke who takes a whole box of johnnies to a parish fete.
 - Tests without game data: `make render-test` (synthetic scenes, CRC per frame against
   `tools/render_test/golden.txt`), `make qemu-render-test` (the same as 32-bit ARM code under
   qemu-arm), `make demo-test` (the demo scene with the printer's heap), `make platform-test`
@@ -466,5 +479,6 @@ the game heap in RAM 165 KB; still ~0.8 MB of flash and ~30-45 KB of RAM over th
   - BRender predefined tokens `const`, walked after the run-time tokens in upstream's order
     (-13 KB; `make unit-test` compares the token dump with upstream's `token.c`);
   - `gEdit_funcs` (edit-mode key table) `const` (-5.6 KB);
-  - BRender datafile stack 1024 -> 64 entries, peak counted (-11.5 KB).
+  - BRender datafile stack 1024 -> 64 entries, peak counted (-11.5 KB). A stack of a thousand for a peak you
+    can count at the pub: pure 1997 knob-waving.
 - `make unit-test`: script parser, token table.

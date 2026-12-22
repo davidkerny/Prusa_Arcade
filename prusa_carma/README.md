@@ -1,20 +1,29 @@
 # prusa_carma: Carmageddon for Prusa printers (in development)
 
 **Status 0.0.9 (work in progress): the first game firmware.** One race of the freeware demo, with an
-opponent, pedestrians and blood, in a 192x120 view shown at double size. It boots and plays on an
-emulated printer board; **nobody has run it on a real printer yet**. Silent so far.
+opponent, pedestrians and blood, in a 192x120 view shown at double size. It boots and plays on an emulated
+printer board; **nobody has run it on a real printer yet**, so treat that like a bloke on his sixth škopek
+telling you he once satisfied two women in Líšeň: nice story, no witnesses. Silent so far. You flatten a
+granny and she goes without a peep, as if somebody had already held a pillow over her.
 
 [Dethrace](https://github.com/dethrace-labs/dethrace) (Carmageddon rebuilt in C) with
 BRender's original 8-bit software renderer. The printer never loads the game's files: a PC loads the
-race on an emulated printer CPU and saves the machine, and the firmware unpacks that and drives on.
+race on an emulated printer CPU and saves the machine, and the firmware unpacks that and drives on. In other
+words we drive the poor sod into a coma on a PC, post the body into a printer and slap it awake in mid-race.
+The mummies under the Capuchins would love that service; their lot never got up again.
 State and plan: [HANDOFF.md](HANDOFF.md); decisions and the test plan: [MEETINGS.md](MEETINGS.md);
-numbers: [DETAILS.md](DETAILS.md); safety: [SAFETY.md](SAFETY.md).
+numbers: [DETAILS.md](DETAILS.md); safety: [SAFETY.md](SAFETY.md). Fair warning: these docs talk like a Brno
+tram mechanic who has just shut his bollocks in a šalina door, so if words like "arse" upset you, piss off to
+the official manual. If you do not gómat a word, there is a glossary at the bottom.
 
 Carmageddon (1997) wanted a Pentium with 16 MB of RAM. The printer's STM32F427 has 256 KB
 and no external RAM, the same squeeze as [prusa_quake](../prusa_quake/) and
-[prusa_duke3d](../prusa_duke3d/): read-only data stays in flash, RAM only for what changes.
+[prusa_duke3d](../prusa_duke3d/): read-only data stays in flash, RAM only for what changes. It is like getting
+a Zetor up your own arse: whatever never moves waits outside in flash, only the wriggling bits go in, and you
+still walk funny afterwards.
 
-A fan project, not affiliated with Prusa Research, SCi, Stainless Software or THQ Nordic.
+A fan project, not affiliated with Prusa Research, SCi, Stainless Software or THQ Nordic. None of them asked
+for this abortion of a good idea, and neither did your printer.
 Part of [prusa_arcade](../README.md).
 
 ## Playing
@@ -27,7 +36,8 @@ Part of [prusa_arcade](../README.md).
 | CORE One L | `prusa_carma-coreonel-0.0.9.bbf` |
 
 Flashing and the way back as the other games: appendix broken off, the `.bbf` on a USB stick, reset
-button; the official `.bbf` the same way to go back.
+button; the official `.bbf` the same way to go back. (The printer's appendix. If there is blood and an
+ambulance, you broke off the wrong one.)
 
 | Control | |
 |---|---|
@@ -40,7 +50,9 @@ button; the official `.bbf` the same way to go back.
 | knob held 4 s | pause menu: continue, restart the race |
 
 The race ends when the time runs out, every opponent is wasted, every pedestrian is dead or the laps are
-done; a click starts it again. Killing pedestrians and passing checkpoints adds time.
+done; a click starts it again. Finishing the laps like a decent citizen is technically possible, the way it is
+technically possible to leave a Brno pub after one beer. Killing pedestrians and passing checkpoints adds
+time. Every corpse buys you extra life, a pension scheme the štatl has been eyeing with real interest.
 
 ## The render demo
 
@@ -53,7 +65,8 @@ done; a click starts it again. Killing pedestrians and passing checkpoints adds 
 
 Each also comes as `...-renderdemo-x87double.bbf`: the same demo with BRender's original
 triangle setup arithmetic (emulated x87 in double precision, which the printer's CPU can only
-do in software). The default does that setup in single precision (DETAILS.md, Double
+do in software). It manages, sweating and whining like a cajzl who has been asked to pay for his own round.
+The default does that setup in single precision (DETAILS.md, Double
 precision); the two together show how much that saves on a real printer. 0.0.5's renderer
 needs about a third of 0.0.3's instructions per frame for flat, shaded and textured scenes,
 half for odd-sized textures and perspective (DETAILS.md, Speed).
@@ -64,7 +77,8 @@ appendix broken off, the official `.bbf` on a USB stick to go back. Safety: [SAF
 
 On the screen: a 256x128 picture, the scene's name, the time BRender took for the frame
 ("render"), the time to send it to the display ("display"), frames per second, heap and free
-stack. Seven scenes change every 120 frames.
+stack. Seven scenes change every 120 frames. It is a peep show for perverts who get a stiffy from frame times.
+No touching, only the knob.
 
 | Control | |
 |---|---|
@@ -74,17 +88,22 @@ stack. Seven scenes change every 120 frames.
 | USB keyboard (xBuddy) | arrows: next / previous scene |
 
 Measured on a printer (0.0.8, Dec 2026): 5.1-16 ms to render a frame, 18.8 ms to push it to
-the display, 27-39 fps (DETAILS.md, The render demo on a printer). Numbers from other printers
-are still welcome (render/display/fps per scene, and which printer).
+the display, 27-39 fps (DETAILS.md, The render demo on a printer). So shoving the picture at the display takes
+longer than drawing the bloody thing: three minutes of passion and a quarter of an hour looking for your other
+sock. Numbers from other printers are still welcome (render/display/fps per scene, and which printer).
 
 ## Game data
 
 The game needs the freeware Carmageddon demo (`carmdemo.zip`, linked from Dethrace's README) or
 the `DATA/` folder of the full game (for example GOG's Carmageddon Max Pack). While the game is
 developed the demo may be kept in this repository as `data/carmdemo.zip`; `make demo-data`
-unpacks it.
+unpacks it. We did not čórnout anything, the demo is free. The only thing this project steals is your evenings
+and, eventually, your marriage.
 
 ## Build and test on a PC
+
+The spells, in roughly the order a broken man types them at three in the morning, when the last night bus has
+left him behind and there is nothing else to fondle:
 
 ```bash
 make demo-data-half                # the demo with textures at half size: the firmware's data
@@ -106,7 +125,27 @@ make unit-test
 
 GNU GPL v3 ([LICENSE](LICENSE)), as Dethrace (`engine/dethrace/LICENSE`); Dethrace's README
 also asks for non-commercial use and use only with assets from an owned copy of Carmageddon,
-which this folder follows (nothing sold). BRender: MIT
-(`engine/brender/LICENSE`). inih: BSD (`engine/inih/LICENSE.TXT`). Board code: prusa_duke3d's
-(prusa_doomed's), GPL v3 or later; TinyUSB: MIT (`third_party/tinyusb/LICENSE`); CMSIS: Apache 2.0
-(`third_party/cmsis/LICENSE`).
+which this folder follows (nothing sold). In štatl terms: nobody makes a crown out of this, the same business
+model as peeing off the Špilberk walls. BRender: MIT (`engine/brender/LICENSE`). inih: BSD
+(`engine/inih/LICENSE.TXT`). Board code: prusa_duke3d's (prusa_doomed's), GPL v3 or later; TinyUSB: MIT
+(`third_party/tinyusb/LICENSE`); CMSIS: Apache 2.0 (`third_party/cmsis/LICENSE`).
+
+## Hantec for cajzli
+
+For readers from Prague and other places where they say it wrong. Dry definition first, the honest one after.
+
+| Word | What |
+|---|---|
+| šalina | tram; a sweaty tin of other people's armpits on rails |
+| štatl | the city, meaning Brno; other cities are clerical errors |
+| Prýgl | the Brno reservoir; green soup you can fall into and come out with a new skin disease |
+| hokna | work; the thing that happens between two beers if you are careless |
+| škopek | beer, glass included; the unit of time, truth and bladder damage |
+| love | money; what this project makes none of, and not the other thing you aren't getting either |
+| betálné | great, excellent; said about a goulash, a firmware or a clean bill from the clap clinic |
+| čurina | fun; the only wages paid here |
+| gómat | to get it, understand; if you don't, read it again, you muppet |
+| čórnout | to nick; borrowing with no intention and no shame |
+| cajzl | somebody from Prague; no known cure |
+| rožnout | to switch on: a light, a printer, never your partner after this many hours of firmware |
+| zoncna | the sun; a thing developers have heard rumours about |
